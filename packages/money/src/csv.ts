@@ -9,6 +9,13 @@ export interface StatementRow {
   amountMinor: number;
   direction: 'debit' | 'credit';
   refNo: string | null;
+  /** Set only for ORVYN's own export (Date,Time,Type,Amount,…,Merchant,Category,Account,Note,Transfer,Source). */
+  time?: string; // HH:MM
+  merchant?: string;
+  category?: string;
+  account?: string;
+  note?: string;
+  transfer?: boolean;
 }
 
 function cells(line: string): string[] {
@@ -74,10 +81,17 @@ export function parseStatement(csv: string): { rows: StatementRow[]; skipped: nu
   const find = (h: string[], re: RegExp) => h.findIndex((x) => re.test(x));
   let head = -1;
   let cols = { date: -1, desc: -1, debit: -1, credit: -1, amount: -1, type: -1, ref: -1 };
+  // ORVYN's own export: the description is the (already clean) merchant and the extra columns are kept
+  let own = { time: -1, category: -1, account: -1, note: -1, transfer: -1 };
+  let isOwn = false;
   for (let i = 0; i < Math.min(lines.length, 40); i++) {
     const h = cells(lines[i]!).map((x) => x.toLowerCase());
     const date = find(h, /^(txn |transaction |value )?date|^date$/);
-    const desc = find(h, /narration|description|details|particulars|remarks/);
+    let desc = find(h, /narration|description|details|particulars|remarks/);
+    if (desc < 0) {
+      desc = find(h, /^(merchant|payee)$/);
+      isOwn = desc >= 0;
+    }
     if (date >= 0 && desc >= 0) {
       head = i;
       cols = {
@@ -89,6 +103,14 @@ export function parseStatement(csv: string): { rows: StatementRow[]; skipped: nu
         type: find(h, /^(type|dr\/cr|cr\/dr)$/),
         ref: find(h, /ref|chq|cheque|utr/),
       };
+      if (isOwn)
+        own = {
+          time: find(h, /^time$/),
+          category: find(h, /^category$/),
+          account: find(h, /^account$/),
+          note: find(h, /^notes?$/),
+          transfer: find(h, /^transfer$/),
+        };
       break;
     }
   }
@@ -103,8 +125,10 @@ export function parseStatement(csv: string): { rows: StatementRow[]; skipped: nu
     if (cols.amount >= 0 && !debit && !credit) {
       const a = money(c[cols.amount]);
       const type = (c[cols.type] ?? '').toLowerCase();
-      // a type column says which; without one, negative amounts are money out
-      if (/cr/.test(type)) credit = Math.abs(a);
+      // a type column says which (Dr/Cr, or ORVYN's Spent/Came in); without one, negative amounts are money out
+      if (/^(spent|paid|sent|debit|withdrawal)\b/.test(type)) debit = Math.abs(a);
+      else if (/^(came in|received|credit|deposit)\b/.test(type)) credit = Math.abs(a);
+      else if (/cr/.test(type)) credit = Math.abs(a);
       else if (/dr/.test(type) || a < 0) debit = Math.abs(a);
       else credit = a;
     }
@@ -116,13 +140,24 @@ export function parseStatement(csv: string): { rows: StatementRow[]; skipped: nu
     // banks pad UPI references with zeros (0000432112345678): the reference is the last 12 digits
     const refCell = (cols.ref >= 0 ? (c[cols.ref] ?? '').trim() : '').replace(/^0+(?=\d{12}$)/, '');
     const ref = /^\d{10,16}$/.test(refCell) ? refCell : (/\b(\d{12})\b/.exec(description)?.[1] ?? null);
-    rows.push({
+    const row: StatementRow = {
       date,
       description,
       amountMinor: Math.round((debit || credit) * 100),
       direction: debit ? 'debit' : 'credit',
       refNo: ref,
-    });
+    };
+    if (isOwn) {
+      const at = (i: number) => (i >= 0 ? (c[i] ?? '').trim() : '');
+      const time = /^(\d{1,2}):(\d{2})/.exec(at(own.time));
+      if (time) row.time = `${time[1]!.padStart(2, '0')}:${time[2]}`;
+      row.merchant = description;
+      if (at(own.category)) row.category = at(own.category);
+      if (at(own.account)) row.account = at(own.account);
+      if (at(own.note)) row.note = at(own.note);
+      if (/^(yes|true|1)$/i.test(at(own.transfer))) row.transfer = true;
+    }
+    rows.push(row);
   }
   return { rows, skipped };
 }

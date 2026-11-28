@@ -116,6 +116,52 @@ Generated on 18/11/26`;
       ['credit', 9950],
     ]);
   });
+  it("ORVYN's own export: Spent/Came in, merchant, time, category, account, note", () => {
+    const { rows, skipped } = parseStatement(
+      [
+        'Date,Time,Type,Amount,Currency,Merchant,Category,Account,Note,Transfer,Source',
+        '2026-11-05,12:00,Spent,399.0,INR,OpenAI,Subscriptions,,,,manual',
+        '2026-11-25,18:49,Spent,1533.0,INR,Nandini Raj,Bills & utilities,Axis ··7302,,,sms',
+        '2026-11-26,9:05,Came in,"1,000.00",INR,Refund,,Axis ··7302,"from ""shop""",yes,statement',
+      ].join('\n'),
+    );
+    expect(skipped).toBe(0);
+    expect(rows).toEqual([
+      {
+        date: '2026-11-05',
+        time: '12:00',
+        description: 'OpenAI',
+        merchant: 'OpenAI',
+        amountMinor: 39900,
+        direction: 'debit',
+        refNo: null,
+        category: 'Subscriptions',
+      },
+      {
+        date: '2026-11-25',
+        time: '18:49',
+        description: 'Nandini Raj',
+        merchant: 'Nandini Raj',
+        amountMinor: 153300,
+        direction: 'debit',
+        refNo: null,
+        category: 'Bills & utilities',
+        account: 'Axis ··7302',
+      },
+      {
+        date: '2026-11-26',
+        time: '09:05',
+        description: 'Refund',
+        merchant: 'Refund',
+        amountMinor: 100000,
+        direction: 'credit',
+        refNo: null,
+        account: 'Axis ··7302',
+        note: 'from "shop"',
+        transfer: true,
+      },
+    ]);
+  });
 });
 
 describe('the month', () => {

@@ -134,11 +134,14 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
         write(async (c) => {
           const seen = [...transactions];
           let added = 0;
+          const lower = (s: string | undefined) => (s ?? '').trim().toLowerCase();
           for (const r of rows) {
-            const occurredAt = new Date(`${r.date}T12:00:00`).toISOString();
+            const occurredAt = new Date(`${r.date}T${r.time ?? '12:00'}:00`).toISOString();
             const key = r.refNo
               ? `ref:${r.refNo}`
-              : `stmt:${r.date}:${r.amountMinor}:${r.direction}:${r.description.slice(0, 40)}`;
+              : r.merchant !== undefined
+                ? `orvyn:${r.date}:${r.time ?? ''}:${r.amountMinor}:${r.direction}:${r.merchant.slice(0, 40)}`
+                : `stmt:${r.date}:${r.amountMinor}:${r.direction}:${r.description.slice(0, 40)}`;
             const candidate = {
               amountMinor: r.amountMinor,
               direction: r.direction,
@@ -147,7 +150,23 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
               source: 'statement',
             };
             if (findDuplicate(candidate, seen)) continue;
-            const m = cleanMerchant(narrationPayee(r.description));
+            // an ORVYN export re-imported: the same amount, day and merchant is the row already here, whatever its source
+            if (
+              r.merchant !== undefined &&
+              seen.some(
+                (e) =>
+                  e.amountMinor === r.amountMinor &&
+                  e.direction === r.direction &&
+                  lower(e.merchant) === lower(r.merchant) &&
+                  Math.abs(Date.parse(e.occurredAt) - Date.parse(occurredAt)) <= 36 * 3_600_000,
+              )
+            )
+              continue;
+            const m =
+              r.merchant !== undefined
+                ? { merchant: r.merchant, category: null }
+                : cleanMerchant(narrationPayee(r.description));
+            const named = r.category ? categories.find((c) => lower(c.name) === lower(r.category)) : undefined;
             const fields = {
               amountMinor: r.amountMinor,
               direction: r.direction,
@@ -155,11 +174,15 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
               merchant: m.merchant,
               rawMerchant: r.description.slice(0, 160),
               categoryId:
-                (r.direction === 'debit' || m.category === 'salary' ? bySlug(m.category)?.id : null) ?? null,
-              accountId,
+                named?.id ??
+                (r.direction === 'debit' || m.category === 'salary' ? bySlug(m.category)?.id : null) ??
+                null,
+              accountId: (r.account && accounts.find((a) => lower(a.name) === lower(r.account))?.id) || accountId,
               source: 'statement' as const,
               dedupeKey: key,
               refNo: r.refNo,
+              note: r.note ?? '',
+              transfer: r.transfer ?? false,
               reviewed: false,
             };
             const id = await c.upsert(MONEY_TRANSACTION, fields);

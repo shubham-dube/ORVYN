@@ -17,7 +17,9 @@ from the messages the bank and UPI apps already send.
 - I pay with GPay or my card; within seconds the expense is in Money with a clean merchant ("Swiggy · Food"),
   without me typing anything. If my bank SMS and the GPay notification describe the same payment, it's one entry.
 - I type or say "spent 240 on lunch" and it's an expense. A receipt photo becomes an expense with the right total.
-- I import a bank statement (CSV) and only the transactions I don't already have are added.
+- I import a bank statement (CSV) and only the transactions I don't already have are added. ORVYN's own export
+  (Date, Time, Type, Amount, Merchant, Category, Account, Note…) imports back too, keeping its time, category,
+  account and note; rows already here (same amount, merchant and day) are skipped.
 - I see this month: spent, earned, by category, against my budgets; what changed versus last month; my
   subscriptions.
 - My friends who have Money see only their own money.
