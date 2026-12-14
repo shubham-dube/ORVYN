@@ -1,9 +1,9 @@
 'use client';
 
-import { HomeHero, InboxPreview, LiveCard, NeedsYou, NowNext, useHome } from '@/components/home';
+import { InboxPreview, LiveCard, NeedsYou, NowNext, useHome } from '@/components/home';
 
 import { MODULE_KEYS } from '@orvyn/contracts';
-import { useTodayMaybe } from '@/lib/today';
+import { groupTasks, localDay, useTodayMaybe } from '@/lib/today';
 import {
   Bot,
   BookOpen,
@@ -17,13 +17,16 @@ import {
   MessagesSquare,
   Receipt,
   Sunrise,
+  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { formatMoney } from '@orvyn/contracts';
+import { FloodFact, FloodPage } from '@/components/flood';
+import { useMoneyMaybe } from '@/lib/money';
+import { fill, type ModuleKey, onFill } from '@/lib/spaces';
 import { MoneyCard, QuickAddCard, TodayCard, WeekCard } from '@/components/dashboard';
-import { Label } from '@/components/ui/bits';
-import { cn } from '@/lib/cn';
 import { useSession } from '@/lib/session';
 
 const MODULE_INFO: Record<string, { name: string; line: string; icon: LucideIcon; href: string }> = {
@@ -69,6 +72,7 @@ const MODULE_INFO: Record<string, { name: string; line: string; icon: LucideIcon
     href: '/jobs',
   },
 };
+const MAIL_INFO = { name: 'Mail', line: 'The mail that matters, sorted for you', icon: Mail, href: '/mail' };
 /** Modules that are built; the rest show as "soon". */
 const BUILT = new Set([
   'today',
@@ -99,64 +103,139 @@ export default function Home() {
   const mine = MODULE_KEYS.filter((k) => me?.role === 'owner' || me?.entitlements.includes(k));
   const hasToday = !!useTodayMaybe();
 
-  return (
-    <div className="flex flex-col gap-4">
-      <HomeHero now={now} first={first} home={home} />
-      {hasToday ? <NowNext now={now} /> : null}
-      <QuickAddCard />
+  const today = useTodayMaybe();
+  const money = useMoneyMaybe();
+  const left = useMemo(() => {
+    if (!today?.ready) return null;
+    const g = groupTasks(today.tasks, now);
+    return g.overdue.length + g.today.length;
+  }, [today?.ready, today?.tasks, now]);
+  const spentToday = useMemo(() => {
+    if (!money?.ready) return null;
+    const day = localDay(now);
+    return money.transactions
+      .filter(
+        (t) =>
+          t.direction === 'debit' && t.counted && !t.transfer && localDay(new Date(t.occurredAt)) === day,
+      )
+      .reduce((a, t) => a + t.amountMinor, 0);
+  }, [money?.ready, money?.transactions, now]);
+  const h = now.getHours();
+  const hello =
+    h < 5
+      ? 'Good night'
+      : h < 12
+        ? 'Good morning'
+        : h < 17
+          ? 'Good afternoon'
+          : h < 22
+            ? 'Good evening'
+            : 'Good night';
+  const w = home?.brief?.weather;
+  const needs = home?.needsYou.length ?? null;
+  const ipoNext = home?.ipos
+    .filter((i) => i.closeDate)
+    .sort((a, b) => a.closeDate!.localeCompare(b.closeDate!))[0];
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          <NeedsYou home={home} reload={() => void reload()} />
+  return (
+    <FloodPage
+      phoneTitle
+      kicker={[
+        now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
+        w ? `${w.now ?? w.high}° ${w.sky.toLowerCase()}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      title={`${hello}${first ? `, ${first}` : ''}`}
+      hero={needs ?? '–'}
+      heroLabel={
+        needs === null
+          ? 'looking around…'
+          : needs
+            ? `${needs === 1 ? 'thing needs' : 'things need'} you`
+            : 'nothing needs you — enjoy the quiet'
+      }
+      facts={
+        <>
+          {left !== null ? <FloodFact label="Tasks left today" value={left} href="/today" /> : null}
+          {spentToday !== null ? (
+            <FloodFact label="Spent today" value={formatMoney(spentToday)} href="/money" />
+          ) : null}
+          {home?.inbox ? (
+            <FloodFact label="Mail that matters" value={home.inbox.important} href="/mail" />
+          ) : null}
+          {home?.ipos.length ? (
+            <FloodFact
+              label="IPOs open"
+              hint={
+                ipoNext
+                  ? `${ipoNext.name} closes ${new Date(ipoNext.closeDate!).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`
+                  : undefined
+              }
+              value={home.ipos.length}
+              href="/ipo"
+            />
+          ) : null}
+        </>
+      }
+      footer={
+        home?.brief?.line ? (
+          <Link
+            href="/brief"
+            className="flex items-start gap-2 text-[13.5px] leading-snug opacity-90 hover:opacity-100"
+          >
+            <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden />
+            <span>{home.brief.line}</span>
+          </Link>
+        ) : null
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {hasToday ? <NowNext now={now} /> : null}
+        <NeedsYou home={home} reload={() => void reload()} />
+        <QuickAddCard />
+        <div className="grid gap-4 xl:grid-cols-2">
           {hasToday ? <TodayCard now={now} /> : null}
-          <InboxPreview home={home} reload={() => void reload()} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
           <MoneyCard now={now} />
+          <InboxPreview home={home} reload={() => void reload()} />
           <LiveCard home={home} />
           {hasToday ? <WeekCard now={now} /> : null}
         </div>
-      </div>
 
-      <section aria-label="Your ORVYN" className="pt-2">
-        <Label className="mb-3 block px-1">Everything else</Label>
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-          {mine.map((k) => {
-            const info = MODULE_INFO[k];
-            if (!info || !BUILT.has(k)) return null;
-            const Icon = info.icon;
-            return (
-              <li key={k} data-module={k}>
-                <Link
-                  href={info.href}
-                  title={info.line}
-                  className={cn(
-                    'glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-transform hover:-translate-y-0.5',
-                  )}
-                >
-                  <span aria-hidden className="grid h-11 w-11 place-items-center rounded-[14px] flood">
-                    <Icon size={20} />
-                  </span>
-                  <span className="text-[13px] font-semibold">{info.name}</span>
-                </Link>
-              </li>
-            );
-          })}
-          {mine.includes('today') ? (
-            <li>
-              <Link
-                href="/mail"
-                className="glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-transform hover:-translate-y-0.5"
-              >
-                <span aria-hidden className="grid h-11 w-11 place-items-center rounded-[14px] flood">
-                  <Mail size={20} />
-                </span>
-                <span className="text-[13px] font-semibold">Mail</span>
-              </Link>
-            </li>
-          ) : null}
-        </ul>
-      </section>
-    </div>
+        <section aria-label="Your ORVYN" className="pt-2">
+          <h2 className="mb-2 px-1 text-[14px] font-[650]">Everything else</h2>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              ...mine.filter((k) => MODULE_INFO[k] && BUILT.has(k)),
+              ...(mine.includes('today') ? ['mail'] : []),
+            ].map((k) => {
+              const info = k === 'mail' ? MAIL_INFO : MODULE_INFO[k]!;
+              const Icon = info.icon;
+              const mod = (k === 'jobs' ? 'core' : k) as ModuleKey;
+              return (
+                <li key={k}>
+                  <Link
+                    href={info.href}
+                    className="flex items-center gap-3 rounded-orv-lg border border-orv-hairline bg-orv-card p-2.5 transition-colors hover:bg-orv-chip"
+                  >
+                    <span
+                      aria-hidden
+                      className="grid size-9 shrink-0 place-items-center rounded-orv-sm"
+                      style={{ background: fill(mod), color: onFill(mod) }}
+                    >
+                      <Icon size={18} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-semibold leading-tight">{info.name}</span>
+                      <span className="block truncate text-[12px] text-orv-muted">{info.line}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </FloodPage>
   );
 }

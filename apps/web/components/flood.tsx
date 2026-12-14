@@ -22,6 +22,7 @@ export function FloodPage({
   facts,
   footer,
   wide,
+  phoneTitle,
   className,
 }: {
   /** another module's colour than the screen's (rare) */
@@ -40,6 +41,8 @@ export function FloodPage({
   footer?: ReactNode;
   /** content wants the full width on wide screens too (the flood becomes a band) */
   wide?: boolean;
+  /** show the title on phones too (the header there says the place's name; Home's greeting is worth both) */
+  phoneTitle?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -70,7 +73,12 @@ export function FloodPage({
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             {kicker ? <p className="text-[12.5px] font-semibold opacity-75">{kicker}</p> : null}
-            <h1 className="hidden text-[21px] font-[650] leading-tight tracking-[-0.01em] sm:block">
+            <h1
+              className={cn(
+                'text-[21px] font-[650] leading-tight tracking-[-0.01em]',
+                !phoneTitle && 'hidden sm:block',
+              )}
+            >
               {title}
             </h1>
           </div>

@@ -144,7 +144,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex gap-0.5 rounded-orv-md bg-orv-chip p-0.5"
+      className="inline-flex w-fit max-w-full shrink-0 gap-0.5 overflow-x-auto rounded-orv-md bg-orv-chip p-0.5"
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -156,7 +156,7 @@ export function Segmented<T extends string>({
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'relative h-7 rounded-orv-sm px-2.5 text-[13px] font-semibold transition-colors',
+              'relative h-7 shrink-0 whitespace-nowrap rounded-orv-sm px-2.5 text-[13px] font-semibold transition-colors',
               on ? 'text-orv-text' : 'text-orv-muted hover:text-orv-text',
             )}
           >
