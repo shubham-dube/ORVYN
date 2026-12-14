@@ -32,6 +32,7 @@ import { guess, parseTotp, primary, strength as pwStrength, totpCode, totpLeft }
 import { Glass, Label, Segmented, Sheet, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { FloodButton, FloodFact, FloodPage } from '@/components/flood';
 import { cn } from '@/lib/cn';
 import { useVault } from '@/lib/vault';
 import {
@@ -44,11 +45,7 @@ import {
 } from '@/lib/vault-items';
 
 export default function VaultPage() {
-  return (
-    <div data-module="vault">
-      <VaultView />
-    </div>
-  );
+  return <VaultView />;
 }
 
 const ICON: Record<VaultKind, ReactNode> = {
@@ -150,24 +147,60 @@ function VaultView() {
   const v = useVault();
   // the recovery key is shown once, right after setup — even though the vault is already open behind it
   const [recovery, setRecovery] = useState<string | null>(null);
+  // counts only, from what this device has already opened in memory: nothing here leaves the device (ADR-0004)
+  const open = v.status === 'unlocked';
+  const kinds = open
+    ? (['login', 'card', 'id', 'note'] as const).map((k) => ({
+        k,
+        n: v.items.filter((i) => i.payload.kind === k).length,
+      }))
+    : [];
+  const names: Record<string, string> = { login: 'Logins', card: 'Cards', id: 'IDs', note: 'Notes' };
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
-        <div>
-          <span className="text-small text-orv-muted">Only your devices can open it</span>
-          <h1 className="text-title font-semibold">Vault</h1>
-        </div>
-        {v.status === 'unlocked' ? (
-          <Button variant="secondary" size="sm" onClick={v.lock}>
-            <Lock size={14} /> Lock now
-          </Button>
-        ) : null}
-      </header>
-      {v.status === 'loading' ? <div className="skeleton h-32 rounded-orv-md" /> : null}
-      {v.status === 'none' || recovery ? <Setup recovery={recovery} setRecovery={setRecovery} /> : null}
-      {v.status === 'locked' && !recovery ? <Locked /> : null}
-      {v.status === 'unlocked' && !recovery ? <Open /> : null}
-    </div>
+    <FloodPage
+      kicker="Only your devices can open it"
+      title="Vault"
+      hero={open ? v.items.length : <Lock size={46} strokeWidth={2.4} aria-label="Locked" />}
+      heroLabel={
+        v.status === 'loading'
+          ? 'opening'
+          : open
+            ? `${v.items.length === 1 ? 'item' : 'items'} · open on this device`
+            : v.status === 'none'
+              ? 'not set up yet'
+              : 'locked'
+      }
+      actions={
+        open ? (
+          <FloodButton label="Lock now" onClick={v.lock}>
+            <Lock size={15} />
+          </FloodButton>
+        ) : null
+      }
+      facts={
+        open ? (
+          <>
+            {kinds
+              .filter((x) => x.n)
+              .map((x) => (
+                <FloodFact key={x.k} label={names[x.k]} value={x.n} />
+              ))}
+          </>
+        ) : null
+      }
+      footer={
+        <p className="text-[12.5px] opacity-80">
+          Encrypted on this device before it is saved. ORVYN’s server only ever holds the locked copy.
+        </p>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {v.status === 'loading' ? <div className="skeleton h-32 rounded-orv-md" /> : null}
+        {v.status === 'none' || recovery ? <Setup recovery={recovery} setRecovery={setRecovery} /> : null}
+        {v.status === 'locked' && !recovery ? <Locked /> : null}
+        {v.status === 'unlocked' && !recovery ? <Open /> : null}
+      </div>
+    </FloodPage>
   );
 }
 
