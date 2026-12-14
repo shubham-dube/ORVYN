@@ -133,6 +133,14 @@ function Assistant() {
   }, [params, router, send]);
 
   const voice = useVoice({ onText: setText });
+  // "Say it" from Home's menu: start listening straight away (the browser still asks for the microphone)
+  const listened = useRef(false);
+  useEffect(() => {
+    if (params.get('voice') !== '1' || listened.current || !voice.supported) return;
+    listened.current = true;
+    router.replace('/assistant');
+    void voice.start('');
+  }, [params, router, voice]);
 
   const decide = async (m: AssistantMessageView, p: AssistantProposalView, confirm: boolean) => {
     const r = await api<AssistantMessageView>(
