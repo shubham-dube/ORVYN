@@ -298,7 +298,8 @@ function Assistant() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 text-small text-orv-muted">
-                    <Loader size={18} className="text-[var(--orv-assistant-accent)]" /> Looking through your things…
+                    <Loader size={18} className="text-[var(--orv-assistant-accent)]" /> Looking through your
+                    things…
                   </div>
                 </motion.li>
               ) : null}

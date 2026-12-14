@@ -34,7 +34,9 @@ export default function Gallery() {
         {(['pane', 'float', 'halo'] as const).map((l) => (
           <Glass key={l} level={l} className="p-5">
             <Label>{l}</Label>
-            <p className="mt-2 text-small text-orv-muted">Text on every surface stays readable in light and dark.</p>
+            <p className="mt-2 text-small text-orv-muted">
+              Text on every surface stays readable in light and dark.
+            </p>
           </Glass>
         ))}
       </div>

@@ -25,10 +25,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState(0);
-  const client = useMemo(() => {
-    if (!me) return null;
-    return new SyncClient(
-      `orvyn-${me.id}`,
+  // made inside an effect (not useMemo) so a remount — React's strict mode in development — gets a fresh, open
+  // database instead of the one the previous cleanup closed; keyed by the person, not the `me` object
+  const [client, setClient] = useState<SyncClient | null>(null);
+  const userId = me?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const c = new SyncClient(
+      `orvyn-${userId}`,
       {
         push: (mutations: Mutation[]) =>
           api<PushResult>('/sync/push', { method: 'POST', body: { mutations } }),
@@ -36,7 +40,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       },
       `w${(deviceId ?? 'web').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)}`,
     );
-  }, [me, deviceId]);
+    setClient(c);
+    return () => {
+      setClient(null);
+      c.close();
+    };
+  }, [userId, deviceId]);
 
   useEffect(() => {
     if (!client) return;
@@ -69,7 +78,6 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       offLive?.();
       window.removeEventListener('online', sync);
       clearInterval(t);
-      client.close();
     };
   }, [client, toast]);
 
@@ -89,7 +97,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         : null,
     [client, version, pending],
   );
-  return value ? <Ctx.Provider value={value}>{children}</Ctx.Provider> : <>{children}</>;
+  if (value) return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  // signed in, the local mirror opening (a moment): the modules below need it
+  return me ? null : <>{children}</>;
 }
 
 export function useSync(): SyncCtx {
