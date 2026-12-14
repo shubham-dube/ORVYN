@@ -273,7 +273,7 @@ function MeetingRow({
             'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold',
             st === 'upcoming'
               ? 'bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] text-orv-accent'
-              : 'text-white [background:var(--orv-accent-grad)]',
+              : 'flood',
           )}
         >
           <Video size={14} aria-hidden /> Join

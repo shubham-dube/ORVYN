@@ -134,10 +134,7 @@ export default function Home() {
                     'glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-transform hover:-translate-y-0.5',
                   )}
                 >
-                  <span
-                    aria-hidden
-                    className="grid h-11 w-11 place-items-center rounded-[14px] text-white [background:var(--orv-accent-grad)]"
-                  >
+                  <span aria-hidden className="grid h-11 w-11 place-items-center rounded-[14px] flood">
                     <Icon size={20} />
                   </span>
                   <span className="text-[13px] font-semibold">{info.name}</span>
@@ -151,10 +148,7 @@ export default function Home() {
                 href="/mail"
                 className="glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-transform hover:-translate-y-0.5"
               >
-                <span
-                  aria-hidden
-                  className="grid h-11 w-11 place-items-center rounded-[14px] text-white [background:var(--orv-accent-grad)]"
-                >
+                <span aria-hidden className="grid h-11 w-11 place-items-center rounded-[14px] flood">
                   <Mail size={20} />
                 </span>
                 <span className="text-[13px] font-semibold">Mail</span>

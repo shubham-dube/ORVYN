@@ -97,3 +97,6 @@ export function useSync(): SyncCtx {
   if (!c) throw new Error('useSync outside SyncProvider');
   return c;
 }
+
+/** The sync state where it may not exist (the shell's "Synced" line). */
+export const useSyncMaybe = (): SyncCtx | null => useContext(Ctx);

@@ -52,7 +52,7 @@ interface Command {
  * Ctrl/⌘-K or the Orb. Today it navigates and controls ORVYN; with Drop and the Assistant it becomes the place
  * where you type or say anything.
  */
-export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }) {
+export function CommandBar({ open, onClose, hint }: { open: boolean; onClose(): void; hint?: string }) {
   const router = useRouter();
   const { me, signOut } = useSession();
   const { setPreference } = useTheme();
@@ -281,16 +281,12 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]"
+          className="fixed inset-0 z-[60] flex items-start justify-center px-3 pt-[max(12px,10vh)]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
-          <button
-            aria-label="Close"
-            className="absolute inset-0 bg-orv-scrim backdrop-blur-[4px]"
-            onClick={onClose}
-          />
+          <button aria-label="Close" className="absolute inset-0 bg-orv-scrim" onClick={onClose} />
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -299,7 +295,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: -8, opacity: 0 }}
             transition={spring.smooth}
-            className="glass-halo edge-light relative w-full max-w-xl overflow-hidden"
+            className="relative w-full max-w-[620px] overflow-hidden rounded-orv-lg border border-orv-edge bg-orv-card shadow-[var(--orv-shadow-big)]"
           >
             <div className="flex items-center gap-3 border-b border-orv-hairline px-4">
               <Logo size={20} glyph />
@@ -316,17 +312,15 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                   if (e.key === 'Enter') void exec(filtered[active]);
                   if (e.key === 'Escape') onClose();
                 }}
-                placeholder="Ask or do anything…"
+                placeholder={hint ?? 'Search, ask, or add — “₹450 zomato yesterday”'}
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="orv-commands"
                 aria-activedescendant={filtered[active] ? `orv-cmd-${filtered[active].id}` : undefined}
                 aria-label="Command"
-                className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
+                className="h-12 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
               />
-              <kbd className="rounded-md border border-orv-edge px-1.5 font-mono text-[11px] text-orv-muted">
-                Esc
-              </kbd>
+              <span className="kbd">Esc</span>
             </div>
             {unlocking && vault ? (
               <form
@@ -366,7 +360,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                 <button
                   type="submit"
                   disabled={!pass || opening}
-                  className="h-10 rounded-orv-md bg-[image:var(--orv-accent-grad)] text-[14px] font-semibold text-white disabled:opacity-50"
+                  className="h-10 rounded-orv-md flood text-[14px] font-semibold disabled:opacity-50"
                 >
                   {opening ? 'Opening…' : 'Unlock and search'}
                 </button>
@@ -377,7 +371,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
               id="orv-commands"
               role="listbox"
               aria-label="Commands"
-              className="max-h-[50vh] overflow-y-auto p-2"
+              className="max-h-[56vh] overflow-y-auto p-1.5"
             >
               {filtered.map((c, i) => (
                 <li key={c.id} id={`orv-cmd-${c.id}`} role="option" aria-selected={i === active}>
@@ -385,12 +379,12 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                     onMouseEnter={() => setActive(i)}
                     onClick={() => void exec(c)}
                     className={cn(
-                      'flex h-11 w-full items-center gap-3 rounded-orv-sm px-3 text-left text-[14px]',
-                      i === active ? 'bg-orv-track' : '',
+                      'flex h-9 w-full items-center gap-3 rounded-orv-sm px-2.5 text-left text-[14px]',
+                      i === active ? 'bg-orv-sel' : '',
                     )}
                   >
-                    <span className="text-orv-accent">{c.icon}</span>
-                    <span className="flex-1">{c.label}</span>
+                    <span className="text-orv-muted">{c.icon}</span>
+                    <span className="min-w-0 flex-1 truncate">{c.label}</span>
                     {c.hint ? <span className="text-[12px] text-orv-muted">{c.hint}</span> : null}
                   </button>
                 </li>

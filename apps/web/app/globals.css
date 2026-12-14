@@ -4,7 +4,7 @@
 
 /* ---------------------------------------------------------------- base */
 html {
-  background: var(--orv-base);
+  background: var(--orv-bg);
   color: var(--orv-text);
   transition:
     background var(--orv-duration-theme) ease,
@@ -14,12 +14,13 @@ html {
 }
 body {
   min-height: 100dvh;
+  background: var(--orv-bg);
   font-family: var(--orv-font-sans);
   font-size: var(--orv-type-body-size);
   line-height: var(--orv-type-body-line);
 }
 ::selection {
-  background: color-mix(in srgb, var(--orv-accent) 30%, transparent);
+  background: var(--orv-sel);
 }
 :focus-visible {
   outline: 2px solid var(--orv-accent);
@@ -43,58 +44,68 @@ select:focus-visible,
     box-shadow var(--orv-duration-fast) ease;
   &:focus-within {
     border-color: var(--orv-accent);
-    box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--orv-accent) 22%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--orv-accent) 18%, transparent);
   }
 }
-.tabular {
-  font-variant-numeric: tabular-nums;
+.tabular,
+.tabular-nums {
+  /* proportional on purpose: Mona Sans' tabular zero is dotted; columns align right instead */
+  font-variant-numeric: normal;
+  font-stretch: var(--orv-num-width);
 }
 
-/* ---------------------------------------------------------------- glass (three levels, never ad hoc) */
+/* ---------------------------------------------------------------- surfaces (Flood, ADR-0020)
+   The old glass names stay so every screen follows the theme; they are solid now. Change the look in
+   packages/design-tokens/tokens.json, never here. */
 @utility glass-pane {
-  background: var(--orv-glass);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-pane-radius);
-  backdrop-filter: blur(var(--orv-glass-pane-blur)) saturate(var(--orv-glass-pane-saturate));
-  -webkit-backdrop-filter: blur(var(--orv-glass-pane-blur)) saturate(var(--orv-glass-pane-saturate));
+  background: var(--orv-card);
+  border: 1px solid var(--orv-hairline);
+  border-radius: var(--orv-radius-lg);
 }
 @utility glass-float {
-  background: var(--orv-glass-strong);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-float-radius);
-  box-shadow: var(--orv-shadow);
-  backdrop-filter: blur(var(--orv-glass-float-blur)) saturate(var(--orv-glass-float-saturate));
-  -webkit-backdrop-filter: blur(var(--orv-glass-float-blur)) saturate(var(--orv-glass-float-saturate));
+  background: var(--orv-card);
+  border: 1px solid var(--orv-hairline);
+  border-radius: var(--orv-radius-lg);
+}
+/* only what floats gets a shadow */
+.glass-float:is(.fixed, .absolute, .sticky, [role='dialog'], [role='menu'], [role='listbox']) {
+  border-color: var(--orv-edge);
+  box-shadow: var(--orv-shadow-big);
 }
 @utility glass-halo {
-  background: var(--orv-glass-strong);
+  background: var(--orv-card);
   border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-halo-radius);
+  border-radius: var(--orv-radius-lg);
   box-shadow: var(--orv-shadow-big);
-  backdrop-filter: blur(var(--orv-glass-halo-blur)) saturate(var(--orv-glass-halo-saturate));
-  -webkit-backdrop-filter: blur(var(--orv-glass-halo-blur)) saturate(var(--orv-glass-halo-saturate));
 }
-/* the top edge catches the light */
 @utility edge-light {
   position: relative;
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0 12% auto;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, white 85%, transparent), transparent);
-    pointer-events: none;
-  }
 }
-/* low-power devices: flat tint instead of blur */
-@media (prefers-reduced-transparency: reduce) {
-  .glass-pane,
-  .glass-float,
-  .glass-halo {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--orv-glass-strong);
-  }
+/* the screen's own colour, with text that reads on it */
+@utility flood {
+  background: var(--orv-flood);
+  color: var(--orv-on-flood);
+}
+/* big numbers: narrower, heavier, proportional (Mona's tabular zero is dotted) */
+@utility num {
+  font-stretch: var(--orv-num-width);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: normal;
+}
+@utility kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--orv-radius-xs);
+  border: 1px solid var(--orv-edge);
+  background: var(--orv-chip);
+  color: var(--orv-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 /* ---------------------------------------------------------------- motion */
@@ -154,15 +165,14 @@ select:focus-visible,
   }
 }
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--orv-track) 25%,
-    color-mix(in srgb, var(--orv-edge) 60%, transparent) 50%,
-    var(--orv-track) 75%
-  );
-  background-size: 200% 100%;
-  animation: orv-shimmer 1.4s linear infinite;
-  border-radius: var(--orv-radius-sm);
+  background: var(--orv-chip);
+  animation: orv-pulse 1.3s ease-in-out infinite;
+  border-radius: var(--orv-radius-xs);
+}
+@keyframes orv-pulse {
+  50% {
+    opacity: 0.55;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -179,7 +189,7 @@ select:focus-visible,
    is never white-on-white: options get a solid surface in every phase, and Chromium's customizable select
    (appearance: base-select) turns the popup into an ORVYN menu. */
 :root {
-  --orv-menu: color-mix(in srgb, var(--orv-base) 90%, var(--orv-text) 4%);
+  --orv-menu: var(--orv-card);
 }
 select {
   cursor: pointer;
@@ -224,7 +234,7 @@ select:disabled {
     min-width: anchor-size(width);
     max-height: min(360px, 60dvh);
     border: 1px solid var(--orv-hairline);
-    border-radius: 16px;
+    border-radius: var(--orv-radius-lg);
     background: var(--orv-menu);
     color: var(--orv-text);
     box-shadow: var(--orv-shadow-big);
@@ -246,16 +256,16 @@ select:disabled {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 38px;
-    padding: 8px 12px;
-    border-radius: 10px;
-    font-size: 15px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: var(--orv-radius-sm);
+    font-size: 14px;
     background: transparent;
     cursor: pointer;
   }
   select option:hover,
   select option:focus-visible {
-    background: color-mix(in srgb, var(--orv-accent) 14%, transparent);
+    background: var(--orv-sel);
     outline: none;
   }
   select option:checked {

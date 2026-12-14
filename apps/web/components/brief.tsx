@@ -176,7 +176,7 @@ function Focus({ s, onPlanned }: { s: BriefFocus; onPlanned(b: BriefView): void 
         <ol className="flex flex-col gap-2">
           {s.items.map((t, n) => (
             <li key={t.id} className="flex items-center gap-3 rounded-[14px] bg-orv-track/60 px-3 py-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-[13px] font-semibold text-white">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full flood text-[13px] font-semibold ">
                 {n + 1}
               </span>
               <span className="min-w-0 flex-1">
@@ -355,7 +355,7 @@ export function BriefSections({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[image:var(--orv-accent-grad)] font-semibold text-white">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] flood font-semibold ">
                     {i.name[0]}
                   </span>
                 )}
@@ -630,14 +630,6 @@ function Hero({
   const w = b.sections.find((s): s is BriefWeather => s.kind === 'weather');
   return (
     <Glass level="float" className="relative overflow-hidden p-6 sm:p-7">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[image:var(--orv-accent-grad)] opacity-25 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-orv-warning opacity-10 blur-3xl"
-      />
       <div className="relative flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-orv-muted">

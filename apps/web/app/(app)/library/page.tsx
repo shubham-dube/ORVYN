@@ -197,10 +197,7 @@ function DocCard({ doc, today, onOpen }: { doc: LibraryDoc; today: string; onOpe
       className="glass-pane flex h-full w-full flex-col gap-2 p-4 text-left transition-transform hover:-translate-y-0.5"
     >
       <span className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-[12px] text-white [background:var(--orv-accent-grad)]"
-        >
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[12px] flood">
           <FileText size={18} />
         </span>
         <span className="min-w-0 flex-1">

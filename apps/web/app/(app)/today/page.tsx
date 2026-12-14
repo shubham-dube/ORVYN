@@ -453,9 +453,7 @@ function TaskRow({ task, row }: { task: Task; row: RowCtx }) {
           onClick={() => row.onOpen(task)}
           className={cn(
             'grid size-6 shrink-0 place-items-center rounded-[7px] border-2 transition-all',
-            selected
-              ? 'scale-105 border-transparent text-white shadow-[0_0_10px_color-mix(in_srgb,var(--orv-accent-from)_40%,transparent)] [background:var(--orv-accent-grad)]'
-              : 'border-orv-faint',
+            selected ? 'scale-105 border-transparent flood' : 'border-orv-faint',
           )}
         >
           {selected ? <Check size={15} strokeWidth={3} /> : null}
@@ -470,7 +468,7 @@ function TaskRow({ task, row }: { task: Task; row: RowCtx }) {
           className={cn(
             'relative grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors',
             done || settling
-              ? 'border-transparent text-white [background:var(--orv-accent-grad)]'
+              ? 'border-transparent flood'
               : task.status === 'doing'
                 ? 'border-orv-accent'
                 : 'border-orv-faint hover:border-orv-accent',
@@ -488,7 +486,7 @@ function TaskRow({ task, row }: { task: Task; row: RowCtx }) {
               initial={{ scale: 1, opacity: 0.7 }}
               animate={{ scale: 2.6, opacity: 0 }}
               transition={{ duration: 0.38, ease: 'easeOut' }}
-              style={{ background: 'radial-gradient(circle, var(--orv-accent-from), transparent 70%)' }}
+              style={{ background: 'radial-gradient(circle, var(--orv-flood), transparent 70%)' }}
             />
           ) : null}
         </button>

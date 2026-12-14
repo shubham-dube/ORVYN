@@ -148,7 +148,7 @@ export function IpoLogo({ i, size = 44 }: { i: Pick<IpoIssueView, 'logo' | 'name
     <span
       aria-hidden
       style={{ width: size, height: size, fontSize: size * 0.42 }}
-      className="grid shrink-0 place-items-center rounded-[14px] bg-[image:var(--orv-accent-grad)] font-semibold text-white"
+      className="grid shrink-0 place-items-center rounded-[14px] flood font-semibold "
     >
       {i.name.slice(0, 1)}
     </span>
@@ -577,10 +577,6 @@ export function IssueDetailView({
     <div className="flex flex-col gap-4">
       {/* the hero */}
       <Glass level="float" className="relative overflow-hidden p-5 sm:p-6">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[image:var(--orv-accent-grad)] opacity-20 blur-3xl"
-        />
         <div className="relative flex flex-wrap items-start gap-4">
           <IpoLogo i={d} size={64} />
           <div className="min-w-0 flex-1">

@@ -304,7 +304,7 @@ function Locked() {
   return (
     <Glass level="float" className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
       <div className="flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-full text-white [background:var(--orv-accent-grad)]">
+        <span className="grid size-11 place-items-center rounded-full flood">
           <Lock size={20} aria-hidden />
         </span>
         <div>
@@ -524,7 +524,7 @@ function Open() {
                 >
                   <span
                     aria-hidden
-                    className="grid size-10 shrink-0 place-items-center rounded-[12px] text-[15px] font-semibold text-white [background:var(--orv-accent-grad)]"
+                    className="grid size-10 shrink-0 place-items-center rounded-[12px] text-[15px] font-semibold flood"
                   >
                     {i.payload.kind === 'login' && i.payload.title
                       ? i.payload.title.slice(0, 1).toUpperCase()

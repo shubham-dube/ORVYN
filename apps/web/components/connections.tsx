@@ -502,7 +502,7 @@ export function MeetingSheet({ open, onClose }: { open: boolean; onClose(): void
     >
       {done ? (
         <div className="flex flex-col items-center gap-3 rounded-orv-lg bg-orv-track p-6 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full text-white [background:var(--orv-accent-grad)]">
+          <span className="grid h-12 w-12 place-items-center rounded-full flood">
             <Check aria-hidden />
           </span>
           {done.meetUrl ? (

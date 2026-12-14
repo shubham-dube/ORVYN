@@ -25,9 +25,7 @@ function Card({
   return (
     <li className="glass-pane flex flex-col gap-4 p-6">
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-[15px] text-white [background:var(--orv-accent-grad)]">
-          {icon}
-        </span>
+        <span className="grid h-12 w-12 place-items-center rounded-[15px] flood">{icon}</span>
         <div>
           <h2 className="text-[20px] font-semibold">{name}</h2>
           <p className="text-[14px] text-orv-muted">{line}</p>

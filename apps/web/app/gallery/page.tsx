@@ -6,7 +6,7 @@ import { useTheme } from '@/components/theme-provider';
 import { Avatar, Badge, Empty, Glass, Label, Segmented, Switch } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { CodeInput, Field, Input } from '@/components/ui/field';
-import { Orb } from '@/components/ui/orb';
+import { Loader, Logo, Wordmark } from '@/components/logo';
 import type { ThemePreference } from '@/lib/theme';
 
 /** Every primitive in every light, for design review and visual tests. Not linked from the app. */
@@ -17,7 +17,7 @@ export default function Gallery() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-title font-semibold">Aurora Glass</h1>
+        <h1 className="text-title font-semibold">Flood</h1>
         <Segmented<ThemePreference>
           label="Light"
           value={preference}
@@ -34,7 +34,7 @@ export default function Gallery() {
         {(['pane', 'float', 'halo'] as const).map((l) => (
           <Glass key={l} level={l} className="p-5">
             <Label>{l}</Label>
-            <p className="mt-2 text-small text-orv-muted">Text on glass stays readable in every light.</p>
+            <p className="mt-2 text-small text-orv-muted">Text on every surface stays readable in light and dark.</p>
           </Glass>
         ))}
       </div>
@@ -70,15 +70,17 @@ export default function Gallery() {
       <Glass className="grid gap-3 p-5 sm:grid-cols-3 lg:grid-cols-5">
         {MODULE_KEYS.map((k) => (
           <div key={k} data-module={k} className="glass-pane flex items-center gap-2 p-3">
-            <span aria-hidden className="h-6 w-6 rounded-[8px] [background:var(--orv-accent-grad)]" />
+            <span aria-hidden className="h-6 w-6 rounded-[8px] flood" />
             <span className="text-[13px] font-semibold text-orv-accent">{k}</span>
           </div>
         ))}
       </Glass>
       <Glass className="flex flex-wrap items-center justify-around gap-6 p-8">
-        <Orb size={64} label="Idle" />
-        <Orb size={64} state="thinking" label="Thinking" />
-        <Orb size={64} state="needs-you" label="Needs you" />
+        <Logo size={64} />
+        <Logo size={48} glyph />
+        <Logo size={48} glyph badge />
+        <Wordmark size={28} />
+        <Loader size={28} label="Loading" />
       </Glass>
       <Glass className="p-5">
         <div className="skeleton h-4 w-2/3 rounded" />

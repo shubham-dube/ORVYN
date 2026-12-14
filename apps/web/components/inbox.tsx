@@ -488,10 +488,6 @@ export function SmartInbox() {
         <>
           {v.catchUp && !box ? (
             <Glass level="float" className="relative overflow-hidden p-5">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[image:var(--orv-accent-grad)] opacity-20 blur-3xl"
-              />
               <p className="relative flex items-center gap-1.5 text-[12px] font-semibold text-orv-accent">
                 <Sparkles size={13} /> Catch up
               </p>

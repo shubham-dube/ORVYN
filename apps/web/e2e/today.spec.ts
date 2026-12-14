@@ -69,7 +69,7 @@ test('the command bar turns anything typed into a task, from any page', async ({
   await signInWithEmail(page, OWNER);
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Security' })).toBeVisible();
-  await page.getByRole('button', { name: /Ask or do anything/ }).click(); // same bar as Ctrl/⌘-K
+  await page.getByRole('button', { name: /Search or ask/ }).first().click(); // same bar as Ctrl/⌘-K
   await page.getByRole('combobox', { name: 'Command' }).fill('Renew passport');
   await page.getByRole('option', { name: /Add “Renew passport” to Today/ }).click();
   await expect(page.getByText('Added to Today')).toBeVisible();
@@ -115,7 +115,7 @@ test('type naturally: chips show what was understood, and removing one keeps the
 test('the command bar reads naturally too', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
-  await page.getByRole('button', { name: /Ask or do anything/ }).click();
+  await page.getByRole('button', { name: /Search or ask/ }).first().click();
   await page.getByRole('combobox', { name: 'Command' }).fill('pay rent every 1st');
   const option = page.getByRole('option', { name: /Add “Pay rent”/ });
   await expect(option).toContainText('every month on the 1st');
