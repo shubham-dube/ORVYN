@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/state.dart';
 import '../design/glass.dart';
-import '../design/orb.dart';
+import '../design/mark.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import 'common.dart';
@@ -161,7 +161,9 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     ? ListView(
                         padding: const EdgeInsets.fromLTRB(20, 30, 20, 20),
                         children: [
-                          const Center(child: Orb(size: 64)),
+                          Center(
+                            child: NotchMark(size: 56, tile: true, dot: OrvTokens.modules['assistant']!.fillLight),
+                          ),
                           const SizedBox(height: 18),
                           Text(
                             name.isEmpty ? 'How can I help?' : 'How can I help, $name?',
@@ -202,7 +204,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Row(
                                 children: [
-                                  const Orb(size: 26, state: OrbState.thinking, label: 'Thinking'),
+                                  const NotchLoader(size: 22, label: 'Thinking'),
                                   const SizedBox(width: 10),
                                   Text('Looking through your things…', style: OrvText.muted(l)),
                                 ],
