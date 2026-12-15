@@ -56,7 +56,7 @@ function DropView() {
   useEffect(() => {
     if (params.get('add')) setTimeout(focus, 300);
   }, [params]);
-  useFab({ label: 'Drop', icon: Plus, run: focus });
+  useFab({ label: 'New drop', icon: Plus, run: focus });
   return (
     <FloodPage
       kicker="Text, voice, a photo, a file or a link"
