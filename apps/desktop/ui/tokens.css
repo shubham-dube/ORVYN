@@ -18,7 +18,7 @@
   --orv-space-10: 40px;
   --orv-space-12: 48px;
   --orv-space-16: 64px;
-  --orv-font-sans: 'Mona Sans', 'Mona Sans Fallback', system-ui, sans-serif;
+  --orv-font-sans: 'Mona Sans Variable', 'Mona Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --orv-font-mono: 'Geist Mono', ui-monospace, monospace;
   --orv-type-hero-size: 56px;
   --orv-type-hero-weight: 750;
