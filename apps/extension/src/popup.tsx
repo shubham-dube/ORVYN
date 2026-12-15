@@ -216,9 +216,7 @@ function Popup() {
                 <Bell size={14} aria-hidden /> Notifications
               </h2>
               {unread ? (
-                <span className="rounded-orv-xs px-1.5 text-[11px] font-bold flood">
-                  {unread} new
-                </span>
+                <span className="rounded-orv-xs px-1.5 text-[11px] font-bold flood">{unread} new</span>
               ) : null}
             </div>
             <ul
