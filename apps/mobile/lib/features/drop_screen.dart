@@ -50,7 +50,7 @@ class _DropScreenState extends ConsumerState<DropScreen> {
               children: [
                 FloodHeader(
                   title: 'Drop',
-                  kicker: 'Text, voice, a photo or a link',
+                  kicker: 'Anything, filed for you',
                   hero: '$waiting',
                   heroLabel: waiting == 0 ? 'Nothing waiting' : 'to decide',
                   facts: [

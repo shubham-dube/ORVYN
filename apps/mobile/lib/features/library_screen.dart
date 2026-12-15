@@ -83,7 +83,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             children: [
               FloodHeader(
                 title: 'Library',
-                kicker: docs.isEmpty ? 'Documents that organise themselves' : '${docs.length} kept',
+                kicker: docs.isEmpty ? 'Your documents' : '${docs.length} kept',
                 actions: [
                   Padding(
                     padding: EdgeInsets.zero,

@@ -126,7 +126,7 @@ class _IpoScreenState extends ConsumerState<IpoScreen> {
               children: [
                 FloodHeader(
                   title: 'IPO desk',
-                  kicker: 'GMP, demand, odds — and what you’ll do',
+                  kicker: 'GMP · demand · odds',
                   actions: [
                     if (!_pool)
                       Padding(

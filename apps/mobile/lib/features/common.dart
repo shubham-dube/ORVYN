@@ -41,6 +41,8 @@ const moduleInfo = <String, (String, String)>{
   'jobs': ('Jobs', 'JobOS reviews and applications from your phone'),
 };
 
+/// A page's title where the page has no flood (Settings, Chat, the pushed screens): the same type as the
+/// flood header — a quiet line and a heavy title — on the page colour.
 class PageTitle extends StatelessWidget {
   const PageTitle(this.text, {super.key, this.overline});
   final String text;
@@ -53,8 +55,24 @@ class PageTitle extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (overline != null) Text(overline!, style: OrvText.muted(l)),
-          Semantics(header: true, child: Text(text, style: OrvText.title(l))),
+          if (overline != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                overline!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          Semantics(
+            header: true,
+            child: Text(
+              text,
+              style: OrvText.title(l)
+                  .copyWith(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.1),
+            ),
+          ),
         ],
       ),
     );
