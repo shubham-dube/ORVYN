@@ -31,7 +31,9 @@ describe('contrast', () => {
         }
       }
     }
-    for (const [mod, a] of Object.entries<{ fill: Record<Mode, string>; on: Record<Mode, string> }>(T.modules)) {
+    for (const [mod, a] of Object.entries<{ fill: Record<Mode, string>; on: Record<Mode, string> }>(
+      T.modules,
+    )) {
       it(`${mode}: text on the ${mod} flood`, () => {
         expect(contrast(parseColor(a.on[mode]), parseColor(a.fill[mode]))).toBeGreaterThanOrEqual(AA);
       });

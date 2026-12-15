@@ -105,7 +105,14 @@ writeFileSync(join(out, 'tokens.css'), css.join('\n') + '\n');
 
 // ---------------------------------------------------------------- theme.css (Tailwind v4)
 const theme: string[] = [header, '@theme inline {'];
-for (const k of [...modeKeys.filter((k) => !k.startsWith('shadow')), 'base', 'veil', 'accent', 'flood', 'onFlood']) {
+for (const k of [
+  ...modeKeys.filter((k) => !k.startsWith('shadow')),
+  'base',
+  'veil',
+  'accent',
+  'flood',
+  'onFlood',
+]) {
   theme.push(`  --color-orv-${kebab(k)}: var(--orv-${kebab(k)});`);
 }
 for (const k of Object.keys(T.radius)) theme.push(`  --radius-orv-${k}: var(--orv-radius-${k});`);

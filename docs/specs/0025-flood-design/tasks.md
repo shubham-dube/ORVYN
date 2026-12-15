@@ -19,7 +19,7 @@
   their names but draw Flood, so a future theme can change them without touching screens.
 - Android ships static Mona Sans cuts made from the OFL variable font (Flutter does not drive the width
   axis from `fontWeight`), plus a narrow 88% / 750 cut for numbers — the web's `.num`.
-- On a flood, widgets use a *flooded look*: text, lines and quiet surfaces take the flood's own text colour,
+- On a flood, widgets use a _flooded look_: text, lines and quiet surfaces take the flood's own text colour,
   and a primary button inverts. Any existing control reads right on any place colour without knowing it.
 - Phones: the status bar takes the place's colour on screens that open on their flood; the bottom bar is
   Home, Today, Money and Spaces (which shows the place you are in); the round ink button opens "Ask or do
