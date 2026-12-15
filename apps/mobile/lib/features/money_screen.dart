@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/state.dart';
 import '../design/controls.dart';
+import '../design/flood.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
@@ -20,7 +21,6 @@ import 'money_hand.dart';
 import 'money_ui.dart';
 import 'payment_sheet.dart';
 import 'money_manage.dart';
-import 'common.dart';
 import 'sheets.dart';
 import 'today_calendar.dart' show labelColour;
 
@@ -118,14 +118,23 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
             color: l.accent,
             onRefresh: () => ref.read(syncProvider).sync().catchError((Object _) {}),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
+              padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(child: PageTitle('Money', overline: loc.formatMonthYear(DateTime.parse('$_month-01')))),
+                FloodHeader(
+                  kicker: loc.formatMonthYear(DateTime.parse('$_month-01')),
+                  title: 'Money',
+                  hero: formatMoney(s.spent),
+                  heroLabel: _month == thisMonth
+                      ? 'Spent this month'
+                      : 'Spent in ${loc.formatMonthYear(DateTime.parse('$_month-01'))}',
+                  facts: [
+                    FloodFact('Came in', '+${formatMoney(s.earned)}'),
+                    FloodFact('A day', s.spent > 0 && days > 0 ? formatMoney((s.spent ~/ days ~/ 100) * 100) : '—'),
+                    FloodFact('To check', '${fresh.length}'),
+                  ],
+                  actions: [
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
+                      padding: EdgeInsets.zero,
                       child: MonthSwitcher(
                         month: _month,
                         thisMonth: thisMonth,
@@ -133,7 +142,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
+                      padding: EdgeInsets.zero,
                       child: PopupMenuButton<String>(
                         tooltip: 'More',
                         icon: Icon(LucideIcons.ellipsisVertical, color: l.c.muted),
@@ -157,6 +166,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 14),
                 const _QuickEntry(),
                 const _CaptureCard(),
                 if (fresh.isNotEmpty) ...[
@@ -209,8 +219,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
-                _Hero(spent: s.spent, earned: s.earned, days: days, byCategory: s.byCategory, cat: cat),
-                const SizedBox(height: 12),
+                if (s.byCategory.isNotEmpty) ...[_Hero(byCategory: s.byCategory, cat: cat), const SizedBox(height: 12)],
                 const PeopleCard(),
                 const SizedBox(height: 12),
                 _Budgets(month: _month, txs: txs, budgets: budgets, cats: cats),
@@ -439,16 +448,7 @@ class _ToolIcon extends StatelessWidget {
 
 /// The month in one card: what went out (big), what came in, the daily pace, and where it went as one bar.
 class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.spent,
-    required this.earned,
-    required this.days,
-    required this.byCategory,
-    required this.cat,
-  });
-  final int spent;
-  final int earned;
-  final int days;
+  const _Hero({required this.byCategory, required this.cat});
   final List<(String?, int)> byCategory;
   final CategoryItem? Function(String?) cat;
 
@@ -463,35 +463,9 @@ class _Hero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Spent', style: OrvText.label(l)),
-          const SizedBox(height: 2),
-          Semantics(
-            label: 'Spent this month: ${formatMoney(spent)}',
-            excludeSemantics: true,
-            child: Text(formatMoney(spent), style: OrvText.display(l).copyWith(fontSize: 38)),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 14,
-            children: [
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '+${formatMoney(earned)} ',
-                      style: TextStyle(color: l.c.success, fontWeight: FontWeight.w600),
-                    ),
-                    const TextSpan(text: 'came in'),
-                  ],
-                ),
-                style: OrvText.muted(l),
-              ),
-              if (spent > 0 && days > 0)
-                Text('${formatMoney((spent ~/ days ~/ 100) * 100)} a day', style: OrvText.muted(l)),
-            ],
-          ),
+          Text('Where it went', style: OrvText.heading(l)),
           if (total > 0) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
               child: SizedBox(
@@ -718,10 +692,7 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                                     width: 36,
                                     height: 36,
                                     margin: const EdgeInsets.only(left: 2, right: 4),
-                                    decoration: BoxDecoration(
-                                      gradient: l.accentGradient,
-                                      shape: BoxShape.circle,
-                                    ),
+                                    decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
                                     child: Icon(LucideIcons.arrowUp, size: 18, color: l.onAccent),
                                   ),
                                 ),

@@ -52,9 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/splash',
-        builder: (_, _) => const Scaffold(
-          body: Center(child: NotchLoader(size: 32)),
-        ),
+        builder: (_, _) => const Scaffold(body: Center(child: NotchLoader(size: 32))),
       ),
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
       GoRoute(

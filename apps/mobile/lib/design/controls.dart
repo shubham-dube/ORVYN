@@ -364,9 +364,12 @@ class OrvBadge extends StatelessWidget {
 }
 
 class OrvAvatar extends StatelessWidget {
-  const OrvAvatar({super.key, required this.name, this.size = 40});
+  const OrvAvatar({super.key, required this.name, this.size = 40, this.quiet = false});
   final String name;
   final double size;
+
+  /// A card with an edge instead of ink: for chrome that sits on any colour (the shell's top right).
+  final bool quiet;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
@@ -375,10 +378,19 @@ class OrvAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.ink),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: quiet ? l.c.card : l.c.ink,
+        border: quiet ? Border.all(color: l.c.edge) : null,
+      ),
       child: Text(
         initial,
-        style: TextStyle(fontFamily: fontFamily, color: l.c.inkOn, fontWeight: FontWeight.w700, fontSize: size * 0.42),
+        style: TextStyle(
+          fontFamily: fontFamily,
+          color: quiet ? l.c.text : l.c.inkOn,
+          fontWeight: FontWeight.w700,
+          fontSize: size * 0.42,
+        ),
       ),
     );
   }

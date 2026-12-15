@@ -112,7 +112,11 @@ class _ShellState extends ConsumerState<Shell> {
                       excludeSemantics: true,
                       child: GestureDetector(
                         onTap: () => context.go('/settings'),
-                        child: OrvAvatar(name: me == null ? '?' : (me.name.isEmpty ? me.email : me.name), size: 38),
+                        child: OrvAvatar(
+                          name: me == null ? '?' : (me.name.isEmpty ? me.email : me.name),
+                          size: 38,
+                          quiet: true,
+                        ),
                       ),
                     ),
                   ],

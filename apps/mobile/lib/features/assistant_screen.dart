@@ -317,11 +317,7 @@ class _Message extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(
-                    _icons[(p['proposal'] as Map)['type']] ?? LucideIcons.check,
-                    size: 17,
-                    color: l.onAccent,
-                  ),
+                  child: Icon(_icons[(p['proposal'] as Map)['type']] ?? LucideIcons.check, size: 17, color: l.onAccent),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

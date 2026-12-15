@@ -670,12 +670,7 @@ class _FocusRowState extends ConsumerState<_FocusRow> {
             decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
             child: Text(
               '${widget.n}',
-              style: TextStyle(
-                fontFamily: fontFamily,
-                color: l.onAccent,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+              style: TextStyle(fontFamily: fontFamily, color: l.onAccent, fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
           const SizedBox(width: 10),

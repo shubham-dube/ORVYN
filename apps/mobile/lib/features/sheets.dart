@@ -400,7 +400,10 @@ class _Quick extends StatelessWidget {
                   child: Center(child: Icon(icon, size: 19, color: l.onFill)),
                 ),
                 const SizedBox(height: 5),
-                Text(label, style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600, color: l.c.text)),
+                Text(
+                  label,
+                  style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600, color: l.c.text),
+                ),
               ],
             ),
           ),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/state.dart';
 import '../app/today.dart' show dayKey;
+import '../design/flood.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
@@ -78,19 +79,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         builder: (context) {
           final l = context.orv;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
+            padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: PageTitle(
-                      'Library',
-                      overline: docs.isEmpty ? 'Documents that organise themselves' : '${docs.length} kept',
-                    ),
-                  ),
+              FloodHeader(
+                title: 'Library',
+                kicker: docs.isEmpty ? 'Documents that organise themselves' : '${docs.length} kept',
+                actions: [
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 18),
+                    padding: EdgeInsets.zero,
                     child: OrvButton(
                       key: const Key('lib-add'),
                       label: 'Add',
@@ -122,6 +118,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 14),
               FocusRing(
                 radius: 14,
                 padding: const EdgeInsets.symmetric(horizontal: 8),

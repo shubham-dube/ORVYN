@@ -311,11 +311,16 @@ class FloodBar extends StatelessWidget {
             child: SizedBox(
               height: 6,
               child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Positioned.fill(child: ColoredBox(color: l.c.track)),
-                  FractionallySizedBox(
-                    widthFactor: v,
-                    child: ColoredBox(color: l.c.text),
+                  ColoredBox(color: l.c.track),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: v,
+                      heightFactor: 1,
+                      child: ColoredBox(color: l.c.text),
+                    ),
                   ),
                 ],
               ),

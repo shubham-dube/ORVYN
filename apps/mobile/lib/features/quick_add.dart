@@ -312,10 +312,7 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
                                   width: 36,
                                   height: 36,
                                   margin: const EdgeInsets.only(left: 2, right: 4),
-                                  decoration: BoxDecoration(
-                                    gradient: l.accentGradient,
-                                    shape: BoxShape.circle,
-                                  ),
+                                  decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
                                   child: _reading
                                       ? const Padding(
                                           padding: EdgeInsets.all(10),

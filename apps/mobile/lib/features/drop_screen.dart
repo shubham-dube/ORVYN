@@ -10,12 +10,12 @@ import '../core/api.dart';
 import '../core/files.dart';
 import 'file_viewer.dart';
 import '../design/controls.dart';
+import '../design/flood.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import '../drop/drop.dart';
 import '../money/money.dart';
-import 'common.dart';
 import 'sheets.dart';
 
 /// Drop (spec 0003, calm in 0008 C): one composer, then what waits for you as quiet rows — what ORVYN thinks each
@@ -46,9 +46,20 @@ class _DropScreenState extends ConsumerState<DropScreen> {
             color: l.accent,
             onRefresh: () => ref.read(syncProvider).sync().catchError((Object _) {}),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
+              padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
               children: [
-                PageTitle('Drop', overline: waiting == 0 ? 'Text, voice, a photo or a link' : '$waiting to decide'),
+                FloodHeader(
+                  title: 'Drop',
+                  kicker: 'Text, voice, a photo or a link',
+                  hero: '$waiting',
+                  heroLabel: waiting == 0 ? 'Nothing waiting' : 'to decide',
+                  facts: [
+                    FloodFact('Ready', '${ready.length}'),
+                    FloodFact('Reading', '${reading.length}'),
+                    FloodFact('Needs a hand', '${stuck.length}'),
+                  ],
+                ),
+                const SizedBox(height: 14),
                 const _Composer(),
                 if (ready.isEmpty && reading.isEmpty && stuck.isEmpty)
                   const _Empty()
@@ -302,12 +313,7 @@ class _AcceptButton extends ConsumerWidget {
           decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(20)),
           child: Text(
             label,
-            style: TextStyle(
-              fontFamily: fontFamily,
-              color: l.onAccent,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
+            style: TextStyle(fontFamily: fontFamily, color: l.onAccent, fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ),
       ),
