@@ -670,9 +670,9 @@ class _FocusRowState extends ConsumerState<_FocusRow> {
             decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
             child: Text(
               '${widget.n}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: fontFamily,
-                color: Colors.white,
+                color: l.onAccent,
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),
@@ -1136,7 +1136,7 @@ class BriefCard extends ConsumerWidget {
                         child: Icon(
                           w == null ? LucideIcons.sunrise : skyIcon(w['code'] as num?),
                           size: 19,
-                          color: Colors.white,
+                          color: l.onAccent,
                         ),
                       ),
                       const SizedBox(width: 12),

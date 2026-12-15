@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/orb.dart';
+import '../design/mark.dart';
 import '../features/chat_screen.dart';
 import '../features/split_screen.dart';
 import '../features/ipo_screen.dart';
@@ -53,9 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/splash',
         builder: (_, _) => const Scaffold(
-          body: Center(
-            child: Orb(size: 56, state: OrbState.thinking, label: 'Loading'),
-          ),
+          body: Center(child: NotchLoader(size: 32)),
         ),
       ),
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),

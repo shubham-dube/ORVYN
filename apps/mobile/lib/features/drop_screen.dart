@@ -302,9 +302,9 @@ class _AcceptButton extends ConsumerWidget {
           decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(20)),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: fontFamily,
-              color: Colors.white,
+              color: l.onAccent,
               fontWeight: FontWeight.w700,
               fontSize: 13,
             ),

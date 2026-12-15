@@ -182,7 +182,7 @@ class NowNext extends ConsumerWidget {
               gradient: tone == 1 ? l.accentGradient : null,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock, size: 18, color: Colors.white),
+            child: Icon(tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock, size: 18, color: l.onAccent),
           ),
           const SizedBox(width: 10),
           Expanded(

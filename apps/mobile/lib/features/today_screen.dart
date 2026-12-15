@@ -308,7 +308,7 @@ class _ViewSwitch extends StatelessWidget {
                     gradient: value == v ? l.accentGradient : null,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: 17, color: value == v ? Colors.white : l.c.muted),
+                  child: Icon(icon, size: 17, color: value == v ? l.onAccent : l.c.muted),
                 ),
               ),
             ),
@@ -350,9 +350,9 @@ Widget _iconButton(OrvLook l, IconData i, String label, bool on, VoidCallback ta
               decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
               child: Text(
                 '$badge',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: fontFamily,
-                  color: Colors.white,
+                  color: l.onAccent,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1023,12 +1023,11 @@ class _SelectBox extends StatelessWidget {
               borderRadius: BorderRadius.circular(7),
               gradient: on ? l.accentGradient : null,
               border: Border.all(color: on ? Colors.transparent : l.c.faint, width: 2),
-              boxShadow: on ? [BoxShadow(color: l.accentFrom.withValues(alpha: 0.4), blurRadius: 10)] : null,
             ),
             child: AnimatedScale(
               duration: OrvTokens.durationFast,
               scale: on ? 1 : 0,
-              child: const Icon(Icons.check_rounded, size: 17, color: Colors.white),
+              child: Icon(Icons.check_rounded, size: 17, color: l.onAccent),
             ),
           ),
         ),

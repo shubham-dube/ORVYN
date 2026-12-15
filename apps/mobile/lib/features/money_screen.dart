@@ -421,9 +421,9 @@ class _ToolIcon extends StatelessWidget {
                   decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
                   child: Text(
                     '$badge',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: fontFamily,
-                      color: Colors.white,
+                      color: l.onAccent,
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                     ),
@@ -721,15 +721,8 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                                     decoration: BoxDecoration(
                                       gradient: l.accentGradient,
                                       shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: l.accentFrom.withValues(alpha: 0.4),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
                                     ),
-                                    child: const Icon(LucideIcons.arrowUp, size: 18, color: Colors.white),
+                                    child: Icon(LucideIcons.arrowUp, size: 18, color: l.onAccent),
                                   ),
                                 ),
                               ),

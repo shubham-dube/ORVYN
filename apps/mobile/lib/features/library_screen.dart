@@ -260,7 +260,7 @@ class _AddSheet extends StatelessWidget {
         width: 38,
         height: 38,
         decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(11)),
-        child: Icon(icon, size: 18, color: Colors.white),
+        child: Icon(icon, size: 18, color: l.onAccent),
       ),
       title: Text(title, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600)),
       subtitle: Text(sub, style: OrvText.muted(l).copyWith(fontSize: 12)),

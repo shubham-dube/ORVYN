@@ -281,7 +281,7 @@ class _Bubble extends StatelessWidget {
         ),
         child: SelectableText(
           text,
-          style: OrvText.body(l).copyWith(color: mine ? Colors.white : l.c.text, fontSize: 15, height: 1.4),
+          style: OrvText.body(l).copyWith(color: mine ? l.onAccent : l.c.text, fontSize: 15, height: 1.4),
         ),
       ),
     );
@@ -320,7 +320,7 @@ class _Message extends StatelessWidget {
                   child: Icon(
                     _icons[(p['proposal'] as Map)['type']] ?? LucideIcons.check,
                     size: 17,
-                    color: Colors.white,
+                    color: l.onAccent,
                   ),
                 ),
                 const SizedBox(width: 10),

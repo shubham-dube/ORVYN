@@ -94,12 +94,12 @@ class _Face extends StatelessWidget {
             decoration: BoxDecoration(shape: BoxShape.circle, gradient: l.accentGradient),
             alignment: Alignment.center,
             child: group
-                ? Icon(LucideIcons.users, size: size * 0.42, color: Colors.white)
+                ? Icon(LucideIcons.users, size: size * 0.42, color: l.onAccent)
                 : Text(
                     title.isEmpty ? '?' : title.characters.first.toUpperCase(),
                     style: TextStyle(
                       fontFamily: fontFamily,
-                      color: Colors.white,
+                      color: l.onAccent,
                       fontSize: size * 0.4,
                       fontWeight: FontWeight.w700,
                     ),
@@ -320,7 +320,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                           width: 64,
                           height: 64,
                           decoration: BoxDecoration(shape: BoxShape.circle, gradient: l.accentGradient),
-                          child: const Icon(LucideIcons.messageCircle, color: Colors.white, size: 28),
+                          child: Icon(LucideIcons.messageCircle, color: l.onAccent, size: 28),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -1895,7 +1895,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                         _editing != null ? LucideIcons.check : LucideIcons.sendHorizontal,
                         key: ValueKey(_editing != null),
                         size: 19,
-                        color: canSend ? Colors.white : l.c.faint,
+                        color: canSend ? l.onAccent : l.c.faint,
                       ),
                     ),
                   ),

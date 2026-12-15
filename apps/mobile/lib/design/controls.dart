@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'mark.dart';
 import 'theme.dart';
 
 enum ButtonVariant { primary, secondary, ghost, danger }
@@ -38,12 +39,12 @@ class _OrvButtonState extends State<OrvButton> {
     final l = context.orv;
     final enabled = widget.onPressed != null && !widget.loading;
     final (bg, fg, border) = switch (widget.variant) {
-      ButtonVariant.primary => (null, Colors.white, Colors.transparent),
-      ButtonVariant.secondary => (l.c.glassStrong, l.c.text, l.c.edge),
+      ButtonVariant.primary => (l.fill, l.onFill, Colors.transparent),
+      ButtonVariant.secondary => (l.c.card, l.c.text, l.c.edge),
       ButtonVariant.ghost => (Colors.transparent, l.c.text, Colors.transparent),
       ButtonVariant.danger => (l.c.danger.withValues(alpha: 0.12), l.c.danger, l.c.danger.withValues(alpha: 0.3)),
     };
-    final h = widget.small ? 36.0 : 50.0;
+    final h = widget.small ? 34.0 : 46.0;
     final content = Row(
       mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -51,7 +52,7 @@ class _OrvButtonState extends State<OrvButton> {
         if (widget.loading)
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg)),
+            child: NotchLoader(size: 16, color: fg, label: null),
           )
         else if (widget.icon != null)
           Padding(
@@ -98,21 +99,11 @@ class _OrvButtonState extends State<OrvButton> {
             duration: OrvTokens.durationFast,
             child: Container(
               height: h,
-              padding: EdgeInsets.symmetric(horizontal: widget.small ? 12 : 20),
+              padding: EdgeInsets.symmetric(horizontal: widget.small ? 12 : 18),
               decoration: BoxDecoration(
                 color: bg,
-                gradient: widget.variant == ButtonVariant.primary ? l.accentGradient : null,
                 borderRadius: BorderRadius.circular(widget.small ? OrvTokens.radiusSm : OrvTokens.radiusMd),
                 border: Border.all(color: border),
-                boxShadow: widget.variant == ButtonVariant.primary
-                    ? [
-                        BoxShadow(
-                          color: l.accentFrom.withValues(alpha: 0.35),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ]
-                    : null,
               ),
               child: content,
             ),
@@ -139,8 +130,8 @@ InputDecoration bareInput(OrvLook l, {String? hint, double fontSize = 16, EdgeIn
     );
 
 /// One field look everywhere (spec 0012 U): a fill and a hairline edge; when anything inside has focus, that **same**
-/// edge turns the accent and a soft halo grows outside it. Never a second border inside the box. The width never
-/// changes, so nothing shifts while typing.
+/// edge turns ink (Flood: no glow). Never a second border inside the box. The width never changes, so nothing
+/// shifts while typing.
 class FocusRing extends StatefulWidget {
   const FocusRing({
     super.key,
@@ -169,7 +160,7 @@ class _FocusRingState extends State<FocusRing> {
   Widget build(BuildContext context) {
     final l = context.orv;
     final on = widget.focused ?? _on;
-    final edge = widget.error ? l.c.danger : (on ? l.accent : l.c.edge);
+    final edge = widget.error ? l.c.danger : (on ? l.c.ink : l.c.edge);
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -182,10 +173,7 @@ class _FocusRingState extends State<FocusRing> {
         decoration: BoxDecoration(
           color: widget.fill ? l.c.field : null,
           borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(color: edge, width: 1.2),
-          boxShadow: on || widget.error
-              ? [BoxShadow(color: edge.withValues(alpha: l.dark ? 0.28 : 0.20), spreadRadius: 3.5)]
-              : const [],
+          border: Border.all(color: edge, width: 1.5),
         ),
         child: widget.child,
       ),
@@ -251,7 +239,7 @@ class OrvField extends StatelessWidget {
                   autofillHints: autofillHints,
                   onSubmitted: onSubmitted,
                   style: OrvText.body(l).copyWith(fontSize: 16),
-                  decoration: bareInput(l, hint: hint, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  decoration: bareInput(l, hint: hint, padding: const EdgeInsets.symmetric(vertical: 12)),
                 ),
               ),
             ],
@@ -329,13 +317,13 @@ class _CodeInputState extends State<CodeInput> {
                     duration: OrvTokens.durationBase,
                     curve: springSmooth,
                     width: 46,
-                    height: 56,
+                    height: 54,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: l.c.field,
                       borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
                       border: Border.all(
-                        color: i == text.length && _focus.hasFocus ? l.accent : l.c.edge,
+                        color: i == text.length && _focus.hasFocus ? l.c.ink : l.c.edge,
                         width: i == text.length && _focus.hasFocus ? 2 : 1,
                       ),
                     ),
@@ -362,10 +350,10 @@ class OrvBadge extends StatelessWidget {
     final l = context.orv;
     final c = tone ?? l.c.muted;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+        borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
       ),
       child: Text(
         text,
@@ -387,19 +375,10 @@ class OrvAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: l.accentGradient,
-        border: Border.all(color: l.c.edge),
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.ink),
       child: Text(
         initial,
-        style: TextStyle(
-          fontFamily: fontFamily,
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: size * 0.42,
-        ),
+        style: TextStyle(fontFamily: fontFamily, color: l.c.inkOn, fontWeight: FontWeight.w700, fontSize: size * 0.42),
       ),
     );
   }
@@ -434,8 +413,10 @@ class OrvSwitchRow extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     onChanged!(v);
                   },
-            activeTrackColor: l.accent,
+            activeTrackColor: l.c.ink,
+            activeThumbColor: l.c.inkOn,
             inactiveTrackColor: l.c.track,
+            trackOutlineColor: WidgetStatePropertyAll(l.c.edge),
           ),
         ],
       ),
@@ -447,5 +428,6 @@ class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key});
   final String text;
   @override
-  Widget build(BuildContext context) => Text(text.toUpperCase(), style: OrvText.label(context.orv));
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: Text(text.toUpperCase(), style: OrvText.kicker(context.orv.c.muted)));
 }

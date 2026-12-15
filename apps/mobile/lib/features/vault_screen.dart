@@ -417,7 +417,7 @@ class _LockHero extends StatelessWidget {
           gradient: l.accentGradient,
           boxShadow: [BoxShadow(color: l.accent.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 10))],
         ),
-        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 34, color: Colors.white),
+        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 34, color: l.onAccent),
       ),
     );
   }

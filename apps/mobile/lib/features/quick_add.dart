@@ -315,13 +315,6 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
                                   decoration: BoxDecoration(
                                     gradient: l.accentGradient,
                                     shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: l.accentFrom.withValues(alpha: 0.4),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
                                   ),
                                   child: _reading
                                       ? const Padding(

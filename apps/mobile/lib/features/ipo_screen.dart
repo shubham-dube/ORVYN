@@ -255,7 +255,7 @@ class IpoLogo extends StatelessWidget {
         (i['name'] as String? ?? '?').characters.first,
         style: TextStyle(
           fontFamily: fontFamily,
-          color: Colors.white,
+          color: l.onAccent,
           fontSize: size * 0.42,
           fontWeight: FontWeight.w700,
         ),
