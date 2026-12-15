@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, Glass, Label, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
+import { FloodButton, FloodFact, FloodPage } from '@/components/flood';
 import { cn } from '@/lib/cn';
 import { localDay } from '@/lib/today';
 
@@ -119,100 +120,131 @@ export function MyDay() {
     await load();
   };
 
+  const recorded = !!day && day.activeMs + day.awayMs > 0;
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-title mr-auto font-semibold">My Day</h1>
-        <Button size="sm" aria-label="Day before" onClick={() => setDate(shift(date, -1))}>
-          <ChevronLeft size={16} />
-        </Button>
-        <input
-          type="date"
-          aria-label="Day"
-          value={date}
-          max={today}
-          onChange={(e) => e.target.value && setDate(e.target.value)}
-          className="h-9 rounded-orv-sm border border-orv-edge bg-orv-field px-2 text-[14px]"
-        />
-        <Button
-          size="sm"
-          aria-label="Day after"
-          disabled={date >= today}
-          onClick={() => setDate(shift(date, 1))}
-        >
-          <ChevronRight size={16} />
-        </Button>
-      </header>
-      {problem ? (
-        <p role="alert" className="text-orv-danger">
-          {problem}
-        </p>
-      ) : null}
-      {!day ? (
-        problem ? null : (
-          <div className="skeleton h-40 rounded-orv-md" aria-label="Loading" />
-        )
-      ) : day.activeMs + day.awayMs === 0 ? (
-        <Glass className="p-6 text-orv-muted">
-          <p>
-            Nothing was recorded on this day. ORVYN for Chrome records the sites, ORVYN for Windows the
-            programs and when you were away, and ORVYN for Android the apps.
-          </p>
-        </Glass>
-      ) : (
+    <FloodPage
+      kicker={new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })}
+      title="My Day"
+      hero={!day ? '–' : recorded ? duration(day.activeMs) : '0m'}
+      heroLabel={!day ? 'adding up' : recorded ? `in use · ${duration(day.awayMs)} away` : 'nothing recorded'}
+      actions={
         <>
-          <Tiles d={day} />
-          <Strip d={day} />
-          {day.devices.length > 1 ? <Devices d={day} /> : null}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Hours d={day} />
-            <Week days={week} date={date} onPick={setDate} />
-          </div>
-          <Glass className="p-5" as="section" aria-label="The story">
-            <div className="flex items-center gap-3">
-              <Label className="mr-auto">The story</Label>
-              <Button size="sm" loading={writing} onClick={() => void tell()}>
-                <Sparkles size={14} aria-hidden /> {story ? 'Write it again' : 'Tell me how it went'}
+          <FloodButton label="Day before" onClick={() => setDate(shift(date, -1))}>
+            <ChevronLeft size={16} />
+          </FloodButton>
+          {date !== today ? (
+            <FloodButton label="Back to today" onClick={() => setDate(today)}>
+              Today
+            </FloodButton>
+          ) : null}
+          <FloodButton label="Day after" disabled={date >= today} onClick={() => setDate(shift(date, 1))}>
+            <ChevronRight size={16} />
+          </FloodButton>
+        </>
+      }
+      facts={
+        day && recorded ? (
+          <>
+            <FloodFact
+              label="Deep work"
+              hint={`${day.deep.length} ${day.deep.length === 1 ? 'run' : 'runs'} of 25 min or more`}
+              value={duration(day.deepMs)}
+            />
+            <FloodFact
+              label="From – to"
+              value={day.firstAt && day.lastAt ? `${clock(day.firstAt)} – ${clock(day.lastAt)}` : '—'}
+            />
+            <FloodFact label="Switches" value={day.switches} />
+          </>
+        ) : null
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-end">
+          <input
+            type="date"
+            aria-label="Day"
+            value={date}
+            max={today}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="h-8 rounded-orv-sm border border-orv-edge bg-orv-field px-2 text-[13px]"
+          />
+        </div>
+        {problem ? (
+          <p role="alert" className="text-orv-danger">
+            {problem}
+          </p>
+        ) : null}
+        {!day ? (
+          problem ? null : (
+            <div className="skeleton h-40 rounded-orv-md" aria-label="Loading" />
+          )
+        ) : day.activeMs + day.awayMs === 0 ? (
+          <Glass className="p-6 text-orv-muted">
+            <p>
+              Nothing was recorded on this day. ORVYN for Chrome records the sites, ORVYN for Windows the
+              programs and when you were away, and ORVYN for Android the apps.
+            </p>
+          </Glass>
+        ) : (
+          <>
+            <Tiles d={day} />
+            <Strip d={day} />
+            {day.devices.length > 1 ? <Devices d={day} /> : null}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Hours d={day} />
+              <Week days={week} date={date} onPick={setDate} />
+            </div>
+            <Glass className="p-5" as="section" aria-label="The story">
+              <div className="flex items-center gap-3">
+                <Label className="mr-auto">The story</Label>
+                <Button size="sm" loading={writing} onClick={() => void tell()}>
+                  <Sparkles size={14} aria-hidden /> {story ? 'Write it again' : 'Tell me how it went'}
+                </Button>
+              </div>
+              {story ? (
+                <div className="mt-3 flex flex-col gap-2 text-[15px]">
+                  <p>{story.story}</p>
+                  {story.wins.map((w) => (
+                    <p key={w}>
+                      <Badge tone="success">Went well</Badge> {w}
+                    </p>
+                  ))}
+                  {story.leaks.map((w) => (
+                    <p key={w}>
+                      <Badge tone="warning">Slipped</Badge> {w}
+                    </p>
+                  ))}
+                  {story.tomorrow ? (
+                    <p>
+                      <Badge tone="accent">Tomorrow</Badge> {story.tomorrow}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-2 text-[14px] text-orv-muted">
+                  Written by AI only when you ask, from names and durations.
+                </p>
+              )}
+            </Glass>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Places d={day} rules={rules} onRules={saveRules} />
+              <Timeline d={day} />
+            </div>
+            <Shielded rules={rules} onRules={saveRules} />
+            <div>
+              <Button size="sm" variant="danger" onClick={() => void remove()}>
+                <Trash2 size={14} aria-hidden /> Delete this day
               </Button>
             </div>
-            {story ? (
-              <div className="mt-3 flex flex-col gap-2 text-[15px]">
-                <p>{story.story}</p>
-                {story.wins.map((w) => (
-                  <p key={w}>
-                    <Badge tone="success">Went well</Badge> {w}
-                  </p>
-                ))}
-                {story.leaks.map((w) => (
-                  <p key={w}>
-                    <Badge tone="warning">Slipped</Badge> {w}
-                  </p>
-                ))}
-                {story.tomorrow ? (
-                  <p>
-                    <Badge tone="accent">Tomorrow</Badge> {story.tomorrow}
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <p className="mt-2 text-[14px] text-orv-muted">
-                Written by AI only when you ask, from names and durations.
-              </p>
-            )}
-          </Glass>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Places d={day} rules={rules} onRules={saveRules} />
-            <Timeline d={day} />
-          </div>
-          <Shielded rules={rules} onRules={saveRules} />
-          <div>
-            <Button size="sm" variant="danger" onClick={() => void remove()}>
-              <Trash2 size={14} aria-hidden /> Delete this day
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+          </>
+        )}
+      </div>
+    </FloodPage>
   );
 }
 

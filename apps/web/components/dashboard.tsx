@@ -56,8 +56,8 @@ export function ProgressRing({
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
         <defs>
           <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--orv-accent-from)' }} />
-            <stop offset="100%" style={{ stopColor: 'var(--orv-accent-to)' }} />
+            <stop offset="0%" style={{ stopColor: 'var(--orv-flood)' }} />
+            <stop offset="100%" style={{ stopColor: 'var(--orv-flood)' }} />
           </linearGradient>
         </defs>
         <circle
@@ -114,8 +114,8 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
     >
       <defs>
         <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'var(--orv-accent-from)', stopOpacity: 0.32 }} />
-          <stop offset="100%" style={{ stopColor: 'var(--orv-accent-from)', stopOpacity: 0 }} />
+          <stop offset="0%" style={{ stopColor: 'var(--orv-flood)', stopOpacity: 0.32 }} />
+          <stop offset="100%" style={{ stopColor: 'var(--orv-flood)', stopOpacity: 0 }} />
         </linearGradient>
       </defs>
       {area ? <path d={area} fill="url(#spark-fill)" /> : null}
@@ -126,10 +126,10 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-          style={{ stroke: 'var(--orv-accent-from)' }}
+          style={{ stroke: 'var(--orv-flood)' }}
         />
       ) : null}
-      {last ? <circle cx={last[0]} cy={last[1]} r={3.5} style={{ fill: 'var(--orv-accent-from)' }} /> : null}
+      {last ? <circle cx={last[0]} cy={last[1]} r={3.5} style={{ fill: 'var(--orv-flood)' }} /> : null}
     </svg>
   );
 }
@@ -240,10 +240,7 @@ function NextRow({ n }: { n: NextItem }) {
       </span>
       <span
         aria-hidden
-        className={cn(
-          'h-5 w-1 shrink-0 rounded-full',
-          n.kind === 'event' ? '[background:var(--orv-accent-grad)]' : 'bg-orv-edge',
-        )}
+        className={cn('h-5 w-1 shrink-0 rounded-full', n.kind === 'event' ? 'flood' : 'bg-orv-edge')}
       />
       <span className="truncate font-medium">{n.title}</span>
       <Badge tone={n.kind === 'event' ? 'accent' : 'neutral'}>{n.kind === 'event' ? 'event' : 'task'}</Badge>
@@ -269,10 +266,7 @@ export function WeekCard({ now }: { now: Date }) {
           <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
             <span className="text-[11px] tabular-nums text-orv-muted">{d.count || ''}</span>
             <motion.div
-              className={cn(
-                'w-full rounded-t-md',
-                i === 0 ? '[background:var(--orv-accent-grad)]' : 'bg-orv-track',
-              )}
+              className={cn('w-full rounded-t-md', i === 0 ? 'flood' : 'bg-orv-track')}
               initial={{ height: 4 }}
               animate={{ height: 6 + (d.count / max) * 52 }}
               transition={spring.smooth}

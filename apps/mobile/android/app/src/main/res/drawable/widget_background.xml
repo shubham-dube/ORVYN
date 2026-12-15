@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The list under the flood band: the card colour, rounded at the bottom only (Flood, ADR-0020). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/orvyn_surface"/>
-    <stroke android:width="1dp" android:color="@color/orvyn_edge"/>
-    <corners android:radius="@dimen/orvyn_radius"/>
+    <solid android:color="@color/orvyn_card"/>
+    <corners
+        android:bottomLeftRadius="@dimen/orvyn_radius"
+        android:bottomRightRadius="@dimen/orvyn_radius"
+        android:topLeftRadius="0dp"
+        android:topRightRadius="0dp"/>
 </shape>

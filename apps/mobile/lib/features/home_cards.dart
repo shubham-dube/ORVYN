@@ -10,6 +10,8 @@ import '../app/calendar.dart';
 import '../app/state.dart';
 import '../app/today.dart';
 import '../design/controls.dart';
+import '../app/notifications.dart';
+import '../design/flood.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
@@ -46,86 +48,70 @@ String _greeting(DateTime now) {
       : (h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : (h < 22 ? 'Good evening' : 'Good night')));
 }
 
-/// The top: the date, the greeting, the clock, the weather and the Brief's one line.
+/// The top, on the ink flood: the date and clock, the greeting, the weather and the Brief's one line, and the
+/// three counts that say how the day stands.
 class HomeHero extends ConsumerWidget {
   const HomeHero({super.key, required this.first});
   final String first;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
     final now = ref.watch(clockProvider)();
     final loc = MaterialLocalizations.of(context);
     final home = ref.watch(homeProvider).value;
     final brief = home?['brief'] as Map?;
     final w = brief?['weather'] as Map?;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OrvTokens.radiusXl),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [l.accent.withValues(alpha: 0.24), l.accent.withValues(alpha: 0.04)],
-        ),
-        border: Border.all(color: l.accent.withValues(alpha: 0.22)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  loc.formatFullDate(now),
-                  style: OrvText.muted(l).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-              ),
-              Text(
-                _hm(now),
-                style: OrvText.heading(l).copyWith(fontSize: 19, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first',
-            style: OrvText.heading(l).copyWith(fontSize: 27, height: 1.15),
-          ),
-          if (w != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(skyIcon(w['code'] as num?), size: 17, color: l.c.warning),
-                const SizedBox(width: 6),
-                Text(
-                  '${w['now'] ?? w['high']}° · ${w['sky']} · ${w['place']}',
-                  style: OrvText.body(l).copyWith(fontSize: 13),
-                ),
-              ],
+    final session = ref.watch(sessionProvider);
+    final me = session is SignedIn ? session.me : null;
+    final today = dayKey(now);
+    final open = (me?.can('today') ?? false)
+        ? (ref.watch(tasksProvider).value ?? const <TaskItem>[])
+              .where((t) => t.completedAt == null && t.day != null && t.day!.compareTo(today) <= 0)
+              .length
+        : null;
+    final unread = ref.watch(notificationsProvider).where((n) => n.readAt == null).length;
+    return FloodHeader(
+      kicker: '${loc.formatFullDate(now)} · ${_hm(now)}',
+      title: first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first',
+      bottom: (w == null && brief?['line'] == null)
+          ? null
+          : Builder(
+              builder: (context) {
+                final l = context.orv;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (w != null)
+                      Row(
+                        children: [
+                          Icon(skyIcon(w['code'] as num?), size: 16, color: l.c.text),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              '${w['now'] ?? w['high']}° · ${w['sky']} · ${w['place']}',
+                              style: OrvText.body(l).copyWith(fontSize: 13, color: l.c.muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (brief?['line'] != null) ...[
+                      const SizedBox(height: 8),
+                      GestureDetector(
+                        onTap: () => context.go('/brief'),
+                        child: Text(
+                          brief!['line'] as String,
+                          style: OrvText.body(l).copyWith(fontSize: 14.5, height: 1.4, color: l.c.text),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
-          ],
-          if (brief?['line'] != null) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () => context.go('/brief'),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Icon(LucideIcons.sparkles, size: 14, color: l.accent),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(brief!['line'] as String, style: OrvText.body(l).copyWith(fontSize: 14.5, height: 1.4)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
+      facts: [
+        if (open != null) FloodFact('To do today', '$open', onTap: () => context.go('/today')),
+        FloodFact('Needs you', '$unread'),
+        if (w != null) FloodFact('Outside', '${w['now'] ?? w['high']}°', onTap: () => context.go('/brief')),
+      ],
     );
   }
 }
@@ -182,7 +168,7 @@ class NowNext extends ConsumerWidget {
               gradient: tone == 1 ? l.accentGradient : null,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock, size: 18, color: Colors.white),
+            child: Icon(tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock, size: 18, color: l.onAccent),
           ),
           const SizedBox(width: 10),
           Expanded(

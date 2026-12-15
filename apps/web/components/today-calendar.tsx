@@ -379,8 +379,8 @@ function DayRiver({
                 className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
                 style={{ top: (minutesOf(now) / 60) * HOUR_PX }}
               >
-                <span className="-ml-1.5 h-3 w-3 rounded-full [background:var(--orv-accent-grad)]" />
-                <span className="h-0.5 flex-1 [background:var(--orv-accent-grad)]" />
+                <span className="-ml-1.5 h-3 w-3 rounded-full flood" />
+                <span className="h-0.5 flex-1 flood" />
               </div>
             ) : null}
           </div>
@@ -565,7 +565,7 @@ function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void
               <span
                 className={cn(
                   'flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-semibold',
-                  d === today && 'text-white [background:var(--orv-accent-grad)]',
+                  d === today && 'flood',
                 )}
               >
                 {Number(d.slice(8))}

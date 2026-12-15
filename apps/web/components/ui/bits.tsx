@@ -1,11 +1,11 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { Logo } from '@/components/logo';
+import { Loader, Logo } from '@/components/logo';
 
 export function Glass({
   level = 'pane',
@@ -41,7 +41,7 @@ export function Glass({
 }
 
 export function Label({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('text-label uppercase text-orv-accent', className)}>{children}</span>;
+  return <span className={cn('text-label text-orv-muted', className)}>{children}</span>;
 }
 
 export function Badge({
@@ -52,7 +52,7 @@ export function Badge({
   tone?: 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 }) {
   const tones = {
-    neutral: 'bg-orv-track text-orv-muted',
+    neutral: 'bg-orv-chip text-orv-muted',
     accent: 'bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent',
     success: 'bg-[color-mix(in_srgb,var(--orv-success)_14%,transparent)] text-orv-success',
     warning: 'bg-[color-mix(in_srgb,var(--orv-warning)_16%,transparent)] text-orv-warning',
@@ -61,7 +61,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
+        'inline-flex h-5 items-center whitespace-nowrap rounded-orv-xs px-1.5 text-[11px] font-semibold',
         tones[tone],
       )}
     >
@@ -85,7 +85,7 @@ export function Avatar({ name, src, size = 40 }: { name: string; src?: string | 
     <span
       aria-hidden
       style={{ width: size, height: size }}
-      className="glass-pane inline-flex items-center justify-center !rounded-full font-semibold"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-orv-chip font-semibold text-orv-muted"
     >
       {initial}
     </span>
@@ -112,15 +112,16 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative h-7 w-12 shrink-0 rounded-full border border-orv-edge transition-colors disabled:opacity-50',
-        checked ? '[background:var(--orv-accent-grad)]' : 'bg-orv-track',
+        'relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-50',
+        checked ? 'bg-orv-ink' : 'bg-orv-edge',
       )}
     >
       <motion.span
         layout
         transition={spring.snappy}
         className={cn(
-          'absolute top-0.5 h-[22px] w-[22px] rounded-full bg-white shadow',
+          'absolute top-0.5 h-5 w-5 rounded-full shadow-sm',
+          checked ? 'bg-orv-ink-on' : 'bg-orv-card',
           checked ? 'right-0.5' : 'left-0.5',
         )}
       />
@@ -140,7 +141,11 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="glass-pane inline-flex gap-1 !rounded-full p-1">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex w-fit max-w-full shrink-0 gap-0.5 overflow-x-auto rounded-orv-md bg-orv-chip p-0.5"
+    >
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -151,15 +156,15 @@ export function Segmented<T extends string>({
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'relative h-8 rounded-full px-3 text-[13px] font-medium transition-colors',
-              on ? 'text-white' : 'text-orv-muted hover:text-orv-text',
+              'relative h-7 shrink-0 whitespace-nowrap rounded-orv-sm px-2.5 text-[13px] font-semibold transition-colors',
+              on ? 'text-orv-text' : 'text-orv-muted hover:text-orv-text',
             )}
           >
             {on ? (
               <motion.span
                 layoutId={`seg-${label}`}
                 transition={spring.snappy}
-                className="absolute inset-0 rounded-full [background:var(--orv-accent-grad)]"
+                className="absolute inset-0 rounded-orv-sm bg-orv-card shadow-[var(--orv-shadow)]"
               />
             ) : null}
             <span className="relative">{o.label}</span>
@@ -181,7 +186,7 @@ export function Empty({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <Logo size={56} glyph className="opacity-90" />
+      <Logo size={40} glyph className="opacity-80" />
       <p className="text-heading font-semibold">{title}</p>
       {children ? <p className="max-w-sm text-small text-orv-muted">{children}</p> : null}
       {action}
@@ -227,7 +232,7 @@ export function Sheet({
           <button
             aria-hidden
             tabIndex={-1}
-            className="absolute inset-0 cursor-default bg-orv-scrim backdrop-blur-[6px]"
+            className="absolute inset-0 cursor-default bg-orv-scrim"
             onClick={onClose}
           />
           <motion.div
@@ -239,7 +244,7 @@ export function Sheet({
             exit={{ y: 30, opacity: 0 }}
             transition={spring.smooth}
             className={cn(
-              'glass-halo edge-light relative flex max-h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden !rounded-b-none sm:max-h-[calc(100dvh-1.5rem)] sm:!rounded-b-[var(--orv-glass-halo-radius)]',
+              'relative flex max-h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden rounded-t-orv-xl border border-orv-edge bg-orv-card shadow-[var(--orv-shadow-big)] sm:max-h-[calc(100dvh-1.5rem)] sm:rounded-orv-lg',
               wide ? 'max-w-4xl' : 'max-w-lg',
             )}
           >
@@ -256,14 +261,14 @@ export function Sheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text"
+                className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-orv-sm text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text"
               >
                 <X size={16} aria-hidden />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
             {footer ? (
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-orv-hairline bg-[color-mix(in_srgb,var(--orv-glass-strong)_60%,transparent)] px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-orv-hairline bg-orv-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {footer}
               </div>
             ) : null}
@@ -274,67 +279,100 @@ export function Sheet({
   );
 }
 
-// ---------------------------------------------------------------- toasts ("edge glow")
+// ---------------------------------------------------------------- toasts (Flood: dark, short, with Undo)
 interface Toast {
   id: number;
   title: string;
   body?: string;
-  tone?: 'neutral' | 'success' | 'danger';
+  /** neutral and success are dark; danger is red and stays until closed; offline is yellow; progress spins */
+  tone?: 'neutral' | 'success' | 'danger' | 'offline' | 'progress';
+  /** one action, e.g. Undo */
+  action?: { label: string; onClick(): void };
+  /** ms; 0 keeps it until closed */
+  duration?: number;
 }
 const ToastCtx = createContext<(t: Omit<Toast, 'id'>) => void>(() => undefined);
 export const useToast = () => useContext(ToastCtx);
 
-/** Arrivals glow softly at the screen edge and settle into a small glass card — never a banner over content. */
+const toastLook: Record<NonNullable<Toast['tone']>, string> = {
+  neutral: 'bg-orv-ink text-orv-ink-on',
+  success: 'bg-orv-ink text-orv-ink-on',
+  progress: 'bg-orv-ink text-orv-ink-on',
+  danger: 'bg-[var(--orv-ipo-fill)] text-[var(--orv-ipo-on)]',
+  offline: 'bg-[var(--orv-drop-fill)] text-[var(--orv-drop-on)]',
+};
+
+/** Bottom centre on phones (above the bar), bottom left of the content on wide screens; one line, one action. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
-  const push = useCallback((t: Omit<Toast, 'id'>) => {
-    const id = Date.now() + Math.random();
-    setItems((xs) => [...xs.slice(-2), { ...t, id }]);
-    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 5000);
-  }, []);
+  const close = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
+  const push = useCallback(
+    (t: Omit<Toast, 'id'>) => {
+      const id = Date.now() + Math.random();
+      setItems((xs) => [...xs.slice(-2), { ...t, id }]);
+      const ms = t.duration ?? (t.tone === 'danger' ? 9000 : t.action ? 4000 : 3200);
+      if (ms > 0) setTimeout(() => close(id), ms);
+    },
+    [close],
+  );
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-end gap-2 p-4"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(88px+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-3 md:bottom-4 lg:left-[248px]"
       >
         <AnimatePresence>
           {items.map((t) => (
             <motion.div
               key={t.id}
               layout
-              initial={{ x: 40, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 40, opacity: 0 }}
-              transition={spring.smooth}
-              className="glass-float pointer-events-auto w-full max-w-sm px-4 py-3"
+              role={t.tone === 'danger' ? 'alert' : 'status'}
+              initial={{ y: 16, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 8, opacity: 0 }}
+              transition={spring.snappy}
+              className={cn(
+                'pointer-events-auto flex w-full max-w-[420px] items-center gap-3 rounded-orv-md py-2 pl-3.5 pr-1.5 shadow-[var(--orv-shadow-big)]',
+                toastLook[t.tone ?? 'neutral'],
+              )}
             >
-              <p
-                className={cn(
-                  'text-[14px] font-semibold',
-                  t.tone === 'danger' && 'text-orv-danger',
-                  t.tone === 'success' && 'text-orv-success',
-                )}
+              {t.tone === 'success' ? (
+                <span
+                  aria-hidden
+                  className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--orv-money-fill)] text-[var(--orv-money-on)]"
+                >
+                  <Check size={13} strokeWidth={3} />
+                </span>
+              ) : t.tone === 'progress' ? (
+                <Loader size={18} />
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-semibold leading-tight">{t.title}</p>
+                {t.body ? <p className="mt-0.5 text-[12.5px] leading-snug opacity-75">{t.body}</p> : null}
+              </div>
+              {t.action ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    t.action?.onClick();
+                    close(t.id);
+                  }}
+                  className="h-8 shrink-0 rounded-orv-sm px-2.5 text-[13px] font-bold hover:bg-white/10"
+                >
+                  {t.action.label}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => close(t.id)}
+                className="grid size-8 shrink-0 place-items-center rounded-orv-sm opacity-60 hover:opacity-100"
               >
-                {t.title}
-              </p>
-              {t.body ? <p className="text-small text-orv-muted">{t.body}</p> : null}
+                <X size={15} aria-hidden />
+              </button>
             </motion.div>
           ))}
-        </AnimatePresence>
-        <AnimatePresence>
-          {items.length ? (
-            <motion.span
-              key="glow"
-              aria-hidden
-              className="fixed right-0 top-0 h-full w-1.5"
-              style={{
-                background: 'linear-gradient(180deg, transparent, var(--orv-accent), transparent)',
-                animation: 'orv-edge-glow 2.4s ease-out forwards',
-              }}
-            />
-          ) : null}
         </AnimatePresence>
       </div>
     </ToastCtx.Provider>
@@ -362,8 +400,12 @@ export function SkeletonRows({
   return (
     <div role="status" aria-label={label} aria-busy className={cn('flex flex-col gap-2', className)}>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="glass-pane flex items-center gap-3 p-3" style={{ opacity: 1 - i * 0.14 }}>
-          {icon ? <Skeleton className="h-9 w-9 shrink-0 !rounded-full" /> : null}
+        <div
+          key={i}
+          className="flex items-center gap-3 border-b border-orv-hairline px-1 py-2.5"
+          style={{ opacity: 1 - i * 0.14 }}
+        >
+          {icon ? <Skeleton className="h-8 w-8 shrink-0 !rounded-orv-sm" /> : null}
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Skeleton className="h-3.5" />
             <Skeleton className="h-3 w-2/5" />

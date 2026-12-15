@@ -1,18 +1,22 @@
 <!doctype html>
-<html lang="en" data-module="core">
+<html lang="en" data-module="pc">
   <head>
     <meta charset="utf-8" />
     <title>This PC from my phone</title>
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="pc.css" />
   </head>
   <body>
-    <main>
+    <header>
       <h1>This PC from my phone</h1>
       <p class="muted">
         A full terminal on this PC, from the ORVYN app or orvyn on the web. ORVYN’s server only passes on what
         it cannot read: the key is made here and shown once. Everything below can be changed only on this PC.
       </p>
+    </header>
+    <main>
       <p id="status" role="status" aria-live="polite"></p>
 
       <section id="locked" hidden>

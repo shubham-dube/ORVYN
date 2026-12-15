@@ -689,12 +689,10 @@ class _CompleteCircleState extends State<CompleteCircle> {
                 color: on ? Colors.transparent : (widget.doing ? l.accent : l.c.faint.withValues(alpha: 0.7)),
                 width: 2,
               ),
-              boxShadow: _settling
-                  ? [BoxShadow(color: l.accentFrom.withValues(alpha: 0.55), blurRadius: 16, spreadRadius: 3)]
-                  : null,
+              boxShadow: _settling ? [BoxShadow(color: l.fill.withValues(alpha: 0.3), spreadRadius: 4)] : null,
             ),
             child: on
-                ? Icon(Icons.check_rounded, size: widget.size * 0.62, color: Colors.white)
+                ? Icon(Icons.check_rounded, size: widget.size * 0.62, color: l.onAccent)
                 : widget.doing
                 ? Center(
                     child: Container(

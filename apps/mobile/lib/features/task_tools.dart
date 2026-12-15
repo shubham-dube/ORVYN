@@ -306,7 +306,7 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(icon, size: 17, color: _q.when == v ? Colors.white : l.c.muted),
+                                Icon(icon, size: 17, color: _q.when == v ? l.onAccent : l.c.muted),
                                 const SizedBox(height: 3),
                                 Text(
                                   name,

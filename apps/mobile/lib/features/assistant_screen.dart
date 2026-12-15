@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/state.dart';
 import '../design/glass.dart';
-import '../design/orb.dart';
+import '../design/mark.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import 'common.dart';
@@ -161,7 +161,9 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     ? ListView(
                         padding: const EdgeInsets.fromLTRB(20, 30, 20, 20),
                         children: [
-                          const Center(child: Orb(size: 64)),
+                          Center(
+                            child: NotchMark(size: 56, tile: true, dot: OrvTokens.modules['assistant']!.fillLight),
+                          ),
                           const SizedBox(height: 18),
                           Text(
                             name.isEmpty ? 'How can I help?' : 'How can I help, $name?',
@@ -202,7 +204,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Row(
                                 children: [
-                                  const Orb(size: 26, state: OrbState.thinking, label: 'Thinking'),
+                                  const NotchLoader(size: 22, label: 'Thinking'),
                                   const SizedBox(width: 10),
                                   Text('Looking through your things…', style: OrvText.muted(l)),
                                 ],
@@ -281,7 +283,7 @@ class _Bubble extends StatelessWidget {
         ),
         child: SelectableText(
           text,
-          style: OrvText.body(l).copyWith(color: mine ? Colors.white : l.c.text, fontSize: 15, height: 1.4),
+          style: OrvText.body(l).copyWith(color: mine ? l.onAccent : l.c.text, fontSize: 15, height: 1.4),
         ),
       ),
     );
@@ -317,11 +319,7 @@ class _Message extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(
-                    _icons[(p['proposal'] as Map)['type']] ?? LucideIcons.check,
-                    size: 17,
-                    color: Colors.white,
-                  ),
+                  child: Icon(_icons[(p['proposal'] as Map)['type']] ?? LucideIcons.check, size: 17, color: l.onAccent),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

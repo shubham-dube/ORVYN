@@ -82,7 +82,7 @@ function Popup() {
     return (
       <Shell>
         <div className="halo m-4 flex flex-col items-center gap-4 p-6 text-center">
-          <Orb />
+          <Logo size={56} />
           <div>
             <h1 className="text-heading font-semibold">Bring ORVYN into Chrome</h1>
             <p className="mt-1 text-small text-orv-muted">
@@ -124,15 +124,15 @@ function Popup() {
   const tab: Tab = tabChoice ?? first;
   return (
     <Shell>
-      <header className="flex items-center gap-3 px-4 pt-4">
-        <Orb small />
+      <header data-module={TAB_MODULE[tab]} className="flood flex items-center gap-3 px-4 py-3">
+        <Logo size={30} onFlood />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold">{s.me?.name || 'ORVYN'}</p>
-          <p className="flex items-center gap-1.5 truncate text-[11px] text-orv-muted">
+          <p className="flex items-center gap-1.5 truncate text-[11px] opacity-75">
             <span
               aria-hidden
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ background: s.live ? 'var(--orv-success)' : 'var(--orv-faint)' }}
+              className="h-1.5 w-1.5 rounded-[2px]"
+              style={{ background: 'currentColor', opacity: s.live ? 1 : 0.4 }}
             />
             {s.live ? 'Live' : 'Reconnecting…'} · {s.me?.email}
           </p>
@@ -140,7 +140,7 @@ function Popup() {
         {document.documentElement.dataset.surface === 'panel' ? null : (
           <button
             aria-label="Open the side panel"
-            className="rounded-full p-2 text-orv-muted hover:bg-orv-track"
+            className="rounded-orv-sm p-2 text-current opacity-80 hover:opacity-100 hover:bg-[color-mix(in_srgb,currentColor_14%,transparent)]"
             onClick={() =>
               void chrome.windows
                 .getCurrent()
@@ -156,7 +156,7 @@ function Popup() {
           target="_blank"
           rel="noreferrer"
           aria-label="Open ORVYN"
-          className="rounded-full p-2 text-orv-muted hover:bg-orv-track"
+          className="rounded-orv-sm p-2 text-current opacity-80 hover:opacity-100 hover:bg-[color-mix(in_srgb,currentColor_14%,transparent)]"
         >
           <ExternalLink size={16} />
         </a>
@@ -170,7 +170,7 @@ function Popup() {
         }}
       />
 
-      <nav aria-label="Sections" className="mx-4 mt-3 grid grid-cols-5 gap-1 rounded-orv-md bg-orv-track p-1">
+      <nav aria-label="Sections" className="mx-4 mt-3 grid grid-cols-5 gap-1 rounded-orv-sm bg-orv-chip p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -179,8 +179,8 @@ function Popup() {
             onClick={() => setTab(t.id)}
             className={
               tab === t.id
-                ? 'relative flex h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-semibold text-white [background:var(--orv-accent-grad)]'
-                : 'relative flex h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-medium text-orv-muted hover:text-orv-text'
+                ? 'relative flex h-7 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-orv-xs bg-orv-ink px-2 text-[12px] font-semibold text-orv-ink-on'
+                : 'relative flex h-7 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-orv-xs px-2 text-[12px] font-medium text-orv-muted hover:text-orv-text'
             }
           >
             {t.label}
@@ -189,8 +189,8 @@ function Popup() {
                 aria-label={`${unread} new`}
                 className={
                   tab === t.id
-                    ? 'absolute -right-1 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-orv-danger px-1 text-white text-[9.5px] font-bold leading-none'
-                    : 'absolute -right-1 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9.5px] font-bold leading-none text-white [background:var(--orv-accent-grad)]'
+                    ? 'absolute -right-1 -top-1.5 grid h-4 min-w-4 place-items-center rounded-[4px] bg-[var(--orv-ipo-fill)] px-1 text-[9.5px] font-bold leading-none text-[var(--orv-ipo-on)]'
+                    : 'absolute -right-1 -top-1.5 grid h-4 min-w-4 place-items-center rounded-[4px] bg-[var(--orv-ipo-fill)] px-1 text-[9.5px] font-bold leading-none text-[var(--orv-ipo-on)]'
                 }
               >
                 {unread > 99 ? '99+' : unread}
@@ -216,9 +216,7 @@ function Popup() {
                 <Bell size={14} aria-hidden /> Notifications
               </h2>
               {unread ? (
-                <span className="rounded-full px-2 text-[11px] font-bold text-white [background:var(--orv-accent-grad)]">
-                  {unread} new
-                </span>
+                <span className="rounded-orv-xs px-1.5 text-[11px] font-bold flood">{unread} new</span>
               ) : null}
             </div>
             <ul
@@ -268,8 +266,8 @@ function Popup() {
                                 onClick={() => void ask({ type: 'act', id: n.id, action: a.id }).then(setS)}
                                 className={
                                   a.id === 'done'
-                                    ? 'rounded-full px-2 py-0.5 text-[11px] font-semibold text-white [background:var(--orv-accent-grad)]'
-                                    : 'rounded-full border border-orv-edge px-2 py-0.5 text-[11px] font-medium hover:bg-orv-track'
+                                    ? 'rounded-orv-xs px-2 py-0.5 text-[11px] font-semibold flood'
+                                    : 'rounded-orv-xs border border-orv-edge px-2 py-0.5 text-[11px] font-medium hover:bg-orv-track'
                                 }
                               >
                                 {a.label}
@@ -281,7 +279,7 @@ function Popup() {
                     <button
                       aria-label={`Dismiss ${n.title}`}
                       onClick={() => void ask({ type: 'dismiss', id: n.id }).then(setS)}
-                      className="h-7 w-7 shrink-0 rounded-full text-orv-muted hover:bg-orv-track"
+                      className="h-7 w-7 shrink-0 rounded-orv-xs text-orv-muted hover:bg-orv-chip"
                     >
                       <X size={14} className="mx-auto" />
                     </button>
@@ -302,14 +300,14 @@ function Popup() {
         <button
           onClick={() => void run('test')}
           disabled={busy !== null}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-orv-muted hover:bg-orv-track"
+          className="flex items-center gap-1.5 rounded-orv-sm px-3 py-1.5 text-[12px] font-medium text-orv-muted hover:bg-orv-track"
         >
           <Send size={13} aria-hidden /> Send a test
         </button>
         <button
           onClick={() => void run('disconnect')}
           disabled={busy !== null}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-orv-danger hover:bg-orv-track"
+          className="flex items-center gap-1.5 rounded-orv-sm px-3 py-1.5 text-[12px] font-medium text-orv-danger hover:bg-orv-track"
         >
           <LogOut size={13} aria-hidden /> Disconnect
         </button>
@@ -563,18 +561,60 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <main className="relative min-h-[480px]">{children}</main>;
 }
 
-/** The ORVYN mark (the same artwork as the app icons). */
-function Orb({ small }: { small?: boolean }) {
-  const size = small ? 32 : 64;
+/** Which place each tab belongs to, so the header wears its colour. */
+const TAB_MODULE: Record<Tab, string> = {
+  today: 'today',
+  page: 'core',
+  fill: 'vault',
+  vault: 'vault',
+  recall: 'assistant',
+  day: 'day',
+  money: 'money',
+  inbox: 'core',
+  find: 'library',
+};
+
+/*
+ * The Notch mark (ADR-0020), drawn inline so it follows the theme. Same geometry as brand/build.mjs and the
+ * web's Logo: ring r 0.33, stroke 0.15, gap -70°..-20°, square 1.5 x stroke.
+ */
+const S = 48;
+const SW = S * 0.15;
+const R = S * 0.33;
+const at = (deg: number, r = R) => {
+  const a = (deg * Math.PI) / 180;
+  return [S / 2 + r * Math.cos(a), S / 2 + r * Math.sin(a)] as const;
+};
+const [X0, Y0] = at(-20);
+const [X1, Y1] = at(-70);
+const [DX, DY] = at(-45, R + SW * 0.35);
+const RING = `M${X0.toFixed(2)} ${Y0.toFixed(2)} A${R} ${R} 0 1 1 ${X1.toFixed(2)} ${Y1.toFixed(2)}`;
+
+function Logo({ size, onFlood }: { size: number; onFlood?: boolean }) {
+  const mark = (
+    <>
+      <path d={RING} fill="none" stroke="currentColor" strokeWidth={SW} strokeLinecap="round" />
+      <rect
+        x={DX - SW * 0.75}
+        y={DY - SW * 0.75}
+        width={SW * 1.5}
+        height={SW * 1.5}
+        rx={SW * 0.35}
+        fill={onFlood ? 'currentColor' : 'var(--orv-money-fill)'}
+      />
+    </>
+  );
   return (
-    <img
-      src="/icons/icon-128.png"
-      width={size}
-      height={size}
-      alt=""
-      aria-hidden
-      className="block shrink-0 rounded-[22%]"
-    />
+    <svg width={size} height={size} viewBox={`0 0 ${S} ${S}`} aria-hidden className="block shrink-0">
+      {onFlood ? (
+        mark
+      ) : (
+        <g className="text-orv-ink-on">
+          <rect width={S} height={S} rx={S * 0.24} fill="var(--orv-ink)" />
+          <g transform={`translate(${S * 0.11} ${S * 0.11}) scale(0.78)`}>{mark}</g>
+        </g>
+      )}
+    </svg>
   );
 }
 
@@ -594,7 +634,7 @@ function PrimaryButton({
       onClick={onClick}
       disabled={busy}
       aria-busy={busy || undefined}
-      className="flex h-11 w-full flex-[2] items-center justify-center gap-2 rounded-orv-md font-semibold text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--orv-accent-from)_35%,transparent)] [background:var(--orv-accent-grad)] disabled:opacity-60"
+      className="flex h-11 w-full flex-[2] items-center justify-center gap-2 rounded-orv-sm font-semibold flood disabled:opacity-60"
     >
       {busy ? 'Waiting for approval…' : children}
     </motion.button>

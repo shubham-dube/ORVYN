@@ -165,7 +165,7 @@ function AudioWave() {
       {Array.from({ length: 28 }, (_, i) => (
         <span
           key={i}
-          className="w-1 rounded-full [background:var(--orv-accent-grad)]"
+          className="w-1 rounded-full flood"
           style={{
             height: `${20 + Math.abs(Math.sin(i * 1.7)) * 80}%`,
             opacity: 0.5 + Math.abs(Math.cos(i)) * 0.5,

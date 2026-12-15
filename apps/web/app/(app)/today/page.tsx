@@ -16,6 +16,7 @@ import {
   StickyNote,
   Sun,
   Timer,
+  Plus,
   Video,
   X,
 } from 'lucide-react';
@@ -31,24 +32,29 @@ import { type NewTask, TaskSheet } from '@/components/task-sheet';
 import { CalendarViews } from '@/components/today-calendar';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { FloodBar, FloodFact, FloodPage } from '@/components/flood';
+import { useFab } from '@/lib/fab';
 import { spring } from '@/lib/motion';
 import { groupTasks, localDay, taskDay, taskMoment, useToday } from '@/lib/today';
 import { dayWords, deadlineTone, hm } from '@/lib/work';
 import { Board, colourOf, PriorityFlag, SelectBar, TaskToolbar } from '@/components/task-views';
-import { checklistProgress, EMPTY_QUERY, isEmptyQuery, taskMatches, type TaskQuery } from '@orvyn/today-plan';
+import {
+  checklistProgress,
+  EMPTY_QUERY,
+  expandEvents,
+  isEmptyQuery,
+  taskMatches,
+  type TaskQuery,
+} from '@orvyn/today-plan';
 
 export default function TodayPage() {
-  return (
-    <div data-module="today">
-      <TodayView />
-    </div>
-  );
+  return <TodayView />;
 }
 
 type Scope = 'all' | 'today' | 'upcoming' | 'inbox' | 'done';
 
 function TodayView() {
-  const { ready, tasks, pending, projects, settings } = useToday();
+  const { ready, tasks, pending, projects, settings, events, calendars } = useToday();
   const [now, setNow] = useState(() => new Date());
   const [editing, setEditing] = useState<Task | null>(null);
   const [creating, setCreating] = useState<NewTask | null>(null);
@@ -103,21 +109,81 @@ function TodayView() {
   const row = { now, selecting, picked, onOpen: open, onHold: hold };
   const filtering = !isEmptyQuery(query);
 
+  const left = g.overdue.length + g.today.length;
+  const doneToday = g.doneToday.length;
+  const next = useMemo(() => {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start.getTime() + 86_400_000);
+    const hidden = new Set(calendars.filter((c) => !c.visible).map((c) => c.id));
+    const t = now.getTime();
+    const ev = expandEvents(events, start, end, hidden).filter((e) => !e.allDay && e.start && e.end);
+    return (
+      ev.find((e) => Date.parse(e.start!) <= t && Date.parse(e.end!) > t) ??
+      ev.find((e) => Date.parse(e.start!) > t) ??
+      null
+    );
+  }, [events, calendars, now]);
+  useFab({ label: 'Task', icon: Plus, run: () => setCreating({ title: '', dueDate: localDay(new Date()) }) });
+
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
-        <div>
-          <span className="text-small text-orv-muted">
-            {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-          </span>
-          <h1 className="text-title font-semibold">Today</h1>
-        </div>
+    <FloodPage
+      wide={mode === 'calendar'}
+      kicker={now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+      title="Today"
+      hero={ready ? left : '–'}
+      heroLabel={
+        !ready
+          ? 'loading your day'
+          : left === 0
+            ? doneToday
+              ? `all clear · ${doneToday} done today`
+              : 'nothing left for today'
+            : `${left === 1 ? 'task' : 'tasks'} left${g.overdue.length ? ` · ${g.overdue.length} overdue` : ''}${doneToday ? ` · ${doneToday} done` : ''}`
+      }
+      facts={
+        ready ? (
+          <>
+            {left + doneToday ? (
+              <FloodBar
+                value={doneToday}
+                max={left + doneToday}
+                label={`${Math.round((doneToday / (left + doneToday)) * 100)}% of today done`}
+              />
+            ) : null}
+            {next ? (
+              <FloodFact
+                label={next.title}
+                hint={Date.parse(next.start!) <= now.getTime() ? 'Now' : 'Next'}
+                value={new Date(next.start!).toLocaleTimeString(undefined, {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              />
+            ) : null}
+            <FloodFact
+              label="Upcoming"
+              hint="Planned for later days"
+              value={g.upcoming.length}
+              onClick={() => setScope('upcoming')}
+            />
+            <FloodFact
+              label="Inbox"
+              hint="No day yet"
+              value={g.inbox.length}
+              onClick={() => setScope('inbox')}
+            />
+          </>
+        ) : null
+      }
+      footer={
+        <p className="text-[12.5px] opacity-80">
+          Type “dentist fri 11 for 45m” in ⌘K, or press C. Hold a task to select several.
+        </p>
+      }
+    >
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <TimerPill />
-          {pending ? <Badge>{pending} waiting to sync</Badge> : null}
-          <Button variant="secondary" size="sm" onClick={openMeeting} aria-label="Schedule a meeting">
-            <Video size={15} /> <span className="hidden sm:inline">Meeting</span>
-          </Button>
           <Segmented
             label="Today view"
             value={mode}
@@ -128,153 +194,159 @@ function TodayView() {
               { value: 'calendar', label: 'Calendar' },
             ]}
           />
+          <span className="flex-1" />
+          <TimerPill />
+          {pending ? <Badge>{pending} waiting to sync</Badge> : null}
+          <Button variant="ghost" size="sm" onClick={openMeeting} aria-label="Schedule a meeting">
+            <Video size={15} /> <span className="hidden sm:inline">Meeting</span>
+          </Button>
         </div>
-      </header>
 
-      <QuickAdd onExpand={setCreating} />
+        <QuickAdd onExpand={setCreating} />
 
-      {ready && mode !== 'calendar' ? (
-        selecting ? (
-          <div className="flex h-11 items-center gap-2 rounded-orv-md border border-[color-mix(in_srgb,var(--orv-accent)_35%,transparent)] bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)] px-2">
-            <button
-              type="button"
-              aria-label="Stop selecting"
-              onClick={leaveSelecting}
-              className="grid size-8 place-items-center rounded-full hover:bg-orv-track"
-            >
-              <X size={16} />
-            </button>
-            <span className="flex-1 text-[15px] font-bold">
-              {picked.length ? `${picked.length} selected` : 'Tap tasks to select'}
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                const openIds = filtered.filter((t) => !t.completedAt).map((t) => t.id);
-                setPicked((p) => (p.length >= openIds.length ? [] : openIds));
-              }}
-            >
-              Select all
-            </Button>
-          </div>
-        ) : (
-          <TaskToolbar
-            query={query}
-            setQuery={setQuery}
-            tasks={tasks}
-            projects={projects}
-            selecting={selecting}
-            setSelecting={(v) => (v ? setSelecting(true) : leaveSelecting())}
-          />
-        )
-      ) : null}
-
-      {ready && mode === 'calendar' ? (
-        <CalendarViews onOpenTask={setEditing} />
-      ) : !ready ? (
-        <SkeletonRows rows={5} label="Loading tasks" />
-      ) : mode === 'board' ? (
-        <Board tasks={filtered} projects={projects} onOpen={open} />
-      ) : (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <Segmented<Scope>
-              label="Show"
-              value={scope}
-              onChange={setScope}
-              options={[
-                { value: 'all', label: 'All' },
-                { value: 'today', label: 'Today' },
-                { value: 'upcoming', label: 'Upcoming' },
-                { value: 'inbox', label: 'Inbox' },
-                { value: 'done', label: 'Done' },
-              ]}
-            />
-          </div>
-          {scope === 'done' ? (
-            <DoneByDay tasks={filtered.filter((t) => t.completedAt)} row={row} tz={tz} />
+        {ready && mode !== 'calendar' ? (
+          selecting ? (
+            <div className="flex h-11 items-center gap-2 rounded-orv-md border border-[color-mix(in_srgb,var(--orv-accent)_35%,transparent)] bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)] px-2">
+              <button
+                type="button"
+                aria-label="Stop selecting"
+                onClick={leaveSelecting}
+                className="grid size-8 place-items-center rounded-full hover:bg-orv-track"
+              >
+                <X size={16} />
+              </button>
+              <span className="flex-1 text-[15px] font-bold">
+                {picked.length ? `${picked.length} selected` : 'Tap tasks to select'}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const openIds = filtered.filter((t) => !t.completedAt).map((t) => t.id);
+                  setPicked((p) => (p.length >= openIds.length ? [] : openIds));
+                }}
+              >
+                Select all
+              </Button>
+            </div>
           ) : (
-            <>
-              {(scope === 'all' || scope === 'today') && !filtering ? (
-                <ScheduleGroup
-                  onFollowUp={(title) => setCreating({ title, dueDate: localDay(new Date()) })}
-                />
-              ) : null}
-              {scope === 'all' || scope === 'today' ? (
-                <>
-                  {g.overdue.length ? (
-                    <Section
-                      title="Overdue"
-                      icon={<AlarmClock size={14} />}
-                      tone="danger"
-                      items={g.overdue}
-                      row={row}
-                    />
-                  ) : null}
-                  <Section
-                    title="Today"
-                    icon={<Sun size={14} />}
-                    items={g.today}
-                    row={row}
-                    empty={
-                      filtering
-                        ? 'Nothing matches today.'
-                        : 'Nothing planned for today. Add something above, or enjoy it.'
-                    }
+            <TaskToolbar
+              query={query}
+              setQuery={setQuery}
+              tasks={tasks}
+              projects={projects}
+              selecting={selecting}
+              setSelecting={(v) => (v ? setSelecting(true) : leaveSelecting())}
+            />
+          )
+        ) : null}
+
+        {ready && mode === 'calendar' ? (
+          <CalendarViews onOpenTask={setEditing} />
+        ) : !ready ? (
+          <SkeletonRows rows={5} label="Loading tasks" />
+        ) : mode === 'board' ? (
+          <Board tasks={filtered} projects={projects} onOpen={open} />
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <Segmented<Scope>
+                label="Show"
+                value={scope}
+                onChange={setScope}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'today', label: 'Today' },
+                  { value: 'upcoming', label: 'Upcoming' },
+                  { value: 'inbox', label: 'Inbox' },
+                  { value: 'done', label: 'Done' },
+                ]}
+              />
+            </div>
+            {scope === 'done' ? (
+              <DoneByDay tasks={filtered.filter((t) => t.completedAt)} row={row} tz={tz} />
+            ) : (
+              <>
+                {(scope === 'all' || scope === 'today') && !filtering ? (
+                  <ScheduleGroup
+                    onFollowUp={(title) => setCreating({ title, dueDate: localDay(new Date()) })}
                   />
-                  {!filtering ? <WorkingOn /> : null}
-                </>
-              ) : null}
-              {(scope === 'all' && g.upcoming.length) || scope === 'upcoming' ? (
-                <Section
-                  title="Upcoming"
-                  icon={<CalendarDays size={14} />}
-                  items={g.upcoming}
-                  row={row}
-                  empty="Nothing coming up."
-                  dayHeaders
-                />
-              ) : null}
-              {scope === 'all' || scope === 'inbox' ? (
-                <Section
-                  title="Inbox"
-                  icon={<Inbox size={14} />}
-                  items={g.inbox}
-                  row={row}
-                  hint={g.inbox.length ? 'No day yet — give one a day to plan it.' : undefined}
-                  empty={filtering ? 'Nothing matches in the Inbox.' : 'Inbox zero — everything has a day.'}
-                />
-              ) : null}
-              {scope === 'all' && g.doneToday.length ? (
-                <Section
-                  title="Done today"
-                  icon={<CheckCheck size={14} />}
-                  tone="success"
-                  items={g.doneToday}
-                  row={row}
-                  collapsible
-                />
-              ) : null}
-              {scope === 'all' && !filtering ? <GitHubCard /> : null}
-            </>
-          )}
-        </>
-      )}
+                ) : null}
+                {scope === 'all' || scope === 'today' ? (
+                  <>
+                    {g.overdue.length ? (
+                      <Section
+                        title="Overdue"
+                        icon={<AlarmClock size={14} />}
+                        tone="danger"
+                        items={g.overdue}
+                        row={row}
+                      />
+                    ) : null}
+                    <Section
+                      title="Today"
+                      icon={<Sun size={14} />}
+                      items={g.today}
+                      row={row}
+                      empty={
+                        filtering
+                          ? 'Nothing matches today.'
+                          : 'Nothing planned for today. Add something above, or enjoy it.'
+                      }
+                    />
+                    {!filtering ? <WorkingOn /> : null}
+                  </>
+                ) : null}
+                {(scope === 'all' && g.upcoming.length) || scope === 'upcoming' ? (
+                  <Section
+                    title="Upcoming"
+                    icon={<CalendarDays size={14} />}
+                    items={g.upcoming}
+                    row={row}
+                    empty="Nothing coming up."
+                    dayHeaders
+                  />
+                ) : null}
+                {scope === 'all' || scope === 'inbox' ? (
+                  <Section
+                    title="Inbox"
+                    icon={<Inbox size={14} />}
+                    items={g.inbox}
+                    row={row}
+                    hint={g.inbox.length ? 'No day yet — give one a day to plan it.' : undefined}
+                    empty={filtering ? 'Nothing matches in the Inbox.' : 'Inbox zero — everything has a day.'}
+                  />
+                ) : null}
+                {scope === 'all' && g.doneToday.length ? (
+                  <Section
+                    title="Done today"
+                    icon={<CheckCheck size={14} />}
+                    tone="success"
+                    items={g.doneToday}
+                    row={row}
+                    collapsible
+                  />
+                ) : null}
+                {scope === 'all' && !filtering ? <GitHubCard /> : null}
+              </>
+            )}
+          </>
+        )}
 
-      <AnimatePresence>
-        {selecting ? <SelectBar picked={pickedTasks} projects={projects} clear={leaveSelecting} /> : null}
-      </AnimatePresence>
+        <AnimatePresence>
+          {selecting ? <SelectBar picked={pickedTasks} projects={projects} clear={leaveSelecting} /> : null}
+        </AnimatePresence>
 
-      <TaskSheet
-        task={editing}
-        initial={creating}
-        onClose={() => {
-          setEditing(null);
-          setCreating(null);
-        }}
-      />
-    </div>
+        <TaskSheet
+          task={editing}
+          initial={creating}
+          onClose={() => {
+            setEditing(null);
+            setCreating(null);
+          }}
+        />
+      </div>
+    </FloodPage>
   );
 }
 
@@ -453,9 +525,7 @@ function TaskRow({ task, row }: { task: Task; row: RowCtx }) {
           onClick={() => row.onOpen(task)}
           className={cn(
             'grid size-6 shrink-0 place-items-center rounded-[7px] border-2 transition-all',
-            selected
-              ? 'scale-105 border-transparent text-white shadow-[0_0_10px_color-mix(in_srgb,var(--orv-accent-from)_40%,transparent)] [background:var(--orv-accent-grad)]'
-              : 'border-orv-faint',
+            selected ? 'scale-105 border-transparent flood' : 'border-orv-faint',
           )}
         >
           {selected ? <Check size={15} strokeWidth={3} /> : null}
@@ -470,7 +540,7 @@ function TaskRow({ task, row }: { task: Task; row: RowCtx }) {
           className={cn(
             'relative grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors',
             done || settling
-              ? 'border-transparent text-white [background:var(--orv-accent-grad)]'
+              ? 'border-transparent flood'
               : task.status === 'doing'
                 ? 'border-orv-accent'
                 : 'border-orv-faint hover:border-orv-accent',
@@ -488,7 +558,7 @@ function TaskRow({ task, row }: { task: Task; row: RowCtx }) {
               initial={{ scale: 1, opacity: 0.7 }}
               animate={{ scale: 2.6, opacity: 0 }}
               transition={{ duration: 0.38, ease: 'easeOut' }}
-              style={{ background: 'radial-gradient(circle, var(--orv-accent-from), transparent 70%)' }}
+              style={{ background: 'radial-gradient(circle, var(--orv-flood), transparent 70%)' }}
             />
           ) : null}
         </button>

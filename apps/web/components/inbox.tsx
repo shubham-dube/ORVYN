@@ -32,8 +32,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { MailTaskSheet } from '@/components/tools';
 import { Glass, SkeletonRows, useToast } from '@/components/ui/bits';
-import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { FloodButton, FloodFact, FloodPage } from '@/components/flood';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { useTodayMaybe } from '@/lib/today';
@@ -412,123 +412,141 @@ export function SmartInbox() {
   const pick = (xs: InboxItemView[]) => (box ? xs.filter((m) => m.account === box) : xs);
   const changed = (n?: InboxView) => (n ? setV(n) : void load().catch(() => undefined));
   const total = v ? v.important.length + v.updates.length + v.rest.length : 0;
+  const refresh = async () => {
+    setBusy(true);
+    await load(true).finally(() => setBusy(false));
+  };
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
-        <div>
-          <span className="text-small text-orv-muted">
-            {v
-              ? v.important.length
-                ? `${v.important.length} need you · ${total} unread`
-                : `${total} unread · nothing needs you`
-              : 'Reading your mailboxes…'}
-          </span>
-          <h1 className="text-title font-semibold">Mail</h1>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            await load(true).finally(() => setBusy(false));
-          }}
-        >
-          <RefreshCw size={14} /> Check now
-        </Button>
-      </header>
-      {v && v.boxes.length > 1 ? (
-        <div className="flex flex-wrap gap-1.5 px-1" role="radiogroup" aria-label="Mailbox">
-          {['', ...accounts].map((a) => (
-            <button
-              key={a || 'all'}
-              type="button"
-              role="radio"
-              aria-checked={box === a}
-              onClick={() => setBox(a)}
-              className={cn(
-                'h-8 rounded-full border px-3 text-[13px]',
-                box === a
-                  ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] font-medium text-orv-accent'
-                  : 'border-orv-edge text-orv-muted hover:bg-orv-track',
-              )}
-            >
-              {a ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full" style={{ background: accountTone(a, accounts) }} />
-                  {a}
-                  <BoxCount b={v.boxes.find((x) => x.account === a)} />
-                </span>
-              ) : (
-                'All mailboxes'
-              )}
-            </button>
+    <FloodPage
+      kicker={
+        v
+          ? `${v.boxes.length} ${v.boxes.length === 1 ? 'mailbox' : 'mailboxes'} · read-only`
+          : 'Reading your mailboxes…'
+      }
+      title="Mail"
+      hero={v ? v.important.length : '–'}
+      heroLabel={
+        v
+          ? v.important.length
+            ? `need a reply or a look · ${total} unread`
+            : `nothing needs you · ${total} unread`
+          : 'sorting what matters'
+      }
+      actions={
+        <FloodButton label="Check now" onClick={() => void refresh()} disabled={busy}>
+          <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} />
+        </FloodButton>
+      }
+      facts={
+        v ? (
+          <>
+            <FloodFact
+              label="Important"
+              hint="People waiting, money due, security"
+              value={v.important.length}
+            />
+            <FloodFact label="Updates" hint="Deliveries, travel, invites" value={v.updates.length} />
+            <FloodFact label="Everything else" hint="Newsletters, promotions" value={v.rest.length} />
+          </>
+        ) : null
+      }
+      footer={
+        v?.catchUp && !box ? (
+          <p className="flex items-start gap-2 text-[13.5px] leading-snug opacity-90">
+            <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden />
+            {v.catchUp}
+          </p>
+        ) : null
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {v && v.boxes.length > 1 ? (
+          <div className="flex flex-wrap gap-1.5 px-1" role="radiogroup" aria-label="Mailbox">
+            {['', ...accounts].map((a) => (
+              <button
+                key={a || 'all'}
+                type="button"
+                role="radio"
+                aria-checked={box === a}
+                onClick={() => setBox(a)}
+                className={cn(
+                  'h-8 rounded-orv-sm px-2.5 text-[13px] font-semibold',
+                  box === a ? 'bg-orv-ink text-orv-ink-on' : 'bg-orv-chip text-orv-muted hover:text-orv-text',
+                )}
+              >
+                {a ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: accountTone(a, accounts) }} />
+                    {a}
+                    <BoxCount b={v.boxes.find((x) => x.account === a)} />
+                  </span>
+                ) : (
+                  'All mailboxes'
+                )}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {v?.boxes
+          .filter((b) => b.problem)
+          .map((b) => (
+            <p key={b.connectionId} className="px-1 text-[12.5px] text-orv-danger">
+              {b.account}: {b.problem}
+            </p>
           ))}
-        </div>
-      ) : null}
-      {v?.boxes
-        .filter((b) => b.problem)
-        .map((b) => (
-          <p key={b.connectionId} className="px-1 text-[12.5px] text-orv-danger">
-            {b.account}: {b.problem}
-          </p>
-        ))}
-      {!v ? (
-        <SkeletonRows rows={5} label="Reading your mail" />
-      ) : !v.boxes.length ? (
-        <Glass level="pane" className="flex flex-col items-center gap-3 p-8 text-center">
-          <Mail size={28} className="text-orv-accent" />
-          <p className="text-[15px] font-semibold">Connect your mailboxes</p>
-          <p className="max-w-md text-small text-orv-muted">
-            Add Gmail to a Google account, or any mailbox with an app password, in Settings → Connections.
-            ORVYN reads unread mail (never changes it) and puts what matters first.
-          </p>
-        </Glass>
-      ) : (
-        <>
-          {v.catchUp && !box ? (
-            <Glass level="float" className="relative overflow-hidden p-5">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[image:var(--orv-accent-grad)] opacity-20 blur-3xl"
-              />
-              <p className="relative flex items-center gap-1.5 text-[12px] font-semibold text-orv-accent">
-                <Sparkles size={13} /> Catch up
-              </p>
-              <p className="relative mt-1 text-[16px] leading-relaxed">{v.catchUp}</p>
-            </Glass>
-          ) : null}
-          <Group
-            title="Important"
-            items={pick(v.important)}
-            accounts={accounts}
-            onChanged={changed}
-            hint="people waiting, money due, security"
-          />
-          <Group
-            title="Updates"
-            items={pick(v.updates)}
-            accounts={accounts}
-            onChanged={changed}
-            hint="deliveries, travel, invites"
-          />
-          <Group
-            title="Everything else"
-            items={pick(v.rest)}
-            accounts={accounts}
-            onChanged={changed}
-            collapsed
-            hint="newsletters, promotions, social"
-          />
-          {!total ? (
-            <p className="px-1 text-small text-orv-muted">Inbox zero across every mailbox. Lovely.</p>
-          ) : null}
-          <p className="px-1 text-[11.5px] text-orv-faint">
-            Read-only: nothing is marked or moved in your mailboxes. Sorted by AI from unread mail of the last
-            week.
-          </p>
-        </>
-      )}
-    </div>
+        {!v ? (
+          <SkeletonRows rows={5} label="Reading your mail" />
+        ) : !v.boxes.length ? (
+          <Glass level="pane" className="flex flex-col items-center gap-3 p-8 text-center">
+            <Mail size={28} className="text-orv-accent" />
+            <p className="text-[15px] font-semibold">Connect your mailboxes</p>
+            <p className="max-w-md text-small text-orv-muted">
+              Add Gmail to a Google account, or any mailbox with an app password, in Settings → Connections.
+              ORVYN reads unread mail (never changes it) and puts what matters first.
+            </p>
+          </Glass>
+        ) : (
+          <>
+            {v.catchUp && !box ? (
+              <Glass level="float" className="relative overflow-hidden p-5 lg:hidden">
+                <p className="relative flex items-center gap-1.5 text-[12px] font-semibold text-orv-accent">
+                  <Sparkles size={13} /> Catch up
+                </p>
+                <p className="relative mt-1 text-[16px] leading-relaxed">{v.catchUp}</p>
+              </Glass>
+            ) : null}
+            <Group
+              title="Important"
+              items={pick(v.important)}
+              accounts={accounts}
+              onChanged={changed}
+              hint="people waiting, money due, security"
+            />
+            <Group
+              title="Updates"
+              items={pick(v.updates)}
+              accounts={accounts}
+              onChanged={changed}
+              hint="deliveries, travel, invites"
+            />
+            <Group
+              title="Everything else"
+              items={pick(v.rest)}
+              accounts={accounts}
+              onChanged={changed}
+              collapsed
+              hint="newsletters, promotions, social"
+            />
+            {!total ? (
+              <p className="px-1 text-small text-orv-muted">Inbox zero across every mailbox. Lovely.</p>
+            ) : null}
+            <p className="px-1 text-[11.5px] text-orv-faint">
+              Read-only: nothing is marked or moved in your mailboxes. Sorted by AI from unread mail of the
+              last week.
+            </p>
+          </>
+        )}
+      </div>
+    </FloodPage>
   );
 }

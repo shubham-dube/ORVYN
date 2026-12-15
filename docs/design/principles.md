@@ -1,100 +1,77 @@
-# Design language — "Aurora Glass" (working name)
+# Design language — Flood
 
-Interactive design direction (phone Today, Drop, Vault, Money, web app, language sheet):
-https://claude.ai/artifact/CQxQcvSKWjeM5HQws4JdGA (private to the founder).
+Decision: ADR-0020 (replaces Aurora Glass). Spec: `specs/0025-flood-design`. Mockups:
+https://claude.ai/artifact/JUd4TycdJ5JYJ8EdG2wi7h (private to the founder).
 
-ORVYN should feel like a calm, luminous instrument: layers of frosted glass floating over living light.
-Beautiful enough that opening it is a small pleasure; disciplined enough that it never gets in the way.
+ORVYN should feel clean, quick and certain: calm neutral surfaces, and one bold block of colour that tells you
+where you are and the one number that matters there.
 
 ## Foundations
 
-### 1. Living light (the signature)
+### 1. Colour means a place
 
-The background is not a colour, it is **light that follows your day**. A soft, slowly drifting aurora of
-gradients whose palette tracks the real sun at your location:
+- Every place (Today, Money, IPO, Mail, …) owns a **flood** colour, a colour for text on it, and an accent for
+  text on neutral surfaces. Nothing else is coloured: no decoration, no gradients.
+- Neutral surfaces: `bg` (page), `card`, `chip`, `side` (sidebar), `sel` (selected row), `ink` (primary
+  buttons). Semantic success, warning, danger.
+- Light and dark mode both exist. "Auto" follows the system (or the sun, as before: dawn/day light,
+  dusk/night dark).
 
-- **Dawn** — peach, rose, pale gold · **Day** — airy sky, mint, white · **Dusk** — amber, violet, coral ·
-  **Night** — deep indigo, teal glow, near-black.
-  Light and dark mode still exist (and can be pinned), but the default is **Circadian**: the app quietly
-  becomes light with the morning and dark with the evening. Nobody else does this as a whole visual system.
+### 2. The flood
 
-### 2. Glass with discipline
-
-- Three elevations of glass: _pane_ (cards), _float_ (sheets, popovers), _halo_ (the capture orb, toasts).
-  Each has a fixed blur, tint, border-light and shadow — never ad hoc.
-- **Readability first:** glass always sits on a dimmed/tinted layer so text meets WCAG AA contrast in every
-  palette. Text never sits directly on raw gradient.
-- **Edge light:** a 1px inner highlight on the top edge of glass that subtly shifts with device tilt (mobile)
-  or pointer position (web) — the glass catches the light.
-- Performance budget: blur is expensive; at most three blurred layers on screen; low-power mode swaps blur for
-  flat tint automatically.
+- **Phone:** the top third of the screen is the place's colour, with the title and the big number. The content
+  sits on a sheet (20 px top corners) that overlaps the flood by 18 px.
+- **Wide screens:** a 330 px panel on the left of the content carries the flood, the hero number and the key
+  facts; the list fills the middle; an inspector opens on the right.
 
 ### 3. Type
 
-- One variable sans (**Inter Display / Inter** or **Geist**), tight tracking at large sizes, generous line
-  height for reading. Numbers use tabular figures everywhere (money, times).
-- A single expressive moment per screen — e.g. the time on "Today", the balance in "Money" — set large, with
-  a gentle number-roll animation on change.
+- **Mona Sans** for everything. Numbers at width 88 %, weight 750; not tabular (Mona's tabular zero is dotted).
+- Scale: hero 56 · display 46 · number 28 · title 21/650 · heading 15/650 · body 14 · small 12 · label 12/650.
+- One big number per screen.
 
-### 4. Colour
+### 4. Shape and depth
 
-- Neutral glass + one accent per module so you always know where you are:
-  Today · sky blue · Money · emerald · Library · amber · Vault · deep violet · Chat · coral · IPO · gold ·
-  Jobs · cyan. The accent tints the aurora when you enter the module.
-- Semantic colours (success, warning, danger) are fixed and tested on every palette.
+- Radii 6 tag · 9 chip · 12 button · 14 card · 20 sheet; the contextual button 16.
+- Flat by default: a 1 px hairline separates. Shadows only on things that float (sheets, menus, toasts, the
+  contextual button).
 
-### 5. Motion — physical, quick, meaningful
+### 5. Motion
 
-- **Springs, not curves.** One shared spring set (snappy, smooth, gentle) used by web (Framer Motion) and
-  Flutter (physics simulations), defined in the tokens.
-- Typical durations 120–320 ms; nothing that blocks input; everything interruptible.
-- **Shared-element transitions:** a task card grows into its detail; a receipt photo flies into the expense it
-  became.
-- **Respect `prefers-reduced-motion`** — the aurora stops drifting, transitions become fades.
+- Springs from the tokens (snappy, smooth, gentle), 120–320 ms, interruptible.
+- The sheet slides over the flood; numbers roll when they change; reduced motion turns these into fades.
 
-## Signature interactions (original to ORVYN)
+## Navigation
 
-1. **The Orb** — a small glowing glass orb, always reachable (bottom centre on phone, hotkey on desktop, the
-   extension icon in the browser). Tap: type. Hold: speak (it ripples with your voice). Drop a file or photo
-   on it: it swallows it with a little gravitational pull, then shows what it understood as a card to confirm.
-   The orb's colour shows state: idle, listening, thinking (slow shimmer), needs you (gentle pulse).
-2. **Time River** — the Today view is a vertical river of the day: the current moment is a bright line of
-   light; past items soften and sink, upcoming ones float closer as their time approaches. Free time appears
-   as open water you can drag tasks into.
-3. **Settle** — completing a task doesn't just strike it through: it gives a soft haptic tick, a tiny burst of
-   light in the module accent, and the card settles out of the river.
-4. **Breath unlock** — opening the Vault dims everything else, the glass frosts over completely and clears as
-   it unlocks — security you can feel.
-5. **Pulse of money** — the month's spending drawn as a living line that breathes with each new transaction;
-   overspend tints it warm, under budget cool.
-6. **Quiet notifications** — in-app notifications arrive as a soft glow at the screen edge on the side of the
-   module, not a banner that covers content.
+- **Phone:** a short bottom bar with four places (Home, Today, Money, the current space). Spaces opens a sheet
+  with a search and a grid of every place with live counts; hold a tile to pin it. The contextual button sits
+  bottom right in the screen's colour; on Home it opens a menu (Ask, Task, Spend, Note, Scan, Say).
+- **Tablet:** a rail.
+- **Desktop:** a 248 px sidebar, a 48 px top bar with breadcrumbs, views and actions with key hints, ⌘K for
+  everything. J/K move, Enter opens, Esc closes, `C` creates.
 
-## Layout
+## The mark
 
-- Phone: one-hand reach — primary actions in the bottom third; the Orb and the module switcher there.
-- Desktop/web: three columns that collapse gracefully — navigation, the river/list, a detail pane — with a
-  command palette (⌘/Ctrl-K) that can do anything the Orb can.
-- 8-pt grid, 4-pt for small adjustments. Corner radii: 12 / 20 / 28 (pane / float / halo).
+**Notch**: an "o" with a gap at the top right where a small rounded square waits. The square is also the
+unread badge. Built by `brand/build.mjs`.
 
-## Craft rules (the "small things")
+## Feedback
 
-- Every interactive element has hover (web), press, focus-visible and disabled states designed, not defaulted.
-- Empty states are illustrated with the aurora and one helpful action — never "No data".
-- Loading: skeletons shaped like the real content with a light sweep; optimistic updates so most actions
-  feel instant.
-- Haptics on mobile for: complete, snooze, unlock, error — light and distinct.
-- Icons: one consistent set (Lucide or Phosphor), 1.5 px stroke, optical sizes.
-- Sound: off by default; optional subtle completion chime.
+- Toasts: dark + Undo (4 s), progress, red error that stays, yellow offline.
+- In-app push: a card in the module colour drops over the flood, with actions.
+- Loading: skeletons shaped like the content; the Notch ring turns for longer waits.
+- Quiet hours 22–07: only money and IPO deadlines get through.
 
-## Accessibility (non-negotiable)
+## Craft rules
 
-Contrast AA in every palette and mode, full keyboard navigation on web/desktop, screen reader labels, dynamic
-type on mobile, reduced motion, colour never the only signal.
+- Every interactive element has hover, press, focus-visible and disabled states.
+- Empty states: one line and one action.
+- Icons: Lucide, 1.75 px stroke.
+- Accessibility: AA contrast in both modes (tested on every pair the UI draws), full keyboard, labels,
+  dynamic type, reduced motion, colour never the only signal.
 
 ## Implementation
 
-All of the above lives as tokens in `packages/design-tokens` (colours per palette and mode, glass levels,
-radii, spacing, type scale, springs, durations, haptics) and generates CSS variables + Tailwind theme (web,
-extension, desktop) and a Dart `ThemeExtension` (Flutter). Components are built once per platform on those
-tokens — never with hard-coded values.
+Everything lives in `packages/design-tokens/tokens.json` and generates CSS variables and the Tailwind theme
+(web, extension, desktop), a Dart file (Flutter) and Android colour resources. Components read token names
+only, so a new theme is a change to that file.

@@ -15,6 +15,7 @@ import {
   type ServerMessage,
 } from '@orvyn/contracts';
 import { bareHost, inside } from '@orvyn/activity';
+import { tokens } from '@orvyn/design-tokens';
 import { occurredAtFor, parseSpend } from '@orvyn/money';
 import type { VaultKeys } from '@orvyn/vault-crypto';
 import { API_URL, VERSION, WEB_URL } from './config';
@@ -282,7 +283,8 @@ async function render(): Promise<void> {
   const n = unreadCount(notifications);
   const pending = await vault.pending();
   await chrome.action.setBadgeText({ text: pending ? '+' : badgeText(n) });
-  await chrome.action.setBadgeBackgroundColor({ color: '#1a56c4' });
+  // the alert colour from the tokens: a count on the toolbar means something waits for you
+  await chrome.action.setBadgeBackgroundColor({ color: tokens.modules.ipo.fill.light });
   await chrome.action.setTitle({
     title: pending ? `ORVYN — save the login for ${pending.host}?` : n ? `ORVYN — ${n} new` : 'ORVYN',
   });

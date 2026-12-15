@@ -82,7 +82,7 @@ class _RecordSheetState extends ConsumerState<_RecordSheet> {
                   color: _since == null ? null : l.c.danger,
                   boxShadow: [BoxShadow(color: l.accentFrom.withValues(alpha: 0.35), blurRadius: 24 + 30 * _level)],
                 ),
-                child: Icon(_since == null ? LucideIcons.mic : LucideIcons.square, color: Colors.white, size: 34),
+                child: Icon(_since == null ? LucideIcons.mic : LucideIcons.square, color: l.onAccent, size: 34),
               ),
             ),
           ),

@@ -20,9 +20,8 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Logo } from '@/components/logo';
 import { Badge, SkeletonRows, useToast } from '@/components/ui/bits';
-import { Orb } from '@/components/ui/orb';
+import { Loader, Logo } from '@/components/logo';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
@@ -134,6 +133,14 @@ function Assistant() {
   }, [params, router, send]);
 
   const voice = useVoice({ onText: setText });
+  // "Say it" from Home's menu: start listening straight away (the browser still asks for the microphone)
+  const listened = useRef(false);
+  useEffect(() => {
+    if (params.get('voice') !== '1' || listened.current || !voice.supported) return;
+    listened.current = true;
+    router.replace('/assistant');
+    void voice.start('');
+  }, [params, router, voice]);
 
   const decide = async (m: AssistantMessageView, p: AssistantProposalView, confirm: boolean) => {
     const r = await api<AssistantMessageView>(
@@ -261,7 +268,7 @@ function Assistant() {
                       className={cn(
                         'whitespace-pre-wrap px-4 py-2.5 text-[15px] leading-relaxed',
                         m.role === 'user'
-                          ? 'rounded-[20px] rounded-br-md text-white [background:var(--orv-accent-grad)]'
+                          ? 'rounded-[20px] rounded-br-md flood'
                           : 'glass-pane rounded-[20px] !rounded-tl-md',
                         m.paused && 'border-orv-warning/50',
                       )}
@@ -294,12 +301,13 @@ function Assistant() {
                   className="flex flex-col gap-4"
                 >
                   <div className="flex justify-end">
-                    <div className="max-w-[85%] rounded-[20px] rounded-br-md px-4 py-2.5 text-[15px] text-white opacity-80 [background:var(--orv-accent-grad)]">
+                    <div className="max-w-[85%] rounded-[20px] rounded-br-md px-4 py-2.5 text-[15px] opacity-80 flood">
                       {thinking}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 text-small text-orv-muted">
-                    <Orb size={28} state="thinking" label="Thinking" /> Looking through your things…
+                    <Loader size={18} className="text-[var(--orv-assistant-accent)]" /> Looking through your
+                    things…
                   </div>
                 </motion.li>
               ) : null}
@@ -348,7 +356,7 @@ function Assistant() {
             type="submit"
             aria-label="Send"
             disabled={!text.trim() || !!thinking}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white transition-opacity disabled:opacity-40 [background:var(--orv-accent-grad)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition-opacity disabled:opacity-40 flood"
           >
             <ArrowUp size={18} />
           </button>
@@ -377,7 +385,7 @@ function ProposalCard({ p, onDecide }: { p: AssistantProposalView; onDecide(conf
       )}
       data-testid="proposal"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white [background:var(--orv-accent-grad)]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] flood">
         <Icon size={17} aria-hidden />
       </span>
       <p className="min-w-0 flex-1 text-[14px] font-medium">{p.summary}</p>
@@ -394,7 +402,7 @@ function ProposalCard({ p, onDecide }: { p: AssistantProposalView; onDecide(conf
           <button
             disabled={busy}
             onClick={() => void run(true)}
-            className="flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold text-white [background:var(--orv-accent-grad)] disabled:opacity-60"
+            className="flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold flood disabled:opacity-60"
           >
             <Check size={14} /> Confirm
           </button>

@@ -692,7 +692,7 @@ export function ClickUpTaskSheet({
               type="submit"
               aria-label="Send comment"
               disabled={!comment.trim()}
-              className="grid size-10 shrink-0 place-items-center rounded-full text-white transition-opacity disabled:opacity-40 [background:var(--orv-accent-grad)]"
+              className="grid size-10 shrink-0 place-items-center rounded-full transition-opacity disabled:opacity-40 flood"
             >
               <ArrowUp size={17} />
             </button>
@@ -810,10 +810,10 @@ export function ClickUpTaskSheet({
                 }}
                 className={cn(
                   'grid size-14 place-items-center rounded-full text-white transition-transform hover:scale-105 active:scale-95',
-                  running ? 'bg-orv-danger' : '[background:var(--orv-accent-grad)]',
+                  running ? 'bg-orv-danger' : 'flood',
                 )}
                 style={{
-                  boxShadow: `0 8px 22px color-mix(in srgb, ${running ? 'var(--orv-danger)' : 'var(--orv-accent-from)'} 40%, transparent)`,
+                  boxShadow: `0 8px 22px color-mix(in srgb, ${running ? 'var(--orv-danger)' : 'var(--orv-flood)'} 40%, transparent)`,
                 }}
               >
                 {running ? <Square size={20} fill="currentColor" /> : <Play size={22} fill="currentColor" />}

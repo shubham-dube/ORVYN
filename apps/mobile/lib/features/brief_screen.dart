@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import '../app/calendar.dart' show urlOpenerProvider;
 import '../app/state.dart';
 import '../design/controls.dart';
+import '../design/flood.dart';
 import '../design/glass.dart';
+import '../design/mark.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import '../money/money.dart' show formatMoney;
@@ -127,14 +129,27 @@ class BriefScreen extends ConsumerWidget {
               ref.invalidate(briefProvider);
             },
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 52, 16, 120),
+              padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
               children: [
                 if (b != null)
                   _Hero(b: b, weather: weather, onSettings: settingsSheet)
-                else if (brief.hasError)
-                  Text('Couldn’t build your Brief. Pull to try again.', style: OrvText.muted(l))
                 else
-                  const Padding(padding: EdgeInsets.only(top: 40), child: LinearProgressIndicator(minHeight: 2)),
+                  FloodHeader(
+                    title: 'Brief',
+                    kicker: 'Your morning',
+                    bottom: brief.hasError
+                        ? Builder(
+                            builder: (context) => Text(
+                              'Couldn’t build your Brief. Pull to try again.',
+                              style: OrvText.muted(context.orv),
+                            ),
+                          )
+                        : const Align(
+                            alignment: Alignment.centerLeft,
+                            child: NotchLoader(size: 22, label: 'Loading'),
+                          ),
+                  ),
+                const SizedBox(height: 14),
                 if (settings != null && settings['enabled'] != true) ...[
                   const SizedBox(height: 12),
                   Glass(
@@ -176,7 +191,8 @@ class BriefScreen extends ConsumerWidget {
   }
 }
 
-/// The top: the date, the greeting, the weather, and what the AI made of the day.
+/// The top, on the Brief's orange flood: the date, the greeting, the temperature as the one number, and what
+/// the AI made of the day.
 class _Hero extends StatelessWidget {
   const _Hero({required this.b, required this.weather, required this.onSettings});
   final J b;
@@ -184,125 +200,85 @@ class _Hero extends StatelessWidget {
   final VoidCallback onSettings;
   @override
   Widget build(BuildContext context) {
-    final l = context.orv;
     final loc = MaterialLocalizations.of(context);
     final story = b['story'] as String?;
     final tip = b['tip'] as String?;
     final w = weather;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OrvTokens.radiusXl),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [l.accent.withValues(alpha: 0.24), l.accent.withValues(alpha: 0.05)],
+    return FloodHeader(
+      kicker: loc.formatFullDate(DateTime.parse('${b['day']}T12:00:00')),
+      title: b['greeting'] as String? ?? 'Your Brief',
+      actions: [
+        Builder(
+          builder: (context) => IconButton(
+            tooltip: 'Brief settings',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(LucideIcons.settings2, size: 19, color: context.orv.c.text),
+            onPressed: onSettings,
+          ),
         ),
-        border: Border.all(color: l.accent.withValues(alpha: 0.22)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      ],
+      hero: w == null ? null : '${w['now'] ?? w['high']}°',
+      heroLabel: w == null ? null : '${w['sky']}${w['place'] == null ? '' : ' in ${w['place']}'}',
+      bottom: Builder(
+        builder: (context) {
+          final l = context.orv;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  loc.formatFullDate(DateTime.parse('${b['day']}T12:00:00')),
-                  style: OrvText.muted(l).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Brief settings',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.settings2, size: 19, color: l.c.muted),
-                onPressed: onSettings,
-              ),
-            ],
-          ),
-          Text(
-            b['greeting'] as String? ?? 'Your Brief',
-            style: OrvText.heading(l).copyWith(fontSize: 27, height: 1.15),
-          ),
-          if (w != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-              decoration: BoxDecoration(color: l.c.glassStrong, borderRadius: BorderRadius.circular(18)),
-              child: Row(
-                children: [
-                  Icon(skyIcon(w['code'] as num?), size: 30, color: l.c.warning),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${w['now'] ?? w['high']}°',
-                    style: OrvText.heading(l)
-                        .copyWith(fontSize: 24, fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${w['sky']} · ${w['high']}°/${w['low']}°${(w['rain'] as num? ?? 0) >= 20 ? ' · ${w['rain']}% rain' : ''}',
-                          style: OrvText.body(l).copyWith(fontSize: 13),
-                        ),
-                        Text(
-                          [w['place'], if (w['sunset'] != null) 'sunset ${w['sunset']}'].join(' · '),
-                          style: OrvText.muted(l).copyWith(fontSize: 11.5),
-                        ),
-                      ],
+              if (story != null) ...[
+                Text(story, style: OrvText.body(l).copyWith(fontSize: 16, height: 1.45)),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(LucideIcons.sparkles, size: 11, color: l.c.faint),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Written by AI from your day',
+                      style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.faint),
                     ),
+                  ],
+                ),
+              ] else ...[
+                Text(b['headline'] as String, style: OrvText.heading(l).copyWith(fontSize: 18)),
+                const SizedBox(height: 2),
+                Text(b['line'] as String, style: OrvText.muted(l)),
+              ],
+              if (tip != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                  decoration: BoxDecoration(color: l.c.card, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(LucideIcons.lightbulb, size: 16, color: l.c.text),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(tip, style: OrvText.body(l).copyWith(fontSize: 13.5))),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          if (story != null) ...[
-            Text(story, style: OrvText.body(l).copyWith(fontSize: 16, height: 1.45)),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(LucideIcons.sparkles, size: 11, color: l.c.faint),
-                const SizedBox(width: 4),
-                Text('Written by AI from your day', style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.faint)),
+                ),
               ],
-            ),
-          ] else ...[
-            Text(b['headline'] as String, style: OrvText.heading(l).copyWith(fontSize: 18)),
-            const SizedBox(height: 2),
-            Text(b['line'] as String, style: OrvText.muted(l)),
-          ],
-          if (tip != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-              decoration: BoxDecoration(
-                color: l.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(LucideIcons.lightbulb, size: 16, color: l.accent),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(tip, style: OrvText.body(l).copyWith(fontSize: 13.5))),
-                ],
-              ),
-            ),
-          ],
-          if (w?['advice'] != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(LucideIcons.umbrella, size: 14, color: l.c.muted),
-                const SizedBox(width: 6),
-                Expanded(child: Text(w!['advice'] as String, style: OrvText.muted(l).copyWith(fontSize: 12.5))),
+              if (w?['advice'] != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(LucideIcons.umbrella, size: 14, color: l.c.muted),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(w!['advice'] as String, style: OrvText.muted(l).copyWith(fontSize: 12.5))),
+                  ],
+                ),
               ],
-            ),
-          ],
-        ],
+            ],
+          );
+        },
       ),
+      facts: w == null
+          ? const []
+          : [
+              FloodFact('High / low', '${w['high']}° / ${w['low']}°'),
+              FloodFact('Rain', '${w['rain'] ?? 0}%'),
+              if (w['sunset'] != null) FloodFact('Sunset', '${w['sunset']}'),
+            ],
     );
   }
 }
@@ -670,12 +646,7 @@ class _FocusRowState extends ConsumerState<_FocusRow> {
             decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
             child: Text(
               '${widget.n}',
-              style: const TextStyle(
-                fontFamily: fontFamily,
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+              style: TextStyle(fontFamily: fontFamily, color: l.onAccent, fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
           const SizedBox(width: 10),
@@ -1136,7 +1107,7 @@ class BriefCard extends ConsumerWidget {
                         child: Icon(
                           w == null ? LucideIcons.sunrise : skyIcon(w['code'] as num?),
                           size: 19,
-                          color: Colors.white,
+                          color: l.onAccent,
                         ),
                       ),
                       const SizedBox(width: 12),

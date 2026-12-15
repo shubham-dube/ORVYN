@@ -21,6 +21,8 @@ import { TagsInput } from '@/components/task-views';
 import { Badge, Glass, Label, Sheet, SkeletonCards, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { FloodFact, FloodPage } from '@/components/flood';
+import { useFab } from '@/lib/fab';
 import { cn } from '@/lib/cn';
 import { FileViewer } from '@/components/file-viewer';
 import { mimeFromName } from '@/lib/files';
@@ -29,11 +31,7 @@ import { useMoneyMaybe } from '@/lib/money';
 import { localDay } from '@/lib/today';
 
 export default function LibraryPage() {
-  return (
-    <div data-module="library">
-      <LibraryView />
-    </div>
-  );
+  return <LibraryView />;
 }
 
 const sel = 'h-11 w-full rounded-orv-md field-ring px-3 text-[14px] text-orv-text';
@@ -71,16 +69,27 @@ function LibraryView() {
     if (file.current) file.current.value = '';
   };
 
+  useFab({ label: 'Add', icon: FilePlus2, run: () => file.current?.click() });
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
-        <div>
-          <span className="text-small text-orv-muted">
-            {docs.length ? `${docs.length} kept` : 'Documents that organise themselves'}
-          </span>
-          <h1 className="text-title font-semibold">Library</h1>
-        </div>
-        <div className="flex items-center gap-2">
+    <FloodPage
+      kicker="Documents that organise themselves"
+      title="Library"
+      hero={ready ? docs.length : '–'}
+      heroLabel={docs.length === 1 ? 'document kept' : 'documents kept'}
+      facts={
+        ready ? (
+          <>
+            <FloodFact label="Running out" hint="Expiring in the next 60 days" value={soon.length} />
+            <FloodFact label="Kinds" hint={used.slice(0, 4).join(', ') || 'None yet'} value={used.length} />
+          </>
+        ) : null
+      }
+      footer={
+        <p className="text-[12.5px] opacity-80">Search in plain words: “pan card”, “health insurance”.</p>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button variant="secondary" size="sm" onClick={() => setWriting(true)}>
             <NotebookPen size={14} /> Note
           </Button>
@@ -97,94 +106,96 @@ function LibraryView() {
             onChange={(e) => void upload(e.target.files)}
           />
         </div>
-      </header>
 
-      <Glass level="float" className="flex items-center gap-2 p-3">
-        <Search size={16} className="ml-1 text-orv-faint" aria-hidden />
-        <input
-          aria-label="Search the Library"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search in plain words — “pan card”, “health insurance”, “rent”"
-          className="h-10 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
-        />
-        {q ? (
-          <Button size="sm" variant="ghost" onClick={() => setQ('')}>
-            Clear
-          </Button>
-        ) : null}
-      </Glass>
+        <Glass className="flex items-center gap-2 py-1 pl-3 pr-1.5">
+          <Search size={16} className="text-orv-faint" aria-hidden />
+          <input
+            aria-label="Search the Library"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search in plain words — “pan card”, “health insurance”, “rent”"
+            className="h-10 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
+          />
+          {q ? (
+            <Button size="sm" variant="ghost" onClick={() => setQ('')}>
+              Clear
+            </Button>
+          ) : null}
+        </Glass>
 
-      {used.length > 1 ? (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categories">
-          {['', ...used].map((c) => (
-            <button
-              key={c || 'all'}
-              aria-pressed={category === c}
-              onClick={() => setCategory(c)}
-              className={cn(
-                'rounded-full border px-3 py-1 text-[13px]',
-                category === c ? 'border-orv-accent bg-orv-track' : 'border-orv-edge text-orv-muted',
-              )}
-            >
-              {c || 'All'}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {soon.length && !q && !category ? (
-        <Glass className="flex flex-col gap-2 p-4" aria-label="Running out">
-          <span className="flex items-center gap-2 text-orv-accent">
-            <CalendarClock size={15} aria-hidden />
-            <Label>Running out</Label>
-          </span>
-          {soon.slice(0, 4).map((d) => {
-            const e = expiry(d.expiresOn, today);
-            return (
+        {used.length > 1 ? (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categories">
+            {['', ...used].map((c) => (
               <button
-                key={d.id}
-                onClick={() => setOpen(d)}
-                className="flex items-center justify-between gap-3 rounded-orv-md px-2 py-1.5 text-left hover:bg-orv-track"
+                key={c || 'all'}
+                aria-pressed={category === c}
+                onClick={() => setCategory(c)}
+                className={cn(
+                  'h-7 rounded-orv-sm px-2.5 text-[13px] font-semibold',
+                  category === c
+                    ? 'bg-orv-ink text-orv-ink-on'
+                    : 'bg-orv-chip text-orv-muted hover:text-orv-text',
+                )}
               >
-                <span className="truncate text-[14px] font-medium">{d.title || 'Document'}</span>
-                <Badge tone={e.urgency === 'expired' ? 'danger' : 'warning'}>{expiryLabel(e.days)}</Badge>
+                {c || 'All'}
               </button>
-            );
-          })}
-        </Glass>
-      ) : null}
+            ))}
+          </div>
+        ) : null}
 
-      {!ready ? (
-        <SkeletonCards count={4} label="Loading documents" />
-      ) : shown.length ? (
-        <ul className="grid gap-3 md:grid-cols-2" aria-label="Documents">
-          {shown.map((d) => (
-            <li key={d.id}>
-              <DocCard doc={d} today={today} onOpen={() => setOpen(d)} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Glass className="flex flex-col items-center gap-2 p-8 text-center">
-          <BookOpen size={28} className="text-orv-accent" aria-hidden />
-          <p className="text-[15px] font-medium">
-            {docs.length ? 'Nothing matches.' : 'Your Library is empty.'}
-          </p>
-          <p className="max-w-md text-small text-orv-muted">
-            {docs.length
-              ? 'Try fewer words, or clear the filter.'
-              : 'Add a photo or PDF — an insurance policy, a PAN card, a rent agreement — or write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.'}
-          </p>
-        </Glass>
-      )}
+        {soon.length && !q && !category ? (
+          <Glass className="flex flex-col gap-2 p-4" aria-label="Running out">
+            <span className="flex items-center gap-2 text-orv-accent">
+              <CalendarClock size={15} aria-hidden />
+              <Label>Running out</Label>
+            </span>
+            {soon.slice(0, 4).map((d) => {
+              const e = expiry(d.expiresOn, today);
+              return (
+                <button
+                  key={d.id}
+                  onClick={() => setOpen(d)}
+                  className="flex items-center justify-between gap-3 rounded-orv-md px-2 py-1.5 text-left hover:bg-orv-track"
+                >
+                  <span className="truncate text-[14px] font-medium">{d.title || 'Document'}</span>
+                  <Badge tone={e.urgency === 'expired' ? 'danger' : 'warning'}>{expiryLabel(e.days)}</Badge>
+                </button>
+              );
+            })}
+          </Glass>
+        ) : null}
 
-      <DocSheet
-        doc={open ? (docs.find((d) => d.id === open.id) ?? open) : null}
-        onClose={() => setOpen(null)}
-      />
-      <NoteSheet open={writing} onClose={() => setWriting(false)} />
-    </div>
+        {!ready ? (
+          <SkeletonCards count={4} label="Loading documents" />
+        ) : shown.length ? (
+          <ul className="grid gap-3 md:grid-cols-2" aria-label="Documents">
+            {shown.map((d) => (
+              <li key={d.id}>
+                <DocCard doc={d} today={today} onOpen={() => setOpen(d)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Glass className="flex flex-col items-center gap-2 p-8 text-center">
+            <BookOpen size={28} className="text-orv-accent" aria-hidden />
+            <p className="text-[15px] font-medium">
+              {docs.length ? 'Nothing matches.' : 'Your Library is empty.'}
+            </p>
+            <p className="max-w-md text-small text-orv-muted">
+              {docs.length
+                ? 'Try fewer words, or clear the filter.'
+                : 'Add a photo or PDF — an insurance policy, a PAN card, a rent agreement — or write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.'}
+            </p>
+          </Glass>
+        )}
+
+        <DocSheet
+          doc={open ? (docs.find((d) => d.id === open.id) ?? open) : null}
+          onClose={() => setOpen(null)}
+        />
+        <NoteSheet open={writing} onClose={() => setWriting(false)} />
+      </div>
+    </FloodPage>
   );
 }
 
@@ -197,10 +208,7 @@ function DocCard({ doc, today, onOpen }: { doc: LibraryDoc; today: string; onOpe
       className="glass-pane flex h-full w-full flex-col gap-2 p-4 text-left transition-transform hover:-translate-y-0.5"
     >
       <span className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-[12px] text-white [background:var(--orv-accent-grad)]"
-        >
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[12px] flood">
           <FileText size={18} />
         </span>
         <span className="min-w-0 flex-1">

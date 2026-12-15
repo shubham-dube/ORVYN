@@ -65,14 +65,6 @@ export function HomeHero({ now, first, home }: { now: Date; first: string; home:
   const w = home?.brief?.weather;
   return (
     <Glass level="float" className="relative overflow-hidden p-6 sm:p-7">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-[image:var(--orv-accent-grad)] opacity-25 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 left-10 h-56 w-56 rounded-full bg-orv-success opacity-10 blur-3xl"
-      />
       <div className="relative flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-orv-muted">
@@ -146,11 +138,7 @@ export function NowNext({ now }: { now: Date }) {
       <span
         className={cn(
           'grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white',
-          tone === 'live'
-            ? 'bg-orv-success'
-            : tone === 'next'
-              ? 'bg-[image:var(--orv-accent-grad)]'
-              : 'bg-orv-muted',
+          tone === 'live' ? 'bg-orv-success' : tone === 'next' ? 'flood' : 'bg-orv-muted',
         )}
       >
         {tone === 'task' ? <ListTodo size={18} /> : <CalendarClock size={18} />}
@@ -415,7 +403,7 @@ export function LiveCard({ home }: { home: HomeView | null }) {
               className="h-9 w-9 shrink-0 rounded-[10px] border border-orv-edge bg-white object-contain p-0.5"
             />
           ) : (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[image:var(--orv-accent-grad)] font-semibold text-white">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] flood font-semibold ">
               {i.name[0]}
             </span>
           )}

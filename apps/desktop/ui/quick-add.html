@@ -3,13 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <title>Add to Today</title>
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="quick-add.css" />
   </head>
   <body>
     <form id="form" autocomplete="off">
       <label for="text" class="sr-only">Add to Today</label>
-      <span class="orb" aria-hidden="true"></span>
+      <!-- the Notch mark (ADR-0020), in the Today flood -->
+      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+        <path
+          d="M38.88 18.58 A15.84 15.84 0 1 1 29.42 9.12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="7.2"
+          stroke-linecap="round"
+        />
+        <rect x="31.58" y="5.62" width="10.8" height="10.8" rx="2.52" fill="currentColor" />
+      </svg>
       <input
         id="text"
         name="text"

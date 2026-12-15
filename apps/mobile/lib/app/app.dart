@@ -7,6 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/aurora.dart';
+
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../design/mark.dart';
 import '../design/orb.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
@@ -87,7 +91,7 @@ class _OrvynAppState extends ConsumerState<OrvynApp> with WidgetsBindingObserver
   }
 }
 
-/// Only the living light and the Orb until the person unlocks.
+/// Only the mark and the key until the person unlocks.
 class _LockScreen extends ConsumerStatefulWidget {
   const _LockScreen();
   @override
@@ -110,10 +114,17 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Orb(size: 72, label: 'Unlock ORVYN', onTap: () => ref.read(lockProvider.notifier).unlock()),
+              const Wordmark(size: 30),
+              const SizedBox(height: 36),
+              Orb(
+                size: 64,
+                icon: LucideIcons.keyRound,
+                label: 'Unlock ORVYN',
+                onTap: () => ref.read(lockProvider.notifier).unlock(),
+              ),
               const SizedBox(height: 16),
               Text('ORVYN is locked', style: OrvText.heading(l)),
-              Text('Tap the orb to unlock', style: OrvText.muted(l)),
+              Text('Tap the key to unlock', style: OrvText.muted(l)),
             ],
           ),
         ),

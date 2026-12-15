@@ -9,13 +9,17 @@ import {
   Mic,
   MicOff,
   Paperclip,
+  Plus,
   Receipt,
   Send,
   StickyNote,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { FloodFact, FloodPage } from '@/components/flood';
+import { useFab } from '@/lib/fab';
 import { Badge, Glass, Label, Segmented, SkeletonRows, useToast } from '@/components/ui/bits';
 import { Button, Spinner } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -30,14 +34,54 @@ import { useSession } from '@/lib/session';
 
 export default function DropPage() {
   return (
-    <div data-module="drop" className="flex flex-col gap-5">
-      <header className="px-1 pt-2">
-        <span className="text-small text-orv-muted">Text, voice, a photo, a file or a link</span>
-        <h1 className="text-title font-semibold">Drop</h1>
-      </header>
-      <Composer />
-      <Items />
-    </div>
+    <Suspense>
+      <DropView />
+    </Suspense>
+  );
+}
+
+function DropView() {
+  const { ready, items } = useDrop();
+  const waiting = items.filter((i) => !['done', 'kept', 'dismissed'].includes(i.status));
+  const week = Date.now() - 7 * 86_400_000;
+  // ids are UUIDv7: their first 48 bits are the moment the item was dropped
+  const thisWeek = items.filter((i) => parseInt(i.id.replace(/-/g, '').slice(0, 12), 16) > week);
+  const done = thisWeek.filter((i) => i.status === 'done' || i.status === 'kept').length;
+  const composer = useRef<HTMLDivElement>(null);
+  const focus = () => {
+    composer.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    composer.current?.querySelector('textarea')?.focus();
+  };
+  const params = useSearchParams();
+  useEffect(() => {
+    if (params.get('add')) setTimeout(focus, 300);
+  }, [params]);
+  useFab({ label: 'New drop', icon: Plus, run: focus });
+  return (
+    <FloodPage
+      kicker="Text, voice, a photo, a file or a link"
+      title="Drop"
+      hero={ready ? waiting.length : '–'}
+      heroLabel={ready ? (waiting.length ? 'waiting for a yes' : 'nothing waiting') : 'opening'}
+      facts={
+        ready ? (
+          <>
+            <FloodFact label="Dropped this week" value={thisWeek.length} />
+            <FloodFact label="Filed this week" hint="Became a task, an expense, a note…" value={done} />
+          </>
+        ) : null
+      }
+      footer={
+        <p className="text-[12.5px] opacity-80">Drop a file anywhere on this page, or paste a photo.</p>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div ref={composer}>
+          <Composer />
+        </div>
+        <Items />
+      </div>
+    </FloodPage>
   );
 }
 
