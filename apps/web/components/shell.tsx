@@ -310,11 +310,16 @@ export function TopBar({
       <button
         type="button"
         onClick={() => (spec ? spec.run() : onPlus())}
+        aria-label={spec?.label ?? 'New'}
+        aria-keyshortcuts="c"
         className="flood flex h-8 items-center gap-1.5 rounded-orv-sm pl-2.5 pr-1.5 text-[13px] font-semibold transition-opacity hover:opacity-90"
       >
         {spec?.icon ? <spec.icon size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
         {spec?.label ?? 'New'}
-        <span className="ml-1 grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-black/10 px-1 text-[11px] dark:bg-white/15">
+        <span
+          aria-hidden
+          className="ml-1 grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-black/10 px-1 text-[11px] dark:bg-white/15"
+        >
           C
         </span>
       </button>

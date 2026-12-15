@@ -18,8 +18,8 @@ test('Money v2: an expense for another day or month, search and filters, export,
   const firstOfMonth = iso(new Date(now.getFullYear(), now.getMonth(), 1));
   const lastMonth = iso(new Date(now.getFullYear(), now.getMonth() - 1, 15));
 
-  // 1. the full form: a day earlier in this month
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  // 1. the full form: a day earlier in this month (Money's own action, "Spend", opens it)
+  await page.getByRole('button', { name: 'Spend', exact: true }).first().click();
   const add = page.getByRole('dialog', { name: 'Add transaction' });
   await add.getByLabel('Amount (₹)').fill('640');
   await add.getByLabel('Merchant or what for').fill('Zorba dinner');
@@ -30,7 +30,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
   await expect.poll(spent).toBe(before + 640);
 
   // a day that hasn't happened yet is refused (unless it repeats)
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Spend', exact: true }).first().click();
   const again = page.getByRole('dialog', { name: 'Add transaction' });
   await again.getByLabel('Amount (₹)').fill('10');
   await again.getByLabel('Day').fill(iso(new Date(now.getFullYear() + 1, 0, 1)));
@@ -79,7 +79,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
 
   // 6. a repeating entry: every day since two days ago → added for each day, once
   const twoDaysAgo = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2));
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Spend', exact: true }).first().click();
   const rep = page.getByRole('dialog', { name: 'Add transaction' });
   await rep.getByLabel('Amount (₹)').fill('100');
   await rep.getByLabel('Merchant or what for').fill('Gym pass');
