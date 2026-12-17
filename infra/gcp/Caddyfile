@@ -2,3 +2,9 @@
 {$API_HOST} {
 	reverse_proxy api:4000
 }
+
+# ListingLift API: a separate compose project (/opt/listinglift) on the same Docker network.
+# sslip.io resolves to the IP in the name, so no DNS record is needed.
+listinglift.34.58.92.9.sslip.io {
+	reverse_proxy listinglift-api:8080
+}
