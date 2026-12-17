@@ -8,29 +8,85 @@ import 'package:material_ui/material_ui.dart';
 import '../app/smart_add.dart';
 import '../app/state.dart';
 import '../app/today.dart';
+import '../drop/drop.dart' show speechProvider;
 import '../design/controls.dart';
-import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import 'sheets.dart';
 import 'task_sheet.dart';
 
-/// Quick add (spec 0012 A4/A5): type it the way you'd say it; what ORVYN understood appears as chips you can tap to
-/// change or × to read literally. No date written → the Inbox (shown as a faint chip). ⤢ opens the full form.
-class QuickAdd extends ConsumerStatefulWidget {
-  const QuickAdd({super.key, this.focus = false});
-  final bool focus;
+/// A text field controller that highlights the words ORVYN understood (spec 0026 §5): set [spans] to the
+/// character ranges the parser read.
+class UnderstoodController extends TextEditingController {
+  UnderstoodController({super.text});
+  List<(int, int)> _spans = const [];
+  set spans(List<(int, int)> v) {
+    if (v.length == _spans.length && [for (var i = 0; i < v.length; i++) v[i] == _spans[i]].every((x) => x)) return;
+    _spans = v;
+    notifyListeners();
+  }
+
   @override
-  ConsumerState<QuickAdd> createState() => _QuickAddState();
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    final ranges = [
+      for (final (a, b) in _spans)
+        if (a >= 0 && b <= text.length && a < b) (a, b),
+    ]..sort((x, y) => x.$1.compareTo(y.$1));
+    if (ranges.isEmpty || (withComposing && value.composing.isValid && !value.composing.isCollapsed)) {
+      return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+    }
+    final l = context.orv;
+    final hi = (style ?? const TextStyle()).copyWith(
+      color: l.c.accentInk,
+      backgroundColor: l.c.accentSoft,
+      fontWeight: FontWeight.w500,
+    );
+    final out = <TextSpan>[];
+    var i = 0;
+    for (final (a, b) in ranges) {
+      if (a < i) continue;
+      if (a > i) out.add(TextSpan(text: text.substring(i, a)));
+      out.add(TextSpan(text: text.substring(a, b), style: hi));
+      i = b;
+    }
+    if (i < text.length) out.add(TextSpan(text: text.substring(i)));
+    return TextSpan(style: style, children: out);
+  }
 }
 
-class _QuickAddState extends ConsumerState<QuickAdd> {
-  final _c = TextEditingController();
+/// Real examples the empty field rotates through (spec 0026 §5).
+const quickAddExamples = [
+  'dentist fri 11 for 45m',
+  'call mom tmr 6pm',
+  'pay rent every 1st !',
+  'review PR fri 3-4pm @work',
+  'water plants tomorrow',
+];
+
+/// Quick add (spec 0012 A4/A5, 0026 §5): type it the way you'd say it; the words ORVYN understood are highlighted
+/// and appear as chips above the field, which you can tap to change or × to read literally. No date written → the
+/// Inbox (shown as a faint chip), or the picked [day] when Today shows another day. ⤢ opens the full form; the mic
+/// speaks.
+class QuickAdd extends ConsumerStatefulWidget {
+  const QuickAdd({super.key, this.focus = false, this.day});
+  final bool focus;
+
+  /// the day Today shows, when it isn't today: a task without a date goes there
+  final String? day;
+  @override
+  ConsumerState<QuickAdd> createState() => QuickAddState();
+}
+
+class QuickAddState extends ConsumerState<QuickAdd> {
+  final _c = UnderstoodController();
   final _focus = FocusNode();
   ParsedTask? _parsed;
   String _parsedFor = '';
   final _literal = <List<int>>[];
   Timer? _debounce;
+  Timer? _rotate;
+  int _example = 0;
+  bool _listening = false;
 
   /// a day or time picked from a chip; wins over what the words say
   String? _day;
@@ -41,25 +97,40 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
     super.initState();
     _c.addListener(_onText);
     _focus.addListener(() => setState(() {}));
+    _rotate = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && _empty && !_focus.hasFocus) setState(() => _example = (_example + 1) % quickAddExamples.length);
+    });
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _rotate?.cancel();
     _focus.dispose();
     _c.dispose();
     super.dispose();
   }
 
+  /// Starts a task with [words] already written (a free gap's + gives `at 3pm `), ready to type the rest.
+  void prefill(String words) {
+    final t = words.endsWith(' ') ? words : '$words ';
+    _c.value = TextEditingValue(text: t, selection: const TextSelection.collapsed(offset: 0));
+    _focus.requestFocus();
+  }
+
   bool get _empty => _c.text.trim().isEmpty;
+  String _lastText = '';
 
   void _onText() {
     final text = _c.text;
+    if (text == _lastText) return; // a highlight or selection change, not new words
+    _lastText = text;
     setState(() {});
     _literal.removeWhere((r) => r[1] > text.length);
     _debounce?.cancel();
     if (text.trim().length < 2) {
       if (_parsed != null) setState(() => _parsed = null);
+      _c.spans = const [];
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 220), _parse);
@@ -73,16 +144,21 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
       _parsed = p;
       _parsedFor = text;
     });
+    _c.spans = [for (final s in p?.spans ?? const <ParsedSpan>[]) (s.start, s.end)];
   }
 
   ParsedTask? get _p => _parsedFor == _c.text ? _parsed : null;
 
-  /// The fields to save: the parse, then the chips the person changed.
+  /// The fields to save: the parse, then the chips the person changed, then the picked day for an undated task.
   Map<String, dynamic> _fields(ParsedTask? p) {
     final f = p?.fields() ?? {'title': _c.text.trim()};
-    if (_day != null || _time != null) {
+    final pickedDay = widget.day;
+    // on another day, words without a date (or only a time: "at 3pm") belong to that day
+    final wordsDated = p?.spans.any((s) => s.kind == 'date') ?? false;
+    final day0 = _day ?? (pickedDay != null && !wordsDated && p?.dueDate == null ? pickedDay : null);
+    if (day0 != null || _time != null) {
       final cur = p?.dueAt != null ? DateTime.parse(p!.dueAt!).toLocal() : null;
-      final day = _day ?? (cur != null ? dayKey(cur) : p?.dueDate) ?? dayKey(ref.read(clockProvider)());
+      final day = day0 ?? (cur != null ? dayKey(cur) : p?.dueDate) ?? dayKey(ref.read(clockProvider)());
       final time = _time ?? (cur != null ? TimeOfDay.fromDateTime(cur) : null);
       final d = DateTime.parse(day);
       if (time != null) {
@@ -98,6 +174,7 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
 
   void _reset() {
     _c.clear();
+    _c.spans = const [];
     _literal.clear();
     setState(() {
       _parsed = null;
@@ -138,18 +215,34 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
 
   Future<void> _expand() async {
     final p = _p;
-    final f = _empty ? <String, dynamic>{} : _fields(p);
+    final f = _empty ? <String, dynamic>{if (widget.day != null) 'dueDate': widget.day} : _fields(p);
     if (p?.projectName != null) f['_newProject'] = p!.projectName;
     _focus.unfocus();
     await openTaskSheet(context, null, initial: f);
     if (mounted && !_empty) _reset();
   }
 
+  Future<void> _speak() async {
+    setState(() => _listening = true);
+    unawaited(HapticFeedback.mediumImpact());
+    final words = await ref.read(speechProvider).listen();
+    if (!mounted) return;
+    setState(() => _listening = false);
+    if (words != null && words.trim().isNotEmpty) {
+      final t = _c.text.trim().isEmpty ? words.trim() : '${_c.text.trimRight()} ${words.trim()}';
+      _c.value = TextEditingValue(
+        text: t,
+        selection: TextSelection.collapsed(offset: t.length),
+      );
+      _focus.requestFocus();
+    }
+  }
+
   Future<void> _pickDay() async {
     final now = ref.read(clockProvider)();
     final d = await showDatePicker(
       context: context,
-      initialDate: now,
+      initialDate: widget.day != null ? DateTime.parse(widget.day!) : now,
       firstDate: now.subtract(const Duration(days: 30)),
       lastDate: now.add(const Duration(days: 365 * 5)),
     );
@@ -161,14 +254,26 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
     if (t != null) setState(() => _time = t);
   }
 
+  void _tips() => showGlassSheet<void>(
+    context,
+    (_) => QuickAddTips(
+      onUse: (s) {
+        _c.text = s;
+        _c.selection = TextSelection.collapsed(offset: s.length);
+        _focus.requestFocus();
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final c = l.c;
     final loc = MaterialLocalizations.of(context);
     final now = ref.watch(clockProvider)();
     final p = _p;
-    final open = _focus.hasFocus || !_empty;
-    final hasDay = _day != null || (p != null && (p.dueAt != null || p.dueDate != null));
+    final focused = _focus.hasFocus;
+    final hasDay = _day != null || widget.day != null || (p != null && (p.dueAt != null || p.dueDate != null));
 
     IconData iconOf(String kind) => switch (kind) {
       'date' => LucideIcons.calendar,
@@ -196,8 +301,8 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
                 (t) => loc.formatTimeOfDay(TimeOfDay.fromDateTime(t)),
               ),
               tone: s.kind == 'priority'
-                  ? [l.c.faint, l.c.faint, l.c.warning, l.c.danger][p.priority.clamp(0, 3)]
-                  : (s.kind == 'deadline' ? l.c.warning : null),
+                  ? [c.text2, c.text2, c.warning, c.danger][p.priority.clamp(0, 3)]
+                  : (s.kind == 'deadline' ? c.warning : null),
               onTap: switch (s.kind) {
                 'date' => _pickDay,
                 'time' => _pickTime,
@@ -226,173 +331,204 @@ class _QuickAddState extends ConsumerState<QuickAdd> {
           removeLabel: 'Clear the time',
         ),
       if (!_empty && !hasDay) _GhostChip(icon: LucideIcons.inbox, label: 'Inbox · pick a day', onTap: _pickDay),
+      if (!_empty && widget.day != null && _day == null && !(p != null && (p.dueAt != null || p.dueDate != null)))
+        _GhostChip(icon: LucideIcons.calendar, label: dayWords(widget.day!, now), onTap: _pickDay),
     ];
 
-    return AnimatedContainer(
-      duration: OrvTokens.durationBase,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-        boxShadow: _focus.hasFocus
-            ? [BoxShadow(color: l.accent.withValues(alpha: l.dark ? 0.30 : 0.20), spreadRadius: 3.5)]
-            : const [],
-      ),
-      child: Stack(
-        children: [
-          Glass(
-            level: GlassLevel.float,
-            padding: EdgeInsets.fromLTRB(14, 2, 6, open ? 10 : 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    AnimatedSwitcher(
-                      duration: OrvTokens.durationFast,
-                      child: Icon(
-                        _empty ? LucideIcons.plus : LucideIcons.sparkles,
-                        key: ValueKey(_empty),
-                        color: l.accent,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        key: const Key('quick-add'),
-                        controller: _c,
-                        focusNode: _focus,
-                        autofocus: widget.focus,
-                        textInputAction: TextInputAction.done,
-                        textCapitalization: TextCapitalization.sentences,
-                        onSubmitted: (_) => _add(),
-                        style: OrvText.body(l).copyWith(fontSize: 16),
-                        decoration: bareInput(
-                          l,
-                          hint: 'Add a task… “call mom tmr 6pm”',
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+    // the chips ride in a row above the field (it sits at the bottom of the screen)
+    final above = chips.isNotEmpty
+        ? Semantics(
+            container: true,
+            label: 'Understood',
+            explicitChildNodes: true,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Row(
+                children: [
+                  if (p != null && p.spans.isNotEmpty && p.title != _c.text.trim())
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 180),
+                        child: Text(
+                          p.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: c.text),
                         ),
                       ),
                     ),
-                    if (_empty)
-                      IconButton(
-                        tooltip: 'How to write it',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(LucideIcons.info, size: 18, color: l.c.faint),
-                        onPressed: () => showGlassSheet<void>(
-                          context,
-                          (_) => QuickAddTips(
-                            onUse: (s) {
-                              _c.text = s;
-                              _c.selection = TextSelection.collapsed(offset: s.length);
-                              _focus.requestFocus();
-                            },
-                          ),
-                        ),
-                      ),
-                    IconButton(
-                      key: const Key('quick-add-expand'),
-                      tooltip: _empty ? 'New task with all the details' : 'Open the full form',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(LucideIcons.maximize2, size: 18, color: _empty ? l.c.faint : l.c.muted),
-                      onPressed: _expand,
-                    ),
-                    AnimatedSwitcher(
-                      duration: OrvTokens.durationFast,
-                      transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                      child: _empty
-                          ? const SizedBox(width: 4, key: ValueKey('none'))
-                          : Semantics(
-                              container: true,
-                              key: const ValueKey('add'),
-                              button: true,
-                              label: 'Add task',
-                              child: GestureDetector(
-                                onTap: _add,
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  margin: const EdgeInsets.only(left: 2, right: 4),
-                                  decoration: BoxDecoration(
-                                    gradient: l.accentGradient,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: l.accentFrom.withValues(alpha: 0.4),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: _reading
-                                      ? const Padding(
-                                          padding: EdgeInsets.all(10),
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                        )
-                                      : const Icon(LucideIcons.arrowUp, size: 18, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-                AnimatedSize(
-                  duration: OrvTokens.durationBase,
-                  curve: springSmooth,
-                  alignment: Alignment.topLeft,
-                  child: chips.isEmpty
-                      ? (open && _empty
-                            ? Padding(
-                                padding: const EdgeInsets.only(left: 28, bottom: 2),
-                                child: Text(
-                                  'when · time · for 30m · !! · @project · #tag · by fri · // notes',
-                                  style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint),
-                                ),
-                              )
-                            : const SizedBox(width: double.infinity))
-                      : Padding(
-                          padding: const EdgeInsets.only(left: 28, right: 6, bottom: 2),
-                          child: Semantics(
-                            container: true,
-                            label: 'Understood',
-                            explicitChildNodes: true,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (p != null && p.spans.isNotEmpty && p.title != _c.text.trim())
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: Text(
-                                      p.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600, color: l.c.text),
-                                    ),
-                                  ),
-                                Wrap(spacing: 6, runSpacing: 6, children: chips),
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          ),
-          // the card's own edge turns the accent while typing: one border, never a box inside a box
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedContainer(
-                duration: OrvTokens.durationBase,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-                  border: Border.all(color: _focus.hasFocus ? l.accent : Colors.transparent, width: 1.2),
-                ),
+                  for (final w in chips) Padding(padding: const EdgeInsets.only(right: 6), child: w),
+                ],
               ),
             ),
+          )
+        : (focused && _empty
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: 'How to write it',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: _tips,
+                      child: Container(
+                        height: 30,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: ShapeDecoration(
+                          color: c.surface,
+                          shape: smoothShape(OrvTokens.radiusSm, side: BorderSide(color: c.line)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.info, size: 13, color: c.text3),
+                            const SizedBox(width: 6),
+                            Text(
+                              'when · time · for 30m · !! · @project · #tag · by fri',
+                              style: OrvText.caption(l).copyWith(color: c.text2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnimatedSize(
+          duration: OrvTokens.durationBase,
+          curve: springSmooth,
+          alignment: Alignment.bottomCenter,
+          child: above == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(padding: const EdgeInsets.only(bottom: 8), child: above),
+        ),
+        AnimatedContainer(
+          duration: OrvTokens.durationFast,
+          height: OrvTokens.sizeLg,
+          padding: const EdgeInsets.only(left: 14, right: 5),
+          decoration: ShapeDecoration(
+            color: l.dark ? c.raised : c.surface,
+            shape: smoothShape(
+              OrvTokens.radiusMd,
+              side: BorderSide(
+                color: focused ? c.accentFill : (l.dark ? c.lineStrong : c.line),
+                width: focused ? 1.5 : 1,
+              ),
+            ),
+            shadows: [
+              ...OrvDepth.float(l),
+              if (focused) BoxShadow(color: c.ring, spreadRadius: 3),
+            ],
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              Icon(_empty ? LucideIcons.plus : LucideIcons.sparkles, color: _empty ? c.text2 : c.accentInk, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  key: const Key('quick-add'),
+                  controller: _c,
+                  focusNode: _focus,
+                  autofocus: widget.focus,
+                  textInputAction: TextInputAction.done,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _add(),
+                  style: OrvText.body(l).copyWith(fontSize: 15),
+                  decoration: bareInput(
+                    l,
+                    hint: _listening ? 'Listening…' : quickAddExamples[_example],
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: _empty ? 'New task with all the details' : 'Open the full form',
+                child: OrvIconButton(
+                  key: const Key('quick-add-expand'),
+                  icon: LucideIcons.maximize2,
+                  label: _empty ? 'New task with all the details' : 'Open the full form',
+                  size: OrvTokens.sizeSm,
+                  bare: true,
+                  color: c.text3,
+                  onTap: _expand,
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: OrvTokens.durationFast,
+                transitionBuilder: (w, a) => ScaleTransition(scale: a, child: w),
+                child: _empty
+                    ? Padding(
+                        key: const ValueKey('mic'),
+                        padding: const EdgeInsets.only(left: 2),
+                        child: _SquareButton(
+                          label: _listening ? 'Listening' : 'Speak a task',
+                          fill: _listening ? c.accentFill : c.sunken,
+                          onTap: _listening ? null : _speak,
+                          child: Icon(LucideIcons.mic, size: 17, color: _listening ? c.onAccent : c.text2),
+                        ),
+                      )
+                    : Padding(
+                        key: const ValueKey('add'),
+                        padding: const EdgeInsets.only(left: 2),
+                        child: _SquareButton(
+                          label: 'Add task',
+                          fill: c.accentFill,
+                          onTap: _add,
+                          child: _reading
+                              ? SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent),
+                                )
+                              : Icon(LucideIcons.arrowUp, size: 18, color: c.onAccent),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// A 38 square button inside the quick-add bar (a 44 touch target with the bar's own padding).
+class _SquareButton extends StatelessWidget {
+  const _SquareButton({required this.label, required this.fill, required this.onTap, required this.child});
+  final String label;
+  final Color fill;
+  final VoidCallback? onTap;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: OrvTokens.sizeTouch,
+        height: OrvTokens.sizeTouch,
+        child: Center(
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(color: fill, shape: smoothShape(OrvTokens.radiusSm)),
+            child: child,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Understood extends StatelessWidget {
@@ -413,19 +549,18 @@ class _Understood extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final c = tone ?? l.accent;
+    final fg = tone ?? l.c.accentInk;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.85, end: 1),
-      duration: OrvTokens.durationBase,
+      duration: context.reduceMotion ? Duration.zero : OrvTokens.durationBase,
       curve: springSnappy,
       builder: (_, s, child) => Transform.scale(scale: s, child: child),
       child: Container(
         height: 30,
         padding: const EdgeInsets.only(left: 9),
-        decoration: BoxDecoration(
-          color: c.withValues(alpha: l.dark ? 0.18 : 0.10),
-          borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-          border: Border.all(color: c.withValues(alpha: 0.35)),
+        decoration: ShapeDecoration(
+          color: tone == null ? l.c.accentSoft : l.tint(tone!),
+          shape: smoothShape(OrvTokens.radiusSm),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -434,12 +569,11 @@ class _Understood extends StatelessWidget {
               onTap: onTap,
               child: Row(
                 children: [
-                  Icon(icon, size: 13, color: c),
+                  Icon(icon, size: 13, color: fg),
                   const SizedBox(width: 5),
                   Text(
                     label,
-                    style: OrvText.muted(l)
-                        .copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: l.dark ? Colors.white : c),
+                    style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: fg),
                   ),
                 ],
               ),
@@ -453,7 +587,7 @@ class _Understood extends StatelessWidget {
                 onTap: onRemove,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 7, 4),
-                  child: Icon(LucideIcons.x, size: 12, color: c.withValues(alpha: 0.75)),
+                  child: Icon(LucideIcons.x, size: 12, color: fg.withValues(alpha: 0.7)),
                 ),
               ),
             ),
@@ -482,16 +616,16 @@ class _GhostChip extends StatelessWidget {
         child: Container(
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-            border: Border.all(color: l.c.edge),
+          decoration: ShapeDecoration(
+            color: l.c.surface,
+            shape: smoothShape(OrvTokens.radiusSm, side: BorderSide(color: l.c.line)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: l.c.faint),
+              Icon(icon, size: 13, color: l.c.text3),
               const SizedBox(width: 5),
-              Text(label, style: OrvText.muted(l).copyWith(fontSize: 12.5, color: l.c.faint)),
+              Text(label, style: OrvText.muted(l).copyWith(fontSize: 12.5, color: l.c.text3)),
             ],
           ),
         ),
@@ -533,7 +667,7 @@ class QuickAddTips extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: l.c.field, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
+          decoration: BoxDecoration(color: l.c.raised, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
           child: Text(
             'what  when  time  [for 30m]  [!!]  [@project]  [#tag]  [by fri]  [// notes]',
             style: OrvText.body(l).copyWith(fontFamily: monoFamily, fontSize: 12.5),
@@ -572,14 +706,14 @@ class QuickAddTips extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                  border: Border.all(color: l.c.edge),
+                  border: Border.all(color: l.c.line),
                 ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(e, style: OrvText.body(l).copyWith(fontFamily: monoFamily, fontSize: 12.5)),
                     ),
-                    Icon(LucideIcons.cornerDownLeft, size: 15, color: l.c.faint),
+                    Icon(LucideIcons.cornerDownLeft, size: 15, color: l.c.text3),
                   ],
                 ),
               ),

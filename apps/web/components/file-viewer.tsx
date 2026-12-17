@@ -77,7 +77,7 @@ export function FileViewer({
             {error}
           </p>
         ) : !url ? (
-          <div className="grid h-56 place-items-center rounded-orv-md bg-orv-track" aria-label="Opening">
+          <div className="grid h-56 place-items-center rounded-orv-md bg-orv-fill" aria-label="Opening">
             <Loader2 className="animate-spin text-orv-accent" aria-hidden />
           </div>
         ) : kind === 'image' ? (
@@ -86,10 +86,10 @@ export function FileViewer({
           <iframe
             src={url}
             title={file!.name}
-            className="h-[70dvh] w-full rounded-orv-md border border-orv-edge bg-white"
+            className="h-[70dvh] w-full rounded-orv-md border border-orv-line bg-orv-surface"
           />
         ) : kind === 'audio' ? (
-          <div className="flex flex-col items-center gap-3 rounded-orv-md bg-orv-track p-6">
+          <div className="flex flex-col items-center gap-3 rounded-orv-md bg-orv-fill p-6">
             <AudioWave />
             <audio src={url} controls className="w-full" aria-label={`Play ${file!.name}`} />
           </div>
@@ -97,19 +97,19 @@ export function FileViewer({
           <video
             src={url}
             controls
-            className="max-h-[70dvh] w-full rounded-orv-md bg-black"
+            className="max-h-[70dvh] w-full rounded-orv-md bg-orv-sunken"
             aria-label={file!.name}
           />
         ) : kind === 'csv' && text !== null ? (
           <CsvTable text={text} />
         ) : kind === 'text' && text !== null ? (
-          <pre className="max-h-[65dvh] overflow-auto whitespace-pre-wrap rounded-orv-md bg-orv-track p-4 font-mono text-[13px]">
+          <pre className="max-h-[65dvh] overflow-auto whitespace-pre-wrap rounded-orv-md bg-orv-fill p-4 font-mono text-[13px]">
             {text}
           </pre>
         ) : (
-          <div className="flex flex-col items-center gap-2 rounded-orv-md bg-orv-track p-8 text-center">
-            <FileQuestion className="text-orv-muted" aria-hidden />
-            <p className="text-small text-orv-muted">
+          <div className="flex flex-col items-center gap-2 rounded-orv-md bg-orv-fill p-8 text-center">
+            <FileQuestion className="text-orv-text2" aria-hidden />
+            <p className="text-small text-orv-text2">
               This kind of file opens in its own app. Download it to open it.
             </p>
           </div>
@@ -130,14 +130,14 @@ export function FileViewer({
 function CsvTable({ text }: { text: string }) {
   const rows = parseCsvRows(text).slice(0, 300);
   const [head, ...body] = rows;
-  if (!head) return <p className="text-small text-orv-muted">The file is empty.</p>;
+  if (!head) return <p className="text-small text-orv-text2">The file is empty.</p>;
   return (
-    <div className="max-h-[65dvh] overflow-auto rounded-orv-md border border-orv-edge">
+    <div className="max-h-[65dvh] overflow-auto rounded-orv-md border border-orv-line">
       <table className="w-full border-collapse text-[13px]">
-        <thead className="sticky top-0 bg-orv-field">
+        <thead className="sticky top-0 bg-orv-raised">
           <tr>
             {head.map((h, i) => (
-              <th key={i} className="border-b border-orv-edge px-3 py-2 text-left font-semibold">
+              <th key={i} className="border-b border-orv-line px-3 py-2 text-left font-semibold">
                 {h}
               </th>
             ))}
@@ -145,7 +145,7 @@ function CsvTable({ text }: { text: string }) {
         </thead>
         <tbody>
           {body.map((r, i) => (
-            <tr key={i} className="odd:bg-orv-track">
+            <tr key={i} className="odd:bg-orv-fill">
               {r.map((c, j) => (
                 <td key={j} className="px-3 py-1.5 align-top">
                   {c}
@@ -165,7 +165,7 @@ function AudioWave() {
       {Array.from({ length: 28 }, (_, i) => (
         <span
           key={i}
-          className="w-1 rounded-full [background:var(--orv-accent-grad)]"
+          className="w-1 rounded-full bg-orv-accent-fill"
           style={{
             height: `${20 + Math.abs(Math.sin(i * 1.7)) * 80}%`,
             opacity: 0.5 + Math.abs(Math.cos(i)) * 0.5,

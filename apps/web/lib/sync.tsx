@@ -2,7 +2,7 @@
 
 import { type Mutation, type PullResponse, type PushResult } from '@orvyn/contracts';
 import { SyncClient } from '@orvyn/sync-client';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/bits';
 import { api } from './api';
 import { realtime } from './realtime';
@@ -25,6 +25,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState(0);
+  /** a close waits a tick, so React's dev double-run (unmount, mount again) doesn't close a client still in use */
+  const closing = useRef<{ client: SyncClient; timer: ReturnType<typeof setTimeout> } | null>(null);
   const client = useMemo(() => {
     if (!me) return null;
     return new SyncClient(
@@ -40,6 +42,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!client) return;
+    if (closing.current?.client === client) clearTimeout(closing.current.timer);
     const bump = () => {
       setVersion((v) => v + 1);
       void client.pendingCount().then(setPending);
@@ -69,7 +72,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       offLive?.();
       window.removeEventListener('online', sync);
       clearInterval(t);
-      client.close();
+      closing.current = { client, timer: setTimeout(() => client.close(), 0) };
     };
   }, [client, toast]);
 

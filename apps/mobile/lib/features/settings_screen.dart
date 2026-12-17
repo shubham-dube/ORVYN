@@ -75,7 +75,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     if (me.isOwner) const OrvBadge('owner'),
                     const SizedBox(width: 6),
-                    Icon(LucideIcons.chevronRight, size: 18, color: l.c.faint),
+                    Icon(LucideIcons.chevronRight, size: 18, color: l.c.text3),
                   ],
                 ),
               ),
@@ -84,9 +84,11 @@ class SettingsScreen extends ConsumerWidget {
         const _GroupLabel('Everyday'),
         _Rows(
           rows: [
-            _Row(LucideIcons.sunMoon, 'Light', switch (pref) {
-              ThemePreference.auto => 'Follows the day',
-              _ => '${pref.name[0].toUpperCase()}${pref.name.substring(1)}',
+            _Row(LucideIcons.sunMoon, 'Appearance', switch (pref) {
+              ThemePreference.system => 'Follows the phone',
+              ThemePreference.light => 'Light',
+              ThemePreference.dark => 'Dark',
+              ThemePreference.clock => 'Follows the clock',
             }, () => open('light')),
             _Row(
               LucideIcons.bell,
@@ -172,7 +174,7 @@ class _Rows extends StatelessWidget {
             if (i > 0)
               Padding(
                 padding: const EdgeInsets.only(left: 54),
-                child: Divider(height: 1, color: l.c.edge),
+                child: Divider(height: 1, color: l.c.line),
               ),
             Semantics(
               button: true,
@@ -189,8 +191,8 @@ class _Rows extends StatelessWidget {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: l.accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
+                          color: l.accentTint,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                         ),
                         child: Icon(rows[i].icon, size: 17, color: l.accent),
                       ),
@@ -209,7 +211,7 @@ class _Rows extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(LucideIcons.chevronRight, size: 17, color: l.c.faint),
+                      Icon(LucideIcons.chevronRight, size: 17, color: l.c.text3),
                     ],
                   ),
                 ),
@@ -229,7 +231,7 @@ class SettingsSectionScreen extends StatelessWidget {
 
   static const titles = {
     'you': 'You',
-    'light': 'Light',
+    'light': 'Appearance',
     'notifications': 'Notifications',
     'connections': 'Connections',
     'calendars': 'Calendars',
@@ -335,11 +337,11 @@ class _AiUsage extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
             child: LinearProgressIndicator(
               value: (spent / (cap == 0 ? 1 : cap)).clamp(0, 1).toDouble(),
               minHeight: 6,
-              backgroundColor: l.c.track,
+              backgroundColor: l.c.line,
               color: status['paused'] == true ? l.c.warning : l.accent,
             ),
           ),
@@ -359,8 +361,8 @@ class _AiUsage extends ConsumerWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 1),
                         height: 4 + (d['costUsd'] as num) / mx * 52,
                         decoration: BoxDecoration(
-                          gradient: l.accentGradient,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                          color: l.c.accentFill,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(OrvTokens.radiusFull)),
                         ),
                       ),
                     ),
@@ -479,15 +481,16 @@ class _Light extends ConsumerWidget {
     final l = context.orv;
     final pref = ref.watch(themePreferenceProvider);
     const options = [
-      (ThemePreference.auto, 'Follow the sun', LucideIcons.sparkles),
-      (ThemePreference.dawn, 'Dawn', LucideIcons.sunrise),
-      (ThemePreference.day, 'Day', LucideIcons.sun),
-      (ThemePreference.dusk, 'Dusk', LucideIcons.sunset),
-      (ThemePreference.night, 'Night', LucideIcons.moon),
+      (ThemePreference.system, 'Phone', LucideIcons.smartphone),
+      (ThemePreference.light, 'Light', LucideIcons.sun),
+      (ThemePreference.dark, 'Dark', LucideIcons.moon),
+      (ThemePreference.clock, 'Clock', LucideIcons.clock),
     ];
     return _Section(
-      title: 'Light',
-      line: 'ORVYN’s light follows your day. Right now it is ${ref.watch(phaseProvider).name}.',
+      title: 'Appearance',
+      line: pref == ThemePreference.clock
+          ? 'Light by day, dark from 7 pm. Right now it is ${ref.watch(darkProvider) ? 'dark' : 'light'}.'
+          : 'Light or dark, or follow your phone. Right now it is ${ref.watch(darkProvider) ? 'dark' : 'light'}.',
       children: [
         Wrap(
           spacing: 8,
@@ -504,17 +507,22 @@ class _Light extends ConsumerWidget {
                   child: AnimatedContainer(
                     duration: OrvTokens.durationBase,
                     curve: springSmooth,
-                    width: 96,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      color: pref == value ? l.accent.withValues(alpha: 0.12) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                      border: Border.all(color: pref == value ? l.accent : l.c.edge, width: pref == value ? 2 : 1),
+                    width: 76,
+                    height: 72,
+                    decoration: ShapeDecoration(
+                      color: pref == value ? l.c.selected : l.c.surface,
+                      shape: smoothShape(
+                        OrvTokens.radiusMd,
+                        side: BorderSide(
+                          color: pref == value ? l.c.accentFill : l.c.line,
+                          width: pref == value ? 1.5 : 1,
+                        ),
+                      ),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, size: 20, color: pref == value ? l.accent : l.c.muted),
+                        Icon(icon, size: 20, color: pref == value ? l.c.accentInk : l.c.text2),
                         const SizedBox(height: 6),
                         Text(
                           label,
@@ -550,7 +558,7 @@ class _Notifications extends ConsumerWidget {
       children: [
         const DeliveryPanel(),
         const SizedBox(height: 14),
-        Divider(height: 1, color: l.c.hairline),
+        Divider(height: 1, color: l.c.line),
         const SizedBox(height: 10),
         switch (settings) {
           AsyncData(:final value) => Column(
@@ -558,7 +566,7 @@ class _Notifications extends ConsumerWidget {
             children: [
               _QuietHours(settings: value, onSave: save),
               const SizedBox(height: 14),
-              Divider(height: 1, color: l.c.hairline),
+              Divider(height: 1, color: l.c.line),
               const SizedBox(height: 12),
               NotifyRules(settings: value, onSave: save),
             ],
@@ -657,7 +665,6 @@ class _Security extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Glass(
-                    blur: false,
                     padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
@@ -782,12 +789,12 @@ class _Calendars extends ConsumerWidget {
                     else
                       IconButton(
                         tooltip: 'Sync ${a.email} now',
-                        icon: Icon(LucideIcons.refreshCw, size: 18, color: l.c.muted),
+                        icon: Icon(LucideIcons.refreshCw, size: 18, color: l.c.text2),
                         onPressed: () => actions.syncNow(a.id).catchError((Object _) {}),
                       ),
                     IconButton(
                       tooltip: 'Disconnect ${a.email}',
-                      icon: Icon(LucideIcons.unplug, size: 18, color: l.c.muted),
+                      icon: Icon(LucideIcons.unplug, size: 18, color: l.c.text2),
                       onPressed: () async {
                         final ok = await showDialog<bool>(
                           context: context,

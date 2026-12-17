@@ -54,19 +54,13 @@ export function ProgressRing({
       aria-label={`${label}. ${Math.round(value * 100)} percent done`}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-        <defs>
-          <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--orv-accent-from)' }} />
-            <stop offset="100%" style={{ stopColor: 'var(--orv-accent-to)' }} />
-          </linearGradient>
-        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
           strokeWidth={9}
-          style={{ stroke: 'var(--orv-track)' }}
+          style={{ stroke: 'var(--orv-sunken)' }}
         />
         <motion.circle
           cx={size / 2}
@@ -75,7 +69,7 @@ export function ProgressRing({
           fill="none"
           strokeWidth={9}
           strokeLinecap="round"
-          stroke="url(#ring-grad)"
+          style={{ stroke: 'var(--orv-accent)' }}
           strokeDasharray={c}
           initial={{ strokeDashoffset: c }}
           animate={{ strokeDashoffset: c * (1 - Math.min(1, Math.max(0, value))) }}
@@ -84,14 +78,14 @@ export function ProgressRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[22px] font-semibold leading-none tabular-nums">{label}</span>
-        <span className="mt-1 text-[11px] text-orv-muted">{sub}</span>
+        <span className="tabular text-[22px] font-semibold leading-none">{label}</span>
+        <span className="mt-1 text-[11px] text-orv-text2">{sub}</span>
       </div>
     </div>
   );
 }
 
-/** A small line of daily spend; the last point glows. */
+/** A small line of daily spend in the place colour; the last point is marked. */
 export function Sparkline({ values, label }: { values: number[]; label: string }) {
   const w = 220;
   const h = 56;
@@ -112,13 +106,7 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
       aria-label={label}
       preserveAspectRatio="none"
     >
-      <defs>
-        <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'var(--orv-accent-from)', stopOpacity: 0.32 }} />
-          <stop offset="100%" style={{ stopColor: 'var(--orv-accent-from)', stopOpacity: 0 }} />
-        </linearGradient>
-      </defs>
-      {area ? <path d={area} fill="url(#spark-fill)" /> : null}
+      {area ? <path d={area} style={{ fill: 'var(--orv-accent)', fillOpacity: 0.1 }} /> : null}
       {line ? (
         <path
           d={line}
@@ -126,10 +114,10 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-          style={{ stroke: 'var(--orv-accent-from)' }}
+          style={{ stroke: 'var(--orv-accent)' }}
         />
       ) : null}
-      {last ? <circle cx={last[0]} cy={last[1]} r={3.5} style={{ fill: 'var(--orv-accent-from)' }} /> : null}
+      {last ? <circle cx={last[0]} cy={last[1]} r={3.5} style={{ fill: 'var(--orv-accent)' }} /> : null}
     </svg>
   );
 }
@@ -142,9 +130,12 @@ function Card({
   children,
   className,
   testId,
+  module = 'core',
 }: {
   title: string;
   icon: ReactNode;
+  /** whose place colour the header tile wears */
+  module?: string;
   href?: string;
   action?: string;
   children: ReactNode;
@@ -153,15 +144,15 @@ function Card({
 }) {
   return (
     <Glass level="pane" className={cn('flex flex-col gap-3 p-5', className)} aria-label={title}>
-      <div className="flex items-center justify-between" data-testid={testId}>
-        <span className="flex items-center gap-2 text-orv-accent">
-          {icon}
-          <Label>{title}</Label>
+      <div className="flex items-center justify-between gap-2" data-testid={testId}>
+        <span className="flex items-center gap-2" data-module={module}>
+          <span className="tile size-[26px] !rounded-orv-sm">{icon}</span>
+          <h2 className="text-[15px] font-semibold">{title}</h2>
         </span>
         {href ? (
           <Link
             href={href}
-            className="flex items-center gap-1 text-[12px] text-orv-muted hover:text-orv-text"
+            className="flex items-center gap-1 text-callout text-orv-text2 hover:text-orv-text"
           >
             {action ?? 'Open'} <ArrowRight size={12} aria-hidden />
           </Link>
@@ -189,6 +180,7 @@ export function TodayCard({ now }: { now: Date }) {
   return (
     <Card
       title="Today"
+      module="today"
       icon={<ListTodo size={15} aria-hidden />}
       href="/today"
       action="Open Today"
@@ -218,7 +210,7 @@ export function TodayCard({ now }: { now: Date }) {
                 <NextRow key={`${n.kind}-${n.id}`} n={n} />
               ))}
               {!shape.next.length ? (
-                <li className="text-small text-orv-muted">
+                <li className="text-small text-orv-text2">
                   {total
                     ? 'Nothing left on the clock today.'
                     : 'Nothing planned. Add something below, or enjoy it.'}
@@ -235,14 +227,14 @@ export function TodayCard({ now }: { now: Date }) {
 function NextRow({ n }: { n: NextItem }) {
   return (
     <li className="flex items-center gap-3 text-[14px]">
-      <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-orv-muted">
+      <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-orv-text2">
         {n.allDay ? 'All day' : n.at ? hm(n.at) : 'Anytime'}
       </span>
       <span
         aria-hidden
         className={cn(
           'h-5 w-1 shrink-0 rounded-full',
-          n.kind === 'event' ? '[background:var(--orv-accent-grad)]' : 'bg-orv-edge',
+          n.kind === 'event' ? 'bg-orv-accent-fill' : 'bg-orv-line',
         )}
       />
       <span className="truncate font-medium">{n.title}</span>
@@ -259,7 +251,7 @@ export function WeekCard({ now }: { now: Date }) {
   if (!today) return null;
   const max = Math.max(1, ...week.map((d) => d.count));
   return (
-    <Card title="Week ahead" icon={<CalendarDays size={15} aria-hidden />} href="/today" action="Plan">
+    <Card title="Week ahead" module="today" icon={<CalendarDays size={15} aria-hidden />} href="/today" action="Plan">
       <div
         className="flex h-24 items-end gap-2"
         role="img"
@@ -267,17 +259,17 @@ export function WeekCard({ now }: { now: Date }) {
       >
         {week.map((d, i) => (
           <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-[11px] tabular-nums text-orv-muted">{d.count || ''}</span>
+            <span className="text-[11px] tabular-nums text-orv-text2">{d.count || ''}</span>
             <motion.div
               className={cn(
                 'w-full rounded-t-md',
-                i === 0 ? '[background:var(--orv-accent-grad)]' : 'bg-orv-track',
+                i === 0 ? 'bg-orv-accent-fill' : 'bg-orv-fill',
               )}
               initial={{ height: 4 }}
               animate={{ height: 6 + (d.count / max) * 52 }}
               transition={spring.smooth}
             />
-            <span className={cn('text-[11px]', i === 0 ? 'font-semibold text-orv-accent' : 'text-orv-muted')}>
+            <span className={cn('text-[11px]', i === 0 ? 'font-semibold text-orv-accent' : 'text-orv-text2')}>
               {new Date(`${d.date}T12:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}
             </span>
           </div>
@@ -301,7 +293,7 @@ export function MoneyCard({ now }: { now: Date }) {
   }, [money, now, tz]);
   if (!money) return null;
   return (
-    <Card title="Money" icon={<CircleDollarSign size={15} aria-hidden />} href="/money" testId="dash-money">
+    <Card title="Money" module="money" icon={<CircleDollarSign size={15} aria-hidden />} href="/money" testId="dash-money">
       {!data ? (
         <div className="skeleton h-24 rounded-orv-md" />
       ) : (
@@ -310,7 +302,7 @@ export function MoneyCard({ now }: { now: Date }) {
             <p className="text-display font-semibold tabular-nums" aria-label="Spent this month">
               {formatMoney(data.s.spentMinor)}
             </p>
-            <p className="text-small text-orv-muted">
+            <p className="text-small text-orv-text2">
               spent this month
               {data.s.earnedMinor ? ` · ${formatMoney(data.s.earnedMinor)} came in` : ''}
             </p>
@@ -318,13 +310,13 @@ export function MoneyCard({ now }: { now: Date }) {
           <Sparkline values={data.daily.map((d) => d.spentMinor)} label="Spending each day this month" />
           {data.overall ? (
             <div>
-              <div className="flex justify-between text-[12px] text-orv-muted">
+              <div className="flex justify-between text-[12px] text-orv-text2">
                 <span>Budget</span>
                 <span className={cn('tabular-nums', data.overall.ratio > 1 && 'text-orv-danger')}>
                   {formatMoney(data.overall.usedMinor)} / {formatMoney(data.overall.limitMinor)}
                 </span>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-orv-track">
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-orv-fill">
                 <div
                   className="h-full rounded-full"
                   style={{
@@ -334,13 +326,13 @@ export function MoneyCard({ now }: { now: Date }) {
                         ? 'var(--orv-danger)'
                         : data.overall.ratio > 0.8
                           ? 'var(--orv-warning)'
-                          : 'var(--orv-accent-grad)',
+                          : 'var(--orv-accent-fill)',
                   }}
                 />
               </div>
             </div>
           ) : (
-            <p className="text-[12px] text-orv-faint">Set a monthly budget in Money to see it here.</p>
+            <p className="text-[12px] text-orv-text3">Set a monthly budget in Money to see it here.</p>
           )}
           {money.transactions.filter((t: Transaction) => !t.reviewed).length ? (
             <Link href="/money" className="text-[12px] text-orv-accent">
@@ -360,9 +352,9 @@ export function DropCard() {
   const waiting = drop.items.filter((i) => i.status === 'proposed');
   const thinking = drop.items.filter((i) => ['new', 'thinking', 'waiting'].includes(i.status)).length;
   return (
-    <Card title="Drop" icon={<Inbox size={15} aria-hidden />} href="/drop">
+    <Card title="Drop" module="drop" icon={<Inbox size={15} aria-hidden />} href="/drop">
       <p className="text-display font-semibold tabular-nums">{waiting.length}</p>
-      <p className="text-small text-orv-muted">
+      <p className="text-small text-orv-text2">
         {waiting.length
           ? `waiting for your yes${thinking ? ` · ${thinking} being read` : ''}`
           : thinking
@@ -370,7 +362,7 @@ export function DropCard() {
             : 'Nothing waiting. Drop anything — a photo, a link, a thought.'}
       </p>
       {waiting.slice(0, 2).map((i) => (
-        <p key={i.id} className="truncate rounded-orv-md bg-orv-track px-3 py-2 text-[13px]">
+        <p key={i.id} className="truncate rounded-orv-md bg-orv-fill px-3 py-2 text-[13px]">
           {(i.proposal && 'title' in i.proposal && i.proposal.title) ||
             i.text ||
             i.url ||
@@ -390,6 +382,7 @@ export function ExpiringCard({ now }: { now: Date }) {
   return (
     <Card
       title="Running out"
+      module="library"
       icon={<FileClock size={15} aria-hidden />}
       href="/library"
       action="Library"
@@ -408,7 +401,7 @@ export function ExpiringCard({ now }: { now: Date }) {
           })}
         </ul>
       ) : (
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           {lib.docs.length
             ? 'Nothing runs out in the next two months.'
             : 'Add a document and ORVYN will remind you before it expires.'}
@@ -429,11 +422,11 @@ export function NeedsYouCard() {
       {n.items.slice(0, 3).map((i) => (
         <div key={i.id} className="glass-pane p-3">
           <p className="text-[14px] font-semibold">{i.title}</p>
-          <p className="line-clamp-2 text-small text-orv-muted">{i.body}</p>
+          <p className="line-clamp-2 text-small text-orv-text2">{i.body}</p>
         </div>
       ))}
       {!n.items.length ? (
-        <p className="text-small text-orv-muted">Nothing needs you. Enjoy the quiet.</p>
+        <p className="text-small text-orv-text2">Nothing needs you. Enjoy the quiet.</p>
       ) : null}
     </Card>
   );
@@ -491,10 +484,12 @@ export function QuickAddCard() {
     setText('');
   };
   return (
-    <Glass level="float" className="flex flex-col gap-3 p-4" aria-label="Quick add">
+    <Glass level="pane" className="flex flex-col gap-3 p-4" aria-label="Quick add">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-orv-accent">
-          <Plus size={15} aria-hidden />
+        <span className="flex items-center gap-2">
+          <span className="grid size-[26px] place-items-center rounded-orv-sm bg-orv-accent-soft text-orv-accent-ink">
+            <Plus size={15} aria-hidden />
+          </span>
           <Label>Quick add</Label>
         </span>
         {modes.length > 1 ? (
@@ -520,14 +515,14 @@ export function QuickAddCard() {
                 ? 'spent 240 on lunch yesterday'
                 : 'A link, a thought, something to sort out…'
           }
-          className="h-11 flex-1 rounded-orv-md field-ring px-3 text-[15px] outline-none placeholder:text-orv-faint"
+          className="h-11 min-w-0 flex-1 rounded-orv-md field-ring px-3 text-[15px] outline-none placeholder:text-orv-text3"
         />
         <Button type="submit" variant="primary" disabled={!text.trim() || (mode === 'expense' && !spend)}>
           Add
         </Button>
       </form>
       {mode === 'expense' && spend ? (
-        <p className="text-[12px] text-orv-accent">
+        <p className="tabular text-caption text-orv-text2">
           {formatMoney(spend.amountMinor)}
           {spend.merchant ? ` · ${spend.merchant}` : ''}
           {spend.date ? ` · ${spend.date}` : ''}

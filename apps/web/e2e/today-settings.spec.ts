@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, signInWithEmail, showList } from './helpers';
 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -58,6 +58,7 @@ test('working hours and reminders are mine: set once, change from a date, used o
 test('a task can have its own reminders, or none', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
+  await showList(page);
   await page.getByLabel('New task', { exact: true }).fill('Team call');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Team call' }).click();
@@ -78,6 +79,7 @@ test('a task can have its own reminders, or none', async ({ page }) => {
 test('with working hours set, the river shows free time and plans the day with reasons', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
+  await showList(page);
   await page.getByLabel('New task', { exact: true }).fill('Prepare slides 45 min');
   await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'Calendar' }).click();
@@ -129,6 +131,7 @@ test('reminders can come any way: my defaults, a task of its own, and "try it no
 
   // a task of its own: hard notification only
   await page.goto('/today');
+  await showList(page);
   await page.getByLabel('New task', { exact: true }).fill('Pick up the parcel');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Pick up the parcel' }).click();

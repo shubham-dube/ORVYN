@@ -75,7 +75,7 @@ function LibraryView() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
         <div>
-          <span className="text-small text-orv-muted">
+          <span className="text-small text-orv-text2">
             {docs.length ? `${docs.length} kept` : 'Documents that organise themselves'}
           </span>
           <h1 className="text-title font-semibold">Library</h1>
@@ -99,14 +99,14 @@ function LibraryView() {
         </div>
       </header>
 
-      <Glass level="float" className="flex items-center gap-2 p-3">
-        <Search size={16} className="ml-1 text-orv-faint" aria-hidden />
+      <Glass className="flex items-center gap-2 p-3">
+        <Search size={16} className="ml-1 text-orv-text3" aria-hidden />
         <input
           aria-label="Search the Library"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search in plain words — “pan card”, “health insurance”, “rent”"
-          className="h-10 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
+          className="h-10 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-text3"
         />
         {q ? (
           <Button size="sm" variant="ghost" onClick={() => setQ('')}>
@@ -124,7 +124,7 @@ function LibraryView() {
               onClick={() => setCategory(c)}
               className={cn(
                 'rounded-full border px-3 py-1 text-[13px]',
-                category === c ? 'border-orv-accent bg-orv-track' : 'border-orv-edge text-orv-muted',
+                category === c ? 'border-orv-accent bg-orv-fill' : 'border-orv-line text-orv-text2',
               )}
             >
               {c || 'All'}
@@ -145,7 +145,7 @@ function LibraryView() {
               <button
                 key={d.id}
                 onClick={() => setOpen(d)}
-                className="flex items-center justify-between gap-3 rounded-orv-md px-2 py-1.5 text-left hover:bg-orv-track"
+                className="flex items-center justify-between gap-3 rounded-orv-md px-2 py-1.5 text-left hover:bg-orv-fill"
               >
                 <span className="truncate text-[14px] font-medium">{d.title || 'Document'}</span>
                 <Badge tone={e.urgency === 'expired' ? 'danger' : 'warning'}>{expiryLabel(e.days)}</Badge>
@@ -171,7 +171,7 @@ function LibraryView() {
           <p className="text-[15px] font-medium">
             {docs.length ? 'Nothing matches.' : 'Your Library is empty.'}
           </p>
-          <p className="max-w-md text-small text-orv-muted">
+          <p className="max-w-md text-small text-orv-text2">
             {docs.length
               ? 'Try fewer words, or clear the filter.'
               : 'Add a photo or PDF — an insurance policy, a PAN card, a rent agreement — or write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.'}
@@ -199,7 +199,7 @@ function DocCard({ doc, today, onOpen }: { doc: LibraryDoc; today: string; onOpe
       <span className="flex items-start gap-3">
         <span
           aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-[12px] text-white [background:var(--orv-accent-grad)]"
+          className="grid size-10 shrink-0 place-items-center rounded-orv-sm bg-orv-tile text-orv-accent"
         >
           <FileText size={18} />
         </span>
@@ -207,14 +207,14 @@ function DocCard({ doc, today, onOpen }: { doc: LibraryDoc; today: string; onOpe
           <span className="block truncate text-[15px] font-semibold">
             {doc.title || (working ? 'Reading…' : doc.fileName || 'Untitled')}
           </span>
-          <span className="block truncate text-[12px] text-orv-muted">
+          <span className="block truncate text-[12px] text-orv-text2">
             {doc.category}
             {doc.size ? ` · ${formatBytes(doc.size)}` : ''}
           </span>
         </span>
         {working ? <Loader2 size={15} className="animate-spin text-orv-accent" aria-label="Reading" /> : null}
       </span>
-      {doc.summary ? <span className="line-clamp-2 text-small text-orv-muted">{doc.summary}</span> : null}
+      {doc.summary ? <span className="line-clamp-2 text-small text-orv-text2">{doc.summary}</span> : null}
       <span className="flex flex-wrap items-center gap-1.5">
         {doc.status === 'waiting' ? <Badge tone="warning">Waiting for tomorrow</Badge> : null}
         {doc.status === 'failed' ? <Badge tone="danger">Fill in yourself</Badge> : null}
@@ -304,7 +304,7 @@ function DocSheet({ doc, onClose }: { doc: LibraryDoc | null; onClose(): void })
         }}
       >
         {d.status === 'new' || d.status === 'reading' ? (
-          <p className="flex items-center gap-2 text-small text-orv-muted">
+          <p className="flex items-center gap-2 text-small text-orv-text2">
             <Loader2 size={14} className="animate-spin" /> ORVYN is reading this…
           </p>
         ) : null}
@@ -391,7 +391,7 @@ function DocSheet({ doc, onClose }: { doc: LibraryDoc | null; onClose(): void })
               {d.keyDates.map((k) => (
                 <li key={k.label + k.date} className="flex items-center justify-between gap-2">
                   <span>{k.label}</span>
-                  <span className="flex items-center gap-2 tabular-nums text-orv-muted">
+                  <span className="flex items-center gap-2 tabular-nums text-orv-text2">
                     {k.date}
                     {k.date !== d.expiresOn ? (
                       <Button
@@ -410,7 +410,7 @@ function DocSheet({ doc, onClose }: { doc: LibraryDoc | null; onClose(): void })
           </div>
         ) : null}
         {d.amounts.length && money ? (
-          <div className="flex flex-col gap-1.5 rounded-orv-md bg-orv-track p-3" aria-label="Amounts in it">
+          <div className="flex flex-col gap-1.5 rounded-orv-md bg-orv-fill p-3" aria-label="Amounts in it">
             <Label>Amounts in it</Label>
             {d.amounts.map((a, i) => (
               <div
@@ -532,7 +532,7 @@ function NoteSheet({ open, onClose }: { open: boolean; onClose(): void }) {
             />
           )}
         </Field>
-        <p className="text-[12px] text-orv-faint">
+        <p className="text-[12px] text-orv-text3">
           ORVYN reads notes to title and tag them, so they can be found. Secrets belong in the Vault, not
           here.
         </p>

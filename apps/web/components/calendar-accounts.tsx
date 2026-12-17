@@ -69,7 +69,7 @@ export function CalendarAccounts() {
     <Glass level="pane" as="section" className="flex flex-col gap-4 p-5">
       <header id="calendars" className="scroll-mt-6">
         <h2 className="text-heading font-semibold">Calendars</h2>
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Connect as many Google accounts as you use. Changes go both ways; pick which calendars show.
         </p>
       </header>
@@ -139,7 +139,7 @@ export function CalendarAccounts() {
                       />
                       <span className="min-w-0 flex-1 truncate text-[14px]">
                         {c.name}
-                        {!c.writable ? <span className="text-orv-faint"> · view only</span> : null}
+                        {!c.writable ? <span className="text-orv-text3"> · view only</span> : null}
                       </span>
                       <div className="flex gap-1" role="radiogroup" aria-label={`Colour of ${c.name}`}>
                         {PROJECT_COLOURS.map((k) => (
@@ -165,11 +165,11 @@ export function CalendarAccounts() {
                     </li>
                   ))}
                   {!mine.length ? (
-                    <li className="pl-6 text-small text-orv-muted">Fetching calendars…</li>
+                    <li className="pl-6 text-small text-orv-text2">Fetching calendars…</li>
                   ) : null}
                 </ul>
                 {a.lastSyncedAt ? (
-                  <p className="pl-6 text-[11px] text-orv-faint">
+                  <p className="pl-6 text-[11px] text-orv-text3">
                     Last synced {new Date(a.lastSyncedAt).toLocaleString()}
                   </p>
                 ) : null}

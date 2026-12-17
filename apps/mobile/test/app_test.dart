@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:orvyn/design/orb.dart';
+import 'package:orvyn/features/shell.dart' show CaptureButton;
 import 'package:orvyn/sync/db.dart';
 
 import 'support/fake_server.dart';
@@ -148,11 +148,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.tap(find.bySemanticsLabel('Settings'));
     await settle(tester);
-    await tester.tap(find.bySemanticsLabel('Light'));
+    await tester.tap(find.bySemanticsLabel('Appearance'));
     await settle(tester);
-    await tester.tap(find.bySemanticsLabel('Night'));
+    await tester.tap(find.bySemanticsLabel('Dark'));
     await settle(tester);
-    expect(h.store.values['orvyn.theme'], 'night');
+    expect(h.store.values['orvyn.theme'], 'dark');
     await tester.tap(find.byTooltip('Back'));
     await settle(tester);
 
@@ -175,9 +175,9 @@ void main() {
     await h.pump(tester);
     expect(find.text('ORVYN is locked'), findsOneWidget);
     h.auth.ok = true;
-    expect(find.byType(Orb), findsOneWidget, reason: 'nothing of the app is reachable behind the lock');
+    expect(find.byType(CaptureButton), findsNothing, reason: 'nothing of the app is reachable behind the lock');
     expect(find.bySemanticsLabel('Unlock ORVYN'), findsOneWidget);
-    await tester.tap(find.byType(Orb));
+    await tester.tap(find.bySemanticsLabel('Unlock ORVYN'));
     await settle(tester);
     expect(find.text('ORVYN is locked'), findsNothing);
     expect(h.auth.prompts, greaterThanOrEqualTo(2));

@@ -1,0 +1,16 @@
+/* Geist (SIL OFL, fonts/OFL-Geist.txt), shipped with the app so it never loads from the network. tokens.css names it. */
+@font-face {
+  font-family: Geist;
+  src: url('fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+/* Geist Mono: the PC page's log (ADR-0020 keeps mono for the terminal and code only) */
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

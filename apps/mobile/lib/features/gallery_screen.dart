@@ -5,7 +5,6 @@ import '../app/state.dart';
 import '../core/models.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
-import '../design/orb.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 
@@ -35,12 +34,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Aurora Glass', style: OrvText.title(l)),
+            Text('Ink & Paper', style: OrvText.title(l)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               children: [
-                for (final p in ThemePreference.values.skip(1))
+                for (final p in ThemePreference.values)
                   OrvButton(
                     label: p.name,
                     small: true,
@@ -53,7 +52,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               Glass(
                 level: g,
                 padding: const EdgeInsets.all(16),
-                child: Text('${g.name}: text on glass stays readable in every light.', style: OrvText.body(l)),
+                child: Text('${g.name}: text stays readable in light and dark.', style: OrvText.body(l)),
               ),
               const SizedBox(height: 10),
             ],
@@ -100,14 +99,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               ],
             ),
             const SizedBox(height: 24),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Orb(label: 'Idle'),
-                Orb(state: OrbState.thinking, label: 'Thinking'),
-                Orb(state: OrbState.needsYou, label: 'Needs you'),
-              ],
-            ),
+            const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [OrvMark(), Thinking()]),
             const SizedBox(height: 24),
             OrvButton(
               label: 'Show a toast',

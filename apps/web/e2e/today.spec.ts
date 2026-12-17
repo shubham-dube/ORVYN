@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, signInWithEmail, showList } from './helpers';
 
 test('Today: add, complete, and the task follows you to another device — live, and offline-first', async ({
   page,
@@ -8,11 +8,13 @@ test('Today: add, complete, and the task follows you to another device — live,
   await signInWithEmail(page, OWNER);
   await page.getByRole('link', { name: 'Today' }).first().click();
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await showList(page);
 
   // a second device, signed in separately, watching Today
   const other = await (await browser.newContext()).newPage();
   await signInWithEmail(other, OWNER);
   await other.goto('/today');
+  await showList(other);
   await expect(other.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 
   // a day written: today (with nothing about a day it would wait in the Inbox, spec 0012 A5)
@@ -69,17 +71,19 @@ test('the command bar turns anything typed into a task, from any page', async ({
   await signInWithEmail(page, OWNER);
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Security' })).toBeVisible();
-  await page.getByRole('button', { name: /Ask or do anything/ }).click(); // same bar as Ctrl/⌘-K
+  await page.getByRole('button', { name: /Search or ask/ }).click(); // same bar as Ctrl/⌘-K
   await page.getByRole('combobox', { name: 'Command' }).fill('Renew passport');
   await page.getByRole('option', { name: /Add “Renew passport” to Today/ }).click();
   await expect(page.getByText('Added to Today')).toBeVisible();
   await page.getByRole('link', { name: 'Today' }).first().click();
+  await showList(page);
   await expect(page.getByRole('list', { name: 'Today' }).getByText('Renew passport')).toBeVisible();
 });
 
 test('type naturally: chips show what was understood, and removing one keeps the words', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
+  await showList(page);
   const add = page.getByLabel('New task', { exact: true });
 
   await add.fill('dentist fri 11 for 45m !!');
@@ -115,7 +119,8 @@ test('type naturally: chips show what was understood, and removing one keeps the
 test('the command bar reads naturally too', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
-  await page.getByRole('button', { name: /Ask or do anything/ }).click();
+  await showList(page);
+  await page.getByRole('button', { name: /Search or ask/ }).click();
   await page.getByRole('combobox', { name: 'Command' }).fill('pay rent every 1st');
   const option = page.getByRole('option', { name: /Add “Pay rent”/ });
   await expect(option).toContainText('every month on the 1st');

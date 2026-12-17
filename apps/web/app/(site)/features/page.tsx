@@ -69,12 +69,12 @@ export default function Features() {
           <div>
             <span className="text-[13px] font-semibold text-orv-accent">0{i + 1}</span>
             <h2 className="mt-1 text-[28px] font-semibold">{p.name}</h2>
-            <p className="text-[16px] text-orv-muted">{p.tag}</p>
+            <p className="text-[16px] text-orv-text2">{p.tag}</p>
           </div>
           <ul className="glass-pane flex flex-col gap-3 p-6">
             {p.points.map((t) => (
               <li key={t} className="flex gap-3 text-[15px] leading-relaxed">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full [background:var(--orv-accent-grad)]" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-orv-accent-fill" />
                 {t}
               </li>
             ))}

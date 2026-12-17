@@ -192,6 +192,9 @@ importers:
       '@orvyn/money':
         specifier: workspace:*
         version: link:../../packages/money
+      '@orvyn/today-parse':
+        specifier: workspace:*
+        version: link:../../packages/today-parse
       '@orvyn/vault-crypto':
         specifier: workspace:*
         version: link:../../packages/vault-crypto

@@ -13,11 +13,9 @@ import {
   MessageCircle,
   Monitor,
   Moon,
+  Clock3,
   Smartphone,
-  Sparkles,
   Sun,
-  Sunrise,
-  Sunset,
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -96,7 +94,7 @@ function Section({
     <Glass level="pane" as="section" className="flex flex-col gap-4 p-5">
       <header id={id} className="scroll-mt-6">
         <h2 className="text-heading font-semibold">{title}</h2>
-        {line ? <p className="text-small text-orv-muted">{line}</p> : null}
+        {line ? <p className="text-small text-orv-text2">{line}</p> : null}
       </header>
       {children}
     </Glass>
@@ -143,34 +141,35 @@ function Profile() {
   );
 }
 
-const PHASES: { value: ThemePreference; label: string; icon: ReactNode }[] = [
-  { value: 'auto', label: 'Follow the sun', icon: <Sparkles size={18} /> },
-  { value: 'dawn', label: 'Dawn', icon: <Sunrise size={18} /> },
-  { value: 'day', label: 'Day', icon: <Sun size={18} /> },
-  { value: 'dusk', label: 'Dusk', icon: <Sunset size={18} /> },
-  { value: 'night', label: 'Night', icon: <Moon size={18} /> },
+const LOOKS: { value: ThemePreference; label: string; icon: ReactNode }[] = [
+  { value: 'light', label: 'Light', icon: <Sun size={18} /> },
+  { value: 'dark', label: 'Dark', icon: <Moon size={18} /> },
+  { value: 'system', label: 'System', icon: <Monitor size={18} /> },
+  { value: 'clock', label: 'Follow the clock', icon: <Clock3 size={18} /> },
 ];
 
 function Appearance() {
-  const { preference, setPreference, phase } = useTheme();
+  const { preference, setPreference, mode } = useTheme();
   return (
-    <Section title="Light" line={`ORVYN’s light follows your day. Right now it is ${phase}.`}>
-      <div role="radiogroup" aria-label="Light" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {PHASES.map((p) => (
+    <Section
+      title="Appearance"
+      line={`Light or dark, or let your system or the clock (dark from 7 pm) decide. Showing ${mode} now.`}
+    >
+      <div role="radiogroup" aria-label="Appearance" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {LOOKS.map((p) => (
           <button
             key={p.value}
             role="radio"
             aria-checked={preference === p.value}
             onClick={() => setPreference(p.value)}
-            data-phase-preview={p.value}
             className={cn(
               'flex h-20 flex-col items-center justify-center gap-1.5 rounded-orv-md border text-[13px] font-medium transition-colors',
               preference === p.value
-                ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)]'
-                : 'border-orv-edge hover:bg-orv-track',
+                ? 'border-orv-accent-fill bg-orv-accent-soft text-orv-accent-ink'
+                : 'border-orv-line bg-orv-surface text-orv-text hover:bg-orv-fill',
             )}
           >
-            <span className={preference === p.value ? 'text-orv-accent' : 'text-orv-muted'}>{p.icon}</span>
+            <span className={preference === p.value ? 'text-orv-accent-ink' : 'text-orv-text2'}>{p.icon}</span>
             {p.label}
           </button>
         ))}
@@ -236,7 +235,7 @@ function Notifications() {
       </div>
       <DeliveryCheck />
       {settings ? (
-        <div className="flex flex-col gap-3 border-t border-orv-hairline pt-4">
+        <div className="flex flex-col gap-3 border-t border-orv-line pt-4">
           <Switch
             label="Quiet hours"
             checked={!!quiet}
@@ -281,7 +280,7 @@ function Notifications() {
                   />
                 )}
               </Field>
-              <p className="pb-3 text-small text-orv-muted">
+              <p className="pb-3 text-small text-orv-text2">
                 Only urgent things break through. ({quiet.timeZone})
               </p>
             </div>
@@ -373,9 +372,9 @@ function Security() {
           />
         ))}
         {!loaded ? <SkeletonRows rows={1} label="Loading passkeys" /> : null}
-        {loaded && !keys.length ? <p className="text-small text-orv-muted">No passkeys yet.</p> : null}
+        {loaded && !keys.length ? <p className="text-small text-orv-text2">No passkeys yet.</p> : null}
       </div>
-      <div className="flex flex-col gap-2 border-t border-orv-hairline pt-4">
+      <div className="flex flex-col gap-2 border-t border-orv-line pt-4">
         <Label>Signed-in devices</Label>
         {!loaded ? <SkeletonRows rows={2} label="Loading devices" /> : null}
         {devices.map((d) => (
@@ -550,7 +549,7 @@ function Row({
         <p className="flex items-center gap-2 truncate text-[14px] font-semibold">
           {title} {badge}
         </p>
-        <p className="truncate text-small text-orv-muted">{line}</p>
+        <p className="truncate text-small text-orv-text2">{line}</p>
       </div>
       {onRemove ? (
         <Button

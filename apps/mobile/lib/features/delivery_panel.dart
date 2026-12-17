@@ -52,7 +52,7 @@ class _DeliveryPanelState extends ConsumerState<DeliveryPanel> {
         Icon(
           ok == true ? LucideIcons.circleCheck : (ok == false ? LucideIcons.circleAlert : LucideIcons.circleHelp),
           size: 18,
-          color: ok == true ? l.c.success : (ok == false ? l.c.danger : l.c.muted),
+          color: ok == true ? l.c.success : (ok == false ? l.c.danger : l.c.text2),
         ),
         const SizedBox(width: 8),
         Expanded(

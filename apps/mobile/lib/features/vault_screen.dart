@@ -70,7 +70,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: IconButton(
                         tooltip: 'Vault settings',
-                        icon: Icon(LucideIcons.settings2, size: 19, color: context.orv.c.muted),
+                        icon: Icon(LucideIcons.settings2, size: 19, color: context.orv.c.text2),
                         onPressed: () => showGlassSheet<void>(context, (_) => const _VaultSettings()),
                       ),
                     ),
@@ -137,24 +137,16 @@ class _Monogram extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.withValues(alpha: 0.95), c.withValues(alpha: 0.65)],
-        ),
+        // a place-style tile: the kind's colour, quietly, behind it in full colour (ADR-0020)
+        color: c.withValues(alpha: l.dark ? 0.15 : 0.12),
       ),
       alignment: Alignment.center,
       child: letter != null
           ? Text(
               letter,
-              style: TextStyle(
-                fontFamily: fontFamily,
-                fontSize: size * 0.42,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
+              style: TextStyle(fontFamily: fontFamily, fontSize: size * 0.42, fontWeight: FontWeight.w600, color: c),
             )
-          : Icon(_kindIcon[item.kind] ?? LucideIcons.lock, size: size * 0.45, color: Colors.white),
+          : Icon(_kindIcon[item.kind] ?? LucideIcons.lock, size: size * 0.45, color: c),
     );
   }
 }
@@ -212,7 +204,7 @@ class _TotpChipState extends ConsumerState<TotpChip> {
       button: true,
       label: 'One-time code $_code, $_left seconds left',
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
         onTap: () async {
           final toaster = Toaster.of(context);
           unawaited(HapticFeedback.selectionClick());
@@ -221,7 +213,10 @@ class _TotpChipState extends ConsumerState<TotpChip> {
         },
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: widget.big ? 12 : 8, vertical: widget.big ? 6 : 3),
-          decoration: BoxDecoration(color: colour.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(
+            color: colour.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -299,9 +294,9 @@ class _SetupState extends ConsumerState<_Setup> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: l.c.field,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: l.c.edge),
+                color: l.c.raised,
+                borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                border: Border.all(color: l.c.line),
               ),
               child: SelectableText(
                 widget.recovery!,
@@ -392,7 +387,7 @@ class _SetupState extends ConsumerState<_Setup> {
           const SizedBox(height: 8),
           Text(
             'Your passphrase never leaves this phone. If you lose it and the recovery key, the contents are gone for good.',
-            style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint),
+            style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.text3),
             textAlign: TextAlign.center,
           ),
         ],
@@ -409,15 +404,12 @@ class _LockHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     return Center(
+      // a large icon tile in the Vault's colour (no glow: Ink & Paper marks places, it doesn't light them)
       child: Container(
-        width: 76,
-        height: 76,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: l.accentGradient,
-          boxShadow: [BoxShadow(color: l.accent.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 10))],
-        ),
-        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 34, color: Colors.white),
+        width: 64,
+        height: 64,
+        decoration: ShapeDecoration(color: l.accentTint, shape: smoothShape(OrvTokens.radiusLg)),
+        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 30, color: l.accent),
       ),
     );
   }
@@ -672,9 +664,9 @@ class _OpenState extends ConsumerState<_Open> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [l.accent.withValues(alpha: 0.16), l.accent.withValues(alpha: 0.06)]),
+                color: l.accentTint,
                 borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                border: Border.all(color: l.accent.withValues(alpha: 0.25)),
+                border: Border.all(color: l.c.line),
               ),
               child: Row(
                 children: [
@@ -711,7 +703,7 @@ class _OpenState extends ConsumerState<_Open> {
                   ),
                   IconButton(
                     tooltip: 'Not now',
-                    icon: Icon(LucideIcons.x, size: 16, color: l.c.faint),
+                    icon: Icon(LucideIcons.x, size: 16, color: l.c.text3),
                     onPressed: () => setState(() => _offerDismissed = true),
                   ),
                 ],
@@ -744,13 +736,13 @@ class _OpenState extends ConsumerState<_Open> {
                         fontSize: 15,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ).copyWith(
-                        prefixIcon: Icon(LucideIcons.search, size: 17, color: l.c.faint),
+                        prefixIcon: Icon(LucideIcons.search, size: 17, color: l.c.text3),
                         prefixIconConstraints: const BoxConstraints(minWidth: 32),
                         suffixIcon: _search.text.isEmpty
                             ? null
                             : IconButton(
                                 tooltip: 'Clear',
-                                icon: Icon(LucideIcons.x, size: 16, color: l.c.faint),
+                                icon: Icon(LucideIcons.x, size: 16, color: l.c.text3),
                                 onPressed: () => setState(_search.clear),
                               ),
                       ),
@@ -813,7 +805,6 @@ class _OpenState extends ConsumerState<_Open> {
                 final i = recent[n];
                 final p = primarySecret(i.kind, i.fields);
                 return Glass(
-                  blur: false,
                   padding: EdgeInsets.zero,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
@@ -830,7 +821,7 @@ class _OpenState extends ConsumerState<_Open> {
                               children: [
                                 _Monogram(item: i, size: 30),
                                 const Spacer(),
-                                if (p != null) Icon(LucideIcons.copy, size: 14, color: l.c.faint),
+                                if (p != null) Icon(LucideIcons.copy, size: 14, color: l.c.text3),
                               ],
                             ),
                             const Spacer(),
@@ -862,7 +853,7 @@ class _OpenState extends ConsumerState<_Open> {
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Column(
               children: [
-                Icon(v.items.isEmpty ? LucideIcons.sparkles : LucideIcons.searchX, color: l.c.faint, size: 28),
+                Icon(v.items.isEmpty ? LucideIcons.sparkles : LucideIcons.searchX, color: l.c.text3, size: 28),
                 const SizedBox(height: 8),
                 Text(
                   v.items.isEmpty
@@ -876,14 +867,13 @@ class _OpenState extends ConsumerState<_Open> {
           )
         else
           Glass(
-            blur: false,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             child: Material(
               type: MaterialType.transparency,
               child: Column(
                 children: [
                   for (var n = 0; n < shown.length; n++) ...[
-                    if (n > 0) Divider(height: 1, color: l.c.edge),
+                    if (n > 0) Divider(height: 1, color: l.c.line),
                     _Row(item: shown[n], onOpen: () => _openItem(shown[n]), onCopy: _copy),
                   ],
                 ],
@@ -915,7 +905,7 @@ class _KindPill extends StatelessWidget {
       button: true,
       label: kind.isEmpty ? 'All' : kindLabel[kind],
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
         onTap: () {
           unawaited(HapticFeedback.selectionClick());
           onTap();
@@ -925,13 +915,13 @@ class _KindPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(
             color: selected ? c.withValues(alpha: 0.16) : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: selected ? c : l.c.edge),
+            borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
+            border: Border.all(color: selected ? c : l.c.line),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(kind.isEmpty ? LucideIcons.layoutGrid : _kindIcon[kind], size: 14, color: selected ? c : l.c.muted),
+              Icon(kind.isEmpty ? LucideIcons.layoutGrid : _kindIcon[kind], size: 14, color: selected ? c : l.c.text2),
               const SizedBox(width: 6),
               Text(
                 kind.isEmpty ? 'All' : kindLabel[kind]!,
@@ -998,7 +988,7 @@ class _Row extends StatelessWidget {
               IconButton(
                 tooltip: 'Copy username for ${item.title}',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.user, size: 17, color: l.c.muted),
+                icon: Icon(LucideIcons.user, size: 17, color: l.c.text2),
                 onPressed: () => onCopy(item, 'Username', user),
               ),
             if (p != null)
@@ -1131,7 +1121,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             child: Container(
               width: 36,
               height: 4,
-              decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
             ),
           ),
           const SizedBox(height: 14),
@@ -1140,12 +1130,8 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [c.withValues(alpha: 0.22), c.withValues(alpha: 0.06)],
-              ),
-              border: Border.all(color: c.withValues(alpha: 0.25)),
+              color: c.withValues(alpha: l.dark ? 0.10 : 0.07),
+              border: Border.all(color: c.withValues(alpha: 0.22)),
             ),
             child: Row(
               children: [
@@ -1157,7 +1143,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                     children: [
                       Text(
                         item.title.isEmpty ? kindLabel[item.kind]! : item.title,
-                        style: OrvText.heading(l).copyWith(fontSize: 19),
+                        style: OrvText.heading(l),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1176,7 +1162,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Icon(LucideIcons.timer, size: 16, color: l.c.muted),
+                Icon(LucideIcons.timer, size: 16, color: l.c.text2),
                 const SizedBox(width: 8),
                 Text('One-time code', style: OrvText.muted(l)),
                 const Spacer(),
@@ -1288,9 +1274,9 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             decoration: BoxDecoration(
-              color: l.accent.withValues(alpha: 0.06),
+              color: l.accentTint,
               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              border: Border.all(color: l.accent.withValues(alpha: 0.35)),
+              border: Border.all(color: l.c.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1382,13 +1368,13 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                           duration: OrvTokens.durationBase,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                            color: on ? c.withValues(alpha: 0.16) : l.c.field,
-                            border: Border.all(color: on ? c : l.c.edge, width: on ? 1.5 : 1),
+                            color: on ? c.withValues(alpha: 0.16) : l.c.raised,
+                            border: Border.all(color: on ? c : l.c.line, width: on ? 1.5 : 1),
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(_kindIcon[k], size: 18, color: on ? c : l.c.muted),
+                              Icon(_kindIcon[k], size: 18, color: on ? c : l.c.text2),
                               const SizedBox(height: 3),
                               Text(
                                 kindLabel[k]!,
@@ -1424,7 +1410,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 focusedBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 13),
                 hintText: _kind == 'login' ? 'Netflix, Bank, Gmail…' : kindLabel[_kind],
-                hintStyle: OrvText.body(l).copyWith(fontSize: 17, color: l.c.faint, fontWeight: FontWeight.w600),
+                hintStyle: OrvText.body(l).copyWith(fontSize: 17, color: l.c.text3, fontWeight: FontWeight.w600),
               ),
             ),
             for (final f in fields) ...[
@@ -1452,7 +1438,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                   focusedBorder: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   hintText: 'Notes',
-                  hintStyle: OrvText.body(l).copyWith(fontSize: 14.5, color: l.c.faint),
+                  hintStyle: OrvText.body(l).copyWith(fontSize: 14.5, color: l.c.text3),
                 ),
               ),
             ],
@@ -1547,7 +1533,7 @@ class _FieldRow extends StatelessWidget {
             IconButton(
               tooltip: '${shown ? 'Hide' : 'Show'} ${field.label}',
               visualDensity: VisualDensity.compact,
-              icon: Icon(shown ? LucideIcons.eyeOff : LucideIcons.eye, size: 17, color: l.c.muted),
+              icon: Icon(shown ? LucideIcons.eyeOff : LucideIcons.eye, size: 17, color: l.c.text2),
               onPressed: onToggle,
             ),
           if (onGenerate != null)
@@ -1580,7 +1566,10 @@ class _Strength extends StatelessWidget {
               child: AnimatedContainer(
                 duration: OrvTokens.durationBase,
                 height: 4,
-                decoration: BoxDecoration(color: n <= s.score ? c : l.c.track, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: n <= s.score ? c : l.c.line,
+                  borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -1626,9 +1615,9 @@ class _GeneratorSheetState extends State<_GeneratorSheet> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: l.c.field,
+            color: l.c.raised,
             borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-            border: Border.all(color: l.c.edge),
+            border: Border.all(color: l.c.line),
           ),
           child: Row(
             children: [
@@ -1726,7 +1715,7 @@ class _SecretRow extends StatelessWidget {
               IconButton(
                 tooltip: '${shown ? 'Hide' : 'Show'} $label',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(shown ? LucideIcons.eyeOff : LucideIcons.eye, size: 17, color: l.c.muted),
+                icon: Icon(shown ? LucideIcons.eyeOff : LucideIcons.eye, size: 17, color: l.c.text2),
                 onPressed: onToggle,
               ),
             IconButton(

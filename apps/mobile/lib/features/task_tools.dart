@@ -83,7 +83,7 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
                       fontSize: 15,
                       padding: const EdgeInsets.symmetric(vertical: 11),
                     ).copyWith(
-                      prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                      prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                       prefixIconConstraints: const BoxConstraints(minWidth: 30),
                     ),
               ),
@@ -149,8 +149,8 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
                       onPressed: () => widget.onChanged(active?.id == f.id ? TaskQuery.empty : fromSaved(f)),
                       onDeleted: () => ref.read(todayActionsProvider).removeFilter(f.id),
                       deleteButtonTooltipMessage: 'Delete filter ${f.name}',
-                      selectedColor: l.accent.withValues(alpha: 0.16),
-                      side: BorderSide(color: active?.id == f.id ? l.accent : l.c.edge),
+                      selectedColor: l.c.accentSoft,
+                      side: BorderSide(color: active?.id == f.id ? l.c.accentFill : l.c.line),
                       backgroundColor: Colors.transparent,
                     ),
                   ),
@@ -208,9 +208,9 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
             height: 34,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: on ? l.accent.withValues(alpha: l.dark ? 0.2 : 0.12) : Colors.transparent,
+              color: on ? l.accentTint : Colors.transparent,
               borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-              border: Border.all(color: on ? l.accent.withValues(alpha: 0.6) : l.c.edge),
+              border: Border.all(color: on ? l.accent.withValues(alpha: 0.6) : l.c.line),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -256,7 +256,7 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
               Container(
                 width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
               ),
               Row(
                 children: [
@@ -298,22 +298,21 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
                           child: AnimatedContainer(
                             duration: OrvTokens.durationFast,
                             decoration: BoxDecoration(
-                              gradient: _q.when == v ? l.accentGradient : null,
-                              color: _q.when == v ? null : l.c.field,
+                              color: _q.when == v ? l.c.accentFill : l.c.raised,
                               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                              border: Border.all(color: _q.when == v ? Colors.transparent : l.c.edge),
+                              border: Border.all(color: _q.when == v ? Colors.transparent : l.c.line),
                             ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(icon, size: 17, color: _q.when == v ? Colors.white : l.c.muted),
+                                Icon(icon, size: 17, color: _q.when == v ? l.c.onAccent : l.c.text2),
                                 const SizedBox(height: 3),
                                 Text(
                                   name,
                                   style: OrvText.muted(l).copyWith(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: _q.when == v ? Colors.white : l.c.text,
+                                    color: _q.when == v ? l.c.onAccent : l.c.text,
                                   ),
                                 ),
                               ],
@@ -326,15 +325,12 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
                 label('Priority'),
                 Container(
                   padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: l.c.track,
-                    borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                  ),
+                  decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
                   child: Row(
                     children: [
                       for (final (v, name, tone) in [
                         (0, 'Any', null),
-                        (1, 'Low+', l.c.faint),
+                        (1, 'Low+', l.c.text3),
                         (2, 'Medium+', l.c.warning),
                         (3, 'High', l.c.danger),
                       ])
@@ -351,7 +347,7 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
                                 duration: OrvTokens.durationFast,
                                 height: 34,
                                 decoration: BoxDecoration(
-                                  color: _q.minPriority == v ? l.c.glassStrong : Colors.transparent,
+                                  color: _q.minPriority == v ? l.c.surface : Colors.transparent,
                                   borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                                 ),
                                 child: Row(
@@ -366,7 +362,7 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
                                       style: OrvText.body(l).copyWith(
                                         fontSize: 12.5,
                                         fontWeight: _q.minPriority == v ? FontWeight.w700 : FontWeight.w500,
-                                        color: _q.minPriority == v ? l.c.text : l.c.muted,
+                                        color: _q.minPriority == v ? l.c.text : l.c.text2,
                                       ),
                                     ),
                                   ],
@@ -465,7 +461,7 @@ class _TagsEditorState extends State<TagsEditor> {
                 onDeleted: () => widget.onChanged(widget.value.where((x) => x != t).toList()),
                 deleteButtonTooltipMessage: 'Remove tag $t',
                 backgroundColor: Colors.transparent,
-                side: BorderSide(color: l.c.edge),
+                side: BorderSide(color: l.c.line),
               ),
           ],
         ),
@@ -478,7 +474,7 @@ class _TagsEditorState extends State<TagsEditor> {
           decoration: InputDecoration(
             isDense: true,
             hintText: 'Add a tag',
-            hintStyle: OrvText.body(l).copyWith(color: l.c.faint),
+            hintStyle: OrvText.body(l).copyWith(color: l.c.text3),
             border: InputBorder.none,
           ),
         ),
@@ -527,11 +523,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             children: [
               Expanded(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
                   child: LinearProgressIndicator(
                     value: done / v.length,
                     minHeight: 6,
-                    backgroundColor: l.c.track,
+                    backgroundColor: l.c.line,
                     color: l.accent,
                   ),
                 ),
@@ -555,14 +551,14 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 child: Text(
                   c.text,
                   style: OrvText.body(l).copyWith(
-                    color: c.done ? l.c.muted : l.c.text,
+                    color: c.done ? l.c.text2 : l.c.text,
                     decoration: c.done ? TextDecoration.lineThrough : null,
                   ),
                 ),
               ),
               IconButton(
                 tooltip: 'Remove step ${i + 1}',
-                icon: Icon(LucideIcons.x, size: 16, color: l.c.faint),
+                icon: Icon(LucideIcons.x, size: 16, color: l.c.text3),
                 onPressed: () => widget.onChanged([
                   for (final (j, e) in v.indexed)
                     if (j != i) e,
@@ -588,7 +584,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
           decoration: InputDecoration(
             isDense: true,
             hintText: 'Add a step',
-            hintStyle: OrvText.body(l).copyWith(color: l.c.faint),
+            hintStyle: OrvText.body(l).copyWith(color: l.c.text3),
             border: InputBorder.none,
           ),
         ),

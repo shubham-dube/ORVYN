@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, signInWithEmail, showList } from './helpers';
 
 const day = () => {
   const d = new Date();
@@ -12,6 +12,7 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await signInWithEmail(page, OWNER);
   await page.getByRole('link', { name: 'Today' }).first().click();
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await showList(page);
   await page.waitForLoadState('networkidle');
 
   // a task with everything on it: the sheet stays short, each thing opens from its pill or "+" row (spec 0012 A3)

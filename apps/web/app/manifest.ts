@@ -1,3 +1,4 @@
+import { tokens } from '@orvyn/design-tokens';
 import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -9,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#05070f',
-    theme_color: '#05070f',
+    background_color: tokens.modes.light.bg!,
+    theme_color: tokens.modes.light.bg!,
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

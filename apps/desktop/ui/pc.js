@@ -6,10 +6,7 @@
   let state = null;
   let code = '';
 
-  const dark = window.matchMedia('(prefers-color-scheme: dark)');
-  const phase = () => document.documentElement.setAttribute('data-phase', dark.matches ? 'night' : 'day');
-  phase();
-  dark.addEventListener('change', phase);
+  // light/dark: theme.js
 
   const say = (text, tone) => {
     $('status').textContent = text;
@@ -30,6 +27,7 @@
       ? 'Change the PIN (ends open sessions)'
       : 'Choose a PIN (6 characters or more)';
     $('switch').textContent = state.on ? 'Switch off' : 'Switch on';
+    $('switch').className = state.on ? 'danger' : 'primary';
     $('switch').disabled = !state.pin && !state.on;
     $('switch-text').textContent = state.on
       ? 'On: paired devices can open a terminal with the PIN.'
@@ -47,6 +45,7 @@
         text.append(small);
         const b = document.createElement('button');
         b.textContent = 'Remove';
+        b.className = 'danger small';
         b.setAttribute('aria-label', `Remove ${p.name || 'the waiting device'}`);
         b.addEventListener('click', () => run('pc_remove', { id: p.id }, 'Removed'));
         li.append(text, b);

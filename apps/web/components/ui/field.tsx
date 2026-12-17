@@ -11,7 +11,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        'field-ring h-12 w-full rounded-orv-md px-4 text-[16px] text-orv-text placeholder:text-orv-faint outline-none disabled:opacity-55',
+        'field-ring h-11 w-full rounded-orv-md px-3.5 text-[16px] text-orv-text placeholder:text-orv-text3 outline-none disabled:opacity-55 md:h-10 md:text-[14px]',
         className,
       )}
       {...rest}
@@ -26,7 +26,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
       <textarea
         ref={ref}
         className={cn(
-          'field-ring w-full rounded-orv-md p-3 text-[15px] text-orv-text placeholder:text-orv-faint outline-none',
+          'field-ring w-full rounded-orv-md px-3.5 py-2.5 text-[16px] text-orv-text placeholder:text-orv-text3 outline-none md:text-[14px]',
           className,
         )}
         {...rest}
@@ -49,16 +49,16 @@ export function Field({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-small font-medium text-orv-muted">
+      <label htmlFor={id} className="text-callout font-medium text-orv-text">
         {label}
       </label>
       {children(id)}
       {error ? (
-        <p role="alert" className="text-small text-orv-danger">
+        <p role="alert" className="text-callout text-orv-danger">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-small text-orv-muted">{hint}</p>
+        <p className="text-callout text-orv-text2">{hint}</p>
       ) : null}
     </div>
   );
@@ -107,7 +107,7 @@ export function CodeInput({
               set(value.slice(0, i - 1));
             }
           }}
-          className="field-ring tabular h-14 w-full min-w-0 rounded-orv-md text-center font-mono text-2xl font-semibold text-orv-text outline-none"
+          className="field-ring tabular h-14 w-full min-w-0 rounded-orv-md text-center text-2xl font-semibold text-orv-text outline-none"
         />
       ))}
     </div>

@@ -105,7 +105,7 @@ interface Message {
 }
 const m = (x: number) => formatMoney(x);
 const STAGE_TONE: Record<Stage, string> = {
-  not_asked: 'bg-orv-faint',
+  not_asked: 'bg-orv-text3',
   asked: 'bg-orv-warning',
   will_apply: 'bg-orv-accent',
   applied: 'bg-[color-mix(in_srgb,var(--orv-success)_60%,var(--orv-accent))]',
@@ -215,14 +215,14 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
     <div className="flex flex-col gap-4 pb-24">
       <Link
         href="/ipo?tab=pool"
-        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-muted hover:text-orv-text"
+        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-text2 hover:text-orv-text"
       >
         <ArrowLeft size={14} /> My Pool
       </Link>
       <header className="flex flex-wrap items-end gap-3 px-1">
         <div className="min-w-0 flex-1">
           <h1 className="text-title font-semibold">{r.issue.name}</h1>
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             {r.closed ? 'Bids closed' : r.closesAt ? `Bids close ${r.closesAt}` : 'Close date not out yet'}
             {r.issue.gmp !== null ? ` · GMP ₹${r.issue.gmp}` : ''}
           </p>
@@ -259,7 +259,7 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
           ) : null}
         </div>
         {total ? (
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-orv-track" aria-hidden>
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-orv-fill" aria-hidden>
             {STAGES.map((s) =>
               r.board.stages[s.key] ? (
                 <span
@@ -273,13 +273,13 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
         ) : null}
         <div className="flex flex-wrap gap-x-4 gap-y-1.5">
           {STAGES.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1.5 text-[12.5px] text-orv-muted">
+            <span key={s.key} className="inline-flex items-center gap-1.5 text-[12.5px] text-orv-text2">
               <span className={cn('h-2 w-2 rounded-full', STAGE_TONE[s.key])} />
               {s.label} <strong className="tabular-nums text-orv-text">{r.board.stages[s.key]}</strong>
             </span>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-4 border-t border-orv-edge pt-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 border-t border-orv-line pt-3 sm:grid-cols-4">
           <Stat k="Still to send" v={m(r.toSendMinor)} />
           <Stat k="Card cost if cheapest" v={m(r.feesIfCheapestMinor)} />
           <Stat k="Gains" v={m(r.gainMinor)} />
@@ -310,13 +310,13 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
               <span className={cn('h-2.5 w-2.5 rounded-full', STAGE_TONE[s.key])} />
               <span className="text-[14px] font-semibold">{s.label}</span>
               <Badge>{rows.length}</Badge>
-              <span className="truncate text-[12.5px] text-orv-muted">{s.hint}</span>
+              <span className="truncate text-[12.5px] text-orv-text2">{s.hint}</span>
               {s.key === 'out' ? (
-                <ChevronDown size={15} className={cn('ml-auto text-orv-muted', showOut && 'rotate-180')} />
+                <ChevronDown size={15} className={cn('ml-auto text-orv-text2', showOut && 'rotate-180')} />
               ) : null}
             </button>
             {folded ? null : (
-              <Glass level="pane" className="flex flex-col divide-y divide-orv-edge p-1.5">
+              <Glass level="pane" className="flex flex-col divide-y divide-orv-line p-1.5">
                 {rows.map((x) => (
                   <PersonRow
                     key={x.partner.id}
@@ -358,9 +358,9 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
           <div className="flex items-center gap-2 px-1">
             <span className="text-[14px] font-semibold">Not in this round</span>
             <Badge>{outside.length}</Badge>
-            <span className="text-[12.5px] text-orv-muted">add them as you ask</span>
+            <span className="text-[12.5px] text-orv-text2">add them as you ask</span>
           </div>
-          <Glass level="pane" className="flex flex-col divide-y divide-orv-edge p-1.5">
+          <Glass level="pane" className="flex flex-col divide-y divide-orv-line p-1.5">
             {outside.map((x) => (
               <div key={x.partner.id} className="flex flex-wrap items-center gap-3 px-2.5 py-2.5">
                 <input
@@ -395,7 +395,7 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
       {!r.roster.length ? (
         <Glass level="pane" className="p-6 text-center">
           <p className="text-[15px] font-semibold">No partners yet</p>
-          <p className="mt-1 text-small text-orv-muted">
+          <p className="mt-1 text-small text-orv-text2">
             Add the people whose accounts you apply from in{' '}
             <Link href="/ipo?tab=pool" className="text-orv-accent underline">
               the Pool
@@ -407,11 +407,11 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
 
       {/* many at once */}
       {picked.size ? (
-        <div className="glass-float edge-light fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-[18px] p-2.5 shadow-lg lg:bottom-5">
+        <div className="glass-float fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-orv-lg p-2.5 lg:bottom-5">
           <span className="px-2 text-[13.5px] font-semibold">{picked.size} picked</span>
           <select
             aria-label="Move the picked people to"
-            className="h-9 rounded-orv-md border border-orv-edge bg-transparent px-2 text-[13px]"
+            className="h-9 rounded-orv-md border border-orv-line bg-transparent px-2 text-[13px]"
             value=""
             onChange={(e) => e.target.value && void move(pickedIds, e.target.value)}
           >
@@ -497,7 +497,7 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
 
 function Record({ x }: { x: RosterRow }) {
   return (
-    <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-orv-muted">
+    <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-orv-text2">
       {trackRecord(x.record)}
       {x.record.missedLast && x.record.lastMissed ? (
         <Badge tone="warning">missed {x.record.lastMissed} last time</Badge>
@@ -547,12 +547,12 @@ function PersonRow({
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-medium">
             <span className="truncate">{x.partner.name}</span>
-            <span className="text-[12px] font-normal text-orv-muted">
+            <span className="text-[12px] font-normal text-orv-text2">
               {STATUS_WORD[x.status ?? ''] ?? ''}
             </span>
             {a?.reportedBy === 'partner' ? <Badge tone="accent">said so themselves</Badge> : null}
           </p>
-          <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-orv-muted">
+          <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-orv-text2">
             {a ? (
               <span>
                 {a.lots} lot{a.lots > 1 ? 's' : ''} · {m(a.amountMinor)}
@@ -601,7 +601,7 @@ function PersonRow({
           {a && !['sold', 'settled'].includes(a.status) ? (
             <select
               aria-label={`Status of ${x.partner.name}`}
-              className="h-8 cursor-pointer rounded-orv-md border border-orv-edge bg-transparent px-1.5 text-[13px] text-orv-muted"
+              className="h-8 cursor-pointer rounded-orv-md border border-orv-line bg-transparent px-1.5 text-[13px] text-orv-text2"
               value=""
               title="Set any status"
               onChange={(e) => {
@@ -621,7 +621,7 @@ function PersonRow({
         </div>
       </div>
       {a && ['planned', 'funded'].includes(a.status) ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-orv-md bg-orv-track/70 px-3 py-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 rounded-orv-md bg-orv-fill/70 px-3 py-2 text-[13px]">
           {a.needMinor === 0 ? (
             <span>
               Holds {m(a.holdsMinor)} of yours — <strong>nothing to send</strong>.
@@ -643,14 +643,14 @@ function PersonRow({
         </div>
       ) : null}
       {a && a.gainMinor !== null ? (
-        <div className="grid grid-cols-3 gap-3 rounded-orv-md bg-orv-track/50 px-3 py-2">
+        <div className="grid grid-cols-3 gap-3 rounded-orv-md bg-orv-fill/50 px-3 py-2">
           <Stat k={`Gain at ₹${a.soldPrice}`} v={m(a.gainMinor)} />
           <Stat k="Their share" v={m(a.shareMinor ?? 0)} />
           <Stat k="They send back" v={a.backMinor === null ? '—' : m(a.backMinor)} />
         </div>
       ) : null}
       {a?.status === 'not_allotted' ? (
-        <p className="pl-7 text-[12.5px] text-orv-muted">
+        <p className="pl-7 text-[12.5px] text-orv-text2">
           Their {m(a.amountMinor)} stays with them as float for the next IPO.
         </p>
       ) : null}
@@ -667,8 +667,8 @@ function CloseSummary({ r }: { r: Round }) {
       </p>
     ) : null;
   return (
-    <Glass level="float" className="flex flex-col gap-2 p-5">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-orv-muted">Bids closed</p>
+    <Glass className="flex flex-col gap-2 p-5">
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-orv-text2">Bids closed</p>
       <p className="text-[20px] font-semibold">
         {r.board.applied} applied · {r.board.mandates} mandates
         {r.board.missed.length + r.board.noReply.length
@@ -682,7 +682,7 @@ function CloseSummary({ r }: { r: Round }) {
       {!r.board.missed.length && !r.board.noReply.length ? (
         <p className="text-[13.5px] text-orv-success">Everyone who said yes got their bid in. 🎉</p>
       ) : (
-        <p className="text-[12.5px] text-orv-muted">They’ll show as “missed last time” in the next round.</p>
+        <p className="text-[12.5px] text-orv-text2">They’ll show as “missed last time” in the next round.</p>
       )}
     </Glass>
   );
@@ -736,7 +736,7 @@ function QueueSheet({
                 'h-8 rounded-full border px-3 text-[12.5px]',
                 k === kind
                   ? 'border-orv-accent font-medium text-orv-accent'
-                  : 'border-orv-edge text-orv-muted',
+                  : 'border-orv-line text-orv-text2',
               )}
             >
               {MESSAGE_WORD[k]}
@@ -744,14 +744,14 @@ function QueueSheet({
           ))}
         </div>
         {msgs === null ? (
-          <p className="text-small text-orv-muted">Writing the messages…</p>
+          <p className="text-small text-orv-text2">Writing the messages…</p>
         ) : (
           msgs.map((x) => (
             <div
               key={x.partnerId}
               className={cn(
                 'flex flex-col gap-2 rounded-orv-md border p-3',
-                next?.partnerId === x.partnerId ? 'border-orv-accent' : 'border-orv-edge',
+                next?.partnerId === x.partnerId ? 'border-orv-accent' : 'border-orv-line',
               )}
             >
               <div className="flex items-center gap-2">
@@ -773,7 +773,7 @@ function QueueSheet({
                   </Button>
                 )}
               </div>
-              <p className="whitespace-pre-wrap text-[12.5px] text-orv-muted">{x.text}</p>
+              <p className="whitespace-pre-wrap text-[12.5px] text-orv-text2">{x.text}</p>
             </div>
           ))
         )}
@@ -843,7 +843,7 @@ function TemplatesSheet({ r, sample, onClose }: { r: Round; sample: string; onCl
       }
     >
       {!t ? (
-        <p className="text-small text-orv-muted">Loading…</p>
+        <p className="text-small text-orv-text2">Loading…</p>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-1.5" role="tablist">
@@ -858,7 +858,7 @@ function TemplatesSheet({ r, sample, onClose }: { r: Round; sample: string; onCl
                   'h-8 rounded-full border px-3 text-[12.5px]',
                   k === kind
                     ? 'border-orv-accent font-medium text-orv-accent'
-                    : 'border-orv-edge text-orv-muted',
+                    : 'border-orv-line text-orv-text2',
                 )}
               >
                 {MESSAGE_WORD[k]}
@@ -868,7 +868,7 @@ function TemplatesSheet({ r, sample, onClose }: { r: Round; sample: string; onCl
           </div>
           <textarea
             aria-label={`The “${MESSAGE_WORD[kind]}” message`}
-            className="min-h-32 rounded-orv-md border border-orv-edge bg-transparent p-3 text-[14px] outline-none focus:border-orv-accent"
+            className="min-h-32 rounded-orv-md border border-orv-line bg-transparent p-3 text-[14px] outline-none focus:border-orv-accent"
             value={draft[kind] ?? ''}
             onChange={(e) => setDraft({ ...draft, [kind]: e.target.value })}
           />
@@ -878,7 +878,7 @@ function TemplatesSheet({ r, sample, onClose }: { r: Round; sample: string; onCl
                 key={p}
                 type="button"
                 onClick={() => setDraft({ ...draft, [kind]: `${draft[kind] ?? ''}{${p}}` })}
-                className="h-7 rounded-full bg-orv-track px-2.5 font-mono text-[11.5px] text-orv-muted hover:text-orv-text"
+                className="h-7 rounded-full bg-orv-fill px-2.5 font-mono text-[11.5px] text-orv-text2 hover:text-orv-text"
               >
                 {`{${p}}`}
               </button>
@@ -894,8 +894,8 @@ function TemplatesSheet({ r, sample, onClose }: { r: Round; sample: string; onCl
               </Button>
             ) : null}
           </div>
-          <div className="rounded-orv-md bg-[color-mix(in_srgb,var(--orv-success)_10%,transparent)] p-3">
-            <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-orv-muted">
+          <div className="rounded-orv-md bg-orv-success-soft p-3">
+            <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-orv-text2">
               Preview · to {sampleVars.name}
             </p>
             <p className="whitespace-pre-wrap text-[14px]">{preview(draft[kind] ?? '', sampleVars)}</p>

@@ -39,8 +39,7 @@ import { dayWords, deadlineTone, hm } from '@/lib/work';
 import { FactPill, usePick } from './pick';
 import { ScheduleStrip } from './schedule';
 
-const sel =
-  'h-9 rounded-orv-md border border-orv-edge bg-orv-glass px-2 text-[13px] text-orv-text outline-none';
+const sel = 'field-ring h-[34px] rounded-orv-sm px-2.5 text-[13px] text-orv-text outline-none';
 
 export const colourOf = (p?: Project | null) => `var(--orv-label-${p?.colour ?? 'slate'})`;
 
@@ -78,14 +77,14 @@ export function TaskToolbar({
   return (
     <div className="flex flex-col gap-2" role="search" aria-label="Filter tasks">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="field-ring flex h-9 min-w-44 flex-1 items-center gap-2 rounded-orv-md px-2">
-          <Search size={14} className="text-orv-faint" aria-hidden />
+        <label className="field-ring flex h-[34px] min-w-44 flex-1 items-center gap-2 rounded-orv-sm px-2.5">
+          <Search size={15} className="text-orv-text2" aria-hidden />
           <input
             aria-label="Search tasks"
             placeholder="Search tasks, notes, tags"
             value={query.text}
             onChange={(e) => set({ text: e.target.value })}
-            className="w-full bg-transparent text-[13px] outline-none placeholder:text-orv-faint"
+            className="w-full bg-transparent text-[13px] outline-none placeholder:text-orv-text3"
           />
         </label>
         <select
@@ -184,7 +183,7 @@ export function TaskToolbar({
             </Button>
           </form>
         ) : (
-          <div className="flex items-center gap-2 text-[12px] text-orv-muted">
+          <div className="flex items-center gap-2 text-[12px] text-orv-text2">
             <span>{describeQuery(query, name_)}</span>
             <Button size="sm" variant="ghost" onClick={() => setNaming(true)}>
               <Bookmark size={13} /> Save this filter
@@ -202,8 +201,10 @@ export function TaskToolbar({
             <span
               key={f.id}
               className={cn(
-                'inline-flex items-center rounded-full border text-[13px]',
-                active?.id === f.id ? 'border-orv-accent bg-orv-track' : 'border-orv-edge',
+                'inline-flex h-[30px] items-center rounded-orv-sm border text-[13px] font-medium',
+                active?.id === f.id
+                  ? 'border-transparent bg-orv-inverse text-orv-on-inverse'
+                  : 'border-orv-line bg-orv-surface',
               )}
             >
               <button
@@ -216,7 +217,7 @@ export function TaskToolbar({
               </button>
               <button
                 aria-label={`Delete filter ${f.name}`}
-                className="pr-2 text-orv-faint hover:text-orv-danger"
+                className="pr-2 text-orv-text3 hover:text-orv-danger"
                 onClick={() => void removeFilter(f.id)}
               >
                 <X size={12} />
@@ -262,7 +263,7 @@ export function SelectBar({
       type="button"
       disabled={none}
       onClick={run}
-      className="flex min-w-16 flex-col items-center gap-0.5 rounded-orv-md px-2 py-1.5 text-[11.5px] font-medium transition-colors hover:bg-orv-track disabled:opacity-40"
+      className="flex min-w-16 flex-col items-center gap-0.5 rounded-orv-md px-2 py-1.5 text-[12px] font-medium transition-colors hover:bg-[color-mix(in_srgb,var(--orv-on-inverse)_12%,transparent)] disabled:opacity-40"
       style={tone ? { color: tone } : undefined}
     >
       {icon}
@@ -279,13 +280,12 @@ export function SelectBar({
       transition={spring.smooth}
       role="toolbar"
       aria-label="Selected tasks"
-      className="glass-float fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-lg items-center justify-around p-1.5 md:bottom-6"
+      className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg items-center justify-around rounded-orv-xl bg-orv-inverse p-1.5 text-orv-on-inverse shadow-orv-float md:bottom-6"
     >
       {act(
         <Check size={18} />,
         'Done',
         () => void each((t) => updateTask(t.id, { completedAt: new Date().toISOString() }), 'Done:'),
-        'var(--orv-accent)',
       )}
       {act(<CalendarDays size={18} />, 'When', async () => {
         const v = await ask<string>(`Move ${picked.length} to…`, [
@@ -311,7 +311,7 @@ export function SelectBar({
         const v = await ask<number>('Priority', [
           { value: 3, label: 'High', colour: 'var(--orv-danger)' },
           { value: 2, label: 'Medium', colour: 'var(--orv-warning)' },
-          { value: 1, label: 'Low', colour: 'var(--orv-faint)' },
+          { value: 1, label: 'Low', colour: 'var(--orv-text3)' },
           { value: 0, label: 'None' },
         ]);
         if (v !== null) await each((t) => updateTask(t.id, { priority: v }), 'Updated');
@@ -323,7 +323,6 @@ export function SelectBar({
           if (confirm(`Delete ${picked.length} ${picked.length === 1 ? 'task' : 'tasks'}?`))
             void each((t) => removeTask(t.id), 'Deleted');
         },
-        'var(--orv-danger)',
       )}
       {picker}
     </motion.div>
@@ -331,8 +330,8 @@ export function SelectBar({
 }
 
 const COLUMNS = [
-  { key: 'todo', name: 'To do', icon: <Circle size={14} aria-hidden />, tone: 'var(--orv-muted)' },
-  { key: 'doing', name: 'Doing', icon: <CircleDashed size={14} aria-hidden />, tone: 'var(--orv-accent)' },
+  { key: 'todo', name: 'To do', icon: <Circle size={14} aria-hidden />, tone: 'var(--orv-text2)' },
+  { key: 'doing', name: 'Doing', icon: <CircleDashed size={14} aria-hidden />, tone: 'var(--orv-accent-ink)' },
   {
     key: 'done',
     name: 'Done today',
@@ -347,17 +346,20 @@ export function Board({
   tasks,
   projects,
   onOpen,
+  day,
 }: {
   tasks: Task[];
   projects: Project[];
   onOpen(t: Task): void;
+  /** the day picked on Today: Done shows what was finished that day */
+  day?: string;
 }) {
   const { updateTask } = useToday();
   const toast = useToast();
   const { ask, picker } = usePick();
   const [project, setProject] = useState<string | null>(null); // null all, '' none
   const [over, setOver] = useState<Col | null>(null);
-  const today = localDay(new Date());
+  const today = day ?? localDay(new Date());
   const shown = tasks.filter((t) => project === null || (t.projectId ?? '') === project);
   const col = (k: Col) =>
     (k === 'done'
@@ -398,9 +400,9 @@ export function Board({
             if (v !== null) setProject(v === '*' ? null : v);
           }}
         />
-        <span className="text-[12px] text-orv-faint">Drag a card to move it</span>
+        <span className="text-caption text-orv-text2">Drag a card to move it</span>
       </div>
-      <ScheduleStrip />
+      <ScheduleStrip day={day} />
       <div className="grid snap-x grid-flow-col auto-cols-[minmax(17rem,1fr)] gap-3 overflow-x-auto pb-2">
         {COLUMNS.map((c) => {
           const items = col(c.key);
@@ -419,13 +421,15 @@ export function Board({
                 const t = tasks.find((x) => x.id === id);
                 if (t) void move(t, c.key);
               }}
-              className={cn('glass-pane flex min-h-72 snap-start flex-col gap-2 p-3 transition-shadow')}
-              style={over === c.key ? { boxShadow: `0 0 0 2px ${c.tone}`, borderColor: c.tone } : undefined}
+              className={cn(
+                'flex min-h-72 snap-start flex-col gap-2 rounded-orv-lg border bg-orv-sunken p-2.5 transition-colors',
+                over === c.key ? 'border-orv-accent-fill bg-orv-selected' : 'border-orv-line',
+              )}
             >
               <div className="flex items-center gap-2 px-1" style={{ color: c.tone }}>
                 {c.icon}
                 <Label className="!text-current">{c.name}</Label>
-                <span className="text-[12px] text-orv-muted">{items.length}</span>
+                <span className="tabular text-caption text-orv-text2">{items.length}</span>
               </div>
               {items.map((t) => (
                 <BoardCard
@@ -438,7 +442,7 @@ export function Board({
                 />
               ))}
               {!items.length ? (
-                <p className="px-1 py-6 text-center text-small text-orv-muted">
+                <p className="px-1 py-6 text-center text-callout text-orv-text2">
                   {c.key === 'doing'
                     ? 'Drop what you’re on here.'
                     : c.key === 'done'
@@ -478,8 +482,8 @@ function BoardCard({
     <div
       draggable
       onDragStart={(e) => e.dataTransfer.setData('application/x-orvyn-card', task.id)}
-      className="group relative cursor-grab rounded-[12px] border border-orv-edge bg-orv-field p-3 transition-shadow hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)] active:cursor-grabbing"
-      style={{ borderLeft: `3px solid ${project ? colourOf(project) : 'var(--orv-edge)'}` }}
+      className="group relative cursor-grab rounded-orv-md border border-orv-line bg-orv-surface p-3 shadow-orv-sm transition-[box-shadow,border-color] hover:border-orv-line-strong hover:shadow-orv active:cursor-grabbing"
+      style={project ? { boxShadow: `inset 3px 0 0 ${colourOf(project)}` } : undefined}
     >
       <button
         type="button"
@@ -488,13 +492,13 @@ function BoardCard({
       >
         <span
           className={cn(
-            'line-clamp-3 pr-6 text-[14px] font-semibold',
-            task.completedAt && 'text-orv-muted line-through',
+            'line-clamp-3 pr-6 text-[14px] font-medium',
+            task.completedAt && 'text-orv-text2 line-through',
           )}
         >
           {task.title}
         </span>
-        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-orv-muted">
+        <span className="tabular flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption font-normal text-orv-text2">
           {task.completedAt ? (
             <span className="text-orv-success">
               {doneLabel(task.completedAt, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)}
@@ -527,7 +531,7 @@ function BoardCard({
         aria-label="Move to"
         aria-expanded={menu}
         onClick={() => setMenu((v) => !v)}
-        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full text-orv-faint opacity-0 transition-opacity hover:bg-orv-track group-hover:opacity-100 focus:opacity-100"
+        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-orv-xs text-orv-text2 opacity-0 transition-opacity hover:bg-orv-fill group-hover:opacity-100 focus:opacity-100"
       >
         <EllipsisVertical size={14} />
       </button>
@@ -541,7 +545,7 @@ function BoardCard({
             <button
               key={c.key}
               role="menuitem"
-              className="rounded-orv-sm px-3 py-2 text-left text-[13.5px] hover:bg-orv-track"
+              className="rounded-orv-sm px-3 py-2 text-left text-[13.5px] hover:bg-orv-fill"
               onClick={() => {
                 setMenu(false);
                 onMove(c.key);
@@ -561,7 +565,7 @@ export function PriorityFlag({ p }: { p: number }) {
     <Flag
       size={13}
       aria-label={['', 'Low priority', 'Medium priority', 'High priority'][p]}
-      className={p === 3 ? 'text-orv-danger' : p === 2 ? 'text-orv-warning' : 'text-orv-faint'}
+      className={p === 3 ? 'text-orv-danger' : p === 2 ? 'text-orv-warning' : 'text-orv-text3'}
     />
   );
 }
@@ -589,7 +593,7 @@ export function TagsInput({
         {value.map((t) => (
           <span
             key={t}
-            className="inline-flex items-center gap-1 rounded-full bg-orv-track px-2 py-0.5 text-[12px]"
+            className="inline-flex h-6 items-center gap-1 rounded-orv-xs bg-orv-fill px-2 text-caption"
           >
             #{t}
             <button
@@ -626,7 +630,7 @@ export function TagsInput({
                 key={s}
                 type="button"
                 onClick={() => add(s)}
-                className="rounded-full border border-orv-edge px-2 py-0.5 text-[12px] text-orv-muted hover:bg-orv-track"
+                className="h-6 rounded-orv-xs border border-dashed border-orv-line-strong px-2 text-caption text-orv-text2 hover:bg-orv-fill"
               >
                 +#{s}
               </button>
@@ -651,13 +655,13 @@ export function ChecklistEditor({
     <div className="flex flex-col gap-2" aria-label="Checklist">
       {value.length ? (
         <div className="flex items-center gap-2">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-orv-track">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-orv-fill">
             <div
-              className="h-full rounded-full [background:var(--orv-accent-grad)] transition-[width]"
+              className="h-full rounded-full bg-orv-accent-fill transition-[width]"
               style={{ width: `${(done / value.length) * 100}%` }}
             />
           </div>
-          <span className="text-[12px] tabular-nums text-orv-muted">
+          <span className="text-[12px] tabular-nums text-orv-text2">
             {done}/{value.length}
           </span>
         </div>
@@ -677,7 +681,7 @@ export function ChecklistEditor({
             onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
             className={cn(
               'flex-1 bg-transparent text-[14px] outline-none',
-              c.done && 'text-orv-muted line-through',
+              c.done && 'text-orv-text2 line-through',
             )}
           />
           <button
@@ -685,7 +689,7 @@ export function ChecklistEditor({
             aria-label={`Remove step ${i + 1}`}
             onClick={() => onChange(value.filter((_, j) => j !== i))}
           >
-            <X size={13} className="text-orv-faint" />
+            <X size={13} className="text-orv-text3" />
           </button>
         </div>
       ))}

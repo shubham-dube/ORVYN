@@ -2,18 +2,29 @@
 @import '@orvyn/design-tokens/tokens.css';
 @import '@orvyn/design-tokens/theme.css';
 
-/* Aurora Glass, extension-sized: one blurred layer only (performance budget). */
+/*
+ * Ink & Paper (ADR-0020, spec 0025 T5), extension-sized. Solid surfaces only: no blur, no gradients, no glow.
+ * Geist ships inside the extension (public/fonts, SIL OFL) so it works offline; never fetched at runtime.
+ */
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 html,
 body {
   margin: 0;
   width: 360px;
   min-height: 480px;
+  background: var(--orv-bg);
   color: var(--orv-text);
-  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  background:
-    radial-gradient(60% 50% at 10% 0%, var(--orv-aurora-1), transparent 70%),
-    radial-gradient(60% 50% at 100% 30%, var(--orv-aurora-2), transparent 70%),
-    radial-gradient(70% 50% at 40% 110%, var(--orv-aurora-3), transparent 70%), var(--orv-base);
+  font-family: var(--orv-font-sans);
+  font-size: var(--orv-type-body-size);
+  line-height: var(--orv-type-body-line);
+  -webkit-font-smoothing: antialiased;
 }
 /* the side panel is as wide as the person makes it */
 html[data-surface='panel'],
@@ -21,30 +32,89 @@ html[data-surface='panel'] body {
   width: auto;
   min-height: 100vh;
 }
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background: var(--orv-veil);
-  pointer-events: none;
-}
-@utility pane {
-  background: var(--orv-glass);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-pane-radius);
-}
-@utility halo {
-  background: var(--orv-glass-strong);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-float-radius);
+
+/* A card: surface, hairline, radius 20, the card shadow (dark carries its top highlight in the token). */
+@utility card {
+  background: var(--orv-surface);
+  border: 1px solid var(--orv-line);
+  border-radius: var(--orv-radius-lg);
   box-shadow: var(--orv-shadow);
-  backdrop-filter: blur(var(--orv-glass-float-blur)) saturate(var(--orv-glass-float-saturate));
+}
+/* A tile inside a card: one step down, no border (never a box in a box). */
+@utility tile {
+  background: var(--orv-sunken);
+  border-radius: var(--orv-radius-sm);
+}
+/* A field: one border, raised fill; focus turns the border accent with a 4 px ring halo. Radius comes with the size. */
+@utility field {
+  background: var(--orv-raised);
+  border: 1px solid var(--orv-line-strong);
+  color: var(--orv-text);
+  transition:
+    border-color var(--orv-duration-fast) var(--orv-ease-out),
+    box-shadow var(--orv-duration-fast) var(--orv-ease-out);
+  &:focus-within,
+  &:focus {
+    outline: none;
+    border-color: var(--orv-accent-fill);
+    box-shadow: 0 0 0 4px var(--orv-ring);
+  }
+  &::placeholder {
+    color: var(--orv-text3);
+  }
+  & input::placeholder {
+    color: var(--orv-text3);
+  }
+}
+/* Section labels: uppercase, tracked. */
+@utility eyebrow {
+  font-size: var(--orv-type-label-size);
+  font-weight: var(--orv-type-label-weight);
+  letter-spacing: var(--orv-type-label-tracking);
+  line-height: var(--orv-type-label-line);
+  text-transform: uppercase;
+  color: var(--orv-text2);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--orv-line-strong) transparent;
+}
+.tabular,
+time {
+  font-variant-numeric: tabular-nums;
+}
+::selection {
+  background: var(--orv-accent-soft);
+  color: var(--orv-text);
+}
+button,
+a,
+summary,
+select,
+input[type='checkbox'] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+input[type='checkbox'] {
+  accent-color: var(--orv-accent-fill);
 }
 button:focus-visible,
-textarea:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--orv-accent);
+a:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--orv-accent-fill);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--orv-ring);
 }
 @media (prefers-reduced-motion: reduce) {
   * {

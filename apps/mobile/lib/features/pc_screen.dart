@@ -401,7 +401,7 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
   }
 
   List<Widget> _terminal(OrvLook l, String? shown) {
-    final night = OrvTokens.phases[OrvPhase.night]!;
+    const night = OrvTokens.dark;
     final screen = shown == null ? null : _screens[shown];
     final current = _link.terms.where((t) => t.id == shown && t.exit == null).firstOrNull;
     return [
@@ -457,10 +457,10 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
                 textStyle: const TerminalStyle(fontSize: 12.5, fontFamily: monoFamily),
                 // a terminal is dark in every light: its sixteen colours are made for that
                 theme: TerminalTheme(
-                  cursor: l.withModule('core').accentFrom,
-                  selection: night.colors.track,
-                  foreground: night.colors.text,
-                  background: night.base,
+                  cursor: OrvTokens.dark.accentFill,
+                  selection: night.line,
+                  foreground: night.text,
+                  background: night.bg,
                   black: TerminalThemes.defaultTheme.black,
                   red: TerminalThemes.defaultTheme.red,
                   green: TerminalThemes.defaultTheme.green,
@@ -515,7 +515,7 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
   Widget _key(OrvLook l, String label, VoidCallback onTap, {bool on = false}) => Padding(
     padding: const EdgeInsets.only(right: 6),
     child: Material(
-      color: on ? l.accent : l.c.track,
+      color: on ? l.accent : l.c.line,
       borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
       child: InkWell(
         canRequestFocus: false, // the keyboard stays
@@ -530,7 +530,7 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
             label,
-            style: OrvText.body(l).copyWith(fontFamily: monoFamily, fontSize: 13, color: on ? l.p.base : l.c.text),
+            style: OrvText.body(l).copyWith(fontFamily: monoFamily, fontSize: 13, color: on ? l.c.bg : l.c.text),
           ),
         ),
       ),

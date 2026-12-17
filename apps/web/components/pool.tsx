@@ -99,7 +99,7 @@ const KIND_WORD: Record<string, string> = {
 function Tile({ k, v, tone, hint }: { k: string; v: string; tone?: 'good' | 'bad'; hint?: string }) {
   return (
     <Glass level="pane" className="flex flex-col gap-1 p-4">
-      <span className="text-[11.5px] uppercase tracking-wide text-orv-muted">{k}</span>
+      <span className="text-[11.5px] uppercase tracking-wide text-orv-text2">{k}</span>
       <span
         className={cn(
           'text-[22px] font-semibold tabular-nums',
@@ -109,7 +109,7 @@ function Tile({ k, v, tone, hint }: { k: string; v: string; tone?: 'good' | 'bad
       >
         {v}
       </span>
-      {hint ? <span className="text-[12px] text-orv-muted">{hint}</span> : null}
+      {hint ? <span className="text-[12px] text-orv-text2">{hint}</span> : null}
     </Glass>
   );
 }
@@ -128,8 +128,8 @@ function Waterfall({ s }: { s: Summary }) {
       <h2 className="text-[14px] font-semibold">Where the profit went</h2>
       {rows.map((r) => (
         <div key={r.k} className="flex items-center gap-3">
-          <span className="w-36 shrink-0 text-[13px] text-orv-muted">{r.k}</span>
-          <div className="h-3 flex-1 overflow-hidden rounded-full bg-orv-track">
+          <span className="w-36 shrink-0 text-[13px] text-orv-text2">{r.k}</span>
+          <div className="h-3 flex-1 overflow-hidden rounded-full bg-orv-fill">
             <div
               className={cn('h-full rounded-full', r.tone === 'good' ? 'bg-orv-success' : 'bg-orv-danger')}
               style={{ width: `${(Math.abs(r.v) / max) * 100}%` }}
@@ -208,7 +208,7 @@ export function PoolOverview() {
           </Button>
         </div>
         {!partners.length ? (
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             Add the people whose accounts apply — with what they get when they get an allotment.
           </p>
         ) : (
@@ -218,13 +218,13 @@ export function PoolOverview() {
               return (
                 <li
                   key={p.id}
-                  className="flex flex-wrap items-center gap-3 border-b border-orv-edge py-2.5 last:border-0"
+                  className="flex flex-wrap items-center gap-3 border-b border-orv-line py-2.5 last:border-0"
                 >
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setPartner(p)}>
                     <p className="text-[14px] font-semibold">
                       {p.name} {!p.active ? <Badge>paused</Badge> : null}
                     </p>
-                    <p className="text-[12.5px] text-orv-muted">
+                    <p className="text-[12.5px] text-orv-text2">
                       {p.share.kind === 'none'
                         ? 'No share'
                         : p.share.kind === 'fixed'
@@ -235,7 +235,7 @@ export function PoolOverview() {
                   </button>
                   <div className="text-right text-[13px] tabular-nums">
                     <p className="font-semibold">{m(pos?.cash ?? 0)}</p>
-                    <p className="text-orv-muted">
+                    <p className="text-orv-text2">
                       {pos?.blocked ? `${m(pos.blocked)} blocked` : 'free'}
                       {pos?.shareDue ? ` · ${m(pos.shareDue)} share due` : ''}
                     </p>
@@ -267,18 +267,18 @@ export function PoolOverview() {
             return (
               <li
                 key={x.id}
-                className="flex flex-wrap items-center gap-3 border-b border-orv-edge py-2.5 last:border-0"
+                className="flex flex-wrap items-center gap-3 border-b border-orv-line py-2.5 last:border-0"
               >
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSource(x)}>
                   <p className="text-[14px] font-semibold">{x.name}</p>
-                  <p className="text-[12.5px] text-orv-muted">
+                  <p className="text-[12.5px] text-orv-text2">
                     {x.kind === 'card' ? `Card · ${x.feePct}% to use` : x.kind}
                     {x.repay ? ' · to be paid back' : ''}
                   </p>
                 </button>
                 <div className="text-right text-[13px] tabular-nums">
                   <p className="font-semibold">{m(b?.given ?? 0)} given</p>
-                  <p className="text-orv-muted">
+                  <p className="text-orv-text2">
                     {b?.owed ? <span className="text-orv-danger">you owe {m(b.owed)}</span> : null}
                     {b?.fees ? `${b?.owed ? ' · ' : ''}${m(b.fees)} fees` : null}
                   </p>
@@ -301,7 +301,7 @@ export function PoolOverview() {
       <Glass level="pane" as="section" aria-label="Rounds" className="flex flex-col gap-2 p-5">
         <h2 className="text-[14px] font-semibold">IPOs you applied to</h2>
         {!s.rounds.length ? (
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             Open an IPO in the Desk and choose “Plan with my partners”.
           </p>
         ) : (
@@ -309,11 +309,11 @@ export function PoolOverview() {
             <Link
               key={r.id}
               href={`/ipo/pool/rounds/${r.id}`}
-              className="flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-track"
+              className="flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-fill"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-semibold">{r.issue.name}</p>
-                <p className="text-[12.5px] text-orv-muted">
+                <p className="text-[12.5px] text-orv-text2">
                   {r.applied}/{r.accounts} applied · {r.allotted} allotted
                 </p>
               </div>
@@ -325,7 +325,7 @@ export function PoolOverview() {
               >
                 {r.netMinor ? `${r.netMinor >= 0 ? '+' : '−'}${m(Math.abs(r.netMinor))}` : '—'}
               </span>
-              <ArrowRight size={14} className="text-orv-faint" />
+              <ArrowRight size={14} className="text-orv-text3" />
             </Link>
           ))
         )}
@@ -334,7 +334,7 @@ export function PoolOverview() {
       <Glass level="pane" as="section" aria-label="Ledger" className="flex flex-col gap-2 p-5">
         <h2 className="text-[14px] font-semibold">Every movement</h2>
         {!ledger.length ? (
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             Nothing yet. Balances above always add up from this list.
           </p>
         ) : (
@@ -342,9 +342,9 @@ export function PoolOverview() {
             {ledger.slice(0, 40).map((e) => (
               <li
                 key={e.id}
-                className="flex items-center gap-3 border-b border-orv-edge py-2 text-[13px] last:border-0"
+                className="flex items-center gap-3 border-b border-orv-line py-2 text-[13px] last:border-0"
               >
-                <span className="w-20 shrink-0 text-orv-muted">
+                <span className="w-20 shrink-0 text-orv-text2">
                   {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
@@ -356,7 +356,7 @@ export function PoolOverview() {
                       : e.kind === 'repay'
                         ? `you → ${name(e.sourceId)}`
                         : name(e.partnerId) || name(e.sourceId)}
-                  {e.note ? <span className="text-orv-muted"> · {e.note}</span> : null}
+                  {e.note ? <span className="text-orv-text2"> · {e.note}</span> : null}
                 </span>
                 <span
                   className={cn(
@@ -370,7 +370,7 @@ export function PoolOverview() {
                   <button
                     type="button"
                     aria-label="Remove this entry"
-                    className="text-orv-faint hover:text-orv-danger"
+                    className="text-orv-text3 hover:text-orv-danger"
                     onClick={async () => {
                       if (!window.confirm('Remove this entry? (Its card fee goes too.)')) return;
                       await api(`/ipo/pool/ledger/${e.id}`, { method: 'DELETE' });
@@ -439,8 +439,8 @@ function Chips<T extends string>({
           className={cn(
             'h-8 rounded-full border px-3 text-[13px]',
             value === v
-              ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent'
-              : 'border-orv-edge text-orv-muted',
+              ? 'border-orv-accent bg-orv-tile text-orv-accent'
+              : 'border-orv-line text-orv-text2',
           )}
         >
           {l}
@@ -568,15 +568,15 @@ export function PartnerSheet({
           <Switch label="Active" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />
         </div>
         {partner ? (
-          <div className="rounded-orv-md border border-orv-edge p-3">
+          <div className="rounded-orv-md border border-orv-line p-3">
             <p className="text-[13px] font-semibold">Their private link</p>
-            <p className="text-[12px] text-orv-muted">
+            <p className="text-[12px] text-orv-text2">
               They tap “I applied”, “Allotted”, “Sold at…” — no app or account. A new link turns off the old
               one.
             </p>
             {link ? (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded bg-orv-track px-2 py-1 text-[12px]">
+                <code className="min-w-0 flex-1 truncate rounded bg-orv-fill px-2 py-1 text-[12px]">
                   {link}
                 </code>
                 <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(link)}>
@@ -832,7 +832,7 @@ export function MoneySheet({
           </Field>
         </div>
         {fee ? (
-          <p className="rounded-orv-md bg-[color-mix(in_srgb,var(--orv-warning)_12%,transparent)] px-3 py-2 text-[13px]">
+          <p className="rounded-orv-md bg-orv-warning-soft px-3 py-2 text-[13px]">
             <Wallet size={13} className="mr-1 inline" /> {src?.name} costs {src?.feePct}%: a ₹
             {fee.toLocaleString('en-IN')} cost is recorded too.
           </p>
@@ -908,7 +908,7 @@ export function StartRoundSheet({
       {partners === null ? (
         <SkeletonRows rows={3} label="Loading partners" />
       ) : !partners.length ? (
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Add partners first in{' '}
           <Link href="/ipo?tab=pool" className="text-orv-accent underline">
             the Pool
@@ -943,7 +943,7 @@ export function StartRoundSheet({
             >
               Everyone
             </button>
-            <button type="button" className="text-orv-muted" onClick={() => setChosen(new Set())}>
+            <button type="button" className="text-orv-text2" onClick={() => setChosen(new Set())}>
               Nobody yet
             </button>
           </div>
@@ -971,7 +971,7 @@ export function StartRoundSheet({
 export function Stat({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
-      <p className="text-[11.5px] uppercase tracking-wide text-orv-muted">{k}</p>
+      <p className="text-[11.5px] uppercase tracking-wide text-orv-text2">{k}</p>
       <p className="text-[15px] font-semibold tabular-nums">{v}</p>
     </div>
   );

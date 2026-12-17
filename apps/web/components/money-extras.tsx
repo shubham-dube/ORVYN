@@ -26,7 +26,7 @@ const dayOf = (d: Date, tz = zone()) => new Intl.DateTimeFormat('en-CA', { timeZ
 const shift = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const select =
-  'h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px] text-orv-text';
+  'h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px] text-orv-text';
 
 /** What the person typed in the amount box, in paise (null while it isn't a positive amount). */
 export const toMinor = (s: string): number | null => {
@@ -140,8 +140,8 @@ export function AddTransactionSheet({
       className={cn(
         'h-8 rounded-full border px-3 text-[13px] transition-colors',
         d.date === day
-          ? 'border-transparent bg-orv-accent text-white'
-          : 'border-orv-edge text-orv-muted hover:bg-orv-track',
+          ? 'border-transparent bg-orv-accent-fill text-orv-on-accent'
+          : 'border-orv-line text-orv-text2 hover:bg-orv-fill',
       )}
     >
       {label}
@@ -469,7 +469,7 @@ export function AddTransactionSheet({
                 { value: 'remind', label: 'Just remind me' },
               ]}
             />
-            <p className="text-[12px] text-orv-faint">
+            <p className="text-[12px] text-orv-text3">
               {d.mode === 'add'
                 ? 'Each time it’s due it appears under “New”, so you can fix the amount if it changed.'
                 : 'You get a reminder on the day and add the real amount yourself.'}
@@ -541,7 +541,7 @@ function Learned() {
   if (!rules) return <SkeletonRows rows={3} label="Loading what ORVYN learned" />;
   if (!rules.length)
     return (
-      <p className="text-small text-orv-muted">
+      <p className="text-small text-orv-text2">
         Nothing yet. When ORVYN asks about a payment, answer with a category — say “always food” and that
         merchant is filed by itself from then on. Answering the same way twice does it too.
       </p>
@@ -552,7 +552,7 @@ function Learned() {
         <li key={r.id} className="glass-pane flex items-center gap-3 px-3 py-2">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-semibold">{r.merchant}</p>
-            <p className="text-[12px] text-orv-muted">
+            <p className="text-[12px] text-orv-text2">
               {r.action === 'ignore'
                 ? 'Skipped — not yours'
                 : r.action === 'transfer'
@@ -601,10 +601,10 @@ function RepeatingList() {
                 r.lastRunOn && r.lastRunOn >= today ? r.lastRunOn : today,
               );
           return (
-            <div key={r.id} className="flex items-center gap-2 rounded-orv-md border border-orv-edge p-3">
+            <div key={r.id} className="flex items-center gap-2 rounded-orv-md border border-orv-line p-3">
               <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(r)}>
                 <span className="block truncate text-[14px] font-medium">{r.title}</span>
-                <span className="block truncate text-[12px] text-orv-muted">
+                <span className="block truncate text-[12px] text-orv-text2">
                   {formatMoney(r.amountMinor, r.currency)} · {spec ? describeSpec(spec) : 'custom'}
                   {nxt[0] ? ` · next ${nxt[0]}` : ''}
                   {categories.find((c) => c.id === r.categoryId)
@@ -640,7 +640,7 @@ function RepeatingList() {
           );
         })
       ) : (
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Nothing repeats yet. Add rent, a subscription or your salary once and it shows up on its day.
         </p>
       )}
@@ -679,10 +679,10 @@ function Accounts() {
   return (
     <div className="flex flex-col gap-2" aria-label="Accounts">
       {live.map((a) => (
-        <div key={a.id} className="flex items-center gap-2 rounded-orv-md border border-orv-edge p-3">
+        <div key={a.id} className="flex items-center gap-2 rounded-orv-md border border-orv-line p-3">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-medium">{a.name}</span>
-            <span className="text-[12px] text-orv-muted">
+            <span className="text-[12px] text-orv-text2">
               {KIND_LABEL[a.kind]}
               {a.last4 ? ` ··${a.last4}` : ''}
             </span>
@@ -698,7 +698,7 @@ function Accounts() {
         </div>
       ))}
       {!live.length ? (
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           No accounts yet. They’re also created when a bank message is read.
         </p>
       ) : null}
@@ -762,7 +762,7 @@ function Categories() {
   return (
     <div className="flex flex-col gap-2" aria-label="Categories">
       {live.map((c) => (
-        <div key={c.id} className="flex items-center gap-2 rounded-orv-md border border-orv-edge px-3 py-2">
+        <div key={c.id} className="flex items-center gap-2 rounded-orv-md border border-orv-line px-3 py-2">
           <span
             className="size-3 shrink-0 rounded-full"
             style={{ background: `var(--orv-label-${c.colour})` }}
@@ -779,7 +779,7 @@ function Categories() {
               else e.target.value = c.name;
             }}
           />
-          <span className="text-[12px] text-orv-faint">
+          <span className="text-[12px] text-orv-text3">
             {c.kind === 'income' ? 'income' : c.kind === 'transfer' ? 'transfer' : ''}
           </span>
           <Button
@@ -835,7 +835,7 @@ function Categories() {
           Add
         </Button>
       </form>
-      <p className="text-[12px] text-orv-faint">
+      <p className="text-[12px] text-orv-text3">
         Archiving hides a category from the lists; past entries keep it.
       </p>
     </div>

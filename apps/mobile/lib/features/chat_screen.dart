@@ -91,15 +91,15 @@ class _Face extends StatelessWidget {
           Container(
             width: size,
             height: size,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: l.accentGradient),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.accentFill),
             alignment: Alignment.center,
             child: group
-                ? Icon(LucideIcons.users, size: size * 0.42, color: Colors.white)
+                ? Icon(LucideIcons.users, size: size * 0.42, color: l.c.onAccent)
                 : Text(
                     title.isEmpty ? '?' : title.characters.first.toUpperCase(),
                     style: TextStyle(
                       fontFamily: fontFamily,
-                      color: Colors.white,
+                      color: l.c.onAccent,
                       fontSize: size * 0.4,
                       fontWeight: FontWeight.w700,
                     ),
@@ -115,7 +115,7 @@ class _Face extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: l.c.success,
                   shape: BoxShape.circle,
-                  border: Border.all(color: l.c.glassStrong, width: 2),
+                  border: Border.all(color: l.c.surface, width: 2),
                 ),
               ),
             ),
@@ -302,7 +302,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                             fontSize: 15,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                           ).copyWith(
-                            prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                            prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                             prefixIconConstraints: const BoxConstraints(minWidth: 30),
                           ),
                     ),
@@ -319,8 +319,8 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                         Container(
                           width: 64,
                           height: 64,
-                          decoration: BoxDecoration(shape: BoxShape.circle, gradient: l.accentGradient),
-                          child: const Icon(LucideIcons.messageCircle, color: Colors.white, size: 28),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.accentFill),
+                          child: Icon(LucideIcons.messageCircle, color: l.c.onAccent, size: 28),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -333,7 +333,6 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                   )
                 else
                   Glass(
-                    blur: false,
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                     child: Material(
                       type: MaterialType.transparency,
@@ -418,7 +417,7 @@ class _ListRow extends StatelessWidget {
                       if (muted)
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
-                          child: Icon(LucideIcons.bellOff, size: 13, color: l.c.faint),
+                          child: Icon(LucideIcons.bellOff, size: 13, color: l.c.text3),
                         ),
                       const SizedBox(width: 6),
                       Text(
@@ -427,7 +426,7 @@ class _ListRow extends StatelessWidget {
                             : (c['lastAt'] != null ? _when(c['lastAt'] as String) : ''),
                         style: OrvText.muted(l).copyWith(
                           fontSize: 11.5,
-                          color: unread > 0 && !muted ? l.accent : l.c.faint,
+                          color: unread > 0 && !muted ? l.accent : l.c.text3,
                           fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w400,
                         ),
                       ),
@@ -443,14 +442,14 @@ class _ListRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: OrvText.muted(l).copyWith(
                             fontSize: 13,
-                            color: typing != null ? l.accent : (unread > 0 ? l.c.text : l.c.muted),
+                            color: typing != null ? l.accent : (unread > 0 ? l.c.text : l.c.text2),
                           ),
                         ),
                       ),
                       if (c['pinned'] == true)
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
-                          child: Icon(LucideIcons.pin, size: 13, color: l.c.faint),
+                          child: Icon(LucideIcons.pin, size: 13, color: l.c.text3),
                         ),
                       if (unread > 0)
                         Container(
@@ -458,15 +457,15 @@ class _ListRow extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           constraints: const BoxConstraints(minWidth: 20),
                           decoration: BoxDecoration(
-                            color: muted ? l.c.faint : l.accent,
-                            borderRadius: BorderRadius.circular(10),
+                            color: muted ? l.c.text3 : l.accent,
+                            borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                           ),
                           child: Text(
                             unread > 99 ? '99+' : '$unread',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: fontFamily,
-                              color: Colors.white,
+                              color: l.c.onAccent,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -500,7 +499,7 @@ class _ActionRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: danger ? c : l.c.muted),
+            Icon(icon, size: 18, color: danger ? c : l.c.text2),
             const SizedBox(width: 14),
             Text(
               label,
@@ -600,7 +599,7 @@ class _NewChatSheetState extends ConsumerState<_NewChatSheet> {
                   InputChip(
                     label: Text(personName(p)),
                     onDeleted: () => setState(() => _chosen.remove(p['id'])),
-                    backgroundColor: l.accent.withValues(alpha: 0.12),
+                    backgroundColor: l.accentTint,
                     side: BorderSide.none,
                   ),
               ],
@@ -619,7 +618,7 @@ class _NewChatSheetState extends ConsumerState<_NewChatSheet> {
                   fontSize: 15,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ).copyWith(
-                  prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                  prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                   prefixIconConstraints: const BoxConstraints(minWidth: 30),
                 ),
           ),
@@ -658,11 +657,9 @@ class _NewChatSheetState extends ConsumerState<_NewChatSheet> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: _chosen.contains(p['id']) ? l.accent : Colors.transparent,
-                      border: Border.all(color: _chosen.contains(p['id']) ? l.accent : l.c.edge, width: 1.5),
+                      border: Border.all(color: _chosen.contains(p['id']) ? l.accent : l.c.line, width: 1.5),
                     ),
-                    child: _chosen.contains(p['id'])
-                        ? const Icon(LucideIcons.check, size: 14, color: Colors.white)
-                        : null,
+                    child: _chosen.contains(p['id']) ? Icon(LucideIcons.check, size: 14, color: l.c.onAccent) : null,
                   ),
                 ],
               ),
@@ -1188,16 +1185,16 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                 decoration: BoxDecoration(
-                  color: l.c.field,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: l.c.edge),
+                  color: l.c.raised,
+                  borderRadius: BorderRadius.circular(OrvTokens.radiusXl),
+                  border: Border.all(color: l.c.line),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     for (final e in _quick)
                       InkWell(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
                         onTap: () => Navigator.pop(ctx, 'react:$e'),
                         child: Padding(
                           padding: const EdgeInsets.all(5),
@@ -1206,7 +1203,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                       ),
                     IconButton(
                       tooltip: 'More reactions',
-                      icon: Icon(showMore ? LucideIcons.chevronUp : LucideIcons.plus, color: l.c.muted),
+                      icon: Icon(showMore ? LucideIcons.chevronUp : LucideIcons.plus, color: l.c.text2),
                       onPressed: () => setSheet(() => showMore = !showMore),
                     ),
                   ],
@@ -1220,7 +1217,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                     children: [
                       for (final e in _moreEmoji)
                         InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                           onTap: () => Navigator.pop(ctx, 'react:$e'),
                           child: Padding(
                             padding: const EdgeInsets.all(7),
@@ -1409,7 +1406,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                                             fontSize: 12,
                                             color: _typing.isNotEmpty || other?['online'] == true
                                                 ? l.accent
-                                                : l.c.muted,
+                                                : l.c.text2,
                                           ),
                                         ),
                                       ),
@@ -1423,12 +1420,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                         if (conv?['splitGroupId'] != null)
                           IconButton(
                             tooltip: 'Split',
-                            icon: Icon(LucideIcons.receipt, color: l.c.muted, size: 20),
+                            icon: Icon(LucideIcons.receipt, color: l.c.text2, size: 20),
                             onPressed: () => context.push('/split/${conv!['splitGroupId']}'),
                           ),
                         IconButton(
                           tooltip: 'Search in this chat',
-                          icon: Icon(_searching ? LucideIcons.x : LucideIcons.search, color: l.c.muted, size: 20),
+                          icon: Icon(_searching ? LucideIcons.x : LucideIcons.search, color: l.c.text2, size: 20),
                           onPressed: () => setState(() {
                             _searching = !_searching;
                             _hits = null;
@@ -1469,7 +1466,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                                 fontSize: 15,
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                               ).copyWith(
-                                prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                                prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                                 prefixIconConstraints: const BoxConstraints(minWidth: 30),
                               ),
                         ),
@@ -1481,10 +1478,10 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                         decoration: BoxDecoration(
-                          color: l.accent.withValues(alpha: 0.07),
+                          color: l.accentTint,
                           border: Border(
-                            top: BorderSide(color: l.c.edge),
-                            bottom: BorderSide(color: l.c.edge),
+                            top: BorderSide(color: l.c.line),
+                            bottom: BorderSide(color: l.c.line),
                           ),
                         ),
                         child: Row(
@@ -1517,7 +1514,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                       ),
                     )
                   else
-                    Divider(height: 1, color: l.c.edge),
+                    Divider(height: 1, color: l.c.line),
                   Expanded(
                     child: _searching && _hits != null
                         ? _SearchResults(
@@ -1582,9 +1579,9 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
-                  color: l.c.glassStrong,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: l.c.edge),
+                  color: l.c.surface,
+                  borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                  border: Border.all(color: l.c.line),
                 ),
                 child: Text(day, style: OrvText.muted(l).copyWith(fontSize: 11.5)),
               ),
@@ -1621,7 +1618,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
                 child: Text(
                   m['text'] as String? ?? '',
                   textAlign: TextAlign.center,
@@ -1700,7 +1697,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                 child: SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: l.c.faint),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: l.c.text3),
                 ),
               ),
             ),
@@ -1716,7 +1713,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
     final canSend = _text.text.trim().isNotEmpty || _files.isNotEmpty;
     return Container(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: l.c.edge)),
+        border: Border(top: BorderSide(color: l.c.line)),
       ),
       padding: const EdgeInsets.fromLTRB(6, 6, 8, 8),
       child: Column(
@@ -1731,8 +1728,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                     margin: const EdgeInsets.fromLTRB(4, 0, 0, 6),
                     padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
                     decoration: BoxDecoration(
-                      color: l.c.field,
-                      borderRadius: BorderRadius.circular(12),
+                      color: l.c.raised,
+                      borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                       border: Border(left: BorderSide(color: l.accent, width: 3)),
                     ),
                     child: Row(
@@ -1789,13 +1786,13 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                         clipBehavior: Clip.none,
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                             child: f.mime.startsWith('image/')
                                 ? Image.memory(f.bytes, width: 68, height: 68, fit: BoxFit.cover)
                                 : Container(
                                     width: 110,
                                     height: 68,
-                                    color: l.c.field,
+                                    color: l.c.raised,
                                     padding: const EdgeInsets.all(8),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1824,7 +1821,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                                 width: 20,
                                 height: 20,
                                 decoration: BoxDecoration(color: l.c.text, shape: BoxShape.circle),
-                                child: Icon(LucideIcons.x, size: 12, color: l.c.glassStrong),
+                                child: Icon(LucideIcons.x, size: 12, color: l.c.surface),
                               ),
                             ),
                           ),
@@ -1839,7 +1836,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
             children: [
               IconButton(
                 tooltip: 'Attach a photo or file',
-                icon: Icon(LucideIcons.plus, color: l.c.muted),
+                icon: Icon(LucideIcons.plus, color: l.c.text2),
                 onPressed: _conv == null ? null : _attach,
               ),
               Expanded(
@@ -1884,18 +1881,14 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> with Widget
                     duration: OrvTokens.durationBase,
                     width: 44,
                     height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: canSend ? l.accentGradient : null,
-                      color: canSend ? null : l.c.track,
-                    ),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: canSend ? l.c.accentFill : l.c.line),
                     child: AnimatedSwitcher(
                       duration: OrvTokens.durationFast,
                       child: Icon(
                         _editing != null ? LucideIcons.check : LucideIcons.sendHorizontal,
                         key: ValueKey(_editing != null),
                         size: 19,
-                        color: canSend ? Colors.white : l.c.faint,
+                        color: canSend ? l.c.onAccent : l.c.text3,
                       ),
                     ),
                   ),
@@ -1936,12 +1929,12 @@ class _JumpDown extends StatelessWidget {
                 top: -6,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(color: l.accent, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: l.accent, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
                   child: Text(
                     '$count',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: fontFamily,
-                      color: Colors.white,
+                      color: l.c.onAccent,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1977,7 +1970,7 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
       child: Container(
         margin: const EdgeInsets.only(top: 6),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: l.c.field, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: l.c.raised, borderRadius: BorderRadius.circular(OrvTokens.radiusLg)),
         child: AnimatedBuilder(
           animation: _c,
           builder: (_, _) => Row(
@@ -1989,7 +1982,7 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
                   width: 6,
                   height: 6,
                   transform: Matrix4.translationValues(0, -3 * (0.5 - ((_c.value * 3 - i) % 3 / 3 - 0.5).abs()) * 2, 0),
-                  decoration: BoxDecoration(color: l.c.muted, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: l.c.text2, shape: BoxShape.circle),
                 ),
             ],
           ),
@@ -2065,10 +2058,10 @@ class _BubbleState extends ConsumerState<_Bubble> {
         reply == null &&
         text.runes.length <= 8 &&
         RegExp(r'^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{200D}\u{FE0F}\s])+$', unicode: true).hasMatch(text);
-    final fg = mine ? Colors.white : l.c.text;
-    final soft = mine ? Colors.white.withValues(alpha: 0.78) : l.c.muted;
-    const r = Radius.circular(20);
-    const tight = Radius.circular(6);
+    final fg = mine ? l.c.onAccent : l.c.text;
+    final soft = mine ? l.c.onAccent.withValues(alpha: 0.78) : l.c.text2;
+    const r = Radius.circular(OrvTokens.radiusLg);
+    const tight = Radius.circular(OrvTokens.radiusXs);
     final radius = BorderRadius.only(
       topLeft: !mine && widget.joinPrev ? tight : r,
       bottomLeft: !mine && widget.joinNext ? tight : r,
@@ -2111,7 +2104,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
                 style: onlyEmoji
                     ? const TextStyle(fontSize: 38)
                     : OrvText.body(l).copyWith(color: fg, fontSize: 15, height: 1.3),
-                link: mine ? Colors.white : l.accent,
+                link: mine ? l.c.onAccent : l.accent,
               ),
             ),
         ],
@@ -2122,8 +2115,8 @@ class _BubbleState extends ConsumerState<_Bubble> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (m['editedAt'] != null)
-          Text('edited · ', style: TextStyle(fontSize: 10.5, color: onlyEmoji ? l.c.faint : soft)),
-        Text(_hm(m['createdAt'] as String), style: TextStyle(fontSize: 10.5, color: onlyEmoji ? l.c.faint : soft)),
+          Text('edited · ', style: TextStyle(fontSize: 10.5, color: onlyEmoji ? l.c.text3 : soft)),
+        Text(_hm(m['createdAt'] as String), style: TextStyle(fontSize: 10.5, color: onlyEmoji ? l.c.text3 : soft)),
         if (mine && !gone) ...[
           const SizedBox(width: 3),
           switch (widget.tick) {
@@ -2134,7 +2127,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
             _ => Icon(
               LucideIcons.checkCheck,
               size: 14,
-              color: onlyEmoji ? l.accent : Colors.white,
+              color: onlyEmoji ? l.accent : l.c.onAccent,
               weight: 800,
               semanticLabel: 'Read',
             ),
@@ -2152,15 +2145,11 @@ class _BubbleState extends ConsumerState<_Bubble> {
       decoration: onlyEmoji
           ? null
           : BoxDecoration(
-              gradient: mine ? l.accentGradient : null,
-              color: mine ? null : l.c.field,
+              color: mine ? l.c.accentFill : l.c.raised,
               borderRadius: radius,
               border: widget.flash
                   ? Border.all(color: l.accent, width: 2)
-                  : (mine ? null : Border.all(color: l.c.edge)),
-              boxShadow: mine
-                  ? [BoxShadow(color: l.accent.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))]
-                  : null,
+                  : (mine ? null : Border.all(color: l.c.line)),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2196,9 +2185,9 @@ class _BubbleState extends ConsumerState<_Bubble> {
                 margin: const EdgeInsets.only(bottom: 4),
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
                 decoration: BoxDecoration(
-                  color: mine ? Colors.white.withValues(alpha: 0.16) : l.c.glassStrong,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border(left: BorderSide(color: mine ? Colors.white : l.accent, width: 3)),
+                  color: mine ? l.c.onAccent.withValues(alpha: 0.16) : l.c.surface,
+                  borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                  border: Border(left: BorderSide(color: mine ? l.c.onAccent : l.accent, width: 3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2209,7 +2198,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
                         fontFamily: fontFamily,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: mine ? Colors.white : l.accent,
+                        color: mine ? l.c.onAccent : l.accent,
                       ),
                     ),
                     Text(
@@ -2259,9 +2248,9 @@ class _BubbleState extends ConsumerState<_Bubble> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: l.c.glassStrong,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: (r['by'] as List).contains(widget.me) ? l.accent : l.c.edge),
+                          color: l.c.surface,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                          border: Border.all(color: (r['by'] as List).contains(widget.me) ? l.accent : l.c.line),
                         ),
                         child: Text(
                           '${r['emoji']}${(r['by'] as List).length > 1 ? ' ${(r['by'] as List).length}' : ''}',
@@ -2375,6 +2364,7 @@ class _Photos extends StatelessWidget {
   final Map<String, LocalFile> local;
   @override
   Widget build(BuildContext context) {
+    final l = context.orv;
     if (photos.length == 1) {
       final a = photos.first;
       final w = (a['w'] as num?)?.toDouble();
@@ -2404,13 +2394,16 @@ class _Photos extends StatelessWidget {
                 _Photo(conversationId: conversationId, a: a, local: local),
                 if (i == 3 && photos.length > 4)
                   Container(
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(
+                      color: l.c.scrim,
+                      borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
+                    ),
                     alignment: Alignment.center,
                     child: Text(
                       '+${photos.length - 4}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: fontFamily,
-                        color: Colors.white,
+                        color: l.c.onAccent,
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                       ),
@@ -2436,22 +2429,22 @@ class _Photo extends ConsumerWidget {
     final kept = local[id];
     final bytes = kept != null ? Future.value(kept.bytes) : ref.read(chatClientProvider).attachment(conversationId, id);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
       child: FutureBuilder(
         future: bytes,
         builder: (context, snap) {
           final b = snap.data;
           if (b == null || b.isEmpty) {
             return Container(
-              color: l.c.track,
-              child: snap.hasError ? Icon(LucideIcons.imageOff, color: l.c.faint) : null,
+              color: l.c.line,
+              child: snap.hasError ? Icon(LucideIcons.imageOff, color: l.c.text3) : null,
             );
           }
           return GestureDetector(
             onTap: () => Navigator.of(context).push(
               PageRouteBuilder<void>(
                 opaque: false,
-                barrierColor: Colors.black,
+                barrierColor: OrvTokens.dark.bg,
                 pageBuilder: (_, _, _) => _Viewer(
                   bytes: b,
                   name: a['name'] as String? ?? 'photo.jpg',
@@ -2474,7 +2467,7 @@ class _Viewer extends ConsumerWidget {
   final String mime;
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    backgroundColor: Colors.black,
+    backgroundColor: OrvTokens.dark.bg,
     body: SafeArea(
       child: Stack(
         children: [
@@ -2486,7 +2479,7 @@ class _Viewer extends ConsumerWidget {
             left: 4,
             child: IconButton(
               tooltip: 'Close',
-              icon: const Icon(LucideIcons.x, color: Colors.white),
+              icon: Icon(LucideIcons.x, color: OrvTokens.dark.text),
               onPressed: () => Navigator.pop(context),
             ),
           ),
@@ -2495,7 +2488,7 @@ class _Viewer extends ConsumerWidget {
             right: 4,
             child: IconButton(
               tooltip: 'Open in another app',
-              icon: const Icon(LucideIcons.share2, color: Colors.white),
+              icon: Icon(LucideIcons.share2, color: OrvTokens.dark.text),
               onPressed: () => openBytes(context, ref, bytes: Uint8List.fromList(bytes), name: name, mime: mime),
             ),
           ),
@@ -2518,7 +2511,7 @@ class _FileCard extends ConsumerWidget {
     final mime = a['mime'] as String? ?? '';
     final ext = name.contains('.') ? name.split('.').last.toUpperCase() : 'FILE';
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
       onTap: () async {
         final id = a['fileId'] as String;
         final bytes = local[id]?.bytes ?? await ref.read(chatClientProvider).attachment(conversationId, id);
@@ -2528,8 +2521,8 @@ class _FileCard extends ConsumerWidget {
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: mine ? Colors.white.withValues(alpha: 0.16) : l.c.glassStrong,
-          borderRadius: BorderRadius.circular(14),
+          color: mine ? l.c.onAccent.withValues(alpha: 0.16) : l.c.surface,
+          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2539,18 +2532,18 @@ class _FileCard extends ConsumerWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: mine ? Colors.white.withValues(alpha: 0.25) : l.accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
+                color: mine ? l.c.onAccent.withValues(alpha: 0.25) : l.accentTint,
+                borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
               ),
               child: mime.startsWith('audio/')
-                  ? Icon(LucideIcons.music, size: 18, color: mine ? Colors.white : l.accent)
+                  ? Icon(LucideIcons.music, size: 18, color: mine ? l.c.onAccent : l.accent)
                   : Text(
                       ext.length > 4 ? ext.substring(0, 4) : ext,
                       style: TextStyle(
                         fontFamily: fontFamily,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        color: mine ? Colors.white : l.accent,
+                        color: mine ? l.c.onAccent : l.accent,
                       ),
                     ),
             ),
@@ -2567,12 +2560,16 @@ class _FileCard extends ConsumerWidget {
                       fontFamily: fontFamily,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: mine ? Colors.white : l.c.text,
+                      color: mine ? l.c.onAccent : l.c.text,
                     ),
                   ),
                   Text(
                     '${sizeLabel((a['size'] as num?)?.toInt() ?? 0)} · tap to open',
-                    style: TextStyle(fontFamily: fontFamily, fontSize: 11.5, color: mine ? Colors.white70 : l.c.muted),
+                    style: TextStyle(
+                      fontFamily: fontFamily,
+                      fontSize: 11.5,
+                      color: mine ? l.c.onAccent.withValues(alpha: 0.78) : l.c.text2,
+                    ),
                   ),
                 ],
               ),
@@ -2603,8 +2600,8 @@ class _ShareCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: mine ? Colors.white.withValues(alpha: 0.16) : l.c.glassStrong,
-          borderRadius: BorderRadius.circular(14),
+          color: mine ? l.c.onAccent.withValues(alpha: 0.16) : l.c.surface,
+          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2616,7 +2613,7 @@ class _ShareCard extends StatelessWidget {
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
-                color: mine ? Colors.white70 : l.accent,
+                color: mine ? l.c.onAccent.withValues(alpha: 0.78) : l.accent,
               ),
             ),
             Text(
@@ -2625,13 +2622,17 @@ class _ShareCard extends StatelessWidget {
                 fontFamily: fontFamily,
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: mine ? Colors.white : l.c.text,
+                color: mine ? l.c.onAccent : l.c.text,
               ),
             ),
             if (s['line'] != null)
               Text(
                 s['line'] as String,
-                style: TextStyle(fontFamily: fontFamily, fontSize: 12.5, color: mine ? Colors.white70 : l.c.muted),
+                style: TextStyle(
+                  fontFamily: fontFamily,
+                  fontSize: 12.5,
+                  color: mine ? l.c.onAccent.withValues(alpha: 0.78) : l.c.text2,
+                ),
               ),
           ],
         ),
@@ -2653,7 +2654,7 @@ class _SearchResults extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       itemCount: hits.length,
-      separatorBuilder: (_, _) => Divider(height: 1, color: l.c.edge),
+      separatorBuilder: (_, _) => Divider(height: 1, color: l.c.line),
       itemBuilder: (_, i) {
         final h = hits[i];
         final text = [
@@ -2689,10 +2690,7 @@ class _SearchResults extends StatelessWidget {
                             TextSpan(text: text.substring(0, at)),
                             TextSpan(
                               text: text.substring(at, at + q.length),
-                              style: TextStyle(
-                                backgroundColor: l.accent.withValues(alpha: 0.25),
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: TextStyle(backgroundColor: l.accentTint, fontWeight: FontWeight.w700),
                             ),
                             TextSpan(text: text.substring(at + q.length)),
                           ],
@@ -2784,7 +2782,7 @@ class _ForwardSheetState extends ConsumerState<_ForwardSheet> {
                   ),
                   Icon(
                     _chosen.contains(c['id']) ? LucideIcons.circleCheck : LucideIcons.circle,
-                    color: _chosen.contains(c['id']) ? l.accent : l.c.faint,
+                    color: _chosen.contains(c['id']) ? l.accent : l.c.text3,
                   ),
                 ],
               ),

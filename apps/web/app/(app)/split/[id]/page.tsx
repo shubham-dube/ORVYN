@@ -11,7 +11,7 @@ export default function SplitGroupPage({ params }: { params: Promise<{ id: strin
     <div className="flex flex-col gap-2">
       <Link
         href="/split"
-        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-muted hover:text-orv-text"
+        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-text2 hover:text-orv-text"
       >
         <ArrowLeft size={14} /> All groups
       </Link>

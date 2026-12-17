@@ -1,24 +1,46 @@
 import { phaseAt } from '@orvyn/design-tokens';
+import { parseSpend } from '@orvyn/money';
 import {
   Bell,
+  CalendarDays,
   Check,
+  Clock,
   ExternalLink,
   FileText,
+  Flag,
+  FlagTriangleRight,
+  Folder,
+  Hash,
   LogOut,
   PanelRight,
+  Plus,
   Puzzle,
+  Repeat,
   Search,
   Send,
+  StickyNote,
+  Timer,
   Wallet,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { StrictMode, useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import { WEB_URL } from './config';
-import { parseSpend } from '@orvyn/money';
 import type { FoundDoc, Glance, Request, Status } from './core';
+import { clock, dayPlan, type GlanceTask, type Row, span } from './day';
 import { DayTab, FillTab, get, PageTab, RecallTab, VaultTab } from './tabs';
+import { Btn, Card, Empty, IconBtn, bare, searchBox, Skeleton } from './ui';
+import { type Chip, understood } from './understood';
 import type { VaultView } from './vault';
 import './popup.css';
 
@@ -28,6 +50,7 @@ const ask = (req: Request) => chrome.runtime.sendMessage<Request, Status>(req);
 const rupees = (minor: number) => `₹${Math.round(minor / 100).toLocaleString('en-IN')}`;
 type Tab = 'today' | 'page' | 'fill' | 'vault' | 'recall' | 'day' | 'money' | 'inbox' | 'find';
 const spring = { type: 'spring', stiffness: 300, damping: 30 } as const;
+const panel = document.documentElement.dataset.surface === 'panel';
 
 function Popup() {
   const [s, setS] = useState<Status | null>(null);
@@ -74,30 +97,46 @@ function Popup() {
   if (!s)
     return (
       <Shell>
-        <p className="p-6 text-small text-orv-muted">Loading…</p>
+        <div className="pt-4">
+          <Skeleton />
+        </div>
       </Shell>
     );
 
   if (!s.connected) {
     return (
       <Shell>
-        <div className="halo m-4 flex flex-col items-center gap-4 p-6 text-center">
-          <Orb />
+        <div className="card m-4 flex flex-col items-center gap-5 px-6 py-8 text-center">
+          <Mark size="lg" />
           <div>
-            <h1 className="text-heading font-semibold">Bring ORVYN into Chrome</h1>
-            <p className="mt-1 text-small text-orv-muted">
+            <h1 className="text-heading">Bring ORVYN into Chrome</h1>
+            <p className="mt-1 text-callout text-orv-text2">
               Keep, fill, find and remember anything on the web.
             </p>
           </div>
-          <PrimaryButton busy={busy === 'connect'} onClick={() => void run('connect')}>
-            <Puzzle size={16} aria-hidden /> Connect to ORVYN
-          </PrimaryButton>
+          <Btn
+            main
+            size="md"
+            className="w-full"
+            busy={busy === 'connect'}
+            onClick={() => void run('connect')}
+          >
+            {busy === 'connect' ? null : (
+              <>
+                <Puzzle size={16} aria-hidden /> Connect to ORVYN
+              </>
+            )}
+          </Btn>
+          {busy === 'connect' ? <p className="text-callout text-orv-text2">Waiting for approval…</p> : null}
           {s.error && s.error !== 'cancelled' ? (
-            <p role="alert" className="text-small text-orv-danger">
+            <p
+              role="alert"
+              className="rounded-orv-sm bg-orv-danger-soft px-3 py-2 text-callout text-orv-danger"
+            >
               Couldn’t connect. Try again from here.
             </p>
           ) : null}
-          <p className="text-[11px] text-orv-faint">
+          <p className="text-caption text-orv-text3">
             You’ll approve it on orvyn.dubey.app — no password is typed here.
           </p>
         </div>
@@ -125,22 +164,20 @@ function Popup() {
   return (
     <Shell>
       <header className="flex items-center gap-3 px-4 pt-4">
-        <Orb small />
+        <Mark />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-semibold">{s.me?.name || 'ORVYN'}</p>
-          <p className="flex items-center gap-1.5 truncate text-[11px] text-orv-muted">
+          <p className="truncate text-body font-semibold">{s.me?.name || 'ORVYN'}</p>
+          <p className="flex items-center gap-1.5 truncate text-caption font-normal text-orv-text2">
             <span
               aria-hidden
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ background: s.live ? 'var(--orv-success)' : 'var(--orv-faint)' }}
+              className={`size-1.5 shrink-0 rounded-full ${s.live ? 'bg-orv-success' : 'bg-orv-text3'}`}
             />
             {s.live ? 'Live' : 'Reconnecting…'} · {s.me?.email}
           </p>
         </div>
-        {document.documentElement.dataset.surface === 'panel' ? null : (
-          <button
-            aria-label="Open the side panel"
-            className="rounded-full p-2 text-orv-muted hover:bg-orv-track"
+        {panel ? null : (
+          <IconBtn
+            label="Open the side panel"
             onClick={() =>
               void chrome.windows
                 .getCurrent()
@@ -148,17 +185,18 @@ function Popup() {
                 .then(() => window.close())
             }
           >
-            <PanelRight size={16} />
-          </button>
+            <PanelRight size={18} strokeWidth={1.75} aria-hidden />
+          </IconBtn>
         )}
         <a
           href={WEB_URL}
           target="_blank"
           rel="noreferrer"
           aria-label="Open ORVYN"
-          className="rounded-full p-2 text-orv-muted hover:bg-orv-track"
+          title="Open ORVYN"
+          className="grid size-(--orv-size-sm) shrink-0 place-items-center rounded-orv-sm text-orv-text2 hover:bg-orv-sunken hover:text-orv-text"
         >
-          <ExternalLink size={16} />
+          <ExternalLink size={18} strokeWidth={1.75} aria-hidden />
         </a>
       </header>
 
@@ -170,37 +208,9 @@ function Popup() {
         }}
       />
 
-      <nav aria-label="Sections" className="mx-4 mt-3 grid grid-cols-5 gap-1 rounded-orv-md bg-orv-track p-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={
-              tab === t.id
-                ? 'relative flex h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-semibold text-white [background:var(--orv-accent-grad)]'
-                : 'relative flex h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-medium text-orv-muted hover:text-orv-text'
-            }
-          >
-            {t.label}
-            {t.id === 'inbox' && unread ? (
-              <span
-                aria-label={`${unread} new`}
-                className={
-                  tab === t.id
-                    ? 'absolute -right-1 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-orv-danger px-1 text-white text-[9.5px] font-bold leading-none'
-                    : 'absolute -right-1 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9.5px] font-bold leading-none text-white [background:var(--orv-accent-grad)]'
-                }
-              >
-                {unread > 99 ? '99+' : unread}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </nav>
+      <Tabs tabs={tabs} tab={tab} unread={unread} onPick={setTab} />
 
-      <div className="mt-3">
+      <div className="mt-3" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'today' ? <TodayTab glance={glance} onDone={() => setTick((t) => t + 1)} /> : null}
         {tab === 'money' ? <MoneyTab glance={glance} /> : null}
         {tab === 'find' ? <FindTab /> : null}
@@ -209,124 +219,129 @@ function Popup() {
         {tab === 'vault' ? <VaultTab onSaved={() => setTick((t) => t + 1)} /> : null}
         {tab === 'recall' ? <RecallTab /> : null}
         {tab === 'day' ? <DayTab /> : null}
-        {tab === 'inbox' ? (
-          <section className="halo mx-4 mb-2 p-3" aria-label="Notifications">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <h2 className="flex items-center gap-2 text-[13px] font-semibold">
-                <Bell size={14} aria-hidden /> Notifications
-              </h2>
-              {unread ? (
-                <span className="rounded-full px-2 text-[11px] font-bold text-white [background:var(--orv-accent-grad)]">
-                  {unread} new
-                </span>
-              ) : null}
-            </div>
-            <ul
-              className={
-                document.documentElement.dataset.surface === 'panel'
-                  ? 'flex max-h-[calc(100vh-290px)] flex-col gap-2 overflow-y-auto overflow-x-hidden pr-1 [scrollbar-width:thin]'
-                  : 'flex max-h-[400px] flex-col gap-2 overflow-y-auto overflow-x-hidden pr-1 [scrollbar-width:thin]'
-              }
-            >
-              <AnimatePresence initial={false}>
-                {s.notifications.map((n) => (
-                  <motion.li
-                    key={n.id}
-                    layout
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, x: 40 }}
-                    transition={spring}
-                    className="pane flex gap-2 p-2.5"
-                  >
-                    <span
-                      aria-hidden
-                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ background: n.readAt ? 'transparent' : 'var(--orv-accent)' }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <a
-                        className="block"
-                        href={new URL(n.url ?? '/', WEB_URL).toString()}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <p className="truncate text-[13px] font-semibold">{n.title}</p>
-                        {n.body ? <p className="line-clamp-2 text-[12px] text-orv-muted">{n.body}</p> : null}
-                      </a>
-                      {n.actions.some((a) => !a.open) ? (
-                        <div
-                          className="mt-1.5 flex flex-wrap gap-1"
-                          role="group"
-                          aria-label={`Actions for ${n.title}`}
-                        >
-                          {n.actions
-                            .filter((a) => !a.open)
-                            .map((a) => (
-                              <button
-                                key={a.id}
-                                onClick={() => void ask({ type: 'act', id: n.id, action: a.id }).then(setS)}
-                                className={
-                                  a.id === 'done'
-                                    ? 'rounded-full px-2 py-0.5 text-[11px] font-semibold text-white [background:var(--orv-accent-grad)]'
-                                    : 'rounded-full border border-orv-edge px-2 py-0.5 text-[11px] font-medium hover:bg-orv-track'
-                                }
-                              >
-                                {a.label}
-                              </button>
-                            ))}
-                        </div>
-                      ) : null}
-                    </div>
-                    <button
-                      aria-label={`Dismiss ${n.title}`}
-                      onClick={() => void ask({ type: 'dismiss', id: n.id }).then(setS)}
-                      className="h-7 w-7 shrink-0 rounded-full text-orv-muted hover:bg-orv-track"
-                    >
-                      <X size={14} className="mx-auto" />
-                    </button>
-                  </motion.li>
-                ))}
-              </AnimatePresence>
-              {!s.notifications.length ? (
-                <li className="px-1 py-4 text-center text-[12px] text-orv-muted">
-                  All quiet. Nothing needs you.
-                </li>
-              ) : null}
-            </ul>
-          </section>
-        ) : null}
+        {tab === 'inbox' ? <Inbox s={s} unread={unread} onChange={setS} /> : null}
       </div>
 
-      <footer className="flex items-center justify-between px-4 py-3">
+      <footer className="flex items-center justify-between px-3 pb-3">
+        <Btn kind="ghost" busy={busy === 'test'} onClick={() => void run('test')}>
+          <Send size={14} aria-hidden /> Send a test
+        </Btn>
         <button
-          onClick={() => void run('test')}
-          disabled={busy !== null}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-orv-muted hover:bg-orv-track"
-        >
-          <Send size={13} aria-hidden /> Send a test
-        </button>
-        <button
+          type="button"
           onClick={() => void run('disconnect')}
           disabled={busy !== null}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-orv-danger hover:bg-orv-track"
+          className="inline-flex h-(--orv-size-sm) items-center gap-1.5 rounded-orv-sm px-3 text-callout font-medium text-orv-danger hover:bg-orv-danger-soft disabled:opacity-60"
         >
-          <LogOut size={13} aria-hidden /> Disconnect
+          <LogOut size={14} aria-hidden /> Disconnect
         </button>
       </footer>
     </Shell>
   );
 }
 
+/** The sections as a segmented control: one row, scrolls sideways when narrow; arrow keys move between tabs. */
+function Tabs({
+  tabs,
+  tab,
+  unread,
+  onPick,
+}: {
+  tabs: { id: Tab; label: string }[];
+  tab: Tab;
+  unread: number;
+  onPick(t: Tab): void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>(`[data-tab='${tab}']`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
+  const key = (e: KeyboardEvent) => {
+    const i = tabs.findIndex((t) => t.id === tab);
+    const to =
+      e.key === 'ArrowRight'
+        ? i + 1
+        : e.key === 'ArrowLeft'
+          ? i - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? tabs.length - 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length]!;
+    onPick(next.id);
+    list.current?.querySelector<HTMLElement>(`[data-tab='${next.id}']`)?.focus();
+  };
+  return (
+    <div className="mx-4 mt-3 rounded-orv-md bg-orv-sunken p-1">
+      <div
+        ref={list}
+        role="tablist"
+        aria-label="Sections"
+        onKeyDown={key}
+        className="no-scrollbar flex gap-0.5 overflow-x-auto"
+      >
+        {tabs.map((t) => {
+          const on = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              data-tab={t.id}
+              role="tab"
+              aria-selected={on}
+              aria-controls={`panel-${t.id}`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onPick(t.id)}
+              className={`relative flex h-(--orv-size-xs) flex-auto shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-orv-sm px-2.5 text-callout transition-colors duration-(--orv-duration-fast) ${
+                on
+                  ? 'bg-orv-surface font-semibold text-orv-text shadow-orv-sm'
+                  : 'font-medium text-orv-text2 hover:text-orv-text'
+              }`}
+            >
+              {t.label}
+              {t.id === 'inbox' && unread ? (
+                <span
+                  aria-label={`${unread} new`}
+                  className="tabular grid h-4 min-w-4 place-items-center rounded-full bg-orv-accent-fill px-1 text-caption leading-none font-semibold text-orv-on-accent"
+                >
+                  {unread > 99 ? '99+' : unread}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const CHIP_ICON: Record<Chip['kind'], ReactNode> = {
+  date: <CalendarDays size={13} aria-hidden />,
+  time: <Clock size={13} aria-hidden />,
+  repeat: <Repeat size={13} aria-hidden />,
+  duration: <Timer size={13} aria-hidden />,
+  priority: <Flag size={13} aria-hidden />,
+  tag: <Hash size={13} aria-hidden />,
+  project: <Folder size={13} aria-hidden />,
+  deadline: <FlagTriangleRight size={13} aria-hidden />,
+  notes: <StickyNote size={13} aria-hidden />,
+};
+
 /** Quick capture from any page: to Today (read like everywhere else) or to Drop (the AI suggests what it is). */
 function Capture({ s, onDone }: { s: Status; onDone(s: Status): void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<null | 'quickAdd' | 'drop' | 'expense'>(null);
   const can = (k: string) => s.me?.role === 'owner' || !!s.me?.entitlements.includes(k as never);
-  if (!can('today') && !can('drop')) return null;
   // money in words ("spent 240 on lunch") gets its own button, read by the same rules as everywhere
   const spend =
     can('money') && /₹|\brs\.?\s*\d|\bspent\b|\bpaid\b|\bgot\b.*\d/i.test(text) ? parseSpend(text) : null;
+  const canToday = can('today');
+  const chips = useMemo(() => (canToday && !spend ? understood(text) : []), [text, spend, canToday]);
+  if (!can('today') && !can('drop')) return null;
   const go = async (type: 'quickAdd' | 'drop' | 'expense') => {
     if (!text.trim()) return;
     setBusy(type);
@@ -336,45 +351,92 @@ function Capture({ s, onDone }: { s: Status; onDone(s: Status): void }) {
     if (!r.error) setText('');
   };
   return (
-    <section className="halo mx-4 mt-4 p-3" aria-label="Capture">
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) =>
-          e.key === 'Enter' && void go(spend ? 'expense' : can('today') ? 'quickAdd' : 'drop')
-        }
-        aria-label="Add or drop"
-        placeholder="“call mom tomorrow 6pm”, “spent 240 on lunch”, a link…"
-        maxLength={500}
-        className="h-10 w-full rounded-orv-md border border-orv-edge bg-orv-field px-3 text-[14px] outline-none focus:border-orv-accent"
-      />
-      <div className="mt-2 flex gap-2">
+    <section className="mx-4 mt-4" aria-label="Capture">
+      <label className="field flex h-(--orv-size-lg) items-center gap-2.5 rounded-orv-md pr-1.5 pl-3.5">
+        <Plus size={18} strokeWidth={1.75} className="shrink-0 text-orv-text2" aria-hidden />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) =>
+            e.key === 'Enter' && void go(spend ? 'expense' : can('today') ? 'quickAdd' : 'drop')
+          }
+          aria-label="Add or drop"
+          aria-describedby="understood"
+          spellCheck={false}
+          placeholder="dentist fri 11 for 45m, spent 240 lunch, a link…"
+          maxLength={500}
+          className={bare}
+        />
+        {text ? (
+          <IconBtn label="Clear" size="xs" onClick={() => setText('')}>
+            <X size={16} aria-hidden />
+          </IconBtn>
+        ) : null}
+      </label>
+      <ul
+        id="understood"
+        aria-label="Understood"
+        aria-live="polite"
+        className="flex flex-wrap gap-1.5 empty:hidden"
+      >
         {spend ? (
-          <PrimaryButton onClick={() => void go('expense')} busy={busy === 'expense'}>
-            <Wallet size={15} aria-hidden /> Add {rupees(spend.amountMinor)}
-          </PrimaryButton>
+          <li className="mt-2 inline-flex h-(--orv-size-xs) items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-callout font-medium">
+            <Wallet size={13} className="text-orv-success" aria-hidden />
+            <span className="tabular">{rupees(spend.amountMinor)}</span>
+            <span className="text-orv-text2">· Money</span>
+          </li>
         ) : null}
-        {can('today') && !spend ? (
-          <PrimaryButton onClick={() => void go('quickAdd')} busy={busy === 'quickAdd'}>
-            Add to Today
-          </PrimaryButton>
-        ) : null}
-        {can('drop') ? (
-          <button
-            onClick={() => void go('drop')}
-            disabled={busy !== null}
-            className="h-11 flex-1 rounded-orv-md border border-orv-edge text-[14px] font-semibold hover:bg-orv-track"
+        {chips.map((c) => (
+          <li
+            key={`${c.kind}-${c.text}`}
+            title={`“${c.text}”`}
+            className="mt-2 inline-flex h-(--orv-size-xs) items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-callout font-medium text-orv-text"
           >
-            {busy === 'drop' ? 'Dropping…' : 'Drop'}
-          </button>
-        ) : null}
-      </div>
+            <span className="text-orv-accent-ink">{CHIP_ICON[c.kind]}</span>
+            <span className="tabular">{c.label}</span>
+          </li>
+        ))}
+      </ul>
+      {text.trim() ? (
+        <div className="mt-2 flex gap-2">
+          {spend ? (
+            <Btn
+              main
+              size="md"
+              className="flex-[2]"
+              onClick={() => void go('expense')}
+              busy={busy === 'expense'}
+            >
+              <Wallet size={16} aria-hidden /> Add {rupees(spend.amountMinor)}
+            </Btn>
+          ) : null}
+          {can('today') && !spend ? (
+            <Btn
+              main
+              size="md"
+              className="flex-[2]"
+              onClick={() => void go('quickAdd')}
+              busy={busy === 'quickAdd'}
+            >
+              Add to Today
+            </Btn>
+          ) : null}
+          {can('drop') ? (
+            <Btn size="md" className="flex-1" onClick={() => void go('drop')} busy={busy === 'drop'}>
+              Drop
+            </Btn>
+          ) : null}
+        </div>
+      ) : null}
       {s.saved ? (
-        <p role="status" className="mt-2 text-[12px] text-orv-success">
-          {s.saved}
+        <p role="status" className="mt-2 flex items-center gap-1.5 text-callout text-orv-success">
+          <Check size={14} aria-hidden /> {s.saved}
         </p>
       ) : s.error && s.error !== 'cancelled' ? (
-        <p role="alert" className="mt-2 text-[12px] text-orv-danger">
+        <p
+          role="alert"
+          className="mt-2 rounded-orv-sm bg-orv-danger-soft px-3 py-2 text-callout text-orv-danger"
+        >
           That didn’t save: {s.error}
         </p>
       ) : null}
@@ -382,84 +444,255 @@ function Capture({ s, onDone }: { s: Status; onDone(s: Status): void }) {
   );
 }
 
-/** Today: what's due and overdue, ticked off right here; today's events. */
+/** Today (spec 0026 §7): the summary, overdue, a short timeline with the now line, anytime; ticked off here. */
 function TodayTab({ glance, onDone }: { glance: Glance | null; onDone(): void }) {
   const [gone, setGone] = useState<string[]>([]);
+  const [done, setDone] = useState<string[]>([]);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
   const g = glance?.today;
-  if (!glance) return <Loading />;
-  if (!g) return <Empty text="Today isn’t switched on for you." />;
-  const tasks = g.tasks.filter((t) => !gone.includes(t.id));
-  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (!glance) return <Skeleton rows={4} />;
+  if (!g)
+    return (
+      <Card label="Today">
+        <Empty text="Today isn’t switched on for you." />
+      </Card>
+    );
+  const plan = dayPlan(g, now, gone);
+  const complete = async (t: GlanceTask) => {
+    setDone((x) => [...x, t.id]);
+    await ask({ type: 'complete', id: t.id });
+    // the tick shows for a moment, then the row leaves
+    setTimeout(() => {
+      setGone((x) => [...x, t.id]);
+      onDone();
+    }, 450);
+  };
+  const empty = !plan.overdue.length && !plan.timeline.length && !plan.anytime.length;
   return (
-    <section className="halo mx-4 mb-2 p-3" aria-label="Today">
-      {g.events.length ? (
-        <ul className="mb-2 flex flex-col gap-1">
-          {g.events.map((e) => (
-            <li
-              key={e.id}
-              className="flex items-center gap-2 rounded-orv-md bg-orv-track px-2.5 py-1.5 text-[12px]"
-            >
-              <span className="tabular-nums font-semibold text-orv-accent">
-                {e.start ? time(e.start) : 'All day'}
-              </span>
-              <span className="truncate">{e.title}</span>
-            </li>
-          ))}
-        </ul>
+    <Card label="Today" module="today" className="!p-0">
+      <header className="flex items-end justify-between gap-3 px-4 pt-4 pb-2">
+        <div className="min-w-0">
+          <p className="eyebrow">
+            {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+          <h2 className="mt-1 text-heading">Today</h2>
+          <p className="tabular text-callout text-orv-text2">{plan.summary}</p>
+        </div>
+        <a
+          href={new URL('/today', WEB_URL).toString()}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-(--orv-size-xs) shrink-0 items-center gap-1 rounded-orv-sm px-2 text-callout font-medium text-orv-accent-ink hover:bg-orv-accent-soft"
+        >
+          Open <ExternalLink size={13} aria-hidden />
+        </a>
+      </header>
+
+      <div className="px-2 pb-3">
+        {plan.overdue.length ? (
+          <section
+            aria-label="Overdue"
+            className="mx-2 mt-1 mb-2 rounded-orv-md bg-orv-warning-soft px-1 py-1"
+          >
+            <p className="eyebrow px-2 pt-1.5 !text-orv-warning">Overdue · {plan.overdue.length}</p>
+            <ul>
+              <AnimatePresence initial={false}>
+                {plan.overdue.map((t) => (
+                  <TaskRow
+                    key={t.id}
+                    t={t}
+                    done={done.includes(t.id)}
+                    onDone={() => void complete(t)}
+                    meta="late"
+                    warn
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+          </section>
+        ) : null}
+
+        {plan.timeline.length ? (
+          <ul aria-label="Timeline">
+            <AnimatePresence initial={false}>
+              {plan.timeline.flatMap((r, i) => {
+                const rows = [] as ReactNode[];
+                if (plan.nowAt === i) rows.push(<NowLine key="now" now={now} />);
+                rows.push(
+                  r.kind === 'event' ? (
+                    <EventRow key={r.id} r={r} />
+                  ) : (
+                    <TaskRow
+                      key={r.id}
+                      t={r.task}
+                      time={r.at ? clock(r.at) : undefined}
+                      done={done.includes(r.id)}
+                      onDone={() => void complete(r.task)}
+                    />
+                  ),
+                );
+                if (plan.nowAt === plan.timeline.length && i === plan.timeline.length - 1)
+                  rows.push(<NowLine key="now" now={now} />);
+                return rows;
+              })}
+            </AnimatePresence>
+          </ul>
+        ) : null}
+
+        {plan.anytime.length ? (
+          <section aria-label="Anytime" className="mt-1">
+            {plan.timeline.length ? <p className="eyebrow px-2 pt-2 pb-1">Anytime</p> : null}
+            <ul>
+              <AnimatePresence initial={false}>
+                {plan.anytime.map((t) => (
+                  <TaskRow key={t.id} t={t} done={done.includes(t.id)} onDone={() => void complete(t)} />
+                ))}
+              </AnimatePresence>
+            </ul>
+          </section>
+        ) : null}
+
+        {empty ? (
+          <p className="flex flex-col items-center gap-2 px-2 py-6 text-center text-callout text-orv-text2">
+            <span className="grid size-(--orv-size-sm) place-items-center rounded-full bg-orv-success-soft text-orv-success">
+              <Check size={16} aria-hidden />
+            </span>
+            Nothing left for today. Add something above.
+          </p>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+function NowLine({ now }: { now: Date }) {
+  return (
+    <li aria-label={`Now, ${clock(now)}`} className="flex h-5 items-center gap-2 px-2">
+      <span className="tabular w-[52px] shrink-0 text-caption font-semibold text-orv-accent-ink">
+        {clock(now)}
+      </span>
+      <span aria-hidden className="-ml-1 size-2 shrink-0 rounded-full bg-orv-accent-fill" />
+      <span aria-hidden className="h-px flex-1 bg-orv-accent-fill" />
+    </li>
+  );
+}
+
+const PRIORITY = ['', 'Low priority', 'Medium priority', 'High priority'];
+
+function TaskRow({
+  t,
+  time,
+  done,
+  onDone,
+  meta,
+  warn,
+}: {
+  t: GlanceTask;
+  time?: string;
+  done: boolean;
+  onDone(): void;
+  meta?: string;
+  warn?: boolean;
+}) {
+  return (
+    <motion.li
+      layout
+      exit={{ opacity: 0, height: 0 }}
+      transition={spring}
+      className="flex min-h-11 items-center gap-3 rounded-orv-sm px-2 hover:bg-orv-sunken/60"
+    >
+      {time !== undefined || !warn ? (
+        <span className="tabular w-[52px] shrink-0 text-caption font-normal text-orv-text2">
+          {time ?? ''}
+        </span>
       ) : null}
-      <ul className="flex max-h-[250px] flex-col overflow-y-auto">
-        <AnimatePresence initial={false}>
-          {tasks.map((t) => (
-            <motion.li
-              key={t.id}
-              layout
-              exit={{ opacity: 0, x: 30 }}
-              transition={spring}
-              className="flex items-center gap-2.5 rounded-orv-md px-1.5 py-1.5 hover:bg-orv-track"
-            >
-              <button
-                aria-label={`Complete ${t.title}`}
-                onClick={async () => {
-                  setGone((x) => [...x, t.id]);
-                  await ask({ type: 'complete', id: t.id });
-                  onDone();
-                }}
-                className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-orv-edge text-transparent hover:border-orv-accent hover:text-orv-accent"
-              >
-                <Check size={11} strokeWidth={3} />
-              </button>
-              <span className="min-w-0 flex-1 truncate text-[13px]">{t.title}</span>
-              <span
-                className={
-                  t.overdue ? 'text-[11px] font-semibold text-orv-danger' : 'text-[11px] text-orv-muted'
-                }
-              >
-                {t.overdue ? 'late' : t.dueAt ? time(t.dueAt) : 'today'}
-              </span>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-        {!tasks.length ? <Empty text="Nothing due today. Enjoy it." /> : null}
-      </ul>
-    </section>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        aria-label={`Complete ${t.title}`}
+        disabled={done}
+        onClick={onDone}
+        className={`grid size-5 shrink-0 place-items-center rounded-orv-xs border-[1.5px] transition-colors duration-(--orv-duration-fast) ${
+          done
+            ? 'border-orv-text2 bg-orv-text2 text-orv-surface'
+            : `bg-transparent text-transparent hover:text-orv-text3 ${warn ? 'border-orv-warning' : 'border-orv-line-strong hover:border-orv-text2'}`
+        }`}
+      >
+        <Check size={12} strokeWidth={3} aria-hidden />
+      </button>
+      <span
+        className={`min-w-0 flex-1 truncate text-body font-medium transition-colors duration-(--orv-duration-base) ${done ? 'text-orv-text3 line-through' : ''}`}
+      >
+        {t.title}
+      </span>
+      {meta ? <span className="shrink-0 text-caption text-orv-warning">{meta}</span> : null}
+      {t.priority >= 2 ? (
+        <Flag
+          size={14}
+          aria-label={PRIORITY[t.priority]}
+          className={`shrink-0 ${t.priority >= 3 ? 'text-orv-danger' : 'text-orv-warning'}`}
+        />
+      ) : null}
+    </motion.li>
+  );
+}
+
+function EventRow({ r }: { r: Extract<Row, { kind: 'event' }> }) {
+  const long = r.at && r.end ? span(r.at, r.end) : '';
+  const meta = r.live
+    ? `Now${r.end ? ` · until ${clock(r.end)}` : ''}`
+    : [long, r.location].filter(Boolean).join(' · ');
+  return (
+    <motion.li
+      layout
+      transition={spring}
+      className={`flex min-h-11 items-center gap-3 rounded-orv-sm px-2 py-1 ${r.past ? 'opacity-55' : ''}`}
+    >
+      <span className="tabular w-[52px] shrink-0 text-caption font-normal text-orv-text2">
+        {r.at ? clock(r.at) : 'All day'}
+      </span>
+      <span aria-hidden className="flex w-5 shrink-0 justify-center">
+        <span className="h-7 w-1 rounded-full bg-orv-accent" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-medium">{r.title}</span>
+        {meta ? (
+          <span
+            className={`block truncate text-caption font-normal ${r.live ? 'text-orv-accent-ink' : 'text-orv-text2'}`}
+          >
+            {meta}
+          </span>
+        ) : null}
+      </span>
+    </motion.li>
   );
 }
 
 /** Money: the month in two numbers, what waits for a look, the latest entries. */
 function MoneyTab({ glance }: { glance: Glance | null }) {
   const g = glance?.money;
-  if (!glance) return <Loading />;
-  if (!g) return <Empty text="Money isn’t switched on for you." />;
+  if (!glance) return <Skeleton />;
+  if (!g)
+    return (
+      <Card label="Money">
+        <Empty text="Money isn’t switched on for you." />
+      </Card>
+    );
   return (
-    <section className="halo mx-4 mb-2 p-3" aria-label="Money">
+    <Card label="Money" module="money">
       <div className="grid grid-cols-2 gap-2">
-        <div className="pane p-2.5">
-          <p className="text-[11px] text-orv-muted">Spent this month</p>
-          <p className="text-[20px] font-semibold tabular-nums">{rupees(g.spentMinor)}</p>
+        <div className="tile p-3">
+          <p className="text-caption font-normal text-orv-text2">Spent this month</p>
+          <p className="tabular mt-0.5 text-title2">{rupees(g.spentMinor)}</p>
         </div>
-        <div className="pane p-2.5">
-          <p className="text-[11px] text-orv-muted">Came in</p>
-          <p className="text-[20px] font-semibold tabular-nums text-orv-success">{rupees(g.earnedMinor)}</p>
+        <div className="tile p-3">
+          <p className="text-caption font-normal text-orv-text2">Came in</p>
+          <p className="tabular mt-0.5 text-title2 text-orv-success">{rupees(g.earnedMinor)}</p>
         </div>
       </div>
       {g.toReview ? (
@@ -467,36 +700,125 @@ function MoneyTab({ glance }: { glance: Glance | null }) {
           href={new URL('/money', WEB_URL).toString()}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 block rounded-orv-md bg-orv-track px-2.5 py-1.5 text-[12px] font-medium text-orv-accent"
+          className="mt-2 flex items-center justify-between rounded-orv-sm bg-orv-accent-soft px-3 py-2 text-callout font-medium text-orv-accent-ink"
         >
-          {g.toReview} new {g.toReview === 1 ? 'payment' : 'payments'} to look at →
+          <span>
+            <span className="tabular">{g.toReview}</span> new {g.toReview === 1 ? 'payment' : 'payments'} to
+            look at
+          </span>
+          <span aria-hidden>→</span>
         </a>
       ) : null}
-      <ul className="mt-2 flex flex-col">
+      <p className="eyebrow mt-4 mb-1">Latest</p>
+      <ul className="divide-y divide-orv-line">
         {g.recent.map((t) => (
-          <li key={t.id} className="flex items-center gap-2 px-1 py-1.5">
+          <li key={t.id} className="flex min-h-12 items-center gap-3 py-1.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-orv-sm bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent">
+              <Wallet size={16} strokeWidth={1.75} aria-hidden />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px]">{t.merchant || t.category || 'Payment'}</p>
-              <p className="truncate text-[11px] text-orv-muted">
+              <p className="truncate text-body font-medium">{t.merchant || t.category || 'Payment'}</p>
+              <p className="truncate text-caption font-normal text-orv-text2">
                 {t.category ?? 'Uncategorised'} ·{' '}
                 {new Date(t.occurredAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
               </p>
             </div>
             <span
-              className={
-                t.direction === 'credit'
-                  ? 'text-[13px] font-semibold tabular-nums text-orv-success'
-                  : 'text-[13px] font-semibold tabular-nums'
-              }
+              className={`tabular text-body font-semibold ${t.direction === 'credit' ? 'text-orv-success' : ''}`}
             >
-              {t.direction === 'credit' ? '+' : ''}
+              {t.direction === 'credit' ? '+' : '−'}
               {rupees(t.amountMinor)}
             </span>
           </li>
         ))}
         {!g.recent.length ? <Empty text="No payments yet." /> : null}
       </ul>
-    </section>
+    </Card>
+  );
+}
+
+/** The notifications, with their own buttons. */
+function Inbox({ s, unread, onChange }: { s: Status; unread: number; onChange(s: Status): void }) {
+  return (
+    <Card label="Notifications" className="!p-0">
+      <div className="flex items-center justify-between px-4 pt-4 pb-2">
+        <h2 className="flex items-center gap-2 text-heading">
+          <Bell size={16} strokeWidth={1.75} aria-hidden /> Notifications
+        </h2>
+        {unread ? (
+          <span className="tabular rounded-full bg-orv-accent-soft px-2 py-0.5 text-caption font-semibold text-orv-accent-ink">
+            {unread} new
+          </span>
+        ) : null}
+      </div>
+      <ul
+        className={`flex flex-col overflow-x-hidden overflow-y-auto px-2 pb-2 ${panel ? 'max-h-[calc(100vh-290px)]' : 'max-h-[400px]'}`}
+      >
+        <AnimatePresence initial={false}>
+          {s.notifications.map((n) => (
+            <motion.li
+              key={n.id}
+              layout
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, x: 40 }}
+              transition={spring}
+              className="flex gap-3 rounded-orv-md px-2 py-2.5 hover:bg-orv-sunken/60"
+            >
+              <span
+                aria-hidden
+                className={`mt-2 size-2 shrink-0 rounded-full ${n.readAt ? 'bg-transparent' : 'bg-orv-accent-fill'}`}
+              />
+              <div className="min-w-0 flex-1">
+                <a
+                  className="block"
+                  href={new URL(n.url ?? '/', WEB_URL).toString()}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <p className={`truncate text-body ${n.readAt ? 'font-medium' : 'font-semibold'}`}>
+                    {n.title}
+                  </p>
+                  {n.body ? <p className="line-clamp-2 text-callout text-orv-text2">{n.body}</p> : null}
+                </a>
+                {n.actions.some((a) => !a.open) ? (
+                  <div
+                    className="mt-2 flex flex-wrap gap-1.5"
+                    role="group"
+                    aria-label={`Actions for ${n.title}`}
+                  >
+                    {n.actions
+                      .filter((a) => !a.open)
+                      .map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => void ask({ type: 'act', id: n.id, action: a.id }).then(onChange)}
+                          className={`h-(--orv-size-xs) rounded-orv-sm px-2.5 text-callout ${
+                            a.id === 'done'
+                              ? 'bg-orv-accent-fill font-semibold text-orv-on-accent hover:brightness-110'
+                              : 'border border-orv-line-strong bg-orv-surface font-medium hover:bg-orv-sunken'
+                          }`}
+                        >
+                          {a.label}
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
+              </div>
+              <IconBtn
+                label={`Dismiss ${n.title}`}
+                size="xs"
+                onClick={() => void ask({ type: 'dismiss', id: n.id }).then(onChange)}
+              >
+                <X size={16} aria-hidden />
+              </IconBtn>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+        {!s.notifications.length ? <Empty text="All quiet. Nothing needs you." /> : null}
+      </ul>
+    </Card>
   );
 }
 
@@ -513,16 +835,16 @@ function FindTab() {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <section className="halo mx-4 mb-2 p-3" aria-label="Find">
-      <label className="flex items-center gap-2 rounded-orv-md border border-orv-edge bg-orv-field px-2.5">
-        <Search size={14} className="text-orv-muted" aria-hidden />
+    <Card label="Find" module="library">
+      <label className={searchBox}>
+        <Search size={16} strokeWidth={2} className="shrink-0 text-orv-text2" aria-hidden />
         <input
           value={q}
           autoFocus
           onChange={(e) => setQ(e.target.value)}
           placeholder="passport, insurance, rent agreement…"
           aria-label="Search your Library"
-          className="h-9 flex-1 bg-transparent text-[13px] outline-none"
+          className={bare}
         />
       </label>
       <ul className="mt-2 flex max-h-[260px] flex-col overflow-y-auto">
@@ -532,12 +854,14 @@ function FindTab() {
               href={new URL(`/library?doc=${d.id}`, WEB_URL).toString()}
               target="_blank"
               rel="noreferrer"
-              className="flex gap-2 rounded-orv-md px-1.5 py-1.5 hover:bg-orv-track"
+              className="flex min-h-12 items-center gap-3 rounded-orv-sm px-2 py-1.5 hover:bg-orv-sunken"
             >
-              <FileText size={14} className="mt-0.5 shrink-0 text-orv-accent" aria-hidden />
+              <span className="grid size-8 shrink-0 place-items-center rounded-orv-sm bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent">
+                <FileText size={16} strokeWidth={1.75} aria-hidden />
+              </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{d.title || 'Untitled'}</span>
-                <span className="block truncate text-[11px] text-orv-muted">
+                <span className="block truncate text-body font-medium">{d.title || 'Untitled'}</span>
+                <span className="block truncate text-caption font-normal text-orv-text2">
                   {d.category}
                   {d.expiresOn ? ` · expires ${d.expiresOn}` : ''}
                 </span>
@@ -547,57 +871,30 @@ function FindTab() {
         ))}
         {found && !found.length ? <Empty text="Nothing found." /> : null}
       </ul>
-    </section>
+    </Card>
   );
 }
 
-function Loading() {
-  return <div className="halo mx-4 mb-2 h-32 animate-pulse" aria-label="Loading" />;
-}
-
-function Empty({ text }: { text: string }) {
-  return <p className="px-1 py-4 text-center text-[12px] text-orv-muted">{text}</p>;
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="relative min-h-[480px]">{children}</main>;
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <MotionConfig reducedMotion="user">
+      <main className="relative min-h-[480px]">{children}</main>
+    </MotionConfig>
+  );
 }
 
 /** The ORVYN mark (the same artwork as the app icons). */
-function Orb({ small }: { small?: boolean }) {
-  const size = small ? 32 : 64;
+function Mark({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
+  const px = size === 'lg' ? 56 : 32;
   return (
     <img
       src="/icons/icon-128.png"
-      width={size}
-      height={size}
+      width={px}
+      height={px}
       alt=""
       aria-hidden
-      className="block shrink-0 rounded-[22%]"
+      className={`block shrink-0 ${size === 'lg' ? 'rounded-orv-md' : 'rounded-orv-sm'}`}
     />
-  );
-}
-
-function PrimaryButton({
-  children,
-  onClick,
-  busy,
-}: {
-  children: React.ReactNode;
-  onClick(): void;
-  busy: boolean;
-}) {
-  return (
-    <motion.button
-      whileTap={{ scale: 0.96 }}
-      transition={spring}
-      onClick={onClick}
-      disabled={busy}
-      aria-busy={busy || undefined}
-      className="flex h-11 w-full flex-[2] items-center justify-center gap-2 rounded-orv-md font-semibold text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--orv-accent-from)_35%,transparent)] [background:var(--orv-accent-grad)] disabled:opacity-60"
-    >
-      {busy ? 'Waiting for approval…' : children}
-    </motion.button>
   );
 }
 

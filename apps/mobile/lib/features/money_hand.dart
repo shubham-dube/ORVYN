@@ -46,25 +46,21 @@ class _HandCardState extends ConsumerState<HandCard> {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: l.accent.withValues(alpha: 0.14), shape: BoxShape.circle),
-              child: Icon(LucideIcons.wallet, size: 19, color: l.accent),
-            ),
+            IconTile(icon: LucideIcons.wallet, size: OrvTokens.sizeMd),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('What’s really in your hand?', style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700)),
+                  Text('What’s really in your hand?', style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600)),
                   Text(
                     'Tell ORVYN your balances and card dues once; payments keep them current.',
-                    style: OrvText.muted(l).copyWith(fontSize: 12),
+                    style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 10),
             OrvButton(
               key: const Key('hand-setup'),
               label: accounts.isEmpty ? 'Start' : 'Set',
@@ -81,7 +77,7 @@ class _HandCardState extends ConsumerState<HandCard> {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Icon(i, size: 15, color: tone ?? l.c.muted),
+          Icon(i, size: 15, color: tone ?? l.c.text2),
           const SizedBox(width: 10),
           Expanded(
             child: Text.rich(
@@ -91,7 +87,7 @@ class _HandCardState extends ConsumerState<HandCard> {
                   if (note != null)
                     TextSpan(
                       text: '  $note',
-                      style: TextStyle(color: l.c.faint, fontSize: 11.5),
+                      style: TextStyle(color: l.c.text3, fontSize: 11.5),
                     ),
                 ],
               ),
@@ -141,7 +137,7 @@ class _HandCardState extends ConsumerState<HandCard> {
                   excludeSemantics: true,
                   child: Text(
                     '${neg ? '−' : ''}${formatMoney(h.inHandMinor.abs())}',
-                    style: OrvText.display(l).copyWith(fontSize: 36, color: neg ? l.c.danger : l.c.text),
+                    style: OrvText.display(l).copyWith(color: neg ? l.c.danger : l.c.text),
                   ),
                 ),
                 Row(
@@ -154,7 +150,7 @@ class _HandCardState extends ConsumerState<HandCard> {
                         style: OrvText.muted(l).copyWith(fontSize: 12.5),
                       ),
                     ),
-                    Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: l.c.muted),
+                    Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: l.c.text2),
                   ],
                 ),
               ],
@@ -247,7 +243,7 @@ class BalancesSheet extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             child: Row(
                               children: [
-                                Icon(accountIcon(a.account.kind), size: 18, color: l.c.muted),
+                                Icon(accountIcon(a.account.kind), size: 18, color: l.c.text2),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -276,7 +272,7 @@ class BalancesSheet extends ConsumerWidget {
                                   a.nowMinor == null ? '—' : formatMoney(a.nowMinor!),
                                   style: OrvText.body(l).copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: a.nowMinor == null ? l.c.faint : (kind ? l.c.danger : l.c.text),
+                                    color: a.nowMinor == null ? l.c.text3 : (kind ? l.c.danger : l.c.text),
                                   ),
                                 ),
                               ],
@@ -467,12 +463,12 @@ class PeopleCard extends ConsumerWidget {
             Row(
               children: [
                 if (toMe > 0) ...[
-                  Text(formatMoney(toMe), style: OrvText.heading(l).copyWith(color: l.c.success, fontSize: 18)),
+                  Text(formatMoney(toMe), style: OrvText.heading(l).copyWith(color: l.c.success)),
                   Text(' owed to you', style: OrvText.muted(l).copyWith(fontSize: 12.5)),
                   const SizedBox(width: 14),
                 ],
                 if (iOwe > 0) ...[
-                  Text(formatMoney(iOwe), style: OrvText.heading(l).copyWith(color: l.c.danger, fontSize: 18)),
+                  Text(formatMoney(iOwe), style: OrvText.heading(l).copyWith(color: l.c.danger)),
                   Text(' you owe', style: OrvText.muted(l).copyWith(fontSize: 12.5)),
                 ],
               ],
@@ -705,7 +701,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                         value: _remind,
                         onChanged: (v) => setState(() => _remind = v),
                         activeTrackColor: l.accent,
-                        inactiveTrackColor: l.c.track,
+                        inactiveTrackColor: l.c.line,
                       ),
                     ),
                   ],
@@ -718,7 +714,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                         value: _sure,
                         onChanged: (v) => setState(() => _sure = v),
                         activeTrackColor: l.accent,
-                        inactiveTrackColor: l.c.track,
+                        inactiveTrackColor: l.c.line,
                       ),
                     ),
                   ],
@@ -884,7 +880,7 @@ class PersonSheet extends ConsumerWidget {
                   style: OrvText.body(l).copyWith(
                     fontWeight: FontWeight.w700,
                     decoration: d.open ? null : TextDecoration.lineThrough,
-                    color: d.open ? (d.owedToMe ? l.c.success : l.c.danger) : l.c.faint,
+                    color: d.open ? (d.owedToMe ? l.c.success : l.c.danger) : l.c.text3,
                   ),
                 ),
               ],
@@ -892,12 +888,12 @@ class PersonSheet extends ConsumerWidget {
             if (d.open && d.paidMinor > 0) ...[
               const SizedBox(height: 6),
               ClipRRect(
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 4,
                   color: l.c.success,
-                  backgroundColor: l.c.track,
+                  backgroundColor: l.c.line,
                 ),
               ),
               Text(

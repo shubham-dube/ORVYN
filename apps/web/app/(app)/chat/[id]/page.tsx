@@ -13,7 +13,7 @@ export default function ChatThreadPage({ params }: { params: Promise<{ id: strin
         <ChatList active={id} />
       </div>
       <div className="flex min-h-0 flex-col gap-2">
-        <Link href="/chat" className="inline-flex items-center gap-1 text-[13px] text-orv-muted md:hidden">
+        <Link href="/chat" className="inline-flex items-center gap-1 text-[13px] text-orv-text2 md:hidden">
           <ArrowLeft size={14} /> Chats
         </Link>
         <Thread id={id} />

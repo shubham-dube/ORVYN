@@ -142,7 +142,7 @@ export function TaskSheet({
         transition={spring.smooth}
         className="flex flex-col gap-1.5"
       >
-        <span className="flex items-center gap-1.5 text-orv-accent">
+        <span className="flex items-center gap-1.5 text-orv-text2">
           {icon}
           <Label>{label}</Label>
         </span>
@@ -153,10 +153,10 @@ export function TaskSheet({
         key={key}
         type="button"
         onClick={() => setOpened((o) => [...o, key])}
-        className="flex items-center gap-2.5 rounded-orv-sm px-0.5 py-1.5 text-left text-[15px] text-orv-muted hover:text-orv-text"
+        className="flex items-center gap-2.5 rounded-orv-sm px-0.5 py-1.5 text-left text-[14px] text-orv-text2 hover:text-orv-text"
       >
         <Plus size={15} aria-hidden />
-        <span className="text-orv-faint">{icon}</span>
+        <span className="text-orv-text3">{icon}</span>
         {label}
       </button>
     );
@@ -213,10 +213,10 @@ export function TaskSheet({
               aria-label={done ? 'Mark not done' : 'Complete'}
               onClick={() => set({ completedAt: done ? null : new Date().toISOString() })}
               className={cn(
-                'mt-2 grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors',
+                'mt-2.5 grid size-6 shrink-0 place-items-center rounded-[7px] border-[1.75px] transition-colors',
                 done
-                  ? 'border-transparent text-white [background:var(--orv-accent-grad)]'
-                  : 'border-orv-faint hover:border-orv-accent',
+                  ? 'border-transparent bg-orv-text2 text-orv-surface'
+                  : 'border-orv-line-strong hover:border-orv-text3',
               )}
             >
               {done ? <Check size={15} strokeWidth={3} /> : null}
@@ -237,19 +237,23 @@ export function TaskSheet({
               }
             }}
             className={cn(
-              'field-sizing-content min-h-11 flex-1 resize-none bg-transparent py-1.5 text-[20px] font-semibold outline-none placeholder:text-orv-faint',
-              done && 'text-orv-muted line-through',
+              'field-sizing-content min-h-11 flex-1 resize-none bg-transparent py-1.5 text-title2 outline-none placeholder:text-orv-text3',
+              done && 'text-orv-text2 line-through',
             )}
           />
         </div>
         {done && task?.completedAt ? (
-          <p className="-mt-2 flex items-center gap-1.5 pl-10 text-small font-semibold text-orv-success">
+          <p className="-mt-2 flex items-center gap-1.5 pl-9 text-callout font-medium text-orv-success">
             <CircleCheck size={14} aria-hidden />{' '}
             {doneLabel(task.completedAt, now, Intl.DateTimeFormat().resolvedOptions().timeZone, true)}
           </p>
         ) : null}
         {!done ? (
-          <div className="-mt-1 flex gap-1" role="radiogroup" aria-label="Status">
+          <div
+            className="-mt-1 inline-flex gap-0.5 self-start rounded-[13px] bg-orv-sunken p-[3px] ring-1 ring-inset ring-orv-line"
+            role="radiogroup"
+            aria-label="Status"
+          >
             {(
               [
                 ['todo', 'To do', <Circle key="c" size={13} />],
@@ -263,10 +267,10 @@ export function TaskSheet({
                 aria-checked={(d.status ?? 'todo') === v}
                 onClick={() => set({ status: v })}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-bold transition-colors',
+                  'inline-flex h-7 items-center gap-1.5 rounded-orv-sm px-2.5 text-[13px] font-medium transition-colors',
                   (d.status ?? 'todo') === v
-                    ? 'bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent'
-                    : 'text-orv-muted hover:text-orv-text',
+                    ? 'bg-orv-surface font-semibold text-orv-text shadow-orv-sm ring-1 ring-orv-line'
+                    : 'text-orv-text2 hover:text-orv-text',
                 )}
               >
                 {icon} {name}
@@ -328,7 +332,7 @@ export function TaskSheet({
             label={['Priority', 'Low', 'Medium', 'High'][d.priority ?? 0]!}
             set={(d.priority ?? 0) > 0}
             tone={
-              ['', 'var(--orv-faint)', 'var(--orv-warning)', 'var(--orv-danger)'][d.priority ?? 0] ||
+              ['', 'var(--orv-text3)', 'var(--orv-warning)', 'var(--orv-danger)'][d.priority ?? 0] ||
               undefined
             }
             onClick={async () => {
@@ -351,7 +355,7 @@ export function TaskSheet({
                   value: 1,
                   label: 'Low',
                   sub: '! or p3',
-                  colour: 'var(--orv-faint)',
+                  colour: 'var(--orv-text3)',
                   selected: d.priority === 1,
                 },
                 { value: 0, label: 'None', selected: !d.priority },
@@ -414,7 +418,7 @@ export function TaskSheet({
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={spring.snappy}
-            className="glass-pane flex flex-col gap-3 p-3"
+            className="flex flex-col gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-3"
           >
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -521,7 +525,7 @@ function TaskReminders({
 }) {
   if (!timed)
     return (
-      <p className="text-small text-orv-muted">
+      <p className="text-callout text-orv-text2">
         This task has only a day, so it follows your “things with only a date” setting. Give it a time for its
         own reminders.
       </p>
@@ -562,7 +566,7 @@ function TaskReminders({
           />
         </>
       ) : (
-        <p className="text-small text-orv-muted">
+        <p className="text-callout text-orv-text2">
           {defaults
             ? defaults.length
               ? `${defaults.map(leadLabel).join(', ')} · ${waysLabel(defaultWays)}`

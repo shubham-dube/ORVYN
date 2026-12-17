@@ -22,8 +22,16 @@ import '../money/spend_date.dart';
 
 /// A ring that fills as the day's tasks get done.
 class ProgressRing extends StatelessWidget {
-  const ProgressRing({super.key, required this.value, required this.label, required this.sub, this.size = 104});
+  const ProgressRing({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.sub,
+    this.size = 88,
+    this.colour,
+  });
   final double value;
+  final Color? colour;
   final String label;
   final String sub;
   final double size;
@@ -43,14 +51,16 @@ class ProgressRing extends StatelessWidget {
               tween: Tween(end: value.clamp(0, 1)),
               duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
-              builder: (_, v, _) =>
-                  CustomPaint(size: Size.square(size), painter: _RingPainter(v, l.c.track, l.accentFrom, l.accentTo)),
+              builder: (_, v, _) => CustomPaint(
+                size: Size.square(size),
+                painter: _RingPainter(v, l.c.sunken, colour ?? l.accent, colour ?? l.accent),
+              ),
             ),
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(label, style: OrvText.heading(l)),
-                Text(sub, style: OrvText.muted(l).copyWith(fontSize: 11)),
+                Text(sub, style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400)),
               ],
             ),
           ],
@@ -68,7 +78,7 @@ class _RingPainter extends CustomPainter {
   final Color to;
   @override
   void paint(Canvas canvas, Size s) {
-    const w = 9.0;
+    const w = 7.0;
     final rect = Rect.fromCircle(center: s.center(Offset.zero), radius: (s.width - w) / 2);
     canvas.drawArc(
       rect,
@@ -123,15 +133,7 @@ class _SparkPainter extends CustomPainter {
       ..lineTo(pt(values.length - 1).dx, s.height)
       ..lineTo(pt(0).dx, s.height)
       ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [colour.withValues(alpha: 0.32), colour.withValues(alpha: 0)],
-        ).createShader(Offset.zero & s),
-    );
+    canvas.drawPath(fill, Paint()..color = colour.withValues(alpha: 0.10));
     canvas.drawPath(
       path,
       Paint()
@@ -148,7 +150,14 @@ class _SparkPainter extends CustomPainter {
   bool shouldRepaint(_SparkPainter o) => o.values != values || o.colour != colour;
 }
 
-Widget _card(BuildContext context, String title, IconData icon, {String? route, required List<Widget> children}) {
+Widget _card(
+  BuildContext context,
+  String title,
+  IconData icon, {
+  String? route,
+  String place = 'core',
+  required List<Widget> children,
+}) {
   final l = context.orv;
   return Padding(
     padding: const EdgeInsets.only(bottom: 14),
@@ -163,13 +172,17 @@ Widget _card(BuildContext context, String title, IconData icon, {String? route, 
           children: [
             Row(
               children: [
-                Icon(icon, size: 15, color: l.accent),
+                Icon(icon, size: 16, color: l.place(place)),
                 const SizedBox(width: 8),
                 Expanded(child: SectionLabel(title)),
                 if (route != null)
                   GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => context.go(route),
-                    child: Text('Open →', style: OrvText.muted(l).copyWith(fontSize: 12)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text('Open →', style: OrvText.small(l)),
+                    ),
                   ),
               ],
             ),
@@ -212,6 +225,7 @@ class TodayCard extends ConsumerWidget {
       'Your day',
       LucideIcons.listTodo,
       route: '/today',
+      place: 'today',
       children: [
         Row(
           children: [
@@ -219,17 +233,22 @@ class TodayCard extends ConsumerWidget {
               value: shape.progress,
               label: total == 0 ? '✓' : '${shape.doneToday}/$total',
               sub: total == 0 ? 'nothing due' : 'done',
+              colour: l.place('today'),
             ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(shape.line, key: const Key('dash-line'), style: OrvText.heading(l)),
+                  Text(
+                    shape.line,
+                    key: const Key('dash-line'),
+                    style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600),
+                  ),
                   if (shape.overdue > 0)
                     Text(
                       '${shape.overdue} overdue — still on your plate',
-                      style: OrvText.muted(l).copyWith(color: l.c.danger),
+                      style: OrvText.small(l).copyWith(color: l.c.warning),
                     ),
                 ],
               ),
@@ -247,7 +266,7 @@ class TodayCard extends ConsumerWidget {
                   child: Text(
                     n.allDay ? 'All day' : (n.at == null ? 'Anytime' : hm(n.at!)),
                     textAlign: TextAlign.right,
-                    style: OrvText.muted(l).copyWith(fontSize: 12),
+                    style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -255,14 +274,13 @@ class TodayCard extends ConsumerWidget {
                   width: 4,
                   height: 18,
                   decoration: BoxDecoration(
-                    gradient: n.kind == 'event' ? l.accentGradient : null,
-                    color: n.kind == 'event' ? null : l.c.edge,
-                    borderRadius: BorderRadius.circular(2),
+                    color: n.kind == 'event' ? l.place('today') : l.c.lineStrong,
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.body(l)),
+                  child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.callout(l)),
                 ),
               ],
             ),
@@ -293,6 +311,7 @@ class WeekCard extends ConsumerWidget {
       'Week ahead',
       LucideIcons.calendarDays,
       route: '/today',
+      place: 'today',
       children: [
         Semantics(
           label: 'Tasks due: ${week.map((d) => d.count).join(', ')}',
@@ -307,25 +326,23 @@ class WeekCard extends ConsumerWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(d.count == 0 ? '' : '${d.count}', style: OrvText.muted(l).copyWith(fontSize: 11)),
+                        Text(d.count == 0 ? '' : '${d.count}', style: OrvText.caption(l)),
                         const SizedBox(height: 2),
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 400),
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           height: 6 + d.count / mx * 50,
                           decoration: BoxDecoration(
-                            gradient: i == 0 ? l.accentGradient : null,
-                            color: i == 0 ? null : l.c.track,
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                            color: i == 0 ? l.place('today') : l.c.sunken,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(OrvTokens.radiusXs)),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           letters[DateTime.parse(d.date).weekday - 1],
-                          style: OrvText.muted(l).copyWith(
-                            fontSize: 11,
-                            color: i == 0 ? l.accent : l.c.muted,
-                            fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w400,
+                          style: OrvText.caption(l).copyWith(
+                            color: i == 0 ? l.place('today') : l.c.text2,
+                            fontWeight: i == 0 ? FontWeight.w600 : FontWeight.w400,
                           ),
                         ),
                       ],
@@ -359,47 +376,48 @@ class MoneyCard extends ConsumerWidget {
       'This month',
       LucideIcons.circleDollarSign,
       route: '/money',
+      place: 'money',
       children: [
         Semantics(
           label: 'Spent this month: ${formatMoney(s.spent)}',
-          child: Text(formatMoney(s.spent), style: OrvText.display(l)),
+          child: Text(formatMoney(s.spent), style: OrvText.title(l)),
         ),
-        Text('spent this month${s.earned > 0 ? ' · ${formatMoney(s.earned)} came in' : ''}', style: OrvText.muted(l)),
+        Text('spent this month${s.earned > 0 ? ' · ${formatMoney(s.earned)} came in' : ''}', style: OrvText.small(l)),
         const SizedBox(height: 8),
         Semantics(
           label: 'Spending each day this month',
           child: SizedBox(
             height: 56,
-            child: CustomPaint(painter: _SparkPainter(daily, l.accentFrom), size: Size.infinite),
+            child: CustomPaint(painter: _SparkPainter(daily, l.place('money')), size: Size.infinite),
           ),
         ),
         const SizedBox(height: 8),
         if (overall != null) ...[
           Row(
             children: [
-              Text('Budget', style: OrvText.muted(l).copyWith(fontSize: 12)),
+              Text('Budget', style: OrvText.caption(l)),
               const Spacer(),
               Text(
                 '${formatMoney(overall.used)} / ${formatMoney(overall.budget.amountMinor)}',
-                style: OrvText.muted(l)
-                    .copyWith(fontSize: 12, color: overall.used > overall.budget.amountMinor ? l.c.danger : l.c.muted),
+                style: OrvText.caption(l)
+                    .copyWith(color: overall.used > overall.budget.amountMinor ? l.c.danger : l.c.text2),
               ),
             ],
           ),
           const SizedBox(height: 4),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
             child: LinearProgressIndicator(
               value: (overall.used / math.max(1, overall.budget.amountMinor)).clamp(0, 1),
               minHeight: 6,
-              backgroundColor: l.c.track,
-              color: overall.used > overall.budget.amountMinor ? l.c.danger : l.accent,
+              backgroundColor: l.c.sunken,
+              color: overall.used > overall.budget.amountMinor ? l.c.danger : l.place('money'),
             ),
           ),
         ] else
           Text(
             'Set a monthly budget in Money to see it here.',
-            style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint),
+            style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
           ),
         if (fresh > 0)
           Padding(
@@ -442,7 +460,6 @@ class DropCard extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Glass(
-              blur: false,
               padding: const EdgeInsets.all(10),
               child: SizedBox(
                 width: double.infinity,
@@ -521,7 +538,6 @@ class _QuickAddCardState extends ConsumerState<QuickAddCard> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Glass(
-        level: GlassLevel.float,
         padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -540,8 +556,8 @@ class _QuickAddCardState extends ConsumerState<QuickAddCard> {
                         selected: _mode == m,
                         showCheckmark: false,
                         onSelected: (_) => setState(() => _mode = m),
-                        selectedColor: l.accent.withValues(alpha: 0.16),
-                        side: BorderSide(color: _mode == m ? l.accent : l.c.edge),
+                        selectedColor: l.c.accentSoft,
+                        side: BorderSide(color: _mode == m ? l.c.accentFill : l.c.line),
                         backgroundColor: Colors.transparent,
                         visualDensity: VisualDensity.compact,
                       ),
@@ -564,7 +580,7 @@ class _QuickAddCardState extends ConsumerState<QuickAddCard> {
                         'expense' => 'spent 240 on lunch yesterday',
                         _ => 'A link, a thought, something to sort out…',
                       },
-                      hintStyle: OrvText.body(l).copyWith(color: l.c.faint, fontSize: 16),
+                      hintStyle: OrvText.body(l).copyWith(color: l.c.text3, fontSize: 16),
                       border: InputBorder.none,
                     ),
                   ),

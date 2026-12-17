@@ -77,34 +77,34 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
     <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-4 p-4">
       <div className="flex items-center gap-2 pt-2">
         <Logo size={24} />
-        <span className="text-[13px] text-orv-muted">IPO</span>
+        <span className="text-[13px] text-orv-text2">IPO</span>
       </div>
       {p === null ? (
-        <div className="skeleton h-64 w-full !rounded-[24px]" />
+        <div className="skeleton h-64 w-full !rounded-orv-xl" />
       ) : p === 'gone' ? (
         <Glass level="halo" className="p-6 text-center">
           <h1 className="text-title font-semibold">This link is off</h1>
-          <p className="mt-2 text-small text-orv-muted">It expired or was turned off. Ask for a new one.</p>
+          <p className="mt-2 text-small text-orv-text2">It expired or was turned off. Ask for a new one.</p>
         </Glass>
       ) : (
         <>
           <header>
             <h1 className="text-title font-semibold">Hi {p.partner} 👋</h1>
-            <p className="text-small text-orv-muted">
+            <p className="text-small text-orv-text2">
               Your IPO applications for {p.owner}. Tap what you’ve done.
             </p>
           </header>
           <Glass level="pane" className="grid grid-cols-3 gap-3 p-4 text-center">
             <div>
-              <p className="text-[11.5px] uppercase text-orv-muted">You hold</p>
+              <p className="text-[11.5px] uppercase text-orv-text2">You hold</p>
               <p className="text-[18px] font-semibold">{r(p.holds)}</p>
             </div>
             <div>
-              <p className="text-[11.5px] uppercase text-orv-muted">Blocked</p>
+              <p className="text-[11.5px] uppercase text-orv-text2">Blocked</p>
               <p className="text-[18px] font-semibold">{r(p.blocked)}</p>
             </div>
             <div>
-              <p className="text-[11.5px] uppercase text-orv-muted">Your share</p>
+              <p className="text-[11.5px] uppercase text-orv-text2">Your share</p>
               <p className="text-[15px] font-semibold">
                 {p.shareRule.kind === 'none'
                   ? '—'
@@ -114,7 +114,7 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
               </p>
             </div>
           </Glass>
-          {!p.items.length ? <p className="text-small text-orv-muted">Nothing to do right now. 🙌</p> : null}
+          {!p.items.length ? <p className="text-small text-orv-text2">Nothing to do right now. 🙌</p> : null}
           {p.items.map((i) => (
             <Glass
               key={i.id}
@@ -126,7 +126,7 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <h2 className="text-[16px] font-semibold">{i.ipo}</h2>
-                  <p className="text-[13px] text-orv-muted">
+                  <p className="text-[13px] text-orv-text2">
                     {i.lots} lot{i.lots > 1 ? 's' : ''} ({i.shares} shares at ₹{i.price}) · {r(i.amount)}
                   </p>
                 </div>
@@ -158,7 +158,7 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
               ) : null}
               {['applied', 'mandate'].includes(i.status) ? (
                 <div className="flex flex-col gap-2">
-                  <p className="text-[13px] text-orv-muted">Allotment on {day(i.allotmentDate)}.</p>
+                  <p className="text-[13px] text-orv-text2">Allotment on {day(i.allotmentDate)}.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant="ghost" onClick={() => void act(i.id, 'allotted', { lots: 1 })}>
                       🎉 I got it
@@ -172,7 +172,7 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
               {i.status === 'allotted' ? (
                 <div className="flex items-end gap-2">
                   <div className="flex-1">
-                    <label className="text-[12.5px] text-orv-muted" htmlFor={`p-${i.id}`}>
+                    <label className="text-[12.5px] text-orv-text2" htmlFor={`p-${i.id}`}>
                       Sold at (₹ a share) — lists {day(i.listingDate)}
                     </label>
                     <Input
@@ -192,19 +192,19 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
                 </div>
               ) : null}
               {i.status === 'sold' && i.gain !== null ? (
-                <p className="rounded-orv-md bg-orv-track px-3 py-2 text-[13.5px]">
+                <p className="rounded-orv-md bg-orv-fill px-3 py-2 text-[13.5px]">
                   Gain {r(i.gain)} · your share <strong>{r(i.yourShare ?? 0)}</strong> · please send back{' '}
                   <strong>{r(i.sendBack ?? 0)}</strong>.
                 </p>
               ) : null}
               {i.status === 'not_allotted' ? (
-                <p className="text-[13px] text-orv-muted">
+                <p className="text-[13px] text-orv-text2">
                   Thanks! The money is unblocked in your account — keep it for the next one.
                 </p>
               ) : null}
             </Glass>
           ))}
-          <p className="pb-6 text-center text-[11.5px] text-orv-faint">
+          <p className="pb-6 text-center text-[11.5px] text-orv-text3">
             This page is only for you. It works until {new Date(p.expiresAt).toLocaleDateString()}.
           </p>
         </>

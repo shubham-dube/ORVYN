@@ -246,11 +246,10 @@ class ThemePreferenceController extends Notifier<ThemePreference> {
   ThemePreference build() {
     unawaited(
       ref.read(storeProvider).read(_key).then((v) {
-        final p = ThemePreference.values.where((e) => e.name == v).firstOrNull;
-        if (p != null) state = p;
+        if (v != null) state = themePreferenceFrom(v);
       }),
     );
-    return ThemePreference.auto;
+    return ThemePreference.system;
   }
 
   Future<void> set(ThemePreference p) async {
@@ -259,13 +258,24 @@ class ThemePreferenceController extends Notifier<ThemePreference> {
   }
 }
 
-/// The light right now; re-evaluated every minute so "auto" crosses into dusk on its own.
-final phaseProvider = Provider<OrvPhase>((ref) {
+/// The phone's own light/dark setting (kept current by the app).
+final systemDarkProvider = NotifierProvider<SystemDark, bool>(SystemDark.new);
+
+class SystemDark extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool v) => state = v;
+}
+
+/// Dark or not, right now; re-evaluated every minute so "follow the clock" turns dark in the evening on its own.
+final darkProvider = Provider<bool>((ref) {
   final pref = ref.watch(themePreferenceProvider);
   final now = ref.watch(clockProvider);
-  final t = Timer(Duration(seconds: 60 - now().second), ref.invalidateSelf);
-  ref.onDispose(t.cancel);
-  return resolvePhase(pref, now());
+  if (pref == ThemePreference.clock) {
+    final t = Timer(Duration(seconds: 60 - now().second), ref.invalidateSelf);
+    ref.onDispose(t.cancel);
+  }
+  return resolveDark(pref, now(), systemDark: ref.watch(systemDarkProvider));
 });
 
 // ------------------------------------------------------------------ helpers

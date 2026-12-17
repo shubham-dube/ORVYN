@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Glass } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
-import { Orb } from '@/components/ui/orb';
+import { LoadingMark } from '@/components/ui/capture';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -47,7 +47,7 @@ function Connect() {
   }, [status, router, params]);
 
   if (status !== 'signedIn') {
-    return <Orb size={56} state="thinking" label="Loading" />;
+    return <LoadingMark size={40} />;
   }
 
   const approve = async () => {
@@ -69,14 +69,14 @@ function Connect() {
 
   return (
     <Glass level="halo" className="flex w-full max-w-[420px] flex-col items-center gap-5 p-8 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-full text-white [background:var(--orv-accent-grad)]">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-orv-tile text-orv-accent">
         {kind === 'extension' ? <Puzzle size={26} aria-hidden /> : <Laptop size={26} aria-hidden />}
       </span>
       <div className="flex flex-col gap-1">
         <h1 className="text-title font-semibold">
           {kind === 'extension' ? 'Connect ORVYN for Chrome?' : 'Connect ORVYN for Windows?'}
         </h1>
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           It will sign in as <span className="font-medium text-orv-text">{me?.email}</span> and appear in your
           devices, where you can sign it out any time.
         </p>
@@ -87,7 +87,7 @@ function Connect() {
         </p>
       ) : null}
       {done ? (
-        <p className="text-small text-orv-muted">Connected — you can go back to the app.</p>
+        <p className="text-small text-orv-text2">Connected — you can go back to the app.</p>
       ) : (
         <div className="flex w-full flex-col gap-2">
           <Button variant="primary" size="lg" loading={busy} onClick={() => void approve()}>

@@ -218,20 +218,20 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
         <button
           key={key}
           onClick={() => link.input({ k: 'key', key })}
-          className="h-9 min-w-10 rounded-orv-sm border border-orv-edge bg-orv-track px-2.5 font-mono text-[12px]"
+          className="h-9 min-w-10 rounded-orv-sm border border-orv-line bg-orv-fill px-2.5 font-mono text-[12px]"
         >
           {label}
         </button>
       ))}
       <button
         onClick={() => link.input({ k: 'scroll', x: 0.5, y: 0.5, dy: -360 })}
-        className="h-9 rounded-orv-sm border border-orv-edge bg-orv-track px-2.5 text-[12px]"
+        className="h-9 rounded-orv-sm border border-orv-line bg-orv-fill px-2.5 text-[12px]"
       >
         Scroll up
       </button>
       <button
         onClick={() => link.input({ k: 'scroll', x: 0.5, y: 0.5, dy: 360 })}
-        className="h-9 rounded-orv-sm border border-orv-edge bg-orv-track px-2.5 text-[12px]"
+        className="h-9 rounded-orv-sm border border-orv-line bg-orv-fill px-2.5 text-[12px]"
       >
         Scroll down
       </button>
@@ -285,7 +285,7 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
         onKeyDown={keyed}
         aria-label="The PC’s screen. With control on, taps and keys go to the PC."
         className={cn(
-          'relative flex min-h-48 items-center justify-center overflow-auto rounded-orv-md border border-orv-edge bg-orv-base outline-none focus-visible:ring-2 focus-visible:ring-orv-accent',
+          'relative flex min-h-48 items-center justify-center overflow-auto rounded-orv-md border border-orv-line bg-orv-bg outline-none focus-visible:ring-2 focus-visible:ring-orv-accent',
           full && 'h-dvh w-dvw rounded-none border-0',
         )}
       >
@@ -311,7 +311,7 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
             )}
           />
         ) : (
-          <p className="flex items-center gap-2 p-8 text-small text-orv-muted">
+          <p className="flex items-center gap-2 p-8 text-small text-orv-text2">
             <Monitor size={16} aria-hidden />
             {deck.live ? 'Waiting for the first picture…' : 'Start it to see the PC as it is now.'}
           </p>
@@ -348,7 +348,7 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
             </Button>
           </form>
           {keys}
-          <p className="text-[12px] text-orv-muted">
+          <p className="text-[12px] text-orv-text2">
             Tap to click, tap twice to double-click, hold for a right click, drag to drag. With a keyboard,
             click the picture and type. Windows’ sign-in screen and administrator windows don’t take input
             from here.
@@ -445,7 +445,7 @@ function Files({ link, deck }: { link: PcLink; deck: PcDeck }) {
             {files.parent ? (
               <button
                 aria-label="Up one folder"
-                className="mr-1 rounded-orv-xs p-1 hover:bg-orv-track"
+                className="mr-1 rounded-orv-xs p-1 hover:bg-orv-fill"
                 onClick={() => go(files.parent)}
               >
                 <FolderUp size={15} aria-hidden />
@@ -455,7 +455,7 @@ function Files({ link, deck }: { link: PcLink; deck: PcDeck }) {
               <span key={c.path} className="flex items-center">
                 <button
                   className={cn(
-                    'rounded-orv-xs px-1 py-0.5 hover:bg-orv-track',
+                    'rounded-orv-xs px-1 py-0.5 hover:bg-orv-fill',
                     i === all.length - 1 && 'font-semibold',
                   )}
                   onClick={() => go(c.path)}
@@ -463,7 +463,7 @@ function Files({ link, deck }: { link: PcLink; deck: PcDeck }) {
                   {c.name}
                 </button>
                 {i < all.length - 1 ? (
-                  <ChevronRight size={12} aria-hidden className="text-orv-faint" />
+                  <ChevronRight size={12} aria-hidden className="text-orv-text3" />
                 ) : null}
               </span>
             ))}
@@ -474,7 +474,7 @@ function Files({ link, deck }: { link: PcLink; deck: PcDeck }) {
             <Search
               size={14}
               aria-hidden
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-orv-faint"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-orv-text3"
             />
             <Input
               aria-label="Find in this folder"
@@ -512,7 +512,7 @@ function Files({ link, deck }: { link: PcLink; deck: PcDeck }) {
           <div
             role="progressbar"
             aria-valuenow={Math.round((deck.progress ?? deck.sending ?? 0) * 100)}
-            className="h-1.5 overflow-hidden rounded-full bg-orv-track"
+            className="h-1.5 overflow-hidden rounded-full bg-orv-fill"
           >
             <div
               className="h-full bg-orv-accent transition-[width]"
@@ -537,11 +537,11 @@ function List({
   link: PcLink;
   go(path: string): void;
 }) {
-  if (!files) return <p className="p-4 text-small text-orv-muted">Opening your home folder…</p>;
-  if (!shown.length) return <p className="p-4 text-small text-orv-muted">Nothing here.</p>;
+  if (!files) return <p className="p-4 text-small text-orv-text2">Opening your home folder…</p>;
+  if (!shown.length) return <p className="p-4 text-small text-orv-text2">Nothing here.</p>;
   return (
     <>
-      <ul aria-label="Files on the PC" className="flex flex-col divide-y divide-orv-hairline">
+      <ul aria-label="Files on the PC" className="flex flex-col divide-y divide-orv-line">
         {shown.map((f) => {
           const Icon = iconOf(f);
           return (
@@ -551,10 +551,10 @@ function List({
                 onClick={() => (f.dir ? go(f.path) : link.deck({ t: 'get', path: f.path }))}
                 title={f.dir ? 'Open the folder' : 'Download it here'}
               >
-                <Icon size={18} aria-hidden className={f.dir ? 'text-orv-accent' : 'text-orv-muted'} />
+                <Icon size={18} aria-hidden className={f.dir ? 'text-orv-accent' : 'text-orv-text2'} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px]">{f.name}</span>
-                  <span className="block text-[12px] text-orv-muted">
+                  <span className="block text-[12px] text-orv-text2">
                     {[when(f.modified), f.dir ? '' : size(f.size)].filter(Boolean).join(' · ')}
                   </span>
                 </span>
@@ -563,14 +563,14 @@ function List({
                 <>
                   <button
                     aria-label={`Download ${f.name}`}
-                    className="grid size-9 place-items-center rounded-orv-sm hover:bg-orv-track"
+                    className="grid size-9 place-items-center rounded-orv-sm hover:bg-orv-fill"
                     onClick={() => link.deck({ t: 'get', path: f.path })}
                   >
                     <ArrowDownToLine size={16} aria-hidden />
                   </button>
                   <button
                     aria-label={`Open ${f.name} on the PC`}
-                    className="grid size-9 place-items-center rounded-orv-sm hover:bg-orv-track"
+                    className="grid size-9 place-items-center rounded-orv-sm hover:bg-orv-fill"
                     onClick={() => link.deck({ t: 'openfile', path: f.path })}
                   >
                     <ExternalLink size={16} aria-hidden />
@@ -582,7 +582,7 @@ function List({
         })}
       </ul>
       {files.cut ? (
-        <p className="text-small text-orv-muted">Only the first 1,000 are shown: use the terminal.</p>
+        <p className="text-small text-orv-text2">Only the first 1,000 are shown: use the terminal.</p>
       ) : null}
     </>
   );

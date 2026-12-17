@@ -58,7 +58,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
                 href={n.href}
                 className={cn(
                   'rounded-full px-3 py-1.5 text-[14px] transition-colors',
-                  path === n.href ? 'bg-orv-track text-orv-text' : 'text-orv-muted hover:text-orv-text',
+                  path === n.href ? 'bg-orv-fill text-orv-text' : 'text-orv-text2 hover:text-orv-text',
                 )}
               >
                 {n.label}
@@ -82,7 +82,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
               <Link
                 key={n.href}
                 href={n.href}
-                className="rounded-orv-md px-3 py-2.5 text-[16px] hover:bg-orv-track"
+                className="rounded-orv-md px-3 py-2.5 text-[16px] hover:bg-orv-fill"
               >
                 {n.label}
               </Link>
@@ -92,11 +92,11 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         ) : null}
       </header>
       <main className="flex-1">{children}</main>
-      <footer className="mt-24 border-t border-orv-hairline">
+      <footer className="mt-24 border-t border-orv-line">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-3">
             <Wordmark size={28} />
-            <p className="max-w-xs text-small text-orv-muted">
+            <p className="max-w-xs text-small text-orv-text2">
               Your private operating system for everyday life. Made in India, for people who want one calm
               place for everything.
             </p>
@@ -118,7 +118,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
             ]}
           />
         </div>
-        <p className="pb-8 text-center text-[12px] text-orv-faint">© {new Date().getFullYear()} ORVYN</p>
+        <p className="pb-8 text-center text-[12px] text-orv-text3">© {new Date().getFullYear()} ORVYN</p>
       </footer>
     </div>
   );
@@ -127,7 +127,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
 function FooterCol({ title, links }: { title: string; links: { href: string; label: string }[] }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-orv-muted">{title}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-orv-text2">{title}</p>
       {links.map((l) => (
         <Link key={l.href} href={l.href} className="text-[14px] text-orv-text/80 hover:text-orv-accent">
           {l.label}
@@ -153,7 +153,7 @@ export function SiteButton({
   const cls = cn(
     'inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-all',
     primary
-      ? 'text-white shadow-[0_10px_30px_-8px_var(--orv-accent-from)] [background:var(--orv-accent-grad)] hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-8px_var(--orv-accent-from)]'
+      ? 'bg-orv-accent-fill text-orv-on-accent hover:brightness-110'
       : 'glass-pane text-orv-text hover:-translate-y-0.5',
   );
   return external || download ? (
@@ -195,7 +195,7 @@ export function SiteHeading({
         {title}
       </h2>
       {children ? (
-        <p className="max-w-2xl text-pretty text-[17px] leading-relaxed text-orv-muted">{children}</p>
+        <p className="max-w-2xl text-pretty text-[17px] leading-relaxed text-orv-text2">{children}</p>
       ) : null}
     </div>
   );
@@ -207,7 +207,7 @@ export function SitePage({ title, line, children }: { title: string; line?: stri
     <article className="mx-auto max-w-3xl px-5 pt-10">
       <Logo size={44} className="mb-5" />
       <h1 className="text-balance text-[38px] font-semibold leading-tight tracking-tight">{title}</h1>
-      {line ? <p className="mt-3 text-[17px] text-orv-muted">{line}</p> : null}
+      {line ? <p className="mt-3 text-[17px] text-orv-text2">{line}</p> : null}
       <div className="site-prose mt-10">{children}</div>
     </article>
   );

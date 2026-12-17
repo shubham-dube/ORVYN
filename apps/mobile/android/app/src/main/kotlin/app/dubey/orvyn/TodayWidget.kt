@@ -11,7 +11,8 @@ import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 
 /**
- * Today on the home screen (spec 0002 M5): what's still ahead today and what's waiting, written by the app
+ * Today on the home screen (spec 0002 M5, Ink & Paper in 0026 §7): the date, how many things are left, and the
+ * next three — events and timed tasks with their times, then overdue and anytime tasks — written by the app
  * (lib/app/home_widget.dart) whenever tasks or events change. Tapping the list opens Today; "+" opens it ready
  * to type. Colours come from the design tokens (orvyn_colors.xml in values and values-night, generated).
  */
@@ -23,6 +24,9 @@ class TodayWidget : HomeWidgetProvider() {
         Triple(R.id.row3, R.id.when3, R.id.title3),
         Triple(R.id.row4, R.id.when4, R.id.title4),
     )
+
+    /** The widget shows the next three; the rest are "+n more". */
+    private val shown = 3
 
     override fun onUpdate(
         context: Context,
@@ -42,7 +46,9 @@ class TodayWidget : HomeWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, open)
             views.setOnClickPendingIntent(R.id.widget_add, add)
 
+            views.setTextViewText(R.id.widget_date, dateLabel(snapshot))
             if (!snapshot.optBoolean("signedIn", false)) {
+                views.setTextViewText(R.id.widget_count, "")
                 views.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_signed_out))
                 views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
                 rows.forEach { views.setViewVisibility(it.first, View.GONE) }
@@ -57,7 +63,12 @@ class TodayWidget : HomeWidgetProvider() {
             val lines = (0 until (all?.length() ?: 0))
                 .map { all!!.getJSONObject(it) }
                 .filter { !it.has("until") || it.optLong("until") > now }
-            val count = minOf(lines.size, rows.size)
+            val count = minOf(lines.size, shown)
+            val left = lines.count { it.optString("when") != "All day" } + snapshot.optInt("more", 0)
+            views.setTextViewText(
+                R.id.widget_count,
+                if (left == 0) context.getString(R.string.widget_all_clear) else context.getString(R.string.widget_left, left),
+            )
             rows.forEachIndexed { i, (row, whenId, titleId) ->
                 if (i < count) {
                     val l = lines[i]
@@ -66,7 +77,7 @@ class TodayWidget : HomeWidgetProvider() {
                     views.setTextViewText(titleId, l.optString("title"))
                     views.setTextColor(
                         whenId,
-                        context.getColor(if (l.optBoolean("late")) R.color.orvyn_danger else R.color.orvyn_accent),
+                        context.getColor(if (l.optBoolean("late")) R.color.orvyn_danger else R.color.orvyn_muted),
                     )
                 } else {
                     views.setViewVisibility(row, View.GONE)
@@ -79,5 +90,16 @@ class TodayWidget : HomeWidgetProvider() {
             views.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_clear))
             appWidgetManager.updateAppWidget(id, views)
         }
+    }
+
+    /** "Thursday, 18 December" from the snapshot's day (the app writes it), else today. */
+    private fun dateLabel(snapshot: JSONObject): String {
+        val day = snapshot.optString("date", "")
+        val date = try {
+            if (day.length == 10) java.time.LocalDate.parse(day) else java.time.LocalDate.now()
+        } catch (_: Exception) {
+            java.time.LocalDate.now()
+        }
+        return date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM"))
     }
 }

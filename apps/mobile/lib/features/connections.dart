@@ -134,19 +134,19 @@ class ConnectionsPanel extends ConsumerWidget {
                       if (c.provider == 'clickup')
                         IconButton(
                           tooltip: 'What shows in Today',
-                          icon: Icon(LucideIcons.slidersHorizontal, size: 18, color: l.c.muted),
+                          icon: Icon(LucideIcons.slidersHorizontal, size: 18, color: l.c.text2),
                           onPressed: () => showGlassSheet<void>(context, (_) => const ClickUpStatusesSheet()),
                         ),
                       if (c.provider == 'github')
                         IconButton(
                           tooltip: 'Pull request notifications',
-                          icon: Icon(LucideIcons.bellRing, size: 18, color: l.c.muted),
+                          icon: Icon(LucideIcons.bellRing, size: 18, color: l.c.text2),
                           onPressed: () => showGlassSheet<void>(context, (_) => const PrPingsSheet()),
                         ),
                       if (c.provider != 'google')
                         IconButton(
                           tooltip: 'Disconnect ${c.account}',
-                          icon: Icon(LucideIcons.trash2, size: 18, color: l.c.muted),
+                          icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
                           onPressed: () async {
                             await ref.read(apiProvider).delete<dynamic>('/connections/${c.id}');
                             ref.invalidate(connectionsProvider);
@@ -204,29 +204,22 @@ class ProviderMark extends StatelessWidget {
   final String provider;
   @override
   Widget build(BuildContext context) {
-    final colors = switch (provider) {
-      'google' => const [Color(0xFF4285F4), Color(0xFF34A853)],
-      'clickup' => const [Color(0xFF7B68EE), Color(0xFFFD71AF)],
-      'github' => const [Color(0xFF24292F), Color(0xFF57606A)],
-      'mail' => const [Color(0xFFE42527), Color(0xFFF7A21B)],
-      _ => const [Color(0xFF64748B), Color(0xFF334155)],
-    };
+    final l = context.orv;
+    // each provider wears a place colour from the tokens, as an icon tile (ADR-0020)
+    final colour = l.place(switch (provider) {
+      'google' => 'today',
+      'clickup' => 'vault',
+      'mail' => 'mail',
+      _ => 'devices',
+    });
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: LinearGradient(colors: colors),
-      ),
+      decoration: ShapeDecoration(color: l.tint(colour), shape: smoothShape(OrvTokens.radiusSm)),
       child: Text(
         provider == 'mail' ? '@' : (provider.isEmpty ? '?' : provider[0].toUpperCase()),
-        style: TextStyle(
-          fontFamily: fontFamily,
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: size * 0.42,
-        ),
+        style: TextStyle(fontFamily: fontFamily, color: colour, fontWeight: FontWeight.w600, fontSize: size * 0.42),
       ),
     );
   }
@@ -457,8 +450,8 @@ class _MeetingSheetState extends ConsumerState<MeetingSheet> {
       selected: on,
       showCheckmark: false,
       onSelected: (_) => setState(tap),
-      selectedColor: l.accent.withValues(alpha: 0.16),
-      side: BorderSide(color: on ? l.accent : l.c.edge),
+      selectedColor: l.c.accentSoft,
+      side: BorderSide(color: on ? l.c.accentFill : l.c.line),
       backgroundColor: Colors.transparent,
     );
 
@@ -541,8 +534,8 @@ class _MeetingSheetState extends ConsumerState<MeetingSheet> {
                   label: Text(p),
                   onDeleted: () => setState(() => _people.remove(p)),
                   deleteButtonTooltipMessage: 'Remove $p',
-                  side: BorderSide(color: l.c.edge),
-                  backgroundColor: l.c.glassStrong,
+                  side: BorderSide(color: l.c.line),
+                  backgroundColor: l.c.surface,
                 ),
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 160, maxWidth: 400),

@@ -2,130 +2,152 @@
 @import '@orvyn/design-tokens/tokens.css';
 @import '@orvyn/design-tokens/theme.css';
 
+/* `dark:` follows the app's own look (data-mode on <html>), not the OS */
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+/* ---------------------------------------------------------------- Ink & Paper (ADR-0020, spec 0025)
+   Values come from the generated tokens. The few helpers below are built only from those tokens:
+   - fill: a quiet ink wash for hover rows, chip backgrounds and progress tracks; it works on any surface in light
+     and dark, where a solid `sunken` would sink below a dark card.
+   - tile: the soft backing of a place colour behind its icon (12 % light, 15 % dark), from `--orv-accent`
+     of the nearest [data-module]. */
+:root {
+  --orv-fill: color-mix(in srgb, var(--orv-text) 6%, transparent);
+  --orv-fill-strong: color-mix(in srgb, var(--orv-text) 10%, transparent);
+  --orv-tile-mix: 12%;
+}
+[data-mode='dark'],
+[data-phase='dusk'],
+[data-phase='night'] {
+  --orv-fill: color-mix(in srgb, var(--orv-text) 7%, transparent);
+  --orv-fill-strong: color-mix(in srgb, var(--orv-text) 12%, transparent);
+  --orv-tile-mix: 15%;
+}
+@theme inline {
+  --color-orv-fill: var(--orv-fill);
+  --color-orv-fill-strong: var(--orv-fill-strong);
+  --color-orv-tile: color-mix(in srgb, var(--orv-accent) var(--orv-tile-mix), transparent);
+  --spacing-orv-sidebar: var(--orv-size-sidebar);
+  --ease-orv: var(--orv-ease-out);
+}
+
 /* ---------------------------------------------------------------- base */
 html {
-  background: var(--orv-base);
+  background: var(--orv-bg);
   color: var(--orv-text);
-  transition:
-    background var(--orv-duration-theme) ease,
-    color calc(var(--orv-duration-theme) * 0.7) ease;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 body {
   min-height: 100dvh;
-  font-family: var(--orv-font-sans);
+  background: var(--orv-bg);
+  font-family: var(--font-geist-sans), var(--orv-font-sans);
   font-size: var(--orv-type-body-size);
   line-height: var(--orv-type-body-line);
+  font-weight: var(--orv-type-body-weight);
+}
+code,
+kbd,
+pre {
+  font-family: var(--font-geist-mono), var(--orv-font-mono);
 }
 ::selection {
-  background: color-mix(in srgb, var(--orv-accent) 30%, transparent);
+  background: var(--orv-accent-soft);
+  color: var(--orv-text);
 }
 :focus-visible {
-  outline: 2px solid var(--orv-accent);
+  outline: 2px solid var(--orv-accent-fill);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--orv-radius-xs);
 }
-/* text fields show focus on their own border (and their box's), never with a second outline inside it (spec 0012 U) */
+/* text fields show focus on their own border (and their box's), never with a second outline inside it */
 input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 [contenteditable]:focus-visible {
   outline: none;
 }
-/* one look for every field and for any box that holds a bare input: the same edge turns the accent, a soft halo
-   grows outside it; the width never changes, so nothing shifts while typing */
+/* one look for every field and for any box that holds a bare input: one strong line on a raised fill; focus turns
+   the line the accent with a 4 px ring outside it, so nothing shifts while typing (spec 0025 rule 7) */
 @utility field-ring {
-  border: 1px solid var(--orv-edge);
-  background: var(--orv-field);
+  border: 1px solid var(--orv-line-strong);
+  background: var(--orv-raised);
   transition:
     border-color var(--orv-duration-fast) ease,
-    box-shadow var(--orv-duration-fast) ease;
+    box-shadow var(--orv-duration-fast) ease,
+    background-color var(--orv-duration-fast) ease;
   &:focus-within {
-    border-color: var(--orv-accent);
-    box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--orv-accent) 22%, transparent);
+    border-color: var(--orv-accent-fill);
+    background: var(--orv-surface);
+    box-shadow: 0 0 0 4px var(--orv-ring);
   }
 }
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+kbd.orv-kbd,
+.orv-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--orv-radius-xs);
+  border: 1px solid var(--orv-line-strong);
+  background: var(--orv-surface);
+  color: var(--orv-text2);
+  font-family: var(--font-geist-sans), var(--orv-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
 
-/* ---------------------------------------------------------------- glass (three levels, never ad hoc) */
+/* ---------------------------------------------------------------- surfaces (four levels: flat, card, float, sheet)
+   The old names stay so every screen moved at once: glass-pane = card, glass-float = float, glass-halo = sheet. */
+@utility card {
+  background: var(--orv-surface);
+  border: 1px solid var(--orv-line);
+  border-radius: var(--orv-radius-lg);
+  box-shadow: var(--orv-shadow);
+}
 @utility glass-pane {
-  background: var(--orv-glass);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-pane-radius);
-  backdrop-filter: blur(var(--orv-glass-pane-blur)) saturate(var(--orv-glass-pane-saturate));
-  -webkit-backdrop-filter: blur(var(--orv-glass-pane-blur)) saturate(var(--orv-glass-pane-saturate));
+  background: var(--orv-surface);
+  border: 1px solid var(--orv-line);
+  border-radius: var(--orv-radius-lg);
+  box-shadow: var(--orv-shadow);
 }
 @utility glass-float {
-  background: var(--orv-glass-strong);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-float-radius);
-  box-shadow: var(--orv-shadow);
-  backdrop-filter: blur(var(--orv-glass-float-blur)) saturate(var(--orv-glass-float-saturate));
-  -webkit-backdrop-filter: blur(var(--orv-glass-float-blur)) saturate(var(--orv-glass-float-saturate));
+  background: var(--orv-raised);
+  border: 1px solid var(--orv-line);
+  border-radius: var(--orv-radius-md);
+  box-shadow: var(--orv-shadow-float);
 }
 @utility glass-halo {
-  background: var(--orv-glass-strong);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-glass-halo-radius);
+  background: var(--orv-surface);
+  border: 1px solid var(--orv-line);
+  border-radius: var(--orv-radius-xl);
   box-shadow: var(--orv-shadow-big);
-  backdrop-filter: blur(var(--orv-glass-halo-blur)) saturate(var(--orv-glass-halo-saturate));
-  -webkit-backdrop-filter: blur(var(--orv-glass-halo-blur)) saturate(var(--orv-glass-halo-saturate));
 }
-/* the top edge catches the light */
-@utility edge-light {
-  position: relative;
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0 12% auto;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, white 85%, transparent), transparent);
-    pointer-events: none;
-  }
+/* a place's icon tile: its colour, softly, behind the icon in full colour */
+@utility tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--orv-accent);
+  background: color-mix(in srgb, var(--orv-accent) var(--orv-tile-mix), transparent);
+  border-radius: var(--orv-radius-sm);
 }
-/* low-power devices: flat tint instead of blur */
-@media (prefers-reduced-transparency: reduce) {
+/* squircle corners where the browser has them */
+@supports (corner-shape: squircle) {
   .glass-pane,
   .glass-float,
-  .glass-halo {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--orv-glass-strong);
+  .glass-halo,
+  .card {
+    corner-shape: squircle;
   }
 }
 
-/* ---------------------------------------------------------------- motion */
-@keyframes orv-drift-1 {
-  to {
-    transform: translate(6vw, 9vh) scale(1.18);
-  }
-}
-@keyframes orv-drift-2 {
-  to {
-    transform: translate(-7vw, 4vh) scale(0.92);
-  }
-}
-@keyframes orv-drift-3 {
-  to {
-    transform: translate(4vw, -8vh) scale(1.15);
-  }
-}
-@keyframes orv-orb-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 0 rgb(255 255 255 / 0),
-      0 10px 40px color-mix(in srgb, var(--orv-accent-from) 45%, transparent);
-  }
-  50% {
-    box-shadow:
-      0 0 0 10px rgb(255 255 255 / 0.08),
-      0 14px 54px color-mix(in srgb, var(--orv-accent-from) 65%, transparent);
-  }
-}
+/* ---------------------------------------------------------------- motion (no ambient animation) */
 @keyframes orv-spin {
   to {
     transform: rotate(360deg);
@@ -137,32 +159,15 @@ select:focus-visible,
     opacity: 0.35;
   }
 }
-@keyframes orv-shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
-@keyframes orv-edge-glow {
-  0% {
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
+@keyframes orv-pulse {
+  50% {
+    opacity: 0.45;
   }
 }
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--orv-track) 25%,
-    color-mix(in srgb, var(--orv-edge) 60%, transparent) 50%,
-    var(--orv-track) 75%
-  );
-  background-size: 200% 100%;
-  animation: orv-shimmer 1.4s linear infinite;
+  background: var(--orv-sunken);
   border-radius: var(--orv-radius-sm);
+  animation: orv-pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -171,6 +176,7 @@ select:focus-visible,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -179,7 +185,7 @@ select:focus-visible,
    is never white-on-white: options get a solid surface in every phase, and Chromium's customizable select
    (appearance: base-select) turns the popup into an ORVYN menu. */
 :root {
-  --orv-menu: color-mix(in srgb, var(--orv-base) 90%, var(--orv-text) 4%);
+  --orv-menu: var(--orv-raised);
 }
 select {
   cursor: pointer;
@@ -212,8 +218,8 @@ select:disabled {
     background: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
       center / contain no-repeat;
-    color: var(--orv-muted);
-    transition: rotate 180ms var(--orv-ease-out);
+    color: var(--orv-text2);
+    transition: rotate var(--orv-duration-base) var(--orv-ease-out);
   }
   select:open::picker-icon {
     rotate: 180deg;
@@ -223,18 +229,18 @@ select:disabled {
     padding: 6px;
     min-width: anchor-size(width);
     max-height: min(360px, 60dvh);
-    border: 1px solid var(--orv-hairline);
-    border-radius: 16px;
+    border: 1px solid var(--orv-line);
+    border-radius: var(--orv-radius-md);
     background: var(--orv-menu);
     color: var(--orv-text);
-    box-shadow: var(--orv-shadow-big);
+    box-shadow: var(--orv-shadow-float);
     opacity: 1;
     translate: 0 0;
     transition:
-      opacity 140ms ease,
-      translate 160ms var(--orv-ease-out),
-      overlay 160ms allow-discrete,
-      display 160ms allow-discrete;
+      opacity var(--orv-duration-fast) ease,
+      translate var(--orv-duration-base) var(--orv-ease-out),
+      overlay var(--orv-duration-base) allow-discrete,
+      display var(--orv-duration-base) allow-discrete;
   }
   @starting-style {
     select:open::picker(select) {
@@ -248,24 +254,24 @@ select:disabled {
     gap: 10px;
     min-height: 38px;
     padding: 8px 12px;
-    border-radius: 10px;
-    font-size: 15px;
+    border-radius: var(--orv-radius-sm);
+    font-size: var(--orv-type-body-size);
     background: transparent;
     cursor: pointer;
   }
   select option:hover,
   select option:focus-visible {
-    background: color-mix(in srgb, var(--orv-accent) 14%, transparent);
+    background: var(--orv-fill);
     outline: none;
   }
   select option:checked {
     font-weight: 600;
-    color: var(--orv-accent);
+    color: var(--orv-accent-ink);
   }
   select option::checkmark {
     order: 1;
     margin-left: auto;
-    color: var(--orv-accent);
+    color: var(--orv-accent-ink);
   }
   select optgroup {
     background: transparent;
@@ -273,7 +279,7 @@ select:disabled {
   select optgroup legend {
     padding: 8px 12px 4px;
     font-size: 12px;
-    color: var(--orv-muted);
+    color: var(--orv-text2);
   }
 }
 
@@ -281,7 +287,7 @@ select:disabled {
 .site-prose {
   font-size: 16px;
   line-height: 1.75;
-  color: color-mix(in srgb, var(--orv-text) 88%, transparent);
+  color: var(--orv-text);
 }
 .site-prose h2 {
   margin: 2.2em 0 0.6em;
@@ -301,7 +307,7 @@ select:disabled {
   margin: 0.3em 0;
 }
 .site-prose a {
-  color: var(--orv-accent);
+  color: var(--orv-accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

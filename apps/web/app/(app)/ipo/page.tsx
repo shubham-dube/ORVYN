@@ -79,7 +79,7 @@ function Desk() {
         </Glass>
       ) : null}
       {closingToday.length ? (
-        <div className="flex items-center gap-2 rounded-orv-md bg-[color-mix(in_srgb,var(--orv-danger)_10%,transparent)] px-4 py-2.5 text-[13.5px]">
+        <div className="flex items-center gap-2 rounded-orv-md bg-orv-danger-soft px-4 py-2.5 text-[13.5px]">
           <span className="h-2 w-2 animate-pulse rounded-full bg-orv-danger" />
           <span className="font-semibold">Last day:</span> {closingToday.map((i) => i.name).join(', ')} — bids
           close at 5 pm.
@@ -88,7 +88,7 @@ function Desk() {
       {data === null ? (
         <SkeletonCards count={4} label="Loading IPOs" />
       ) : !data.issues.length ? (
-        <p className="px-1 text-small text-orv-muted">Nothing here right now.</p>
+        <p className="px-1 text-small text-orv-text2">Nothing here right now.</p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {data.issues.map((i) => (
@@ -97,7 +97,7 @@ function Desk() {
         </div>
       )}
       {data?.feed.credit ? (
-        <p className="px-1 text-[12px] text-orv-faint">
+        <p className="px-1 text-[12px] text-orv-text3">
           Data:{' '}
           <a className="underline" href={data.feed.credit} target="_blank" rel="noreferrer">
             {data.feed.name} <ExternalLink size={10} className="inline" />
@@ -126,7 +126,7 @@ function Inner() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
         <div>
-          <span className="text-small text-orv-muted">India · GMP, demand, odds — and what you’ll do</span>
+          <span className="text-small text-orv-text2">India · GMP, demand, odds — and what you’ll do</span>
           <h1 className="text-title font-semibold">IPO desk</h1>
         </div>
         <Segmented

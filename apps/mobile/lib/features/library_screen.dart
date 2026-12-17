@@ -137,13 +137,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         fontSize: 15,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                       ).copyWith(
-                        prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                        prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                         prefixIconConstraints: const BoxConstraints(minWidth: 30),
                         suffixIcon: _search.text.isEmpty
                             ? null
                             : IconButton(
                                 tooltip: 'Clear search',
-                                icon: Icon(LucideIcons.x, size: 16, color: l.c.muted),
+                                icon: Icon(LucideIcons.x, size: 16, color: l.c.text2),
                                 onPressed: () => setState(_search.clear),
                               ),
                       ),
@@ -165,8 +165,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
                             onSelected: (_) => setState(() => _category = c),
-                            selectedColor: l.accent.withValues(alpha: 0.16),
-                            side: BorderSide(color: _category == c ? l.accent : l.c.edge),
+                            selectedColor: l.c.accentSoft,
+                            side: BorderSide(color: _category == c ? l.c.accentFill : l.c.line),
                             backgroundColor: Colors.transparent,
                           ),
                         ),
@@ -216,15 +216,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ],
               const SizedBox(height: 12),
               if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    docs.isEmpty
-                        ? 'Your Library is empty. Photograph a document — an insurance policy, a PAN card, a rent agreement — or write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.'
-                        : 'Nothing matches. Try fewer words.',
-                    style: OrvText.muted(l),
-                  ),
-                ),
+                docs.isEmpty
+                    // a calm empty state: the place's icon tile, a line that says so, and what to do next
+                    ? Glass(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            IconTile(icon: LucideIcons.bookOpen, size: OrvTokens.sizeMd),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Your Library is empty',
+                                    style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Photograph a document — an insurance policy, a PAN card, a rent agreement — or '
+                                    'write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.',
+                                    style: OrvText.small(l),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text('Nothing matches. Try fewer words.', style: OrvText.muted(l)),
+                      ),
               if (_search.text.isEmpty && _category.isEmpty && used.length > 1)
                 for (final c in used) ...[
                   Padding(
@@ -259,8 +283,8 @@ class _AddSheet extends StatelessWidget {
       leading: Container(
         width: 38,
         height: 38,
-        decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(11)),
-        child: Icon(icon, size: 18, color: Colors.white),
+        decoration: BoxDecoration(color: l.c.accentFill, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
+        child: Icon(icon, size: 18, color: l.c.onAccent),
       ),
       title: Text(title, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600)),
       subtitle: Text(sub, style: OrvText.muted(l).copyWith(fontSize: 12)),
@@ -304,12 +328,11 @@ class _DocGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     return Glass(
-      blur: false,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Column(
         children: [
           for (var i = 0; i < docs.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: l.c.edge),
+            if (i > 0) Divider(height: 1, color: l.c.line),
             _DocRow(doc: docs[i], today: today),
           ],
         ],
@@ -344,8 +367,8 @@ class _DocRow extends StatelessWidget {
             Container(
               width: 34,
               height: 34,
-              decoration: BoxDecoration(color: l.c.field, borderRadius: BorderRadius.circular(10)),
-              child: Icon(_docIcon(doc), size: 17, color: l.c.muted),
+              decoration: BoxDecoration(color: l.c.raised, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
+              child: Icon(_docIcon(doc), size: 17, color: l.c.text2),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -439,8 +462,8 @@ class _DocSheetState extends ConsumerState<_DocSheet> {
                   selected: _category == c,
                   showCheckmark: false,
                   onSelected: (_) => setState(() => _category = c),
-                  selectedColor: l.accent.withValues(alpha: 0.16),
-                  side: BorderSide(color: _category == c ? l.accent : l.c.edge),
+                  selectedColor: l.c.accentSoft,
+                  side: BorderSide(color: _category == c ? l.c.accentFill : l.c.line),
                   backgroundColor: Colors.transparent,
                 ),
             ],
@@ -493,7 +516,6 @@ class _DocSheetState extends ConsumerState<_DocSheet> {
           if (doc.amounts.isNotEmpty) ...[
             const SizedBox(height: 8),
             Glass(
-              blur: false,
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

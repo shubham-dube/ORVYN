@@ -5,20 +5,22 @@ import { forwardRef } from 'react';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'ink' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
+/** Components board (spec 0025): one primary (accent fill) per screen; ink for a strong second; outline; ghost; danger. */
 const variants: Record<Variant, string> = {
-  primary:
-    'text-white shadow-[0_10px_26px_color-mix(in_srgb,var(--orv-accent-from)_35%,transparent)] [background:var(--orv-accent-grad)]',
-  secondary: 'glass-pane text-orv-text',
-  ghost: 'bg-transparent text-orv-text hover:bg-orv-track',
-  danger: 'bg-transparent text-orv-danger border border-current/30 hover:bg-orv-track',
+  primary: 'bg-orv-accent-fill text-orv-on-accent font-semibold hover:brightness-110',
+  ink: 'bg-orv-inverse text-orv-on-inverse font-semibold hover:opacity-90',
+  secondary: 'border border-orv-line-strong bg-orv-surface text-orv-text hover:bg-orv-raised',
+  outline: 'border border-orv-line-strong bg-orv-surface text-orv-text hover:bg-orv-raised',
+  ghost: 'bg-transparent text-orv-text hover:bg-orv-fill',
+  danger: 'bg-orv-danger-soft text-orv-danger font-semibold hover:brightness-95',
 };
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3 text-sm rounded-orv-sm gap-1.5',
-  md: 'h-11 px-4 text-[15px] rounded-orv-md gap-2',
-  lg: 'h-12 px-5 text-base rounded-orv-md gap-2',
+  sm: 'h-[34px] px-3 text-[13px] rounded-orv-sm gap-1.5',
+  md: 'h-10 px-4 text-[14px] rounded-orv-md gap-2',
+  lg: 'h-12 px-5 text-[15px] rounded-orv-md gap-2',
 };
 
 export interface ButtonProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
@@ -35,12 +37,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <motion.button
       ref={ref}
-      whileTap={{ scale: 0.96 }}
+      whileTap={{ scale: 0.97 }}
       transition={spring.snappy}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex select-none items-center justify-center font-medium transition-[background,opacity,box-shadow] disabled:cursor-not-allowed disabled:opacity-55',
+        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-[background,opacity,filter] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         sizes[size],
         className,

@@ -75,10 +75,10 @@ export function NotifyRules({
     });
   };
   return (
-    <div className="flex flex-col gap-2 border-t border-orv-hairline pt-4">
+    <div className="flex flex-col gap-2 border-t border-orv-line pt-4">
       <div>
         <h3 className="text-[15px] font-semibold">What reaches you, and how</h3>
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Everything lands in the bell. Choose more for each kind — or switch it off.
         </p>
       </div>
@@ -88,7 +88,7 @@ export function NotifyRules({
             <p className="truncate text-[13px]">
               Sending {sweep.at + 1} of {all.length}: {sweep.label}
             </p>
-            <div className="mt-1 h-1 overflow-hidden rounded-full bg-orv-track">
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-orv-fill">
               <div
                 className="h-full bg-orv-accent transition-[width]"
                 style={{ width: `${((sweep.at + 1) / all.length) * 100}%` }}
@@ -105,24 +105,24 @@ export function NotifyRules({
         </Button>
       )}
       {groups(can).map((g) => (
-        <div key={g.module} className="overflow-hidden rounded-orv-md border border-orv-edge">
+        <div key={g.module} className="overflow-hidden rounded-orv-md border border-orv-line">
           <button
             type="button"
             aria-expanded={open === g.module}
             onClick={() => setOpen(open === g.module ? null : g.module)}
-            className="flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-orv-track/60"
+            className="flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-orv-fill/60"
           >
             <span className="flex-1 text-[14.5px] font-semibold">{g.name}</span>
-            <span className="truncate text-[12.5px] text-orv-muted">
+            <span className="truncate text-[12.5px] text-orv-text2">
               {g.types.length} {g.types.length === 1 ? 'kind' : 'kinds'}
             </span>
             <ChevronDown
               size={16}
-              className={cn('text-orv-muted transition-transform', open === g.module && 'rotate-180')}
+              className={cn('text-orv-text2 transition-transform', open === g.module && 'rotate-180')}
             />
           </button>
           {open === g.module ? (
-            <ul className="divide-y divide-orv-hairline border-t border-orv-hairline">
+            <ul className="divide-y divide-orv-line border-t border-orv-line">
               {g.types.map((t) => {
                 const r = ruleOf(t, rules);
                 return (
@@ -130,7 +130,7 @@ export function NotifyRules({
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="text-[14px] font-medium">{t.label}</p>
-                        <p className="text-[12.5px] text-orv-muted">{t.when}</p>
+                        <p className="text-[12.5px] text-orv-text2">{t.when}</p>
                       </div>
                       {t.managedIn ? null : (
                         <Switch
@@ -167,8 +167,8 @@ export function NotifyRules({
                                 className={cn(
                                   'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors disabled:opacity-40',
                                   on
-                                    ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] font-medium text-orv-accent'
-                                    : 'border-orv-edge text-orv-muted hover:bg-orv-track',
+                                    ? 'border-orv-accent bg-orv-tile font-medium text-orv-accent'
+                                    : 'border-orv-line text-orv-text2 hover:bg-orv-fill',
                                 )}
                               >
                                 {WAY[w].icon}
@@ -176,12 +176,12 @@ export function NotifyRules({
                               </button>
                             );
                           })}
-                        <span className="ml-1 text-[12px] text-orv-faint">{summary(r)}</span>
+                        <span className="ml-1 text-[12px] text-orv-text3">{summary(r)}</span>
                         <div className="flex-1" />
                         {rules[t.key] ? (
                           <button
                             type="button"
-                            className="text-[12px] text-orv-muted hover:text-orv-text"
+                            className="text-[12px] text-orv-text2 hover:text-orv-text"
                             onClick={() => {
                               const { [t.key]: _, ...rest } = rules;
                               void onSave({ ...settings, rules: rest });
@@ -209,7 +209,7 @@ export function NotifyRules({
                         </Button>
                       </div>
                     ) : (
-                      <p className="text-[12.5px] text-orv-muted">
+                      <p className="text-[12.5px] text-orv-text2">
                         Off — nothing is sent, not even to the bell.
                       </p>
                     )}

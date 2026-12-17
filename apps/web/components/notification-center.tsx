@@ -33,10 +33,10 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose()
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 60, opacity: 0 }}
             transition={spring.smooth}
-            className="glass-halo edge-light absolute bottom-3 right-3 top-3 flex w-[min(400px,calc(100vw-24px))] flex-col overflow-hidden"
+            className="glass-halo absolute bottom-3 right-3 top-3 flex w-[min(400px,calc(100vw-24px))] flex-col overflow-hidden"
           >
             <div className="flex items-center justify-between px-5 pb-2 pt-5">
-              <h2 className="text-heading font-semibold">Notifications</h2>
+              <h2 className="text-heading">Notifications</h2>
               {n.items.length ? (
                 <Button size="sm" variant="ghost" onClick={() => void n.dismissAll()}>
                   Clear all
@@ -53,12 +53,12 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose()
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: 60 }}
                     transition={spring.smooth}
-                    className="glass-pane flex flex-wrap gap-3 p-3"
+                    className="flex flex-wrap gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-3"
                   >
                     <span
                       aria-hidden
                       className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: item.readAt ? 'transparent' : 'var(--orv-accent)' }}
+                      style={{ background: item.readAt ? 'transparent' : 'var(--orv-accent-fill)' }}
                     />
                     <button
                       className="flex-1 text-left"
@@ -73,15 +73,15 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose()
                       }}
                     >
                       <p className="text-[14px] font-semibold">{item.title}</p>
-                      {item.body ? <p className="text-small text-orv-muted">{item.body}</p> : null}
-                      <p className="mt-1 text-[11px] text-orv-faint">
+                      {item.body ? <p className="text-small text-orv-text2">{item.body}</p> : null}
+                      <p className="tabular mt-1 text-caption text-orv-text3">
                         {new Date(item.createdAt).toLocaleString()}
                       </p>
                     </button>
                     <button
                       aria-label={`Dismiss ${item.title}`}
                       onClick={() => void n.dismiss(item.id)}
-                      className="h-8 w-8 shrink-0 rounded-full text-orv-muted hover:bg-orv-track"
+                      className="size-8 shrink-0 rounded-orv-sm text-orv-text2 hover:bg-orv-fill"
                     >
                       <X size={16} className="mx-auto" />
                     </button>
@@ -173,7 +173,7 @@ function ReplyBox({
         placeholder={placeholder}
         aria-label={label}
         maxLength={200}
-        className="h-9 min-w-0 flex-1 rounded-full field-ring px-3 text-[14px] outline-none placeholder:text-orv-faint focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--orv-accent)_25%,transparent)]"
+        className="h-9 min-w-0 flex-1 rounded-orv-sm field-ring px-3 text-[14px] outline-none placeholder:text-orv-text3"
       />
       <Button
         size="sm"

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { API, OWNER, signInWithEmail } from './helpers';
+import { API, OWNER, signInWithEmail, showList } from './helpers';
 
 test('a reminder fires, arrives live with its actions, and Done completes the task everywhere', async ({
   page,
 }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
+  await showList(page);
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 
   // a task due in an hour with its own reminder a few seconds from now (written through the sync API, as any device would)

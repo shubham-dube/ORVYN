@@ -43,8 +43,8 @@ ChoiceChip _chip(BuildContext context, String label, bool on, VoidCallback tap) 
     selected: on,
     showCheckmark: false,
     onSelected: (_) => tap(),
-    selectedColor: l.accent.withValues(alpha: 0.16),
-    side: BorderSide(color: on ? l.accent : l.c.edge),
+    selectedColor: l.c.accentSoft,
+    side: BorderSide(color: on ? l.c.accentFill : l.c.line),
     backgroundColor: Colors.transparent,
   );
 }
@@ -154,7 +154,7 @@ class _MailboxSheetState extends ConsumerState<MailboxSheet> {
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: l.c.field, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
+            decoration: BoxDecoration(color: l.c.raised, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
             child: Text(preset['help'] as String, style: OrvText.muted(l).copyWith(fontSize: 12.5)),
           ),
         ],
@@ -208,13 +208,13 @@ class WorkingOnGroup extends ConsumerWidget {
                   padding: const EdgeInsets.only(right: 4),
                   child: SizedBox.square(
                     dimension: 12,
-                    child: CircularProgressIndicator(strokeWidth: 1.6, color: l.c.faint),
+                    child: CircularProgressIndicator(strokeWidth: 1.6, color: l.c.text3),
                   ),
                 ),
               IconButton(
                 tooltip: 'Which statuses show here',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.slidersHorizontal, size: 15, color: l.c.muted),
+                icon: Icon(LucideIcons.slidersHorizontal, size: 15, color: l.c.text2),
                 onPressed: () => showGlassSheet<void>(context, (_) => const ClickUpStatusesSheet()),
               ),
             ],
@@ -330,11 +330,11 @@ class FromYourToolsSection extends ConsumerWidget {
                       if (prs.hasValue)
                         Text(prSummary(prs.value!), style: OrvText.muted(l).copyWith(fontSize: 12))
                       else if (prs.isLoading)
-                        Text('Looking…', style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint)),
+                        Text('Looking…', style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.text3)),
                     ],
                   ),
                 ),
-                Icon(LucideIcons.chevronRight, size: 16, color: l.c.muted),
+                Icon(LucideIcons.chevronRight, size: 16, color: l.c.text2),
               ],
             ),
           ),

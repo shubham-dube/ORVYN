@@ -87,8 +87,8 @@ ChoiceChip _chip(BuildContext context, String label, bool on, VoidCallback tap) 
     selected: on,
     showCheckmark: false,
     onSelected: (_) => tap(),
-    selectedColor: l.accent.withValues(alpha: 0.16),
-    side: BorderSide(color: on ? l.accent : l.c.edge),
+    selectedColor: l.c.accentSoft,
+    side: BorderSide(color: on ? l.c.accentFill : l.c.line),
     backgroundColor: Colors.transparent,
   );
 }
@@ -132,7 +132,7 @@ class _IpoScreenState extends ConsumerState<IpoScreen> {
                         padding: const EdgeInsets.only(bottom: 14),
                         child: IconButton(
                           tooltip: 'IPO desk & notifications',
-                          icon: Icon(LucideIcons.bellRing, color: l.c.muted),
+                          icon: Icon(LucideIcons.bellRing, color: l.c.text2),
                           onPressed: () => showGlassSheet<void>(context, (_) => const IpoSettingsSheet()),
                         ),
                       ),
@@ -208,13 +208,13 @@ class _MomentPill extends StatelessWidget {
       0 => l.c.danger,
       1 => l.c.success,
       2 => l.accent,
-      _ => l.c.muted,
+      _ => l.c.text2,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: c.withValues(alpha: tone == 3 ? 0.1 : 0.14),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -250,12 +250,12 @@ class IpoLogo extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(size * 0.3)),
+      decoration: BoxDecoration(color: l.c.accentFill, borderRadius: BorderRadius.circular(size * 0.3)),
       child: Text(
         (i['name'] as String? ?? '?').characters.first,
         style: TextStyle(
           fontFamily: fontFamily,
-          color: Colors.white,
+          color: l.c.onAccent,
           fontSize: size * 0.42,
           fontWeight: FontWeight.w700,
         ),
@@ -267,9 +267,9 @@ class IpoLogo extends StatelessWidget {
       height: size,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: l.c.onAccent,
         borderRadius: BorderRadius.circular(size * 0.3),
-        border: Border.all(color: l.c.edge),
+        border: Border.all(color: l.c.line),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.25),
@@ -290,12 +290,12 @@ class _Tile extends StatelessWidget {
     final l = context.orv;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(k.toUpperCase(), style: OrvText.label(l).copyWith(fontSize: 9.5, color: l.c.muted, letterSpacing: 0.8)),
+          Text(k.toUpperCase(), style: OrvText.label(l).copyWith(fontSize: 9.5, color: l.c.text2, letterSpacing: 0.8)),
           const SizedBox(height: 2),
           Text(
             v,
@@ -346,7 +346,7 @@ class _DemandBar extends StatelessWidget {
                 children: [
                   Container(
                     height: 7,
-                    decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusXs)),
                   ),
                   AnimatedContainer(
                     duration: OrvTokens.durationBase,
@@ -354,14 +354,14 @@ class _DemandBar extends StatelessWidget {
                     width: c.maxWidth * w,
                     decoration: BoxDecoration(
                       color: v >= 1 ? l.c.success : l.c.warning,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
                     ),
                   ),
                   Positioned(
                     left: c.maxWidth / 3,
                     top: 0,
                     bottom: 0,
-                    child: Container(width: 1, color: l.c.edge),
+                    child: Container(width: 1, color: l.c.line),
                   ),
                 ],
               ),
@@ -472,8 +472,8 @@ class _DecisionBarState extends ConsumerState<_DecisionBar> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: (quiet ? l.c.muted : l.accent).withValues(alpha: 0.13),
-            borderRadius: BorderRadius.circular(20),
+            color: (quiet ? l.c.text2 : l.accent).withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -481,13 +481,13 @@ class _DecisionBarState extends ConsumerState<_DecisionBar> {
               Icon(
                 d == 'applying' ? LucideIcons.calendarCheck : (quiet ? LucideIcons.circleX : LucideIcons.circleCheck),
                 size: 14,
-                color: quiet ? l.c.muted : l.accent,
+                color: quiet ? l.c.text2 : l.accent,
               ),
               const SizedBox(width: 5),
               Text(
                 '${_decisionLabel[d] ?? d}${d == 'applying' && i['closeDate'] != null ? ' · by ${_day(i['closeDate'] as String?)}' : ''}',
                 style: OrvText.body(l)
-                    .copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: quiet ? l.c.muted : l.accent),
+                    .copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: quiet ? l.c.text2 : l.accent),
               ),
             ],
           ),
@@ -645,7 +645,6 @@ class _IssueCard extends ConsumerWidget {
         child: GestureDetector(
           onTap: () => context.push('/ipo/${i['id']}'),
           child: Glass(
-            blur: false,
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -800,15 +799,7 @@ class _Sparkline extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.28), color.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
-    );
+    canvas.drawPath(area, Paint()..color = color.withValues(alpha: 0.10));
     canvas.drawPath(
       line,
       Paint()
@@ -863,7 +854,7 @@ class IpoDetailScreen extends ConsumerWidget {
                         const Spacer(),
                         IconButton(
                           tooltip: d['starred'] == true ? 'Unstar' : 'Star',
-                          icon: Icon(LucideIcons.star, color: d['starred'] == true ? l.c.warning : l.c.muted),
+                          icon: Icon(LucideIcons.star, color: d['starred'] == true ? l.c.warning : l.c.text2),
                           onPressed: () async {
                             await ref.read(apiProvider).put<dynamic>('/ipo/issues/$id/star', {
                               'on': d['starred'] != true,
@@ -874,7 +865,7 @@ class IpoDetailScreen extends ConsumerWidget {
                         ),
                         IconButton(
                           tooltip: 'Type figures',
-                          icon: Icon(LucideIcons.pencilLine, color: l.c.muted),
+                          icon: Icon(LucideIcons.pencilLine, color: l.c.text2),
                           onPressed: () => showGlassSheet<void>(context, (_) => _FiguresSheet(d: d)),
                         ),
                       ],
@@ -884,12 +875,8 @@ class IpoDetailScreen extends ConsumerWidget {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [l.accent.withValues(alpha: 0.2), l.accent.withValues(alpha: 0.04)],
-                        ),
-                        border: Border.all(color: l.accent.withValues(alpha: 0.22)),
+                        color: l.accentTint,
+                        border: Border.all(color: l.c.line),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -904,7 +891,7 @@ class IpoDetailScreen extends ConsumerWidget {
                                   children: [
                                     _MomentPill(i: d),
                                     const SizedBox(height: 6),
-                                    Text(d['name'] as String, style: OrvText.heading(l).copyWith(fontSize: 21)),
+                                    Text(d['name'] as String, style: OrvText.title2(l)),
                                     Text(
                                       [
                                         d['type'] == 'sme' ? 'SME' : 'Mainboard',
@@ -969,7 +956,6 @@ class IpoDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     // your plan
                     Glass(
-                      blur: false,
                       padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1061,7 +1047,7 @@ class IpoDetailScreen extends ConsumerWidget {
 Widget _fact(OrvLook l, String k, String v) => Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
-    Text(k.toUpperCase(), style: OrvText.label(l).copyWith(fontSize: 10, color: l.c.muted)),
+    Text(k.toUpperCase(), style: OrvText.label(l).copyWith(fontSize: 10, color: l.c.text2)),
     const SizedBox(height: 2),
     Text(v, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
   ],
@@ -1081,7 +1067,6 @@ class _GmpCard extends StatelessWidget {
     ];
     final updated = d['gmpUpdatedAt'] as String?;
     return Glass(
-      blur: false,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1098,8 +1083,7 @@ class _GmpCard extends StatelessWidget {
             children: [
               Text(
                 gmp == null ? '—' : '${up ? '+' : '−'}₹${gmp.abs()}',
-                style: OrvText.heading(l)
-                    .copyWith(fontSize: 28, color: gmp == null ? null : (up ? l.c.success : l.c.danger)),
+                style: OrvText.title(l).copyWith(color: gmp == null ? null : (up ? l.c.success : l.c.danger)),
               ),
               const SizedBox(width: 10),
               Padding(
@@ -1142,7 +1126,6 @@ class _DemandCard extends StatelessWidget {
     final l = context.orv;
     final s = d['subscription'] as J?;
     return Glass(
-      blur: false,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1185,7 +1168,6 @@ class _Timeline extends StatelessWidget {
     final today = _today();
     final next = steps.indexWhere((s) => s.$2!.compareTo(today) >= 0);
     return Glass(
-      blur: false,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1208,12 +1190,12 @@ class _Timeline extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: v!.compareTo(today) < 0 ? l.accent : Colors.transparent,
                             border: Border.all(
-                              color: v.compareTo(today) < 0 || n == next ? l.accent : l.c.edge,
+                              color: v.compareTo(today) < 0 || n == next ? l.accent : l.c.line,
                               width: 2,
                             ),
                           ),
                           child: v.compareTo(today) < 0
-                              ? const Icon(LucideIcons.check, size: 11, color: Colors.white)
+                              ? Icon(LucideIcons.check, size: 11, color: l.c.onAccent)
                               : (n == next
                                     ? Center(
                                         child: Container(
@@ -1225,7 +1207,7 @@ class _Timeline extends StatelessWidget {
                                     : null),
                         ),
                         if (n < steps.length - 1)
-                          Expanded(child: Container(width: 2, color: v.compareTo(today) < 0 ? l.accent : l.c.edge)),
+                          Expanded(child: Container(width: 2, color: v.compareTo(today) < 0 ? l.accent : l.c.line)),
                       ],
                     ),
                   ),
@@ -1289,7 +1271,6 @@ class _Facts extends StatelessWidget {
       if (d['cmp'] != null) ('Price now', _rs(d['cmp'] as num?)),
     ];
     return Glass(
-      blur: false,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1320,7 +1301,6 @@ class _Odds extends StatelessWidget {
     final l = context.orv;
     final pool = d['pool'] as J?;
     return Glass(
-      blur: false,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1338,7 +1318,7 @@ class _Odds extends StatelessWidget {
                         o['category'] == 'retail' ? 'Retail' : 'Small HNI',
                         style: OrvText.muted(l).copyWith(fontSize: 12),
                       ),
-                      Text(_chance(o['chance'] as num?), style: OrvText.heading(l).copyWith(fontSize: 24)),
+                      Text(_chance(o['chance'] as num?), style: OrvText.title2(l)),
                       Text(
                         '${o['minLots']} lot${o['minLots'] == 1 ? '' : 's'} · ${_rs(o['minAmount'] as num)}',
                         style: OrvText.muted(l).copyWith(fontSize: 12),
@@ -1355,7 +1335,7 @@ class _Odds extends StatelessWidget {
             ],
           ),
           if (pool != null) ...[
-            Divider(height: 22, color: l.c.edge),
+            Divider(height: 22, color: l.c.line),
             Text(
               'With your ${pool['accounts']} accounts',
               style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700),
@@ -1403,7 +1383,7 @@ class _Company extends ConsumerWidget {
         padding: const EdgeInsets.only(top: 12),
         child: Row(
           children: [
-            Icon(LucideIcons.lock, size: 13, color: l.c.muted),
+            Icon(LucideIcons.lock, size: 13, color: l.c.text2),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -1434,7 +1414,6 @@ class _Company extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Glass(
-        blur: false,
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1780,7 +1759,7 @@ class _PoolBody extends ConsumerWidget {
           children: [
             Text(k.toUpperCase(), style: OrvText.label(l).copyWith(fontSize: 10.5)),
             const SizedBox(height: 2),
-            Text(v, style: OrvText.heading(l).copyWith(fontSize: 18, color: tone)),
+            Text(v, style: OrvText.heading(l).copyWith(color: tone)),
           ],
         ),
       ),
@@ -2014,7 +1993,7 @@ class _PoolBody extends ConsumerWidget {
                             color: (r['netMinor'] as num) >= 0 ? l.c.success : l.c.danger,
                           ),
                         ),
-                        Icon(LucideIcons.chevronRight, size: 16, color: l.c.faint),
+                        Icon(LucideIcons.chevronRight, size: 16, color: l.c.text3),
                       ],
                     ),
                   ),
@@ -2455,7 +2434,7 @@ const _messageWord = {
 };
 
 Color _stageTone(OrvLook l, String stage) => switch (stage) {
-  'not_asked' => l.c.faint,
+  'not_asked' => l.c.text3,
   'asked' => l.c.warning,
   'will_apply' => l.accent,
   'applied' => Color.lerp(l.accent, l.c.success, 0.5)!,
@@ -2613,7 +2592,7 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                             ),
                             IconButton(
                               tooltip: 'Clear the picks',
-                              icon: Icon(LucideIcons.x, color: l.c.muted),
+                              icon: Icon(LucideIcons.x, color: l.c.text2),
                               onPressed: () => setState(_picked.clear),
                             ),
                           ],
@@ -2649,7 +2628,7 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: IconButton(
                             tooltip: 'Edit the WhatsApp messages',
-                            icon: Icon(LucideIcons.pencilLine, color: l.c.muted, size: 19),
+                            icon: Icon(LucideIcons.pencilLine, color: l.c.text2, size: 19),
                             onPressed: () => showGlassSheet<void>(
                               context,
                               (_) => _TemplatesSheet(
@@ -2768,7 +2747,7 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                                 Icon(
                                   _showOut ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                                   size: 17,
-                                  color: l.c.muted,
+                                  color: l.c.text2,
                                 ),
                             ],
                           ),
@@ -2776,7 +2755,6 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                         if (k != 'out' || _showOut) ...[
                           const SizedBox(height: 6),
                           Glass(
-                            blur: false,
                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                             child: Column(
                               children: [
@@ -2814,7 +2792,6 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                       ),
                       const SizedBox(height: 6),
                       Glass(
-                        blur: false,
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                         child: Column(
                           children: [
@@ -2909,7 +2886,7 @@ class _PersonTile extends ConsumerWidget {
                       child: Icon(
                         picked ? LucideIcons.squareCheck : LucideIcons.square,
                         size: 20,
-                        color: picked ? l.accent : l.c.muted,
+                        color: picked ? l.accent : l.c.text2,
                       ),
                     ),
                   Expanded(
@@ -3194,7 +3171,7 @@ class _CloseCard extends StatelessWidget {
             ),
             line('Mandate pending', pending, l.c.warning),
             line('Missed', missed, l.c.danger),
-            line('No reply', noReply, l.c.muted),
+            line('No reply', noReply, l.c.text2),
             const SizedBox(height: 6),
             Text(
               missed.isEmpty && noReply.isEmpty
@@ -3276,7 +3253,7 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              border: Border.all(color: next?['partnerId'] == m['partnerId'] ? l.accent : l.c.edge),
+              border: Border.all(color: next?['partnerId'] == m['partnerId'] ? l.accent : l.c.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

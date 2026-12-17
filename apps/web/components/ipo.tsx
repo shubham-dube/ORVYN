@@ -110,10 +110,10 @@ function MomentPill({ i }: { i: IpoIssueView }) {
     <span
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold',
-        m.tone === 'hot' && 'bg-[color-mix(in_srgb,var(--orv-danger)_14%,transparent)] text-orv-danger',
-        m.tone === 'live' && 'bg-[color-mix(in_srgb,var(--orv-success)_14%,transparent)] text-orv-success',
-        m.tone === 'soon' && 'bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent',
-        m.tone === 'quiet' && 'bg-orv-track text-orv-muted',
+        m.tone === 'hot' && 'bg-orv-danger-soft text-orv-danger',
+        m.tone === 'live' && 'bg-orv-success-soft text-orv-success',
+        m.tone === 'soon' && 'bg-orv-tile text-orv-accent',
+        m.tone === 'quiet' && 'bg-orv-fill text-orv-text2',
       )}
     >
       {m.tone === 'hot' || m.tone === 'live' ? (
@@ -141,14 +141,14 @@ export function IpoLogo({ i, size = 44 }: { i: Pick<IpoIssueView, 'logo' | 'name
       height={size}
       onError={() => setBroken(true)}
       referrerPolicy="no-referrer"
-      className="shrink-0 rounded-[14px] border border-orv-edge bg-white object-contain p-1"
+      className="shrink-0 rounded-orv-md border border-orv-line bg-orv-surface object-contain p-1"
       style={{ width: size, height: size }}
     />
   ) : (
     <span
       aria-hidden
       style={{ width: size, height: size, fontSize: size * 0.42 }}
-      className="grid shrink-0 place-items-center rounded-[14px] bg-[image:var(--orv-accent-grad)] font-semibold text-white"
+      className="grid shrink-0 place-items-center rounded-orv-md bg-orv-tile font-semibold text-orv-accent"
     >
       {i.name.slice(0, 1)}
     </span>
@@ -167,7 +167,7 @@ export function StarButton({ issue, onChange }: { issue: IpoIssueView; onChange(
         await api(`/ipo/issues/${issue.id}/star`, { method: 'PUT', body: { on: !issue.starred } });
         onChange(!issue.starred);
       }}
-      className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-orv-muted hover:bg-orv-track hover:text-orv-warning"
+      className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill hover:text-orv-warning"
     >
       <Star size={16} className={issue.starred ? 'fill-current text-orv-warning' : ''} />
     </button>
@@ -176,8 +176,8 @@ export function StarButton({ issue, onChange }: { issue: IpoIssueView; onChange(
 
 function Tile({ k, v, sub, tone }: { k: string; v: ReactNode; sub?: ReactNode; tone?: 'up' | 'down' }) {
   return (
-    <div className="min-w-0 rounded-[14px] bg-orv-track/70 px-3 py-2.5">
-      <p className="text-[10.5px] font-semibold uppercase tracking-wider text-orv-muted">{k}</p>
+    <div className="min-w-0 rounded-orv-md bg-orv-fill/70 px-3 py-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-orv-text2">{k}</p>
       <p
         className={cn(
           'mt-0.5 truncate text-[17px] font-semibold tabular-nums',
@@ -187,7 +187,7 @@ function Tile({ k, v, sub, tone }: { k: string; v: ReactNode; sub?: ReactNode; t
       >
         {v}
       </p>
-      {sub ? <p className="truncate text-[11.5px] text-orv-muted tabular-nums">{sub}</p> : null}
+      {sub ? <p className="truncate text-[11.5px] text-orv-text2 tabular-nums">{sub}</p> : null}
     </div>
   );
 }
@@ -198,10 +198,10 @@ function DemandBar({ label, x, strong }: { label: string; x: number | null; stro
   const w = Math.min(100, (Math.log10(Math.max(x, 0.1)) + 1) * 33.3);
   return (
     <div className="flex items-center gap-2 text-[12px]">
-      <span className={cn('w-14 shrink-0 text-orv-muted', strong && 'font-semibold text-orv-text')}>
+      <span className={cn('w-14 shrink-0 text-orv-text2', strong && 'font-semibold text-orv-text')}>
         {label}
       </span>
-      <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-orv-track">
+      <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-orv-fill">
         <span
           className={cn(
             'absolute inset-y-0 left-0 rounded-full',
@@ -209,7 +209,7 @@ function DemandBar({ label, x, strong }: { label: string; x: number | null; stro
           )}
           style={{ width: `${w}%` }}
         />
-        <span className="absolute inset-y-0 left-1/3 w-px bg-orv-edge" aria-hidden />
+        <span className="absolute inset-y-0 left-1/3 w-px bg-orv-line" aria-hidden />
       </span>
       <span className="w-14 shrink-0 text-right font-semibold tabular-nums">{times(x)}</span>
     </div>
@@ -282,8 +282,8 @@ export function DecisionBar({ i, onChange, big }: { i: IpoIssueView; onChange():
         className={cn(
           'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold',
           i.decision === 'skipped' || i.decision === 'not_allotted'
-            ? 'bg-orv-track text-orv-muted'
-            : 'bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent',
+            ? 'bg-orv-fill text-orv-text2'
+            : 'bg-orv-tile text-orv-accent',
         )}
       >
         {i.decision === 'applying' ? (
@@ -310,7 +310,7 @@ export function DecisionBar({ i, onChange, big }: { i: IpoIssueView; onChange():
       {big ? (
         <button
           type="button"
-          className="text-[12px] text-orv-muted underline"
+          className="text-[12px] text-orv-text2 underline"
           onClick={(e) => void go(null, e)}
         >
           Undo
@@ -329,13 +329,13 @@ export function IssueCard({ i, onChange }: { i: IpoIssueView; onChange(): void }
     <Link href={`/ipo/${i.id}`} className="block" aria-label={i.name}>
       <Glass
         level="pane"
-        className="flex h-full flex-col gap-3 p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg"
+        className="flex h-full flex-col gap-3 p-4 transition-all hover:border-orv-line-strong"
       >
         <div className="flex items-start gap-3">
           <IpoLogo i={i} />
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-[15.5px] font-semibold leading-tight">{i.name}</h3>
-            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-orv-muted">
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-orv-text2">
               {i.type === 'sme' ? <Badge tone="warning">SME</Badge> : <span>Mainboard</span>}
               {i.priceMax ? (
                 <span>
@@ -406,7 +406,7 @@ export function IssueCard({ i, onChange }: { i: IpoIssueView; onChange(): void }
               {signed(i.gainPerLot)} a lot
             </span>
           ) : null}
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-orv-muted">{i.verdict}</span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-orv-text2">{i.verdict}</span>
         </div>
         <DecisionBar i={i} onChange={onChange} />
       </Glass>
@@ -416,12 +416,12 @@ export function IssueCard({ i, onChange }: { i: IpoIssueView; onChange(): void }
 
 function OddsCard({ o, lotSize }: { o: IpoOdds; lotSize: number | null }) {
   return (
-    <div className="rounded-orv-md border border-orv-edge p-3">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-orv-muted">
+    <div className="rounded-orv-md border border-orv-line p-3">
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-orv-text2">
         {o.category === 'retail' ? 'Retail (up to ₹2 lakh)' : 'Small HNI (₹2–10 lakh)'}
       </p>
       <p className="mt-1 text-[26px] font-semibold tabular-nums">{chance(o.chance)}</p>
-      <p className="text-[12.5px] text-orv-muted">
+      <p className="text-[12.5px] text-orv-text2">
         {o.basis === 'exact'
           ? 'from applications'
           : o.basis === 'estimate'
@@ -433,7 +433,7 @@ function OddsCard({ o, lotSize }: { o: IpoOdds; lotSize: number | null }) {
         {lotSize ? ` (${(o.minLots * lotSize).toLocaleString('en-IN')} shares)` : ''} · {rupees(o.minAmount)}
       </p>
       {o.lotsOnOffer ? (
-        <p className="text-[12.5px] text-orv-muted">
+        <p className="text-[12.5px] text-orv-text2">
           ~{o.lotsOnOffer.toLocaleString('en-IN')} winners possible
         </p>
       ) : null}
@@ -445,7 +445,7 @@ function OddsCard({ o, lotSize }: { o: IpoOdds; lotSize: number | null }) {
 function Trend({ points }: { points: { at: string; gmp: number | null }[] }) {
   const xs = points.filter((p) => p.gmp !== null) as { at: string; gmp: number }[];
   if (xs.length < 2)
-    return <p className="text-[12.5px] text-orv-muted">The trend shows after a few refreshes.</p>;
+    return <p className="text-[12.5px] text-orv-text2">The trend shows after a few refreshes.</p>;
   const min = Math.min(...xs.map((p) => p.gmp));
   const max = Math.max(...xs.map((p) => p.gmp));
   const w = 320;
@@ -487,7 +487,7 @@ function Trend({ points }: { points: { at: string; gmp: number | null }[] }) {
 function Fact({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[11px] uppercase tracking-wide text-orv-muted">{k}</span>
+      <span className="text-[11px] uppercase tracking-wide text-orv-text2">{k}</span>
       <span className="text-[14px] font-medium tabular-nums">{v}</span>
     </div>
   );
@@ -519,18 +519,18 @@ function Timeline({ d }: { d: IssueDetail }) {
                 aria-hidden
                 className={cn(
                   'absolute right-1/2 top-[11px] -z-0 h-0.5 w-full',
-                  past || now ? 'bg-orv-accent' : 'bg-orv-edge',
+                  past || now ? 'bg-orv-accent' : 'bg-orv-line',
                 )}
               />
             ) : null}
             <span
               className={cn(
-                'relative z-10 grid h-6 w-6 place-items-center rounded-full border-2 text-white',
+                'relative z-10 grid h-6 w-6 place-items-center rounded-full border-2 text-orv-on-accent',
                 past
-                  ? 'border-orv-accent bg-orv-accent'
+                  ? 'border-orv-accent-fill bg-orv-accent-fill'
                   : now
-                    ? 'border-orv-accent bg-[var(--orv-base)]'
-                    : 'border-orv-edge bg-[var(--orv-base)]',
+                    ? 'border-orv-accent bg-[var(--orv-bg)]'
+                    : 'border-orv-line bg-[var(--orv-bg)]',
               )}
             >
               {past ? (
@@ -540,7 +540,7 @@ function Timeline({ d }: { d: IssueDetail }) {
               ) : null}
             </span>
             <span
-              className={cn('mt-1.5 text-[11.5px] font-semibold', now ? 'text-orv-accent' : 'text-orv-muted')}
+              className={cn('mt-1.5 text-[11.5px] font-semibold', now ? 'text-orv-accent' : 'text-orv-text2')}
             >
               {k}
             </span>
@@ -576,11 +576,7 @@ export function IssueDetailView({
   return (
     <div className="flex flex-col gap-4">
       {/* the hero */}
-      <Glass level="float" className="relative overflow-hidden p-5 sm:p-6">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[image:var(--orv-accent-grad)] opacity-20 blur-3xl"
-        />
+      <Glass className="relative overflow-hidden p-5 sm:p-6">
         <div className="relative flex flex-wrap items-start gap-4">
           <IpoLogo i={d} size={64} />
           <div className="min-w-0 flex-1">
@@ -590,7 +586,7 @@ export function IssueDetailView({
               {d.listingOn ? <Badge>{d.listingOn}</Badge> : null}
             </div>
             <h1 className="mt-1.5 text-[26px] font-semibold leading-tight tracking-tight">{d.name}</h1>
-            <p className="mt-1 text-[14px] text-orv-muted">
+            <p className="mt-1 text-[14px] text-orv-text2">
               {d.priceMax
                 ? `₹${d.priceMin && d.priceMin !== d.priceMax ? `${d.priceMin}–` : ''}${d.priceMax} a share`
                 : 'Price soon'}
@@ -630,7 +626,7 @@ export function IssueDetailView({
         </div>
         <DecisionBar i={d} onChange={onChange} big />
         {d.decision === 'applying' ? (
-          <p className="text-[12.5px] text-orv-muted">
+          <p className="text-[12.5px] text-orv-text2">
             A task in{' '}
             <Link href="/today" className="text-orv-accent underline">
               Today
@@ -656,12 +652,12 @@ export function IssueDetailView({
             >
               {d.gmp === null ? '—' : `${up ? '+' : '−'}₹${Math.abs(d.gmp)}`}
             </p>
-            <p className="text-[14px] text-orv-muted">
+            <p className="text-[14px] text-orv-text2">
               {pct(d.gmpPct, 1)} · est. listing {rupees(d.estListingPrice)}
             </p>
           </div>
           <Trend points={d.history} />
-          <p className="text-[12px] text-orv-muted">
+          <p className="text-[12px] text-orv-text2">
             {d.gmpUpdatedAt ? `Updated ${new Date(d.gmpUpdatedAt).toLocaleString()}` : 'Not reported yet'}
             {d.manual.includes('gmp') ? ' · typed in' : ''}
             {d.sauda ? ` · subject-to-sauda ₹${d.sauda.toLocaleString('en-IN')}` : ''}
@@ -682,9 +678,9 @@ export function IssueDetailView({
               <DemandBar label="Total" x={s.total} strong />
             </div>
           ) : (
-            <p className="text-small text-orv-muted">No figures yet — they come once bidding starts.</p>
+            <p className="text-small text-orv-text2">No figures yet — they come once bidding starts.</p>
           )}
-          <p className="text-[12px] text-orv-muted">
+          <p className="text-[12px] text-orv-text2">
             {s?.applications?.retail
               ? `${s.applications.retail.toLocaleString('en-IN')} retail applications · `
               : ''}
@@ -733,7 +729,7 @@ export function IssueDetailView({
           ))}
         </div>
         {d.pool ? (
-          <div className="rounded-orv-md bg-[color-mix(in_srgb,var(--orv-accent)_8%,transparent)] p-4">
+          <div className="rounded-orv-md bg-orv-tile p-4">
             <p className="text-[13px] font-semibold">With your {d.pool.accounts} accounts</p>
             <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Fact
@@ -842,7 +838,7 @@ export function IssueDetailView({
               </Label>
               <table className="w-full text-[13px] tabular-nums">
                 <thead>
-                  <tr className="text-orv-muted">
+                  <tr className="text-orv-text2">
                     <th className="py-1 text-left font-medium" />
                     {x!.financials.headers.map((h) => (
                       <th key={h} className="py-1 text-right font-medium">
@@ -853,8 +849,8 @@ export function IssueDetailView({
                 </thead>
                 <tbody>
                   {x!.financials.rows.map((r) => (
-                    <tr key={r.metric} className="border-t border-orv-edge">
-                      <td className="py-1.5 text-orv-muted">{r.metric}</td>
+                    <tr key={r.metric} className="border-t border-orv-line">
+                      <td className="py-1.5 text-orv-text2">{r.metric}</td>
                       {r.data.map((v, n) => (
                         <td key={n} className="py-1.5 text-right">
                           {v ?? '—'}
@@ -883,14 +879,14 @@ export function IssueDetailView({
           ) : null}
         </Glass>
       ) : x?.locked?.length ? (
-        <p className="flex items-center gap-2 px-1 text-[12.5px] text-orv-muted">
+        <p className="flex items-center gap-2 px-1 text-[12.5px] text-orv-text2">
           <Lock size={13} /> Company details, financials and lead managers need IPO Guru’s Basic plan (₹99 a
           month).
         </p>
       ) : null}
 
       {d.sourceUrl ? (
-        <p className="px-1 text-[12px] text-orv-faint">
+        <p className="px-1 text-[12px] text-orv-text3">
           Data:{' '}
           <a href={d.sourceUrl} target="_blank" rel="noreferrer" className="underline">
             {d.source} <ExternalLink size={10} className="inline" />
@@ -898,7 +894,7 @@ export function IssueDetailView({
           · GMP is unofficial · not investment advice
         </p>
       ) : (
-        <p className="px-1 text-[12px] text-orv-faint">
+        <p className="px-1 text-[12px] text-orv-text3">
           Typed in by hand · GMP is unofficial · not investment advice
         </p>
       )}
@@ -1008,7 +1004,7 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
     <div className="flex items-center gap-3 px-3 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-[14px]">{title}</p>
-        {hint ? <p className="text-[12px] text-orv-muted">{hint}</p> : null}
+        {hint ? <p className="text-[12px] text-orv-text2">{hint}</p> : null}
       </div>
       {children}
     </div>
@@ -1038,8 +1034,8 @@ function Chips<T extends string | number | null>({
           className={cn(
             'h-8 rounded-full border px-3 text-[13px] transition-colors',
             value === v
-              ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] font-medium text-orv-accent'
-              : 'border-orv-edge text-orv-muted hover:bg-orv-track',
+              ? 'border-orv-accent bg-orv-tile font-medium text-orv-accent'
+              : 'border-orv-line text-orv-text2 hover:bg-orv-fill',
           )}
         >
           {text}
@@ -1094,7 +1090,7 @@ export function IpoSettingsSheet({
       <div className="flex flex-col gap-5">
         <section>
           <Label className="mb-2 block">On the desk</Label>
-          <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+          <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
             <Row title="Show SME IPOs too" hint="Off: the desk shows mainboard IPOs only.">
               <Switch label="Show SME" checked={s.showSme} onChange={(v) => setS({ ...s, showSme: v })} />
             </Row>
@@ -1103,7 +1099,7 @@ export function IpoSettingsSheet({
 
         <section>
           <Label className="mb-2 block">Will you apply?</Label>
-          <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+          <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
             <Row title={EVENT.decide[0]} hint={EVENT.decide[1]}>
               <Switch
                 label="Ask and follow up"
@@ -1124,7 +1120,7 @@ export function IpoSettingsSheet({
                 ]}
                 onChange={(v) => setS({ ...s, applyBy: v })}
               />
-              <p className="mt-1.5 text-[12px] text-orv-muted">
+              <p className="mt-1.5 text-[12px] text-orv-text2">
                 Bids close at 5 pm, and UPI mandates can be slow late in the day.
               </p>
             </div>
@@ -1133,7 +1129,7 @@ export function IpoSettingsSheet({
 
         <section>
           <Label className="mb-2 block">Which IPOs ping you</Label>
-          <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+          <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
             <div className="px-3 py-2.5">
               <p className="mb-2 text-[14px]">Issue size</p>
               <Chips
@@ -1190,7 +1186,7 @@ export function IpoSettingsSheet({
 
         <section>
           <Label className="mb-2 block">Moments</Label>
-          <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+          <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
             {IPO_EVENTS.filter((e) => e !== 'decide').map((e) => (
               <Row key={e} title={EVENT[e][0]} hint={EVENT[e][1]}>
                 <Switch
@@ -1205,7 +1201,7 @@ export function IpoSettingsSheet({
 
         <section>
           <Label className="mb-2 block">Keep it calm</Label>
-          <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+          <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
             <div className="px-3 py-2.5">
               <p className="mb-2 text-[14px]">A GMP move worth a ping</p>
               <Chips

@@ -191,15 +191,7 @@ class _Hero extends StatelessWidget {
     final w = weather;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OrvTokens.radiusXl),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [l.accent.withValues(alpha: 0.24), l.accent.withValues(alpha: 0.05)],
-        ),
-        border: Border.all(color: l.accent.withValues(alpha: 0.22)),
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(OrvTokens.radiusXl), color: l.c.accentSoft),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -214,29 +206,22 @@ class _Hero extends StatelessWidget {
               IconButton(
                 tooltip: 'Brief settings',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.settings2, size: 19, color: l.c.muted),
+                icon: Icon(LucideIcons.settings2, size: 19, color: l.c.text2),
                 onPressed: onSettings,
               ),
             ],
           ),
-          Text(
-            b['greeting'] as String? ?? 'Your Brief',
-            style: OrvText.heading(l).copyWith(fontSize: 27, height: 1.15),
-          ),
+          Text(b['greeting'] as String? ?? 'Your Brief', style: OrvText.title(l)),
           if (w != null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-              decoration: BoxDecoration(color: l.c.glassStrong, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: l.c.surface, borderRadius: BorderRadius.circular(OrvTokens.radiusLg)),
               child: Row(
                 children: [
                   Icon(skyIcon(w['code'] as num?), size: 30, color: l.c.warning),
                   const SizedBox(width: 10),
-                  Text(
-                    '${w['now'] ?? w['high']}°',
-                    style: OrvText.heading(l)
-                        .copyWith(fontSize: 24, fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
+                  Text('${w['now'] ?? w['high']}°', style: OrvText.title2(l)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -263,13 +248,13 @@ class _Hero extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                Icon(LucideIcons.sparkles, size: 11, color: l.c.faint),
+                Icon(LucideIcons.sparkles, size: 11, color: l.c.text3),
                 const SizedBox(width: 4),
-                Text('Written by AI from your day', style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.faint)),
+                Text('Written by AI from your day', style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.text3)),
               ],
             ),
           ] else ...[
-            Text(b['headline'] as String, style: OrvText.heading(l).copyWith(fontSize: 18)),
+            Text(b['headline'] as String, style: OrvText.heading(l)),
             const SizedBox(height: 2),
             Text(b['line'] as String, style: OrvText.muted(l)),
           ],
@@ -277,10 +262,7 @@ class _Hero extends StatelessWidget {
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-              decoration: BoxDecoration(
-                color: l.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-              ),
+              decoration: BoxDecoration(color: l.accentTint, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -295,7 +277,7 @@ class _Hero extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(LucideIcons.umbrella, size: 14, color: l.c.muted),
+                Icon(LucideIcons.umbrella, size: 14, color: l.c.text2),
                 const SizedBox(width: 6),
                 Expanded(child: Text(w!['advice'] as String, style: OrvText.muted(l).copyWith(fontSize: 12.5))),
               ],
@@ -350,7 +332,7 @@ class _Section extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: l.c.success.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                       ),
                       child: Text(
                         '${_time(f['start'] as String)}–${_time(f['end'] as String)}',
@@ -375,7 +357,7 @@ class _Section extends ConsumerWidget {
                 for (final e in allDay)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
                     child: Text(e['title'] as String, style: OrvText.body(l).copyWith(fontSize: 12)),
                   ),
               ],
@@ -436,14 +418,14 @@ class _Section extends ConsumerWidget {
                   if (e['until'] != null)
                     Text(
                       _span(e['at'] as String, e['until'] as String),
-                      style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint),
+                      style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.text3),
                     ),
                 ],
               ),
             ),
           );
         }
-        rows.add(Divider(height: 14, color: l.c.edge));
+        rows.add(Divider(height: 14, color: l.c.line));
         rows.add(
           Text(
             '${section['dueToday']} due today${(section['overdue'] as int) > 0 ? ' · ${section['overdue']} overdue' : ''}',
@@ -457,12 +439,9 @@ class _Section extends ConsumerWidget {
       case 'money':
         final inHand = section['inHandMinor'] as num?;
         if (inHand != null) {
-          rows.add(Text('IN YOUR HAND', style: OrvText.label(l).copyWith(fontSize: 10.5, color: l.c.muted)));
+          rows.add(Text('IN YOUR HAND', style: OrvText.label(l).copyWith(fontSize: 10.5, color: l.c.text2)));
           rows.add(
-            Text(
-              formatMoney(inHand.toInt()),
-              style: OrvText.heading(l).copyWith(fontSize: 24, color: inHand < 0 ? l.c.danger : null),
-            ),
+            Text(formatMoney(inHand.toInt()), style: OrvText.title2(l).copyWith(color: inHand < 0 ? l.c.danger : null)),
           );
           rows.add(const SizedBox(height: 4));
         }
@@ -470,8 +449,8 @@ class _Section extends ConsumerWidget {
         rows.add(row('This month', formatMoney((section['monthMinor'] as num).toInt())));
         final dues = [for (final d in (section['dues'] as List? ?? const [])) d as Map];
         if (dues.isNotEmpty) {
-          rows.add(Divider(height: 14, color: l.c.edge));
-          rows.add(Text('DUE SOON', style: OrvText.label(l).copyWith(fontSize: 10.5, color: l.c.muted)));
+          rows.add(Divider(height: 14, color: l.c.line));
+          rows.add(Text('DUE SOON', style: OrvText.label(l).copyWith(fontSize: 10.5, color: l.c.text2)));
           for (final d in dues) {
             final pay = d['kind'] == 'pay';
             rows.add(
@@ -516,7 +495,7 @@ class _Section extends ConsumerWidget {
                   child: Container(
                     margin: const EdgeInsets.only(right: 6),
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -605,7 +584,6 @@ class _Section extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Glass(
-        blur: false,
         padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -616,8 +594,8 @@ class _Section extends ConsumerWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: l.accent.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(9),
+                    color: l.accentTint,
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                   ),
                   child: Icon(_sectionIcon[kind], size: 15, color: l.accent),
                 ),
@@ -660,22 +638,17 @@ class _FocusRowState extends ConsumerState<_FocusRow> {
     return Container(
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.fromLTRB(10, 9, 6, 9),
-      decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
       child: Row(
         children: [
           Container(
             width: 26,
             height: 26,
             alignment: Alignment.center,
-            decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: l.c.accentFill, shape: BoxShape.circle),
             child: Text(
               '${widget.n}',
-              style: const TextStyle(
-                fontFamily: fontFamily,
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+              style: TextStyle(fontFamily: fontFamily, color: l.c.onAccent, fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
           const SizedBox(width: 10),
@@ -775,7 +748,7 @@ class _IpoRow extends ConsumerWidget {
       child: Container(
         margin: const EdgeInsets.only(top: 6),
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
         child: Row(
           children: [
             Expanded(
@@ -801,7 +774,7 @@ class _IpoRow extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: (hot ? l.c.danger : l.accent).withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                   ),
                   child: Text(
                     _ipoWhen[when] ?? when,
@@ -1001,7 +974,7 @@ class _BriefSettingsSheetState extends ConsumerState<BriefSettingsSheet> {
                   fontSize: 15,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ).copyWith(
-                  prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                  prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                   prefixIconConstraints: const BoxConstraints(minWidth: 30),
                 ),
           ),
@@ -1029,8 +1002,8 @@ class _BriefSettingsSheetState extends ConsumerState<BriefSettingsSheet> {
                 selected: _sections.contains(e.key),
                 showCheckmark: false,
                 onSelected: (v) => setState(() => v ? _sections.add(e.key) : _sections.remove(e.key)),
-                selectedColor: l.accent.withValues(alpha: 0.16),
-                side: BorderSide(color: _sections.contains(e.key) ? l.accent : l.c.edge),
+                selectedColor: l.c.accentSoft,
+                side: BorderSide(color: _sections.contains(e.key) ? l.c.accentFill : l.c.line),
                 backgroundColor: Colors.transparent,
               ),
           ],
@@ -1058,7 +1031,7 @@ class _BriefSettingsSheetState extends ConsumerState<BriefSettingsSheet> {
                           children: [
                             Text(
                               e.value.$1,
-                              style: OrvText.body(l).copyWith(fontSize: 14, color: _nudges ? null : l.c.faint),
+                              style: OrvText.body(l).copyWith(fontSize: 14, color: _nudges ? null : l.c.text3),
                             ),
                             Text(e.value.$2, style: OrvText.muted(l).copyWith(fontSize: 12)),
                           ],
@@ -1085,8 +1058,8 @@ class _BriefSettingsSheetState extends ConsumerState<BriefSettingsSheet> {
                       selected: _max == n,
                       showCheckmark: false,
                       onSelected: !_nudges ? null : (_) => setState(() => _max = n),
-                      selectedColor: l.accent.withValues(alpha: 0.16),
-                      side: BorderSide(color: _max == n ? l.accent : l.c.edge),
+                      selectedColor: l.c.accentSoft,
+                      side: BorderSide(color: _max == n ? l.c.accentFill : l.c.line),
                       backgroundColor: Colors.transparent,
                     ),
                   ),
@@ -1132,11 +1105,14 @@ class BriefCard extends ConsumerWidget {
                       Container(
                         width: 38,
                         height: 38,
-                        decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(11)),
+                        decoration: BoxDecoration(
+                          color: l.c.accentFill,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                        ),
                         child: Icon(
                           w == null ? LucideIcons.sunrise : skyIcon(w['code'] as num?),
                           size: 19,
-                          color: Colors.white,
+                          color: l.c.onAccent,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1157,7 +1133,7 @@ class BriefCard extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      Icon(LucideIcons.chevronRight, size: 18, color: l.c.faint),
+                      Icon(LucideIcons.chevronRight, size: 18, color: l.c.text3),
                     ],
                   ),
                 ),
@@ -1192,7 +1168,7 @@ class _WorkRow extends ConsumerWidget {
         child: Row(
           children: [
             if (t['github'] == true)
-              Icon(LucideIcons.gitPullRequest, size: 14, color: l.c.muted)
+              Icon(LucideIcons.gitPullRequest, size: 14, color: l.c.text2)
             else
               Container(
                 width: 8,

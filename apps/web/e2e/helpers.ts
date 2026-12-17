@@ -29,3 +29,8 @@ export async function signInWithEmail(page: Page, email: string, path = '/sign-i
     page.getByRole('heading', { level: 1, name: /Good (morning|afternoon|evening|night)/ }),
   ).toBeVisible();
 }
+
+/** Today opens on the Day view (spec 0026); these tests read the grouped List (Today, Inbox, Upcoming…). */
+export async function showList(page: Page) {
+  await page.getByRole('radio', { name: 'List', exact: true }).click();
+}

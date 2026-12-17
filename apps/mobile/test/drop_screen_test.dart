@@ -44,9 +44,9 @@ Future<void> nudge(WidgetTester tester, AppHarness h) async {
 }
 
 Future<void> goDrop(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsLabel('Ask or do anything'));
+  await tester.tap(find.bySemanticsLabel('Spaces'));
   await settle(tester);
-  await tester.tap(find.text('Open Drop'));
+  await tester.tap(find.bySemanticsLabel('Open Drop'));
   await settle(tester);
 }
 
@@ -165,9 +165,9 @@ void main() {
     expect(shared, containsPair('url', 'https://example.test/article'));
     expect(sem(RegExp(r'^Dropped: https://example.test/article')), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Ask or do anything'));
+    await tester.tap(find.bySemanticsLabel('Capture'));
     await settle(tester);
-    await tester.enterText(find.byType(TextField).last, 'read the dune sequel');
+    await tester.enterText(find.byKey(const Key('capture-field')), 'read the dune sequel');
     await settle(tester);
     await tester.tap(find.text('Drop “read the dune sequel”'));
     await settle(tester);

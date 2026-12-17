@@ -1,4 +1,5 @@
 import type { FillField } from '@orvyn/contracts';
+import { tokens } from '@orvyn/design-tokens';
 
 /**
  * Reading and filling a form in the page (spec 0020). Only what a person could see and edit is filled; nothing is ever
@@ -223,7 +224,7 @@ function current(t: Target): string {
 function mark(el: Element): void {
   const e = el as HTMLElement;
   const old = e.style.outline;
-  e.style.outline = '2px solid #3b82f6';
+  e.style.outline = `2px solid ${tokens.modes.light.accentFill}`;
   setTimeout(() => (e.style.outline = old), 4000);
 }
 

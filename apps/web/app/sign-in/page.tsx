@@ -10,7 +10,7 @@ export default function SignInPage() {
       <Suspense>
         <SignInCard />
       </Suspense>
-      <Link href="/welcome" className="text-[13px] text-orv-muted hover:text-orv-accent">
+      <Link href="/welcome" className="text-[13px] text-orv-text2 hover:text-orv-accent">
         What is ORVYN? →
       </Link>
     </main>

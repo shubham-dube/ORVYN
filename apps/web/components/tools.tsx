@@ -99,7 +99,7 @@ export function MailSheet({
           )}
         </Field>
         {preset ? (
-          <p className="rounded-orv-md bg-orv-track px-3 py-2 text-[12.5px] leading-relaxed text-orv-muted">
+          <p className="rounded-orv-md bg-orv-fill px-3 py-2 text-[12.5px] leading-relaxed text-orv-text2">
             {preset.help}
           </p>
         ) : null}
@@ -142,7 +142,7 @@ export function MailSheet({
             />
           )}
         </Field>
-        <p className="text-[12px] text-orv-faint">
+        <p className="text-[12px] text-orv-text3">
           Sealed on the server. ORVYN only reads: nothing is marked read, moved or sent. Revoke the app
           password any time.
         </p>
@@ -192,7 +192,7 @@ export function MailCard() {
       <div className="flex items-center gap-2">
         <Mail size={15} className="text-orv-accent" aria-hidden />
         <h2 className="flex-1 text-[14px] font-semibold">Mail</h2>
-        <span className="text-[12px] text-orv-muted">
+        <span className="text-[12px] text-orv-text2">
           {total} unread{boxes.length > 1 ? ` · ${boxes.length} mailboxes` : ''}
         </span>
       </div>
@@ -204,17 +204,17 @@ export function MailCard() {
           </p>
         ))}
       {!items.length ? (
-        <p className="text-small text-orv-muted">Inbox zero. Nothing unread this week.</p>
+        <p className="text-small text-orv-text2">Inbox zero. Nothing unread this week.</p>
       ) : null}
       <ul className="flex flex-col">
         {items.map((m) => (
           <li
             key={m.key}
-            className="group flex items-center gap-2 rounded-orv-md px-1 py-1.5 hover:bg-orv-track"
+            className="group flex items-center gap-2 rounded-orv-md px-1 py-1.5 hover:bg-orv-fill"
           >
             <a href={m.url ?? undefined} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-medium">{m.subject}</p>
-              <p className="truncate text-[12px] text-orv-muted">
+              <p className="truncate text-[12px] text-orv-text2">
                 {m.from.replace(/<.*>/, '').trim() || m.from}
                 {boxes.length > 1 ? ` · ${m.account}` : ''}
               </p>
@@ -362,7 +362,7 @@ export function MailTaskSheet({ mail, onClose }: { mail: MailItem; onClose(): vo
             >
               <Sparkles size={14} /> {p.smart ? 'Read by AI' : 'Read it smarter'}
             </Button>
-            <span className="text-[12px] text-orv-faint">Uses the cheapest model; you still decide.</span>
+            <span className="text-[12px] text-orv-text3">Uses the cheapest model; you still decide.</span>
           </div>
         </form>
       )}

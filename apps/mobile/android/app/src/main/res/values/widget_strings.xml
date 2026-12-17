@@ -7,6 +7,8 @@
     <string name="widget_signed_out">Open ORVYN to sign in.</string>
     <string name="widget_plus" translatable="false">+</string>
     <string name="widget_more">+%1$d more</string>
+    <string name="widget_left">%1$d left</string>
+    <string name="widget_all_clear">All clear</string>
     <string name="capture_label">ORVYN Money: read bank and UPI payment messages</string>
     <string name="shortcut_vault_find">Find in Vault</string>
     <string name="shortcut_vault_find_long">Find a password in your Vault</string>

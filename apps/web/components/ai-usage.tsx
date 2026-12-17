@@ -64,17 +64,17 @@ export function AiUsage() {
           can use at most half of it.
         </p>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-orv-track">
+      <div className="h-1.5 overflow-hidden rounded-full bg-orv-fill">
         <div
           className="h-full rounded-full"
           style={{
             width: `${Math.min(100, (spent / Math.max(cap, 0.0001)) * 100)}%`,
-            background: u.status.paused ? 'var(--orv-warning)' : 'var(--orv-accent-grad)',
+            background: u.status.paused ? 'var(--orv-warning)' : 'var(--orv-accent-fill)',
           }}
         />
       </div>
       <div>
-        <p className="mb-2 text-small text-orv-muted">
+        <p className="mb-2 text-small text-orv-text2">
           Your use, last {u.days} days: {usd(u.totalUsd)}
         </p>
         <div className="flex h-16 items-end gap-1" role="img" aria-label="Your AI cost per day">
@@ -82,11 +82,11 @@ export function AiUsage() {
             <div
               key={d.day}
               title={`${d.day}: ${usd(d.costUsd)}, ${d.calls} calls`}
-              className="flex-1 rounded-t [background:var(--orv-accent-grad)]"
+              className="flex-1 rounded-t bg-orv-accent-fill"
               style={{ height: `${Math.max(4, (d.costUsd / max) * 100)}%` }}
             />
           ))}
-          {!days.length ? <p className="text-small text-orv-faint">No AI use yet.</p> : null}
+          {!days.length ? <p className="text-small text-orv-text3">No AI use yet.</p> : null}
         </div>
       </div>
       {u.byTask.length ? (
@@ -98,10 +98,10 @@ export function AiUsage() {
                 {t.model === 'cache' ? (
                   <span className="text-orv-success"> · answered from memory, free</span>
                 ) : t.model.includes('fable') ? (
-                  <span className="text-orv-muted"> · stronger model, when unsure</span>
+                  <span className="text-orv-text2"> · stronger model, when unsure</span>
                 ) : null}
               </span>
-              <span className="tabular-nums text-orv-muted">
+              <span className="tabular-nums text-orv-text2">
                 {t.calls} calls · {usd(t.costUsd)}
               </span>
             </li>
@@ -109,20 +109,20 @@ export function AiUsage() {
         </ul>
       ) : null}
       {all?.todayByPerson ? (
-        <div className="border-t border-orv-edge pt-3">
+        <div className="border-t border-orv-line pt-3">
           <p className="mb-1 text-[13px] font-semibold">Everyone today (owner)</p>
           <ul className="flex flex-col gap-1 text-[13px]" aria-label="AI use today by person">
             {all.todayByPerson.map((p) => (
               <li key={p.ownerId ?? 'system'} className="flex justify-between gap-3">
                 <span className="truncate">{p.person}</span>
-                <span className="tabular-nums text-orv-muted">
+                <span className="tabular-nums text-orv-text2">
                   {p.calls} calls · {usd(p.costUsd)}
                 </span>
               </li>
             ))}
-            {!all.todayByPerson.length ? <li className="text-orv-muted">Nobody has used AI today.</li> : null}
+            {!all.todayByPerson.length ? <li className="text-orv-text2">Nobody has used AI today.</li> : null}
           </ul>
-          <p className="mt-2 text-[12px] text-orv-faint">
+          <p className="mt-2 text-[12px] text-orv-text3">
             Last {all.days} days, all together: {usd(all.totalUsd)}.
           </p>
         </div>

@@ -34,8 +34,8 @@ class RepeatEditor extends StatelessWidget {
         HapticFeedback.selectionClick();
         tap();
       },
-      selectedColor: l.accent.withValues(alpha: 0.16),
-      side: BorderSide(color: on ? l.accent : l.c.edge),
+      selectedColor: l.c.accentSoft,
+      side: BorderSide(color: on ? l.c.accentFill : l.c.line),
       backgroundColor: Colors.transparent,
     );
     final preview = value.isEmpty ? const <String>[] : nextDates(value, startDate, 5);
@@ -109,12 +109,12 @@ class RepeatEditor extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: spec.days.contains(d) ? l.accent : Colors.transparent,
-                          border: Border.all(color: spec.days.contains(d) ? l.accent : l.c.edge),
+                          border: Border.all(color: spec.days.contains(d) ? l.accent : l.c.line),
                         ),
                         child: Text(
                           d[0],
                           style: OrvText.body(l).copyWith(
-                            color: spec.days.contains(d) ? Colors.white : l.c.muted,
+                            color: spec.days.contains(d) ? l.c.onAccent : l.c.text2,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -237,7 +237,7 @@ class RepeatEditor extends StatelessWidget {
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

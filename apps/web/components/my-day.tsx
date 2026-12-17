@@ -132,7 +132,7 @@ export function MyDay() {
           value={date}
           max={today}
           onChange={(e) => e.target.value && setDate(e.target.value)}
-          className="h-9 rounded-orv-sm border border-orv-edge bg-orv-field px-2 text-[14px]"
+          className="h-9 rounded-orv-sm border border-orv-line bg-orv-raised px-2 text-[14px]"
         />
         <Button
           size="sm"
@@ -153,7 +153,7 @@ export function MyDay() {
           <div className="skeleton h-40 rounded-orv-md" aria-label="Loading" />
         )
       ) : day.activeMs + day.awayMs === 0 ? (
-        <Glass className="p-6 text-orv-muted">
+        <Glass className="p-6 text-orv-text2">
           <p>
             Nothing was recorded on this day. ORVYN for Chrome records the sites, ORVYN for Windows the
             programs and when you were away, and ORVYN for Android the apps.
@@ -195,7 +195,7 @@ export function MyDay() {
                 ) : null}
               </div>
             ) : (
-              <p className="mt-2 text-[14px] text-orv-muted">
+              <p className="mt-2 text-[14px] text-orv-text2">
                 Written by AI only when you ask, from names and durations.
               </p>
             )}
@@ -240,9 +240,9 @@ function Tiles({ d }: { d: ActivityDay }) {
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
       {tiles.map(([k, v, sub]) => (
         <Glass key={k} className="p-4">
-          <dt className="text-[12px] text-orv-muted">{k}</dt>
+          <dt className="text-[12px] text-orv-text2">{k}</dt>
           <dd className="text-[18px] font-semibold tabular-nums">{v}</dd>
-          <p className="text-[12px] text-orv-muted">{sub}</p>
+          <p className="text-[12px] text-orv-text2">{sub}</p>
         </Glass>
       ))}
     </dl>
@@ -265,12 +265,12 @@ function Devices({ d }: { d: ActivityDay }) {
         return (
           <div key={v.id} className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2 text-[14px]">
-              <Icon size={15} aria-hidden className="text-orv-muted" />
+              <Icon size={15} aria-hidden className="text-orv-text2" />
               <span className="font-semibold">{v.name}</span>
-              {v.with.length ? <span className="text-orv-muted">with {v.with.join(', ')}</span> : null}
-              <span className="ml-auto tabular-nums text-orv-muted">{duration(v.activeMs)}</span>
+              {v.with.length ? <span className="text-orv-text2">with {v.with.join(', ')}</span> : null}
+              <span className="ml-auto tabular-nums text-orv-text2">{duration(v.activeMs)}</span>
             </div>
-            <div className="relative h-4 overflow-hidden rounded-orv-xs bg-orv-track" aria-hidden>
+            <div className="relative h-4 overflow-hidden rounded-orv-xs bg-orv-fill" aria-hidden>
               {v.blocks.map((x) =>
                 x.kind === 'away' || x.kind === 'locked' ? null : (
                   <span
@@ -286,7 +286,7 @@ function Devices({ d }: { d: ActivityDay }) {
                 ),
               )}
             </div>
-            <p className="text-[13px] text-orv-muted">
+            <p className="text-[13px] text-orv-text2">
               {v.places
                 .slice(0, 6)
                 .map((p) => `${p.place} ${duration(p.ms)}`)
@@ -309,7 +309,7 @@ function Strip({ d }: { d: ActivityDay }) {
   const b = at === null ? null : d.blocks[at];
   return (
     <Glass className="p-5" as="section" aria-label="The day in one line">
-      <div className="mb-2 flex flex-wrap gap-4 text-[12px] text-orv-muted">
+      <div className="mb-2 flex flex-wrap gap-4 text-[12px] text-orv-text2">
         {KINDS.map((k) => (
           <span key={k.id} className="flex items-center gap-1.5">
             <span aria-hidden className="h-2.5 w-2.5 rounded-orv-xs" style={{ background: k.color }} />
@@ -317,11 +317,11 @@ function Strip({ d }: { d: ActivityDay }) {
           </span>
         ))}
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-2.5 rounded-orv-xs bg-orv-track" /> Away
+          <span aria-hidden className="h-2.5 w-2.5 rounded-orv-xs bg-orv-fill" /> Away
         </span>
       </div>
       <div
-        className="relative h-9 overflow-hidden rounded-orv-sm bg-orv-track"
+        className="relative h-9 overflow-hidden rounded-orv-sm bg-orv-fill"
         onPointerLeave={() => setAt(null)}
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -344,7 +344,7 @@ function Strip({ d }: { d: ActivityDay }) {
           ),
         )}
       </div>
-      <div className="mt-1 flex justify-between text-[12px] tabular-nums text-orv-muted">
+      <div className="mt-1 flex justify-between text-[12px] tabular-nums text-orv-text2">
         <span>{clock(d.blocks[0]!.start)}</span>
         <span className="truncate px-2 text-orv-text">
           {b
@@ -365,7 +365,7 @@ function Hours({ d }: { d: ActivityDay }) {
   return (
     <Glass className="p-5" as="section" aria-label="Active time by hour">
       <Label>Active time by hour</Label>
-      <div className="mt-3 flex h-32 items-end gap-0.5 border-b border-orv-hairline">
+      <div className="mt-3 flex h-32 items-end gap-0.5 border-b border-orv-line">
         {d.hours.slice(lo, hi + 1).map((v, i) => (
           <div
             key={i}
@@ -379,7 +379,7 @@ function Hours({ d }: { d: ActivityDay }) {
           </div>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] tabular-nums text-orv-muted">
+      <div className="mt-1 flex justify-between text-[11px] tabular-nums text-orv-text2">
         <span>{lo}:00</span>
         <span>full height = 60 min</span>
         <span>{hi}:00</span>
@@ -394,7 +394,7 @@ function Week({ days, date, onPick }: { days: ActivityDaySummary[]; date: string
     <Glass className="p-5" as="section" aria-label="These seven days">
       <Label>These seven days</Label>
       <table className="mt-2 w-full text-[13px]">
-        <thead className="text-left text-[11px] text-orv-muted">
+        <thead className="text-left text-[11px] text-orv-text2">
           <tr>
             <th className="font-medium">Day</th>
             <th className="w-1/2 font-medium">Active</th>
@@ -445,7 +445,7 @@ function Places({
       <Label>Where the time went</Label>
       <ul className="mt-2 flex flex-col">
         {d.places.slice(0, 20).map((p) => (
-          <li key={p.place} className="border-b border-orv-hairline py-2 last:border-0">
+          <li key={p.place} className="border-b border-orv-line py-2 last:border-0">
             <details>
               <summary className="flex cursor-pointer items-center gap-2 text-[14px]">
                 <span
@@ -454,11 +454,11 @@ function Places({
                   style={{ background: color(p.category) }}
                 />
                 <span className="min-w-0 flex-1 truncate">
-                  {p.place} <span className="text-orv-muted">· {p.category}</span>
+                  {p.place} <span className="text-orv-text2">· {p.category}</span>
                 </span>
                 <span className="tabular-nums">{duration(p.ms)}</span>
               </summary>
-              <div className="mt-1 pl-5 text-[13px] text-orv-muted">
+              <div className="mt-1 pl-5 text-[13px] text-orv-text2">
                 {p.whats.map((w) => (
                   <p key={w.what} className="flex gap-2">
                     <span className="min-w-0 flex-1 truncate">{w.what}</span>
@@ -477,7 +477,7 @@ function Places({
                           categories: { ...rules.categories, [p.key]: e.target.value as ActivityCategory },
                         })
                       }
-                      className="rounded-orv-sm border border-orv-edge bg-orv-field px-1"
+                      className="rounded-orv-sm border border-orv-line bg-orv-raised px-1"
                     >
                       {ACTIVITY_CATEGORIES.map((c) => (
                         <option key={c}>{c}</option>
@@ -508,21 +508,21 @@ function Timeline({ d }: { d: ActivityDay }) {
       <ol className="mt-2 max-h-[560px] overflow-y-auto">
         {rows.map((b) => (
           <li key={b.start} className="flex gap-3 py-1 text-[13px]">
-            <span className="w-32 shrink-0 tabular-nums text-orv-muted">
+            <span className="w-32 shrink-0 tabular-nums text-orv-text2">
               {clock(b.start)} – {clock(b.end)}
             </span>
             <span
               className={cn(
                 'min-w-0 flex-1',
-                b.kind === 'away' || b.kind === 'locked' ? 'text-orv-muted' : '',
+                b.kind === 'away' || b.kind === 'locked' ? 'text-orv-text2' : '',
               )}
             >
               <span className="block truncate">
                 {b.place}
-                {b.what ? <span className="text-orv-muted"> · {b.what}</span> : null}
+                {b.what ? <span className="text-orv-text2"> · {b.what}</span> : null}
               </span>
               {b.keys + b.clicks > 0 ? (
-                <span className="text-[11px] text-orv-muted">
+                <span className="text-[11px] text-orv-text2">
                   {b.keys} keys, {b.clicks} clicks
                 </span>
               ) : null}
@@ -558,7 +558,7 @@ function Shielded({ rules, onRules }: { rules: ActivityRules; onRules(r: Activit
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Empty: the usual ones (Instagram, YouTube, Reddit…)"
-          className="h-9 min-w-60 flex-1 rounded-orv-sm border border-orv-edge bg-orv-field px-3 text-[14px]"
+          className="h-9 min-w-60 flex-1 rounded-orv-sm border border-orv-line bg-orv-raised px-3 text-[14px]"
         />
         <Button size="sm" type="submit">
           Save

@@ -136,7 +136,7 @@ function MoneyView() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
         <div>
-          <span className="text-small text-orv-muted">{monthName(month)}</span>
+          <span className="text-small text-orv-text2">{monthName(month)}</span>
           <h1 className="text-title font-semibold">Money</h1>
         </div>
         <div className="flex items-center gap-1">
@@ -148,7 +148,7 @@ function MoneyView() {
             <button
               aria-label="Previous month"
               onClick={() => setMonth(prevMonth(month))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
             >
               <ChevronLeft size={16} />
             </button>
@@ -157,7 +157,7 @@ function MoneyView() {
               title={month === thisMonth ? undefined : 'Back to this month'}
               className={cn(
                 'h-8 min-w-28 rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors',
-                month === thisMonth ? 'text-orv-text' : 'text-orv-accent hover:bg-orv-track',
+                month === thisMonth ? 'text-orv-text' : 'text-orv-accent hover:bg-orv-fill',
               )}
             >
               {month === thisMonth ? 'This month' : monthName(month)}
@@ -166,7 +166,7 @@ function MoneyView() {
               aria-label="Next month"
               disabled={month >= thisMonth}
               onClick={() => setMonth(next(month))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text disabled:opacity-30 disabled:hover:bg-transparent"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text disabled:opacity-30 disabled:hover:bg-transparent"
             >
               <ChevronRight size={16} />
             </button>
@@ -228,7 +228,7 @@ function MoneyView() {
           <p className="text-display font-semibold tabular-nums" aria-label="Spent this month">
             {formatMoney(s.spentMinor)}
           </p>
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             {story.deltaMinor === 0
               ? 'Same as last month'
               : `${formatMoney(Math.abs(story.deltaMinor))} ${story.deltaMinor > 0 ? 'more' : 'less'} than ${monthName(prevMonth(month)).split(' ')[0]}`}
@@ -237,7 +237,7 @@ function MoneyView() {
         <Glass className="p-5">
           <Label>Came in</Label>
           <p className="text-display font-semibold tabular-nums">{formatMoney(s.earnedMinor)}</p>
-          <p className="text-small text-orv-muted">Transfers and money paid back aren’t counted</p>
+          <p className="text-small text-orv-text2">Transfers and money paid back aren’t counted</p>
         </Glass>
         <HandCard />
       </div>
@@ -247,7 +247,7 @@ function MoneyView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label>{f.all ? 'All time' : monthName(month)}</Label>
             {filtering ? (
-              <span className="text-[12px] text-orv-muted tabular-nums" aria-live="polite">
+              <span className="text-[12px] text-orv-text2 tabular-nums" aria-live="polite">
                 {inMonth.length} found · {formatMoney(totals.out)} spent
                 {totals.inn ? ` · ${formatMoney(totals.inn)} came in` : ''}
               </span>
@@ -259,9 +259,9 @@ function MoneyView() {
           ) : inMonth.length ? (
             <TxList items={inMonth} cat={cat} onOpen={setEditing} />
           ) : filtering ? (
-            <p className="text-small text-orv-muted">Nothing matches. Clear a filter to see more.</p>
+            <p className="text-small text-orv-text2">Nothing matches. Clear a filter to see more.</p>
           ) : (
-            <p className="text-small text-orv-muted">
+            <p className="text-small text-orv-text2">
               Nothing yet. Type above (“spent 240 on lunch”), drop a receipt, import a statement — or let your
               phone read bank and UPI messages.
             </p>
@@ -279,12 +279,12 @@ function MoneyView() {
                 <div key={b.categoryId ?? 'none'} className="flex items-center gap-2 text-[13px]">
                   <Icon size={14} style={{ color: label(c) }} aria-hidden />
                   <span className="flex-1 truncate">{c?.name ?? 'Uncategorised'}</span>
-                  <span className="tabular-nums text-orv-muted">{formatMoney(b.spentMinor)}</span>
+                  <span className="tabular-nums text-orv-text2">{formatMoney(b.spentMinor)}</span>
                 </div>
               );
             })}
             {!s.byCategory.length ? (
-              <p className="text-small text-orv-muted">No spending this month.</p>
+              <p className="text-small text-orv-text2">No spending this month.</p>
             ) : null}
           </Glass>
           {story.moves.length ? (
@@ -297,7 +297,7 @@ function MoneyView() {
                     {m.deltaMinor > 0 ? '+' : '−'}
                     {formatMoney(Math.abs(m.deltaMinor))}
                   </span>{' '}
-                  <span className="text-orv-muted">vs last month</span>
+                  <span className="text-orv-text2">vs last month</span>
                 </p>
               ))}
             </Glass>
@@ -308,7 +308,7 @@ function MoneyView() {
               {subs.map((x) => (
                 <div key={x.merchant} className="flex justify-between text-[13px]">
                   <span>{x.merchant}</span>
-                  <span className="tabular-nums text-orv-muted">{formatMoney(x.amountMinor)}</span>
+                  <span className="tabular-nums text-orv-text2">{formatMoney(x.amountMinor)}</span>
                 </div>
               ))}
             </Glass>
@@ -377,9 +377,9 @@ function TxList({
         return (
           <li key={t.id}>
             {header ? (
-              <p className="mt-2 px-1 text-[11px] font-semibold uppercase text-orv-faint">{header}</p>
+              <p className="mt-2 px-1 text-[11px] font-semibold uppercase text-orv-text3">{header}</p>
             ) : null}
-            <div className="flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-track">
+            <div className="flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-fill">
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                 style={{ background: `color-mix(in srgb, ${label(c)} 16%, transparent)` }}
@@ -391,7 +391,7 @@ function TxList({
                 <span className="block truncate text-[14px] font-medium">
                   {t.title || t.merchant || c?.name || 'Transaction'}
                 </span>
-                <span className="block truncate text-[12px] text-orv-muted">
+                <span className="block truncate text-[12px] text-orv-text2">
                   {[
                     t.title && t.merchant ? t.merchant : null,
                     t.transfer
@@ -407,7 +407,7 @@ function TxList({
                     .filter(Boolean)
                     .join(' · ')}
                   {!t.counted && !t.transfer && !t.iouId ? (
-                    <span className="ml-1 text-orv-faint">· not counted</span>
+                    <span className="ml-1 text-orv-text3">· not counted</span>
                   ) : null}
                 </span>
               </button>
@@ -475,7 +475,7 @@ function QuickEntry({ onDetails }: { onDetails(): void }) {
     return when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: tz });
   })();
   return (
-    <Glass level="float" className="p-3">
+    <Glass className="p-3">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
@@ -505,7 +505,7 @@ function QuickEntry({ onDetails }: { onDetails(): void }) {
           placeholder="Add… “spent 240 on lunch yesterday”, “uber 180”, “12 nov 640 dinner”"
           aria-label="New transaction"
           maxLength={200}
-          className="h-11 min-w-48 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
+          className="h-11 min-w-48 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-text3"
         />
         {p ? (
           <Badge tone={p.direction === 'credit' ? 'success' : 'accent'}>
@@ -561,18 +561,18 @@ function FilterBar({
   categories: Category[];
   accounts: { id: string; name: string; archived: boolean }[];
 }) {
-  const sel = 'h-9 rounded-orv-md border border-orv-edge bg-orv-glass px-2 text-[13px] text-orv-text';
+  const sel = 'h-9 rounded-orv-md border border-orv-line bg-orv-surface px-2 text-[13px] text-orv-text';
   const dirty = f.q || f.category || f.account || f.direction || f.all;
   return (
     <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filter transactions">
-      <label className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-orv-md border border-orv-edge bg-orv-glass px-2">
-        <Search size={14} className="text-orv-faint" aria-hidden />
+      <label className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-orv-md border border-orv-line bg-orv-surface px-2">
+        <Search size={14} className="text-orv-text3" aria-hidden />
         <input
           aria-label="Search transactions"
           placeholder="Search merchant, note, amount"
           value={f.q}
           onChange={(e) => setF({ ...f, q: e.target.value })}
-          className="w-full bg-transparent text-[13px] outline-none placeholder:text-orv-faint"
+          className="w-full bg-transparent text-[13px] outline-none placeholder:text-orv-text3"
         />
       </label>
       <select
@@ -616,7 +616,7 @@ function FilterBar({
         <option value="debit">Spent</option>
         <option value="credit">Came in</option>
       </select>
-      <label className="flex items-center gap-1.5 text-[13px] text-orv-muted">
+      <label className="flex items-center gap-1.5 text-[13px] text-orv-text2">
         <input type="checkbox" checked={f.all} onChange={(e) => setF({ ...f, all: e.target.checked })} /> All
         time
       </label>
@@ -748,7 +748,7 @@ function TxSheet({ tx, onClose }: { tx: Transaction | null; onClose(): void }) {
                   id={id}
                   value={d.categoryId ?? ''}
                   onChange={(e) => setD({ ...d, categoryId: e.target.value || null })}
-                  className="h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px]"
+                  className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
                 >
                   <option value="">Uncategorised</option>
                   {categories
@@ -767,7 +767,7 @@ function TxSheet({ tx, onClose }: { tx: Transaction | null; onClose(): void }) {
                   id={id}
                   value={d.accountId ?? ''}
                   onChange={(e) => setD({ ...d, accountId: e.target.value || null })}
-                  className="h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px]"
+                  className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
                 >
                   <option value="">—</option>
                   {accounts.map((a) => (
@@ -806,7 +806,7 @@ function TxSheet({ tx, onClose }: { tx: Transaction | null; onClose(): void }) {
             <div className="flex items-center justify-between">
               <span className="text-[14px]">
                 {d.direction === 'credit' ? 'Counts as income' : 'Counts as spending'}
-                <span className="block text-[12px] text-orv-muted">
+                <span className="block text-[12px] text-orv-text2">
                   Off for money paid back or held for someone
                 </span>
               </span>
@@ -837,7 +837,7 @@ function TxSheet({ tx, onClose }: { tx: Transaction | null; onClose(): void }) {
             </Button>
           ) : null}
           {d.rawMerchant && d.rawMerchant !== d.merchant ? (
-            <p className="text-[12px] text-orv-faint">The message said: {d.rawMerchant}</p>
+            <p className="text-[12px] text-orv-text3">The message said: {d.rawMerchant}</p>
           ) : null}
         </form>
       ) : null}
@@ -890,7 +890,7 @@ function Budgets() {
           aria-label="Budget for"
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-orv-md border border-orv-edge bg-orv-glass px-2 text-[13px]"
+          className="h-9 min-w-0 flex-1 rounded-orv-md border border-orv-line bg-orv-surface px-2 text-[13px]"
         >
           <option value="">Everything</option>
           {categories
@@ -907,7 +907,7 @@ function Budgets() {
           placeholder="₹ a month"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          className="h-9 w-24 rounded-orv-md border border-orv-edge bg-orv-glass px-2 text-[13px]"
+          className="h-9 w-24 rounded-orv-md border border-orv-line bg-orv-surface px-2 text-[13px]"
         />
         <Button size="sm" type="submit">
           Set
@@ -959,7 +959,7 @@ function ImportStatement() {
                   id={id}
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
-                  className="h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px]"
+                  className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
                 >
                   <option value="">A new account…</option>
                   {accounts.map((a) => (

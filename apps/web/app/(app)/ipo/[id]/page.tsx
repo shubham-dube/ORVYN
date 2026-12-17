@@ -20,7 +20,7 @@ export default function IpoDetailPage({ params }: { params: Promise<{ id: string
     <div className="flex flex-col gap-3">
       <Link
         href="/ipo"
-        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-muted hover:text-orv-text"
+        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-text2 hover:text-orv-text"
       >
         <ArrowLeft size={14} /> All IPOs
       </Link>

@@ -70,10 +70,21 @@ const allDayOn = (i: Instance, day: string) => i.allDay && i.startDate! <= day &
 
 // ================================================================== the switcher
 
-export function CalendarViews({ onOpenTask }: { onOpenTask(t: Task): void }) {
+export function CalendarViews({
+  onOpenTask,
+  day: shownDay,
+  onDayChange,
+}: {
+  onOpenTask(t: Task): void;
+  /** with these, the calendar follows (and moves) the day picked on Today's week strip */
+  day?: string;
+  onDayChange?(d: string): void;
+}) {
   const { settings } = useToday();
   const [view, setView] = useState<View>('day');
-  const [day, setDay] = useState(() => localDay(new Date()));
+  const [ownDay, setOwnDay] = useState(() => localDay(new Date()));
+  const day = shownDay ?? ownDay;
+  const setDay = (d: string) => (onDayChange ? onDayChange(d) : setOwnDay(d));
   const [editing, setEditing] = useState<EventDraft | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const today = localDay(new Date());
@@ -114,11 +125,11 @@ export function CalendarViews({ onOpenTask }: { onOpenTask(t: Task): void }) {
             <ChevronRight size={16} />
           </Button>
         </div>
-        <h2 className="text-[15px] font-semibold" aria-live="polite">
+        <h2 className="text-heading" aria-live="polite">
           {title}
         </h2>
         <div className="ml-auto flex gap-2">
-          {view === 'day' ? <PlanButton day={day} onPlan={setPlan} /> : null}
+          {view === 'day' && !onDayChange ? <PlanButton day={day} onPlan={setPlan} /> : null}
           <Button size="sm" variant="secondary" onClick={() => setEditing(newDraft(day, 10 * 60, settings))}>
             <CalendarPlus size={14} /> Event
           </Button>
@@ -254,17 +265,18 @@ function DayRiver({
     <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
       <Glass className="overflow-hidden p-0">
         {allDay.length ? (
-          <div className="flex flex-wrap gap-1.5 border-b border-orv-edge px-3 py-2" aria-label="All day">
+          <div className="flex flex-wrap gap-1.5 border-b border-orv-line px-3 py-2" aria-label="All day">
             {allDay.map((i) => (
               <button
                 key={`${i.eventId}-${i.occurrence ?? ''}`}
                 onClick={() => onEdit(draftFrom(events, i))}
-                className="rounded-orv-sm px-2 py-0.5 text-[12px] font-medium"
-                style={{
-                  color: labelColour(colourOf(i.calendarId)),
-                  background: `color-mix(in srgb, ${labelColour(colourOf(i.calendarId))} 14%, transparent)`,
-                }}
+                className="inline-flex h-7 items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-caption"
               >
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={{ background: labelColour(colourOf(i.calendarId)) }}
+                />
                 {i.title}
               </button>
             ))}
@@ -276,10 +288,10 @@ function DayRiver({
               <div
                 key={h}
                 aria-hidden
-                className="absolute inset-x-0 border-t border-orv-hairline"
+                className="absolute inset-x-0 border-t border-orv-line"
                 style={{ top: h * HOUR_PX }}
               >
-                <span className="absolute -left-12 -top-2 w-10 text-right text-[11px] text-orv-faint">
+                <span className="tabular absolute -left-12 -top-2 w-10 text-right text-caption text-orv-text3">
                   {h === 0 ? '' : timeLabel(atLocal(day, h * 60)).replace(':00', '')}
                 </span>
               </div>
@@ -289,16 +301,17 @@ function DayRiver({
               <div
                 key={`free-${f.start}`}
                 data-testid="free-time"
-                className="absolute inset-x-1 rounded-orv-md border border-dashed border-orv-edge"
+                className="absolute inset-x-1 rounded-orv-sm border border-dashed border-orv-line-strong"
                 style={{
                   top: (f.start / 60) * HOUR_PX,
                   height: ((f.end - f.start) / 60) * HOUR_PX,
-                  background: 'color-mix(in srgb, var(--orv-accent) 5%, transparent)',
                 }}
               >
-                <span className="absolute right-2 top-1 text-[11px] text-orv-faint">
-                  Free · {durationLabel(f.end - f.start)}
-                </span>
+                {((f.end - f.start) / 60) * HOUR_PX >= 24 ? (
+                  <span className="tabular absolute right-2 top-1 text-caption text-orv-text2">
+                    Free · {durationLabel(f.end - f.start)}
+                  </span>
+                ) : null}
               </div>
             ))}
 
@@ -318,10 +331,10 @@ function DayRiver({
             {hover !== null ? (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-1 rounded-orv-md border-2 border-orv-accent"
+                className="pointer-events-none absolute inset-x-1 rounded-orv-sm border-2 border-orv-accent-fill bg-orv-accent-soft"
                 style={{ top: (hover / 60) * HOUR_PX, height: HOUR_PX / 2 }}
               >
-                <span className="ml-2 text-[11px] font-semibold text-orv-accent">
+                <span className="tabular ml-2 text-caption font-semibold text-orv-accent-ink">
                   {timeLabel(atLocal(day, hover))}
                 </span>
               </div>
@@ -334,7 +347,10 @@ function DayRiver({
                   ? instances.find((i) => `e-${i.eventId}-${i.occurrence ?? ''}` === b.key)
                   : undefined;
               const width = 100 / (b.cols ?? 1);
-              const colour = b.kind === 'event' ? labelColour(b.colour) : 'var(--orv-accent)';
+              const colour = b.kind === 'event' ? labelColour(b.colour) : 'var(--orv-accent-fill)';
+              const height = Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2);
+              /** too short for two lines: title and time share one */
+              const short = height < 36;
               return (
                 <motion.button
                   key={b.key}
@@ -350,22 +366,26 @@ function DayRiver({
                   onClick={() => (task ? onOpenTask(task) : ev ? onEdit(draftFrom(events, ev)) : undefined)}
                   aria-label={`${b.title}, ${timeLabel(atLocal(day, b.start))} to ${timeLabel(atLocal(day, b.end))}${b.kind === 'task' ? ', task' : ''}`}
                   className={cn(
-                    'absolute overflow-hidden rounded-orv-md border px-2 py-1 text-left text-[12px] leading-tight',
+                    'absolute overflow-hidden rounded-orv-sm border px-2 text-left text-caption leading-tight',
+                    short ? 'flex items-center gap-1.5' : 'py-1',
                     b.kind === 'task' ? 'border-dashed' : 'border-transparent',
                   )}
                   style={{
                     top: (b.start / 60) * HOUR_PX + 1,
-                    height: Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2),
+                    height,
                     left: `calc(${(b.col ?? 0) * width}% + 4px)`,
                     width: `calc(${width}% - 8px)`,
                     color: 'var(--orv-text)',
                     borderColor: b.kind === 'task' ? colour : undefined,
-                    background: `color-mix(in srgb, ${colour} ${b.kind === 'task' ? 10 : 20}%, var(--orv-glass-strong))`,
+                    background:
+                      b.kind === 'task'
+                        ? 'var(--orv-surface)'
+                        : `color-mix(in srgb, ${colour} var(--orv-tile-mix), var(--orv-surface))`,
                     boxShadow: b.kind === 'event' ? `inset 3px 0 0 ${colour}` : undefined,
                   }}
                 >
-                  <span className="block truncate font-semibold">{b.title}</span>
-                  <span className="text-orv-muted">
+                  <span className={cn('truncate font-semibold', short ? 'min-w-0' : 'block')}>{b.title}</span>
+                  <span className="tabular shrink-0 text-orv-text2">
                     {timeLabel(atLocal(day, b.start))}
                     {b.end - b.start >= 45 ? ` – ${timeLabel(atLocal(day, b.end))}` : ''}
                   </span>
@@ -379,14 +399,14 @@ function DayRiver({
                 className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
                 style={{ top: (minutesOf(now) / 60) * HOUR_PX }}
               >
-                <span className="-ml-1.5 h-3 w-3 rounded-full [background:var(--orv-accent-grad)]" />
-                <span className="h-0.5 flex-1 [background:var(--orv-accent-grad)]" />
+                <span className="-ml-1 size-2 rounded-full bg-orv-accent-fill" />
+                <span className="h-[1.5px] flex-1 bg-orv-accent-fill" />
               </div>
             ) : null}
           </div>
         </div>
         {!settings ? (
-          <p className="border-t border-orv-edge px-4 py-2 text-small text-orv-muted">
+          <p className="border-t border-orv-line px-4 py-2 text-callout text-orv-text2">
             Set your working hours in Today settings to see your free time here.
           </p>
         ) : null}
@@ -395,11 +415,11 @@ function DayRiver({
       <Glass className="flex flex-col gap-2 p-3" aria-label="To place">
         <Label>To place {unplaced.length ? `· ${unplaced.length}` : ''}</Label>
         {unplaced.length ? (
-          <p className="text-[12px] text-orv-faint">
-            Drag onto the river, or use Place for the first free slot.
+          <p className="text-caption text-orv-text2">
+            Drag onto the day, or use Place for the first free slot.
           </p>
         ) : (
-          <p className="text-small text-orv-muted">Everything for this day has a time.</p>
+          <p className="text-callout text-orv-text2">Everything for this day has a time.</p>
         )}
         <ul className="flex flex-col gap-1.5">
           {unplaced.map((t) => {
@@ -410,12 +430,12 @@ function DayRiver({
                 key={t.id}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData(DRAG_TASK, t.id)}
-                className="glass-pane flex cursor-grab items-center gap-2 p-2"
+                className="flex cursor-grab items-center gap-2 rounded-orv-md border border-orv-line bg-orv-raised p-2"
               >
-                <GripVertical size={14} aria-hidden className="shrink-0 text-orv-faint" />
+                <GripVertical size={14} aria-hidden className="shrink-0 text-orv-text3" />
                 <button className="min-w-0 flex-1 text-left" onClick={() => onOpenTask(t)}>
                   <span className="block truncate text-[13px] font-medium">{t.title}</span>
-                  <span className="text-[11px] text-orv-faint">
+                  <span className="tabular text-caption text-orv-text2">
                     {durationLabel(len)}
                     {t.dueDate && t.dueDate < day ? ' · overdue' : ''}
                   </span>
@@ -484,7 +504,7 @@ function WeekView({
                 key: `t-${t.id}`,
                 at: at ? minutesOf(new Date(at)) : 24 * 60,
                 title: t.title,
-                colour: 'var(--orv-accent)',
+                colour: 'var(--orv-accent-fill)',
                 open: () => onOpenTask(t),
                 time: at ? timeLabel(new Date(at)) : 'Task',
               };
@@ -496,23 +516,21 @@ function WeekView({
               onClick={() => onPickDay(d)}
               className={cn(
                 'flex items-baseline gap-1.5 rounded-orv-sm px-1 text-left',
-                d === today ? 'text-orv-accent' : '',
+                d === today ? 'text-orv-accent-ink' : '',
               )}
               aria-label={`Open ${dayTitle(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}
             >
-              <span className="text-[11px] font-semibold uppercase tracking-wide">
-                {dayTitle(d, { weekday: 'short' })}
-              </span>
-              <span className="text-[17px] font-semibold">{Number(d.slice(8))}</span>
+              <span className="text-label uppercase">{dayTitle(d, { weekday: 'short' })}</span>
+              <span className="tabular text-[17px] font-semibold">{Number(d.slice(8))}</span>
             </button>
             {items.map((it) => (
               <button
                 key={it.key}
                 onClick={it.open}
-                className="rounded-orv-sm px-1.5 py-1 text-left text-[12px] leading-tight hover:bg-orv-track"
+                className="rounded-orv-sm px-1.5 py-1 text-left text-[12px] leading-tight hover:bg-orv-fill"
                 style={{ boxShadow: `inset 2px 0 0 ${it.colour}` }}
               >
-                <span className="block text-[11px] text-orv-faint">{it.time}</span>
+                <span className="tabular block text-caption text-orv-text2">{it.time}</span>
                 <span className="block truncate font-medium">{it.title}</span>
               </button>
             ))}
@@ -532,7 +550,7 @@ function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void
   const colourOf = (id: string | null) => calendars.find((c) => c.id === id)?.colour ?? 'sky';
   return (
     <Glass className="p-2">
-      <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-semibold uppercase text-orv-faint">
+      <div className="grid grid-cols-7 gap-1 pb-1 text-center text-label uppercase text-orv-text2">
         {grid.slice(0, 7).map((d) => (
           <span key={d}>{dayTitle(d, { weekday: 'short' })}</span>
         ))}
@@ -549,7 +567,7 @@ function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void
               })),
             ...tasks
               .filter((t) => !t.completedAt && taskDay(t) === d)
-              .map((t) => ({ key: t.id, title: t.title, colour: 'var(--orv-accent)' })),
+              .map((t) => ({ key: t.id, title: t.title, colour: 'var(--orv-accent-fill)' })),
           ];
           return (
             <button
@@ -558,14 +576,14 @@ function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void
               onClick={() => onPickDay(d)}
               aria-label={`${dayTitle(d, { weekday: 'long', day: 'numeric', month: 'long' })}${items.length ? `, ${items.length} items` : ''}`}
               className={cn(
-                'flex min-h-20 flex-col gap-0.5 rounded-orv-sm p-1 text-left hover:bg-orv-track',
+                'flex min-h-20 flex-col gap-0.5 rounded-orv-sm p-1 text-left hover:bg-orv-fill',
                 d.slice(0, 7) !== month && 'opacity-45',
               )}
             >
               <span
                 className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-semibold',
-                  d === today && 'text-white [background:var(--orv-accent-grad)]',
+                  'tabular flex size-6 items-center justify-center rounded-full text-caption font-semibold',
+                  d === today && 'bg-orv-accent-fill text-orv-on-accent',
                 )}
               >
                 {Number(d.slice(8))}
@@ -573,14 +591,14 @@ function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void
               {items.slice(0, 3).map((it) => (
                 <span
                   key={it.key}
-                  className="truncate rounded px-1 text-[11px] leading-[16px]"
+                  className="truncate rounded-[3px] px-1 text-[11px] leading-[16px]"
                   style={{ boxShadow: `inset 2px 0 0 ${it.colour}` }}
                 >
                   {it.title}
                 </span>
               ))}
               {items.length > 3 ? (
-                <span className="px-1 text-[11px] text-orv-faint">+{items.length - 3} more</span>
+                <span className="tabular px-1 text-[11px] text-orv-text2">+{items.length - 3} more</span>
               ) : null}
             </button>
           );
@@ -591,6 +609,26 @@ function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void
 }
 
 // ================================================================== plan my day
+
+/** Runs `planDay` for a day (spec 0002 / 0026 §1): nothing changes until the plan is accepted. */
+export function usePlanDay() {
+  const { settings, events, calendars, tasks } = useToday();
+  const toast = useToast();
+  return (day: string): Plan | null => {
+    if (!settings) {
+      toast({ title: 'Set your working hours first', body: 'Today settings → Working hours.', tone: 'danger' });
+      return null;
+    }
+    return planFromRecords({
+      date: day,
+      now: new Date(),
+      settings,
+      events,
+      hiddenCalendars: new Set(calendars.filter((c) => !c.visible).map((c) => c.id)),
+      tasks,
+    });
+  };
+}
 
 function PlanButton({ day, onPlan }: { day: string; onPlan(p: Plan): void }) {
   const { settings, events, calendars, tasks } = useToday();
@@ -624,7 +662,7 @@ function PlanButton({ day, onPlan }: { day: string; onPlan(p: Plan): void }) {
   );
 }
 
-function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): void }) {
+export function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): void }) {
   const { updateTask } = useToday();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -649,7 +687,7 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): void }) {
       {plan ? (
         <div className="flex flex-col gap-3">
           {plan.hours.length ? (
-            <p className="text-small text-orv-muted">
+            <p className="text-callout text-orv-text2">
               Inside your working hours ({plan.hours.map((h) => `${h.start}–${h.end}`).join(', ')}), around
               your events, with your gaps. Nothing changes until you accept.
             </p>
@@ -657,19 +695,19 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): void }) {
           {plan.placed.length ? (
             <ol className="flex flex-col gap-2" aria-label="Placed">
               {plan.placed.map((p) => (
-                <li key={p.taskId} className="glass-pane flex gap-3 p-3">
-                  <span className="w-16 shrink-0 text-[13px] font-semibold text-orv-accent">
+                <li key={p.taskId} className="flex gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-3">
+                  <span className="tabular w-16 shrink-0 text-[13px] font-semibold text-orv-accent-ink">
                     {timeLabel(new Date(p.start))}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[14px] font-medium">{p.title}</span>
-                    <span className="block text-[12px] text-orv-muted">{p.reason}</span>
+                    <span className="block text-callout text-orv-text2">{p.reason}</span>
                   </span>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="text-small text-orv-muted">Nothing to place for this day.</p>
+            <p className="text-callout text-orv-text2">Nothing to place for this day.</p>
           )}
           {plan.unplaced.length ? (
             <div aria-label="Didn’t fit">
@@ -678,7 +716,7 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): void }) {
                 {plan.unplaced.map((u) => (
                   <li key={u.taskId} className="text-[13px]">
                     <span className="font-medium">{u.title}</span>
-                    <span className="text-orv-muted"> — {u.reason}</span>
+                    <span className="text-orv-text2"> — {u.reason}</span>
                   </li>
                 ))}
               </ul>
@@ -962,7 +1000,7 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft | null; onClo
                 value={d.rrule}
                 disabled={inSeries && scope === 'one'}
                 onChange={(e) => setD({ ...d, rrule: e.target.value })}
-                className="h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px]"
+                className="field-ring h-10 w-full rounded-orv-md px-3 text-[14px]"
               >
                 {presets.map((p) => (
                   <option key={p.value} value={p.value}>
@@ -980,7 +1018,7 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft | null; onClo
                   id={id}
                   value={d.calendarId ?? ''}
                   onChange={(e) => setD({ ...d, calendarId: e.target.value || null })}
-                  className="h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px]"
+                  className="field-ring h-10 w-full rounded-orv-md px-3 text-[14px]"
                 >
                   <option value="">ORVYN</option>
                   {writable.map((c) => (
@@ -1009,7 +1047,7 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft | null; onClo
                 value={d.notes}
                 rows={2}
                 onChange={(e) => setD({ ...d, notes: e.target.value })}
-                className="w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 py-2 text-[14px]"
+                className="field-ring w-full rounded-orv-md px-3 py-2 text-[14px]"
               />
             )}
           </Field>
@@ -1027,7 +1065,7 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft | null; onClo
               />
             </div>
           ) : null}
-          {problem && d.title.trim() ? <p className="text-small text-orv-danger">{problem}</p> : null}
+          {problem && d.title.trim() ? <p className="text-callout text-orv-danger">{problem}</p> : null}
         </form>
       ) : null}
     </Sheet>

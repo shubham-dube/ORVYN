@@ -101,7 +101,7 @@ export function DeliveryCheck() {
   return (
     <div className="flex flex-col gap-3" data-testid="delivery-check">
       {!d.server.webpush || !d.server.fcm ? (
-        <div className="flex items-start gap-2 rounded-orv-md bg-orv-track p-3 text-[13px]">
+        <div className="flex items-start gap-2 rounded-orv-md bg-orv-fill p-3 text-[13px]">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-orv-warning" aria-hidden />
           <div>
             {!d.server.webpush ? (
@@ -116,7 +116,7 @@ export function DeliveryCheck() {
                 is open.
               </p>
             ) : null}
-            <p className="mt-1 text-orv-muted">See docs/guides/notifications.md for the two-minute setup.</p>
+            <p className="mt-1 text-orv-text2">See docs/guides/notifications.md for the two-minute setup.</p>
           </div>
         </div>
       ) : null}
@@ -127,7 +127,7 @@ export function DeliveryCheck() {
           const r = result?.push.filter((p) => p.deviceId === dev.id) ?? [];
           const got = result?.live.includes(dev.id);
           return (
-            <li key={dev.id} className="flex flex-col gap-1.5 rounded-orv-md border border-orv-edge p-3">
+            <li key={dev.id} className="flex flex-col gap-1.5 rounded-orv-md border border-orv-line p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Icon size={16} className="text-orv-accent" aria-hidden />
                 <span className="text-[14px] font-medium">{dev.name}</span>
@@ -149,12 +149,12 @@ export function DeliveryCheck() {
                 </Button>
               </div>
               <p
-                className={`text-[12px] ${s.tone === 'danger' ? 'text-orv-danger' : s.tone === 'warning' ? 'text-orv-warning' : s.tone === 'success' ? 'text-orv-success' : 'text-orv-muted'}`}
+                className={`text-[12px] ${s.tone === 'danger' ? 'text-orv-danger' : s.tone === 'warning' ? 'text-orv-warning' : s.tone === 'success' ? 'text-orv-success' : 'text-orv-text2'}`}
               >
                 {s.text}
               </p>
               {result && (r.length || got !== undefined) ? (
-                <p className="text-[12px] text-orv-muted" aria-live="polite">
+                <p className="text-[12px] text-orv-text2" aria-live="polite">
                   {got ? 'Delivered live just now. ' : ''}
                   {r.map((p) =>
                     p.outcome === 'sent'

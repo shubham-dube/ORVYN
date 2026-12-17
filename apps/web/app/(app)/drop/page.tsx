@@ -32,7 +32,7 @@ export default function DropPage() {
   return (
     <div data-module="drop" className="flex flex-col gap-5">
       <header className="px-1 pt-2">
-        <span className="text-small text-orv-muted">Text, voice, a photo, a file or a link</span>
+        <span className="text-small text-orv-text2">Text, voice, a photo, a file or a link</span>
         <h1 className="text-title font-semibold">Drop</h1>
       </header>
       <Composer />
@@ -102,7 +102,7 @@ function Composer() {
   };
 
   return (
-    <Glass level="float" className="flex flex-col gap-2 p-3">
+    <Glass className="flex flex-col gap-2 p-3">
       <div
         className="flex items-start gap-2"
         onDragOver={(e) => e.preventDefault()}
@@ -132,7 +132,7 @@ function Composer() {
           maxLength={20_000}
           aria-label="Drop something"
           placeholder="Drop anything… “dentist friday 11”, “spent 240 on lunch”, a link, or paste a photo"
-          className="min-h-11 flex-1 resize-none bg-transparent px-2 py-2 text-[16px] outline-none placeholder:text-orv-faint"
+          className="min-h-11 flex-1 resize-none bg-transparent px-2 py-2 text-[16px] outline-none placeholder:text-orv-text3"
         />
       </div>
       <div className="flex items-center gap-1">
@@ -177,12 +177,12 @@ function Composer() {
                 />
               ))}
             </span>
-            Listening…{mic.interim ? <span className="text-orv-faint">{mic.interim}</span> : null}
+            Listening…{mic.interim ? <span className="text-orv-text3">{mic.interim}</span> : null}
           </span>
         ) : null}
         {mic.error ? <span className="text-small text-orv-danger">{mic.error}</span> : null}
         {recording && !mic.listening ? (
-          <span className="flex items-center gap-2 rounded-full bg-orv-track px-2 py-1 text-[12px]">
+          <span className="flex items-center gap-2 rounded-full bg-orv-fill px-2 py-1 text-[12px]">
             <audio src={recording.url} controls className="h-7 w-44" aria-label="Your recording" />
             <label className="flex items-center gap-1">
               <input type="checkbox" checked={keepAudio} onChange={(e) => setKeepAudio(e.target.checked)} />
@@ -193,7 +193,7 @@ function Composer() {
             </button>
           </span>
         ) : null}
-        <span className="ml-auto text-[11px] text-orv-faint">
+        <span className="ml-auto text-[11px] text-orv-text3">
           Enter to drop · the AI suggests, you decide
         </span>
         <Button
@@ -238,7 +238,7 @@ function Items() {
           ))}
         </AnimatePresence>
         {!open.length ? (
-          <p className="px-1 text-small text-orv-muted">
+          <p className="px-1 text-small text-orv-text2">
             Nothing waiting. Whatever you drop shows up here with a suggestion.
           </p>
         ) : null}
@@ -247,7 +247,7 @@ function Items() {
         <section aria-label="Done" className="flex flex-col gap-1">
           <Label>Done</Label>
           {past.map((i) => (
-            <div key={i.id} className="flex items-center gap-2 px-1 text-[13px] text-orv-muted">
+            <div key={i.id} className="flex items-center gap-2 px-1 text-[13px] text-orv-text2">
               <CheckCircle2 size={14} className="text-orv-success" aria-hidden />
               <span className="truncate">{summary(i)}</span>
               <span className="ml-auto shrink-0">
@@ -290,7 +290,7 @@ function ItemCard({ item }: { item: DropItem }) {
         onClose={() => setViewing(false)}
       />
       <div className="flex items-start gap-2">
-        <Icon size={16} className="mt-0.5 shrink-0 text-orv-muted" aria-hidden />
+        <Icon size={16} className="mt-0.5 shrink-0 text-orv-text2" aria-hidden />
         <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[14px]">{summary(item)}</p>
         {item.kind === 'voice' ? <Badge>voice</Badge> : null}
         {item.fileId ? (
@@ -306,13 +306,13 @@ function ItemCard({ item }: { item: DropItem }) {
         <button
           aria-label="Dismiss"
           onClick={() => void dismiss(item)}
-          className="text-orv-faint hover:text-orv-text"
+          className="text-orv-text3 hover:text-orv-text"
         >
           <X size={16} />
         </button>
       </div>
       {item.status === 'new' || item.status === 'thinking' ? (
-        <p className="flex items-center gap-2 text-small text-orv-muted">
+        <p className="flex items-center gap-2 text-small text-orv-text2">
           <Spinner /> Reading it…
         </p>
       ) : item.status === 'proposed' && item.proposal ? (
@@ -429,7 +429,7 @@ function Proposal({ item, onConfirm }: { item: DropItem; onConfirm(p: DropPropos
     if (k === 'note') setP({ kind: 'note', title: title || 'Note', text: item.text, why: p.why });
   };
   return (
-    <div className="flex flex-col gap-3 rounded-orv-md border border-orv-edge p-3">
+    <div className="flex flex-col gap-3 rounded-orv-md border border-orv-line p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Icon size={16} className="text-orv-accent" aria-hidden />
         <Segmented
@@ -439,7 +439,7 @@ function Proposal({ item, onConfirm }: { item: DropItem; onConfirm(p: DropPropos
           options={kinds.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) }))}
         />
       </div>
-      {p.why ? <p className="text-[12px] text-orv-muted">Why: {p.why}</p> : null}
+      {p.why ? <p className="text-[12px] text-orv-text2">Why: {p.why}</p> : null}
       {p.kind === 'task' ? (
         <div className="grid gap-2 sm:grid-cols-[1fr_200px]">
           <Field label="Title">
@@ -518,7 +518,7 @@ function Proposal({ item, onConfirm }: { item: DropItem; onConfirm(p: DropPropos
                 id={id}
                 value={p.category}
                 onChange={(e) => setP({ ...p, category: e.target.value })}
-                className="h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px]"
+                className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
               >
                 {[
                   ...new Set([

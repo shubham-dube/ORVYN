@@ -98,7 +98,7 @@ class PeopleScreen extends ConsumerWidget {
                     child: Column(
                       children: [
                         for (var i = 0; i < value.length; i++) ...[
-                          if (i > 0) Divider(height: 1, color: l.c.edge),
+                          if (i > 0) Divider(height: 1, color: l.c.line),
                           _PersonRow(person: value[i]),
                         ],
                       ],
@@ -119,7 +119,7 @@ class PeopleScreen extends ConsumerWidget {
                         for (final i in invites)
                           Row(
                             children: [
-                              Icon(LucideIcons.mailOpen, size: 17, color: l.c.muted),
+                              Icon(LucideIcons.mailOpen, size: 17, color: l.c.text2),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Padding(
@@ -141,7 +141,7 @@ class PeopleScreen extends ConsumerWidget {
                               ),
                               IconButton(
                                 tooltip: 'Cancel invite',
-                                icon: Icon(LucideIcons.x, size: 17, color: l.c.muted),
+                                icon: Icon(LucideIcons.x, size: 17, color: l.c.text2),
                                 onPressed: () async {
                                   await ref.read(apiProvider).delete<dynamic>('/admin/invites/${i['id']}');
                                   ref.invalidate(invitesProvider);
@@ -202,7 +202,7 @@ class _PersonRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (owner) const OrvBadge('owner') else Icon(LucideIcons.chevronRight, size: 17, color: l.c.faint),
+            if (owner) const OrvBadge('owner') else Icon(LucideIcons.chevronRight, size: 17, color: l.c.text3),
           ],
         ),
       ),
@@ -265,7 +265,7 @@ class _PersonSheetState extends ConsumerState<PersonSheet> {
         for (final (key, label, icon) in peopleModules)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            secondary: Icon(icon, size: 19, color: _ents.contains(key) ? l.accent : l.c.muted),
+            secondary: Icon(icon, size: 19, color: _ents.contains(key) ? l.accent : l.c.text2),
             title: Text(label, style: OrvText.body(l)),
             value: _ents.contains(key),
             onChanged: _disabled ? null : (v) => _set(key, v),
@@ -374,8 +374,8 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                 selected: _mods.contains(key),
                 showCheckmark: false,
                 onSelected: (v) => setState(() => v ? _mods.add(key) : _mods.remove(key)),
-                selectedColor: l.accent.withValues(alpha: 0.16),
-                side: BorderSide(color: _mods.contains(key) ? l.accent : l.c.edge),
+                selectedColor: l.c.accentSoft,
+                side: BorderSide(color: _mods.contains(key) ? l.c.accentFill : l.c.line),
                 backgroundColor: Colors.transparent,
               ),
           ],

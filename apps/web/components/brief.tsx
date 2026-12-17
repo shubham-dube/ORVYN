@@ -138,7 +138,7 @@ function Card({
   return (
     <Glass level="pane" as="section" className={cn('flex flex-col gap-3 p-5', className)} aria-label={title}>
       <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent">
+        <span className="grid h-7 w-7 place-items-center rounded-orv-sm bg-orv-tile text-orv-accent">
           {icon}
         </span>
         <h2 className="flex-1 text-[14px] font-semibold">{title}</h2>
@@ -157,9 +157,9 @@ function Card({
 function Row({ left, right, muted }: { left: ReactNode; right?: ReactNode; muted?: boolean }) {
   return (
     <div className="flex items-baseline gap-3 py-0.5">
-      <span className={cn('min-w-0 flex-1 truncate text-[14px]', muted && 'text-orv-muted')}>{left}</span>
+      <span className={cn('min-w-0 flex-1 truncate text-[14px]', muted && 'text-orv-text2')}>{left}</span>
       {right !== undefined ? (
-        <span className="shrink-0 text-[13px] tabular-nums text-orv-muted">{right}</span>
+        <span className="shrink-0 text-[13px] tabular-nums text-orv-text2">{right}</span>
       ) : null}
     </div>
   );
@@ -175,13 +175,13 @@ function Focus({ s, onPlanned }: { s: BriefFocus; onPlanned(b: BriefView): void 
       {s.items.length ? (
         <ol className="flex flex-col gap-2">
           {s.items.map((t, n) => (
-            <li key={t.id} className="flex items-center gap-3 rounded-[14px] bg-orv-track/60 px-3 py-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-[13px] font-semibold text-white">
+            <li key={t.id} className="flex items-center gap-3 rounded-orv-md bg-orv-fill/60 px-3 py-2.5">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-orv-accent-soft text-[13px] font-semibold text-orv-accent-ink">
                 {n + 1}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-medium">{t.title}</span>
-                <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-orv-muted">
+                <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-orv-text2">
                   {t.overdue ? <Badge tone="warning">overdue</Badge> : null}
                   {t.priority >= 3 ? <Badge tone="accent">high</Badge> : null}
                   {t.slot ? (
@@ -229,17 +229,17 @@ function Focus({ s, onPlanned }: { s: BriefFocus; onPlanned(b: BriefView): void 
           ))}
         </ol>
       ) : (
-        <p className="text-[13.5px] text-orv-muted">
+        <p className="text-[13.5px] text-orv-text2">
           Nothing pressing. Pick something you’ve been putting off.
         </p>
       )}
       {s.free.length ? (
         <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-          <span className="text-orv-muted">Free:</span>
+          <span className="text-orv-text2">Free:</span>
           {s.free.map((f) => (
             <span
               key={f.start}
-              className="rounded-full bg-[color-mix(in_srgb,var(--orv-success)_12%,transparent)] px-2 py-0.5 tabular-nums text-orv-success"
+              className="rounded-full bg-orv-success-soft px-2 py-0.5 tabular-nums text-orv-success"
             >
               {time(f.start)}–{time(f.end)}
             </span>
@@ -259,7 +259,7 @@ function Agenda({ s }: { s: BriefAgenda }) {
       {allDay.length ? (
         <div className="flex flex-wrap gap-1.5">
           {allDay.map((e, n) => (
-            <span key={n} className="rounded-full bg-orv-track px-2.5 py-0.5 text-[12px]">
+            <span key={n} className="rounded-full bg-orv-fill px-2.5 py-0.5 text-[12px]">
               {e.title}
             </span>
           ))}
@@ -267,7 +267,7 @@ function Agenda({ s }: { s: BriefAgenda }) {
       ) : null}
       {timed.length ? (
         <ol className="relative flex flex-col gap-0.5 pl-4">
-          <span aria-hidden className="absolute bottom-2 left-[5px] top-2 w-px bg-orv-edge" />
+          <span aria-hidden className="absolute bottom-2 left-[5px] top-2 w-px bg-orv-line" />
           {timed.map((e, n) => {
             const prev = timed[n - 1];
             const gap = prev?.until && e.at && Date.parse(e.at) - Date.parse(prev.until) >= 45 * 60_000;
@@ -281,19 +281,19 @@ function Agenda({ s }: { s: BriefAgenda }) {
                 <span className="relative flex items-baseline gap-3 py-1">
                   <span
                     aria-hidden
-                    className="absolute -left-[15px] top-[9px] h-2.5 w-2.5 rounded-full border-2 border-orv-accent bg-[var(--orv-base)]"
+                    className="absolute -left-[15px] top-[9px] h-2.5 w-2.5 rounded-full border-2 border-orv-accent bg-[var(--orv-bg)]"
                   />
-                  <span className="w-[4.5rem] shrink-0 text-[12.5px] tabular-nums text-orv-muted">
+                  <span className="w-[4.5rem] shrink-0 text-[12.5px] tabular-nums text-orv-text2">
                     {time(e.at!)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium">{e.title}</span>
                     {e.location ? (
-                      <span className="block truncate text-[12px] text-orv-muted">{e.location}</span>
+                      <span className="block truncate text-[12px] text-orv-text2">{e.location}</span>
                     ) : null}
                   </span>
                   {e.until ? (
-                    <span className="text-[12px] tabular-nums text-orv-faint">{span(e.at!, e.until)}</span>
+                    <span className="text-[12px] tabular-nums text-orv-text3">{span(e.at!, e.until)}</span>
                   ) : null}
                 </span>
               </li>
@@ -301,9 +301,9 @@ function Agenda({ s }: { s: BriefAgenda }) {
           })}
         </ol>
       ) : (
-        <p className="text-[13.5px] text-orv-muted">No meetings. The day is yours.</p>
+        <p className="text-[13.5px] text-orv-text2">No meetings. The day is yours.</p>
       )}
-      <p className="border-t border-orv-edge pt-2 text-[12px] text-orv-muted">
+      <p className="border-t border-orv-line pt-2 text-[12px] text-orv-text2">
         {s.dueToday} due today{s.overdue ? ` · ${s.overdue} overdue` : ''}
       </p>
     </Card>
@@ -327,7 +327,7 @@ export function BriefSections({
   onChange?(b: BriefView): void;
 }) {
   const toast = useToast();
-  if (!sections.length) return <p className="text-small text-orv-muted">Nothing to report. A clear day.</p>;
+  if (!sections.length) return <p className="text-small text-orv-text2">Nothing to report. A clear day.</p>;
   const main: BriefSection[] = sections.filter(
     (s) => s.kind === 'focus' || s.kind === 'agenda' || s.kind === 'ipo',
   );
@@ -345,23 +345,23 @@ export function BriefSections({
               <Link
                 key={i.id}
                 href={`/ipo/${i.id}`}
-                className="flex items-center gap-3 rounded-[14px] bg-orv-track/60 px-3 py-2.5 hover:bg-orv-track"
+                className="flex items-center gap-3 rounded-orv-md bg-orv-fill/60 px-3 py-2.5 hover:bg-orv-fill"
               >
                 {i.logo ? (
                   <img
                     src={i.logo}
                     alt=""
-                    className="h-9 w-9 shrink-0 rounded-[10px] border border-orv-edge bg-white object-contain p-0.5"
+                    className="h-9 w-9 shrink-0 rounded-orv-sm border border-orv-line bg-orv-surface object-contain p-0.5"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[image:var(--orv-accent-grad)] font-semibold text-white">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-orv-sm bg-orv-accent-soft font-semibold text-orv-accent-ink">
                     {i.name[0]}
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium">{i.name}</span>
-                  <span className="block truncate text-[12px] text-orv-muted tabular-nums">
+                  <span className="block truncate text-[12px] text-orv-text2 tabular-nums">
                     {i.gmpPct !== null ? `GMP ${i.gmpPct.toFixed(0)}%` : 'GMP —'}
                     {i.lotAmount ? ` · lot ${formatMoney(Math.round(i.lotAmount * 100))}` : ''}
                     {i.gainPerLot !== null
@@ -417,7 +417,7 @@ export function BriefSections({
           <Card key="money" icon={<Wallet size={15} />} title={SECTION_NAME.money} href="/money">
             {s.inHandMinor !== null && s.inHandMinor !== undefined ? (
               <div>
-                <p className="text-[11px] uppercase tracking-wide text-orv-muted">In your hand</p>
+                <p className="text-[11px] uppercase tracking-wide text-orv-text2">In your hand</p>
                 <p
                   className={cn(
                     'text-[24px] font-semibold tabular-nums',
@@ -431,8 +431,8 @@ export function BriefSections({
             <Row left="Yesterday" right={formatMoney(s.yesterdayMinor)} />
             <Row left="This month" right={formatMoney(s.monthMinor)} />
             {s.dues?.length ? (
-              <div className="border-t border-orv-edge pt-2">
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-orv-muted">Due soon</p>
+              <div className="border-t border-orv-line pt-2">
+                <p className="mb-1 text-[11px] uppercase tracking-wide text-orv-text2">Due soon</p>
                 {s.dues.map((d, n) => (
                   <Row
                     key={n}
@@ -470,8 +470,8 @@ export function BriefSections({
           <Card key="markets" icon={<LineChart size={15} />} title={SECTION_NAME.markets}>
             <div className="grid grid-cols-2 gap-2">
               {s.items.map((m) => (
-                <div key={m.name} className="rounded-[14px] bg-orv-track/60 px-3 py-2">
-                  <p className="text-[12px] text-orv-muted">{m.name}</p>
+                <div key={m.name} className="rounded-orv-md bg-orv-fill/60 px-3 py-2">
+                  <p className="text-[12px] text-orv-text2">{m.name}</p>
                   <p className="text-[16px] font-semibold tabular-nums">{m.last.toLocaleString('en-IN')}</p>
                   <p
                     className={cn(
@@ -485,7 +485,7 @@ export function BriefSections({
               ))}
             </div>
             {s.at ? (
-              <p className="text-[11.5px] text-orv-faint">
+              <p className="text-[11.5px] text-orv-text3">
                 As of{' '}
                 {new Date(s.at).toLocaleString(undefined, {
                   weekday: 'short',
@@ -521,7 +521,7 @@ export function BriefSections({
                       href={t.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="-mx-2 flex items-center gap-2.5 rounded-[10px] px-2 py-1.5 hover:bg-orv-track/60"
+                      className="-mx-2 flex items-center gap-2.5 rounded-orv-sm px-2 py-1.5 hover:bg-orv-fill/60"
                     >
                       <span
                         aria-hidden
@@ -530,7 +530,7 @@ export function BriefSections({
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[14px] font-medium">{t.name}</span>
-                        <span className="block truncate text-[12px] text-orv-muted">
+                        <span className="block truncate text-[12px] text-orv-text2">
                           {t.status} · {t.list}
                         </span>
                       </span>
@@ -538,7 +538,7 @@ export function BriefSections({
                         <span
                           className={cn(
                             'shrink-0 text-[12px] tabular-nums',
-                            t.overdue ? 'font-semibold text-orv-danger' : 'text-orv-muted',
+                            t.overdue ? 'font-semibold text-orv-danger' : 'text-orv-text2',
                           )}
                         >
                           {t.overdue
@@ -560,14 +560,14 @@ export function BriefSections({
                 href={g.url}
                 target="_blank"
                 rel="noreferrer"
-                className="-mx-2 flex items-center gap-2.5 rounded-[10px] px-2 py-1.5 hover:bg-orv-track/60"
+                className="-mx-2 flex items-center gap-2.5 rounded-orv-sm px-2 py-1.5 hover:bg-orv-fill/60"
               >
-                <GitPullRequest size={14} className="shrink-0 text-orv-muted" aria-hidden />
+                <GitPullRequest size={14} className="shrink-0 text-orv-text2" aria-hidden />
                 <span className="min-w-0 flex-1 truncate text-[14px]">
                   {g.kind === 'review' ? 'Review: ' : ''}
                   {g.title}
                 </span>
-                <span className="shrink-0 text-[12px] text-orv-muted">
+                <span className="shrink-0 text-[12px] text-orv-text2">
                   {g.repo.split('/').pop()} #{g.number}
                 </span>
               </a>
@@ -629,18 +629,10 @@ function Hero({
 }) {
   const w = b.sections.find((s): s is BriefWeather => s.kind === 'weather');
   return (
-    <Glass level="float" className="relative overflow-hidden p-6 sm:p-7">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[image:var(--orv-accent-grad)] opacity-25 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-orv-warning opacity-10 blur-3xl"
-      />
+    <Glass className="relative overflow-hidden p-6 sm:p-7">
       <div className="relative flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-orv-muted">
+          <p className="text-[13px] font-medium text-orv-text2">
             {new Date(`${b.day}T12:00:00`).toLocaleDateString(undefined, {
               weekday: 'long',
               day: 'numeric',
@@ -652,14 +644,14 @@ function Hero({
           </h1>
         </div>
         {w ? (
-          <div className="flex items-center gap-3 rounded-[18px] bg-orv-track/70 px-4 py-2.5">
+          <div className="flex items-center gap-3 rounded-orv-lg bg-orv-fill/70 px-4 py-2.5">
             <SkyIcon code={w.code} size={30} className="text-orv-warning" />
             <div>
               <p className="text-[22px] font-semibold leading-none tabular-nums">{w.now ?? w.high}°</p>
-              <p className="mt-1 text-[12px] text-orv-muted">
+              <p className="mt-1 text-[12px] text-orv-text2">
                 {w.sky} · {w.high}°/{w.low}°{w.rain !== null && w.rain >= 20 ? ` · ${w.rain}% rain` : ''}
               </p>
-              <p className="flex items-center gap-2 text-[11.5px] text-orv-faint">
+              <p className="flex items-center gap-2 text-[11.5px] text-orv-text3">
                 <MapPin size={11} /> {w.place}
                 {w.sunset ? (
                   <>
@@ -675,25 +667,25 @@ function Hero({
         {b.story ? (
           <>
             <p className="text-[17px] leading-relaxed">{b.story}</p>
-            <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-orv-faint">
+            <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-orv-text3">
               <Sparkles size={11} /> Written by AI from your day
             </p>
           </>
         ) : (
           <>
             <p className="text-[19px] font-semibold">{b.headline}</p>
-            <p className="mt-1 text-[14px] text-orv-muted">{b.line}</p>
+            <p className="mt-1 text-[14px] text-orv-text2">{b.line}</p>
           </>
         )}
         {b.tip || w?.advice ? (
           <div className="mt-3 flex flex-col gap-1.5">
             {b.tip ? (
-              <p className="inline-flex items-start gap-2 rounded-[14px] bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)] px-3 py-2 text-[13.5px]">
+              <p className="inline-flex items-start gap-2 rounded-orv-md bg-orv-tile px-3 py-2 text-[13.5px]">
                 <Lightbulb size={15} className="mt-0.5 shrink-0 text-orv-accent" /> {b.tip}
               </p>
             ) : null}
             {w?.advice ? (
-              <p className="inline-flex items-start gap-2 text-[13px] text-orv-muted">
+              <p className="inline-flex items-start gap-2 text-[13px] text-orv-text2">
                 <CloudRain size={14} className="mt-0.5 shrink-0" /> {w.advice}
               </p>
             ) : null}
@@ -740,7 +732,7 @@ function PlacePicker({
           <MapPin size={14} className="text-orv-accent" /> <span className="flex-1">{value.name}</span>
           <button
             type="button"
-            className="text-[12px] text-orv-muted underline"
+            className="text-[12px] text-orv-text2 underline"
             onClick={() => onChange(null)}
           >
             Remove
@@ -755,7 +747,7 @@ function PlacePicker({
         className="h-10 rounded-orv-md field-ring px-3 text-[14px] outline-none"
       />
       {found.length ? (
-        <ul className="flex flex-col rounded-orv-md border border-orv-edge">
+        <ul className="flex flex-col rounded-orv-md border border-orv-line">
           {found.map((p) => (
             <li key={`${p.lat},${p.lon}`}>
               <button
@@ -765,7 +757,7 @@ function PlacePicker({
                   setQ('');
                   setFound([]);
                 }}
-                className="w-full px-3 py-2 text-left text-[13.5px] hover:bg-orv-track"
+                className="w-full px-3 py-2 text-left text-[13.5px] hover:bg-orv-fill"
               >
                 {p.name}
               </button>
@@ -826,12 +818,12 @@ export function BriefSettingsSheet({
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+        <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
           <div className="flex items-center gap-3 px-3 py-2.5">
             <Sunrise size={16} className="text-orv-accent" />
             <div className="flex-1">
               <p className="text-[14px] font-semibold">Morning Brief</p>
-              <p className="text-[12px] text-orv-muted">
+              <p className="text-[12px] text-orv-text2">
                 One notification at this time. Replaces Today’s morning summary.
               </p>
             </div>
@@ -848,7 +840,7 @@ export function BriefSettingsSheet({
             <Sparkles size={16} className="text-orv-accent" />
             <div className="flex-1">
               <p className="text-[14px] font-semibold">Write it with AI</p>
-              <p className="text-[12px] text-orv-muted">
+              <p className="text-[12px] text-orv-text2">
                 A short opening and one tip, from the Brief’s facts. Those facts go to the AI provider; it
                 only writes, it never changes anything.
               </p>
@@ -889,7 +881,7 @@ export function BriefSettingsSheet({
               <div key={k} className="flex items-center gap-3">
                 <div className="flex-1">
                   <p className="text-[14px]">{NUDGE_NAME[k].name}</p>
-                  <p className="text-[12px] text-orv-muted">{NUDGE_NAME[k].line}</p>
+                  <p className="text-[12px] text-orv-text2">{NUDGE_NAME[k].line}</p>
                 </div>
                 <Switch
                   label={NUDGE_NAME[k].name}
@@ -917,7 +909,7 @@ export function BriefSettingsSheet({
                 ))}
               </select>
             </div>
-            <p className="text-[12px] text-orv-faint">
+            <p className="text-[12px] text-orv-text3">
               Only between your Brief time and 8 pm, never in quiet hours.
             </p>
           </div>
@@ -938,7 +930,7 @@ export function BriefCard() {
         <Sunrise size={15} className="text-orv-accent" aria-hidden />
         <h2 className="flex-1 text-[14px] font-semibold">{brief.greeting ?? 'Brief'}</h2>
         {w ? (
-          <span className="inline-flex items-center gap-1 text-[13px] text-orv-muted">
+          <span className="inline-flex items-center gap-1 text-[13px] text-orv-text2">
             <SkyIcon code={w.code} size={15} /> {w.now ?? w.high}°
           </span>
         ) : null}
@@ -951,7 +943,7 @@ export function BriefCard() {
       ) : (
         <>
           <p className="text-[15px] font-semibold">{brief.headline}</p>
-          <p className="text-[13px] text-orv-muted">{brief.line}</p>
+          <p className="text-[13px] text-orv-text2">{brief.line}</p>
         </>
       )}
       {!settings.enabled ? (

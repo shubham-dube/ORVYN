@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/orb.dart';
 import '../features/chat_screen.dart';
 import '../features/split_screen.dart';
 import '../features/ipo_screen.dart';
@@ -25,6 +24,7 @@ import '../features/today_screen.dart';
 import '../features/today_settings_screen.dart';
 import '../features/shell.dart';
 import '../features/sign_in_screen.dart';
+import '../design/theme.dart';
 import 'state.dart';
 
 /// Bridges Riverpod's session into go_router's redirect.
@@ -52,9 +52,17 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/splash',
-        builder: (_, _) => const Scaffold(
+        builder: (_, _) => Scaffold(
           body: Center(
-            child: Orb(size: 56, state: OrbState.thinking, label: 'Loading'),
+            child: Semantics(
+              label: 'Loading',
+              child: Builder(
+                builder: (context) => SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: context.orv.c.text3),
+                ),
+              ),
+            ),
           ),
         ),
       ),

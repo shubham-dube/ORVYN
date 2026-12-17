@@ -278,7 +278,7 @@ class _ScreenState extends State<_Screen> {
             height: 200,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              border: Border.all(color: l.c.edge),
+              border: Border.all(color: l.c.line),
               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
             ),
             child: Text(
@@ -332,7 +332,7 @@ class _ScreenState extends State<_Screen> {
 }
 
 Widget _chip(OrvLook l, String label, VoidCallback onTap) => Material(
-  color: l.c.track,
+  color: l.c.line,
   borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
   child: InkWell(
     borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
@@ -424,7 +424,7 @@ class _FullScreenState extends State<_FullScreen> {
       tooltip: tip,
       onPressed: onTap,
       style: IconButton.styleFrom(
-        backgroundColor: on ? context.orv.accent : context.orv.c.glassStrong,
+        backgroundColor: on ? context.orv.accent : context.orv.c.surface,
         foregroundColor: on ? OrvTokens.dark.text : context.orv.c.text,
       ),
       icon: Icon(icon, size: 20),
@@ -493,7 +493,7 @@ class _FullScreenState extends State<_FullScreen> {
               bottom: 0,
               child: SafeArea(
                 child: Container(
-                  color: l.c.glassStrong,
+                  color: l.c.surface,
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   height: 50,
                   child: ListView(
@@ -653,7 +653,7 @@ class _FilesState extends ConsumerState<_Files> {
                       style: OrvText.body(l).copyWith(fontWeight: i == parts.length - 1 ? FontWeight.w700 : null),
                     ),
                   ),
-                  if (i < parts.length - 1) Icon(LucideIcons.chevronRight, size: 14, color: l.c.faint),
+                  if (i < parts.length - 1) Icon(LucideIcons.chevronRight, size: 14, color: l.c.text3),
                 ],
               ],
             ),
@@ -692,7 +692,6 @@ class _FilesState extends ConsumerState<_Files> {
           Text('Nothing here.', style: OrvText.muted(l))
         else
           Glass(
-            blur: false,
             padding: EdgeInsets.zero,
             child: Material(
               type: MaterialType.transparency,
@@ -700,7 +699,7 @@ class _FilesState extends ConsumerState<_Files> {
                 children: [
                   for (final f in shown)
                     ListTile(
-                      leading: Icon(_iconOf(f), color: f.dir ? l.accent : l.c.muted),
+                      leading: Icon(_iconOf(f), color: f.dir ? l.accent : l.c.text2),
                       title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
                         [_when(f.modified), if (!f.dir) _size(f.size)].where((x) => x.isNotEmpty).join(' · '),
