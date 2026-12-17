@@ -4,24 +4,34 @@
     <meta charset="utf-8" />
     <title>Add to Today</title>
     <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="quick-add.css" />
+    <script src="theme.js"></script>
   </head>
   <body>
     <form id="form" autocomplete="off">
       <label for="text" class="sr-only">Add to Today</label>
-      <span class="orb" aria-hidden="true"></span>
-      <input
-        id="text"
-        name="text"
-        maxlength="500"
-        placeholder="Add to Today… “call mom tomorrow 6pm”"
-        autofocus
-      />
-      <kbd>Enter</kbd>
+      <div class="field">
+        <svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+        <input
+          id="text"
+          name="text"
+          maxlength="500"
+          placeholder="dentist fri 11 for 45m"
+          spellcheck="false"
+          aria-describedby="chips status"
+          autofocus
+        />
+        <kbd aria-hidden="true">Enter</kbd>
+      </div>
     </form>
-    <p id="status" role="status" aria-live="polite">
-      A task in your words · spent 240 lunch · drop: an idea · ?passport to ask · Esc closes
-    </p>
+    <div class="foot">
+      <ul id="chips" aria-label="Understood" aria-live="polite"></ul>
+      <p id="status" role="status" aria-live="polite">
+        A task in your words · spent 240 lunch · drop: an idea · ?passport to ask · Esc closes
+      </p>
+    </div>
+    <script src="understood.js"></script>
     <script src="quick-add.js"></script>
   </body>
 </html>

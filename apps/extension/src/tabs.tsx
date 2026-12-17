@@ -2,6 +2,7 @@ import { duration } from '@orvyn/activity';
 import type { ActivityDay, FillFact, FillProfile, PageMode, PageReadReply } from '@orvyn/contracts';
 import {
   BookmarkPlus,
+  ChevronRight,
   Briefcase,
   Camera,
   Clock,
@@ -17,10 +18,11 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { WEB_URL } from './config';
 import type { Answer, DataRequest, FillReport, PageView, Prefs, Stash } from './core';
 import type { Found } from './recall';
+import { bare, Btn, Card, fieldSm, Line, muted, searchBox } from './ui';
 import type { VaultView } from './vault';
 
 /** Asks the background; its error, in words, is thrown. */
@@ -46,58 +48,12 @@ function useRun() {
     }
     setBusy(null);
   }, []);
-  const line = error ? (
-    <p role="alert" className="mt-2 text-[12px] text-orv-danger">
-      {error}
-    </p>
-  ) : said ? (
-    <p role="status" className="mt-2 text-[12px] text-orv-success">
-      {said}
-    </p>
-  ) : null;
+  const line = error || said ? <Line said={said} error={error} /> : null;
   return { busy, run, line };
 }
 
-function Card({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <section className="halo mx-4 mb-2 p-3" aria-label={label}>
-      {children}
-    </section>
-  );
-}
-function Btn({
-  children,
-  onClick,
-  busy,
-  main,
-  label,
-  type = 'button',
-}: {
-  children: ReactNode;
-  onClick?(): void;
-  busy?: boolean;
-  main?: boolean;
-  label?: string;
-  type?: 'button' | 'submit';
-}) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={busy}
-      aria-busy={busy || undefined}
-      aria-label={label}
-      className={`flex min-h-9 items-center justify-center gap-1.5 rounded-orv-md px-2.5 text-[12px] font-semibold disabled:opacity-50 ${
-        main ? 'text-white [background:var(--orv-accent-grad)]' : 'border border-orv-edge hover:bg-orv-track'
-      }`}
-    >
-      {busy ? '…' : children}
-    </button>
-  );
-}
-const input =
-  'min-h-9 w-full rounded-orv-md border border-orv-edge bg-orv-field px-2.5 text-[13px] outline-none focus:border-orv-accent';
-const muted = 'text-[12px] text-orv-muted';
+/** fields in a tab sit in a row with small buttons: the same 34 px height and radius 10 */
+const input = fieldSm;
 
 // ------------------------------------------------------------------ page
 
@@ -140,16 +96,18 @@ export function PageTab({ canDrop, canThink }: { canDrop: boolean; canThink: boo
   const m = p.memory;
   return (
     <Card label="Page">
-      <p className="truncate text-[13px] font-semibold">{p.title || p.host}</p>
+      <p className="truncate text-heading">{p.title || p.host}</p>
       <p className={muted}>
         {m?.visits
           ? `Here ${m.visits} ${m.visits === 1 ? 'time' : 'times'} · ${duration(m.dwellMs)} in all · last ${new Date(m.lastAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}`
           : 'First time here'}
       </p>
-      {m?.price ? <p className="text-[12px] font-semibold text-orv-accent">{m.price}</p> : null}
+      {m?.price ? (
+        <p className="tabular mt-1 text-callout font-semibold text-orv-accent-ink">{m.price}</p>
+      ) : null}
 
       {canDrop ? (
-        <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:flex-auto [&>*]:whitespace-nowrap">
+        <div className="mt-3 flex flex-wrap gap-1.5 [&>*]:flex-auto">
           <Btn busy={busy === 'drop'} onClick={() => run('drop', () => get<string>({ type: 'dropPage' }))}>
             <Download size={13} aria-hidden /> Drop
           </Btn>
@@ -163,7 +121,7 @@ export function PageTab({ canDrop, canThink }: { canDrop: boolean; canThink: boo
       ) : null}
       {canThink ? (
         <>
-          <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:flex-auto [&>*]:whitespace-nowrap">
+          <div className="mt-3 flex flex-wrap gap-1.5 [&>*]:flex-auto">
             {(
               [
                 ['brief', 'Brief'],
@@ -178,7 +136,7 @@ export function PageTab({ canDrop, canThink }: { canDrop: boolean; canThink: boo
             ))}
           </div>
           <form
-            className="mt-2 flex gap-1.5"
+            className="mt-3 flex gap-1.5"
             onSubmit={(e) => {
               e.preventDefault();
               if (q.trim()) void think('ask');
@@ -199,7 +157,7 @@ export function PageTab({ canDrop, canThink }: { canDrop: boolean; canThink: boo
         </>
       ) : null}
       {reply ? (
-        <div className="pane mt-2 p-2.5 text-[13px]">
+        <div className="tile mt-3 p-3 text-body">
           {reply.text ? <p className="whitespace-pre-wrap">{reply.text}</p> : null}
           {reply.points.length ? (
             <ul className="mt-1.5 list-disc pl-4">
@@ -234,18 +192,23 @@ export function PageTab({ canDrop, canThink }: { canDrop: boolean; canThink: boo
       {line}
 
       {m?.notes.map((n) => (
-        <p key={n.at} className="mt-1.5 flex gap-2 rounded-orv-md bg-orv-track px-2.5 py-1.5 text-[12px]">
+        <p
+          key={n.at}
+          className="mt-2 flex items-start gap-2 rounded-orv-sm bg-orv-warning-soft px-3 py-2 text-callout"
+        >
           <span className="min-w-0 flex-1 whitespace-pre-wrap">{n.text}</span>
           <button
+            type="button"
             aria-label="Remove note"
+            className="grid size-6 shrink-0 place-items-center rounded-orv-xs text-orv-text2 hover:bg-orv-sunken hover:text-orv-text"
             onClick={() => run('unnote', async () => setP(await get<PageView>({ type: 'unnote', at: n.at })))}
           >
-            <X size={12} />
+            <X size={14} aria-hidden />
           </button>
         </p>
       ))}
       <form
-        className="mt-2 flex gap-1.5"
+        className="mt-3 flex gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!note.trim()) return;
@@ -268,8 +231,9 @@ export function PageTab({ canDrop, canThink }: { canDrop: boolean; canThink: boo
       </form>
       <FocusBox p={p} reload={load} />
       <StashBox />
-      <div className="mt-2">
+      <div className="mt-3">
         <Btn
+          kind="ghost"
           busy={busy === 'jobos'}
           onClick={() =>
             run('jobos', async () => {
@@ -290,8 +254,8 @@ function FocusBox({ p, reload }: { p: PageView; reload(): void }) {
   const { busy, run, line } = useRun();
   if (p.focus)
     return (
-      <div className="pane mt-2 flex items-center gap-2 p-2.5 text-[12px]">
-        <Shield size={14} className="text-orv-accent" aria-hidden />
+      <div className="tile mt-3 flex items-center gap-2 p-3 text-callout">
+        <Shield size={16} className="shrink-0 text-orv-accent-ink" aria-hidden />
         <span className="min-w-0 flex-1">
           Focus{p.focus.what ? `: ${p.focus.what}` : ''} until{' '}
           {new Date(p.focus.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -301,7 +265,7 @@ function FocusBox({ p, reload }: { p: PageView; reload(): void }) {
       </div>
     );
   return (
-    <div className="mt-2 flex gap-1.5">
+    <div className="mt-3 flex gap-1.5">
       <input
         className={input}
         value={what}
@@ -332,11 +296,16 @@ function StashBox() {
   const load = useCallback(() => void get<Stash[]>({ type: 'stashes' }).then(setList, () => undefined), []);
   useEffect(load, [load]);
   return (
-    <details className="mt-2 text-[12px]">
-      <summary className="cursor-pointer font-semibold">
+    <details className="group mt-3 border-t border-orv-line pt-3 text-callout">
+      <summary className="eyebrow flex min-h-8 list-none items-center gap-1 rounded-orv-xs hover:text-orv-text [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          size={14}
+          aria-hidden
+          className="shrink-0 transition-transform duration-(--orv-duration-fast) group-open:rotate-90"
+        />
         Tab stash{list.length ? ` (${list.length})` : ''}
       </summary>
-      <div className="mt-1.5 flex gap-1.5">
+      <div className="mt-2 flex gap-1.5">
         <input
           className={input}
           value={name}
@@ -367,7 +336,7 @@ function StashBox() {
       </div>
       {line}
       {list.map((s) => (
-        <div key={s.id} className="mt-1 flex items-center gap-2">
+        <div key={s.id} className="mt-1.5 flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate">
             {s.name} · {s.tabs.length} tabs{s.on ? ` · ${s.on}` : ''}
           </span>
@@ -428,8 +397,8 @@ export function FillTab() {
         <>
           <ul className="mt-2 max-h-40 overflow-y-auto">
             {r.filled.map((f, i) => (
-              <li key={i} className="flex justify-between gap-2 py-0.5 text-[12px]">
-                <span className="truncate text-orv-muted">{f.label}</span>
+              <li key={i} className="flex justify-between gap-2 py-1 text-callout">
+                <span className="truncate text-orv-text2">{f.label}</span>
                 <span className="max-w-[55%] truncate text-right" title={FROM[f.from]}>
                   {f.value}
                   {f.from === 'ai' ? ' ✦' : ''}
@@ -440,10 +409,10 @@ export function FillTab() {
           {r.files ? <p className={muted}>Attach your files yourself ({r.files}).</p> : null}
           {r.left.length ? (
             <>
-              <p className="mt-2 text-[12px] font-semibold">Left for you</p>
+              <p className="eyebrow mt-3">Left for you</p>
               <ul className="max-h-40 overflow-y-auto">
                 {r.left.map((l, i) => (
-                  <li key={i} className="flex items-center gap-2 py-0.5 text-[12px]">
+                  <li key={i} className="flex items-center gap-2 py-1 text-callout">
                     <span className="min-w-0 flex-1 truncate">{l.label}</span>
                     {l.long ? (
                       <Btn
@@ -468,10 +437,10 @@ export function FillTab() {
             </>
           ) : null}
           {draft ? (
-            <div className="pane mt-2 p-2.5 text-[12px]">
+            <div className="tile mt-3 p-3 text-callout">
               <p className="font-semibold">{draft.q}</p>
               <textarea
-                className={`${input} mt-1 h-32 py-1.5`}
+                className="field mt-2 mb-2 h-32 w-full rounded-orv-sm px-3 py-2 text-callout"
                 aria-label="Draft"
                 value={draft.a}
                 onChange={(e) => setDraft({ ...draft, a: e.target.value })}
@@ -494,7 +463,7 @@ export function FillTab() {
           Fills what it knows, skips what it doesn’t, and never sends the form. AI only ever sees the labels.
         </p>
       )}
-      <div className="mt-2 flex gap-1.5">
+      <div className="mt-3 flex gap-1.5">
         <Btn
           busy={busy === 'undo'}
           onClick={() => run('undo', async () => `${await get<number>({ type: 'undoFill' })} put back`)}
@@ -530,13 +499,20 @@ function ProfileEditor({ onClose }: { onClose(): void }) {
   return (
     <Card label="My details">
       <div className="flex items-center justify-between">
-        <p className="text-[13px] font-semibold">My details</p>
+        <h2 className="text-heading">My details</h2>
         <Btn onClick={onClose}>Back</Btn>
       </div>
-      <details className="mt-2 text-[12px]" open={!p.facts.length}>
-        <summary className="cursor-pointer font-semibold">Read them from my profile text</summary>
+      <details className="group mt-3 border-t border-orv-line pt-3 text-callout" open={!p.facts.length}>
+        <summary className="eyebrow flex min-h-8 list-none items-center gap-1 rounded-orv-xs hover:text-orv-text [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            size={14}
+            aria-hidden
+            className="shrink-0 transition-transform duration-(--orv-duration-fast) group-open:rotate-90"
+          />
+          Read them from my profile text
+        </summary>
         <textarea
-          className={`${input} mt-1 h-24 py-1.5`}
+          className="field mt-2 mb-2 h-24 w-full rounded-orv-sm px-3 py-2 text-callout"
           aria-label="Profile text"
           maxLength={60000}
           value={text}
@@ -560,9 +536,9 @@ function ProfileEditor({ onClose }: { onClose(): void }) {
           Read it
         </Btn>
       </details>
-      <ul className="mt-2 max-h-64 overflow-y-auto">
+      <ul className="mt-3 max-h-64 overflow-y-auto">
         {p.facts.map((f, i) => (
-          <li key={i} className="mb-1 flex gap-1">
+          <li key={i} className="mb-1.5 flex gap-1.5">
             <input
               className={`${input} max-w-[38%]`}
               aria-label={`Name of ${f.label}`}
@@ -597,26 +573,35 @@ function ProfileEditor({ onClose }: { onClose(): void }) {
       >
         Add one
       </Btn>
-      <details className="mt-2 text-[12px]">
-        <summary className="cursor-pointer font-semibold">Answers I taught ({p.answers.length})</summary>
+      <details className="group mt-3 border-t border-orv-line pt-3 text-callout">
+        <summary className="eyebrow flex min-h-8 list-none items-center gap-1 rounded-orv-xs hover:text-orv-text [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            size={14}
+            aria-hidden
+            className="shrink-0 transition-transform duration-(--orv-duration-fast) group-open:rotate-90"
+          />
+          Answers I taught ({p.answers.length})
+        </summary>
         <ul className="max-h-40 overflow-y-auto">
           {p.answers.map((a, i) => (
-            <li key={i} className="flex gap-2 py-0.5">
+            <li key={i} className="flex items-center gap-2 py-1">
               <span className="min-w-0 flex-1 truncate" title={a.a}>
                 {a.q} → {a.a}
               </span>
               <button
+                type="button"
                 aria-label={`Forget ${a.q}`}
+                className="grid size-6 shrink-0 place-items-center rounded-orv-xs text-orv-text2 hover:bg-orv-sunken hover:text-orv-text"
                 onClick={() => setP({ ...p, answers: p.answers.filter((_, j) => j !== i) })}
               >
-                <X size={12} />
+                <X size={14} aria-hidden />
               </button>
             </li>
           ))}
         </ul>
       </details>
       {line}
-      <div className="mt-2 [&>button]:w-full">
+      <div className="mt-3 [&>button]:w-full">
         <Btn
           main
           busy={busy === 'save'}
@@ -650,7 +635,11 @@ export function VaultTab({ onSaved }: { onSaved(): void }) {
   useEffect(() => void load(), [load]);
   if (!v) return <Card label="Vault">{line ?? <p className={muted}>Opening…</p>}</Card>;
   const pending = v.pending ? (
-    <div className="pane mb-2 p-2.5 text-[12px]" role="group" aria-label="Save login">
+    <div
+      className="mb-3 rounded-orv-md bg-orv-accent-soft p-3 text-callout"
+      role="group"
+      aria-label="Save login"
+    >
       <p className="font-semibold">
         {v.pending.updates ? 'Update the password for' : 'Save the login for'} {v.pending.host}?
       </p>
@@ -658,13 +647,13 @@ export function VaultTab({ onSaved }: { onSaved(): void }) {
         <>
           {v.pending.updates ? null : (
             <input
-              className={`${input} my-1.5`}
+              className={`${input} my-2`}
               aria-label="User name"
               value={name ?? v.pending.username}
               onChange={(e) => setName(e.target.value)}
             />
           )}
-          <div className="mt-1.5 flex gap-1.5">
+          <div className="mt-2 flex gap-1.5">
             <Btn
               main
               busy={busy === 'save'}
@@ -709,7 +698,12 @@ export function VaultTab({ onSaved }: { onSaved(): void }) {
         {pending}
         <p className={muted}>
           Set up your Vault in ORVYN first.{' '}
-          <a className="text-orv-accent" href={`${WEB_URL}/vault`} target="_blank" rel="noreferrer">
+          <a
+            className="font-semibold text-orv-accent-ink underline-offset-2 hover:underline"
+            href={`${WEB_URL}/vault`}
+            target="_blank"
+            rel="noreferrer"
+          >
             Open the Vault
           </a>
         </p>
@@ -768,12 +762,12 @@ export function VaultTab({ onSaved }: { onSaved(): void }) {
           <Lock size={13} aria-hidden />
         </Btn>
       </div>
-      <ul className="mt-2 max-h-56 overflow-y-auto">
+      <ul className="mt-2 max-h-56 divide-y divide-orv-line overflow-y-auto">
         {shown.map((l) => (
-          <li key={l.id} className="flex items-center gap-2 py-1 text-[12px]">
+          <li key={l.id} className="flex min-h-12 items-center gap-2 py-1.5">
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{l.title}</span>
-              <span className="block truncate text-orv-muted">
+              <span className="block truncate text-body font-medium">{l.title}</span>
+              <span className="tabular block truncate text-caption font-normal text-orv-text2">
                 {codes[l.id] ? codes[l.id]!.code : l.username}
               </span>
             </span>
@@ -808,7 +802,12 @@ export function VaultTab({ onSaved }: { onSaved(): void }) {
           <p className={muted}>{q ? 'Nothing found.' : 'No login saved for this site.'}</p>
         ) : null}
       </ul>
-      <Btn busy={busy === 'gen'} onClick={() => run('gen', () => get<string>({ type: 'newPassword' }))}>
+      <Btn
+        kind="ghost"
+        className="mt-2"
+        busy={busy === 'gen'}
+        onClick={() => run('gen', () => get<string>({ type: 'newPassword' }))}
+      >
         <Sparkles size={12} aria-hidden /> Put in a strong new password
       </Btn>
       {line}
@@ -840,34 +839,36 @@ export function RecallTab() {
   }, [q, run]);
   return (
     <Card label="Recall">
-      <label className="flex items-center gap-2 rounded-orv-md border border-orv-edge bg-orv-field px-2.5">
-        <Search size={14} className="text-orv-muted" aria-hidden />
+      <label className={searchBox}>
+        <Search size={16} className="shrink-0 text-orv-text2" aria-hidden />
         <input
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-label="Find a page I read"
           placeholder="that page about… on tuesday"
-          className="h-9 flex-1 bg-transparent text-[13px] outline-none"
+          className={bare}
         />
       </label>
       <ul className="mt-2 max-h-72 overflow-y-auto">
         {(r ?? []).map((p) => (
-          <li key={p.url} className="flex gap-1">
+          <li key={p.url} className="flex items-start gap-1">
             <a
               href={p.url}
               target="_blank"
               rel="noreferrer"
-              className="min-w-0 flex-1 rounded-orv-md px-1.5 py-1.5 hover:bg-orv-track"
+              className="min-w-0 flex-1 rounded-orv-sm px-2 py-2 hover:bg-orv-sunken"
             >
-              <span className="block truncate text-[13px] font-medium">{p.title}</span>
-              <span className="line-clamp-2 text-[11px] text-orv-muted">{p.snippet}</span>
-              <span className="text-[11px] text-orv-faint">
+              <span className="block truncate text-body font-medium">{p.title}</span>
+              <span className="line-clamp-2 text-callout text-orv-text2">{p.snippet}</span>
+              <span className="tabular mt-0.5 block text-caption font-normal text-orv-text3">
                 {p.host} · {new Date(p.lastAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} ·{' '}
                 {duration(p.dwellMs)}
               </span>
             </a>
             <button
+              type="button"
+              className="mt-2 grid size-(--orv-size-xs) shrink-0 place-items-center rounded-orv-sm text-orv-text2 hover:bg-orv-sunken hover:text-orv-text"
               aria-label={`Forget ${p.title}`}
               onClick={() =>
                 run('forget', async () => {
@@ -876,7 +877,7 @@ export function RecallTab() {
                 })
               }
             >
-              <X size={12} />
+              <X size={14} aria-hidden />
             </button>
           </li>
         ))}
@@ -893,8 +894,15 @@ function Toggles({ prefs, onChange }: { prefs: Prefs; onChange(p: Prefs): void }
     void get<Prefs>({ type: 'setPrefs', prefs: p }).then(onChange, () => undefined);
   const [skip, setSkip] = useState(prefs.skipHosts.join(', '));
   return (
-    <details className="mt-2 text-[12px]">
-      <summary className="cursor-pointer font-semibold">Settings</summary>
+    <details className="group mt-3 border-t border-orv-line pt-3 text-callout">
+      <summary className="eyebrow flex min-h-8 list-none items-center gap-1 rounded-orv-xs hover:text-orv-text [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          size={14}
+          aria-hidden
+          className="shrink-0 transition-transform duration-(--orv-duration-fast) group-open:rotate-90"
+        />
+        Settings
+      </summary>
       {(
         [
           ['track', 'My Day: record where I am'],
@@ -902,16 +910,16 @@ function Toggles({ prefs, onChange }: { prefs: Prefs; onChange(p: Prefs): void }
           ['offerSave', 'Offer to save logins'],
         ] as const
       ).map(([k, text]) => (
-        <label key={k} className="flex items-center gap-2 py-1">
+        <label key={k} className="flex min-h-9 items-center gap-2.5">
           <input type="checkbox" checked={prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {text}
         </label>
       ))}
-      <label className="flex items-center gap-2 py-1">
+      <label className="flex min-h-9 items-center gap-2.5">
         Lock the Vault after
         <select
           value={prefs.autoLockMin}
           onChange={(e) => set({ autoLockMin: Number(e.target.value) })}
-          className="rounded-orv-md border border-orv-edge bg-orv-field px-1"
+          className="field h-(--orv-size-xs) rounded-orv-xs px-2 text-callout"
         >
           {[1, 5, 15, 30, 60].map((m) => (
             <option key={m} value={m}>
@@ -920,7 +928,7 @@ function Toggles({ prefs, onChange }: { prefs: Prefs; onChange(p: Prefs): void }
           ))}
         </select>
       </label>
-      <label className="block py-1">
+      <label className="mt-1 flex flex-col gap-1.5">
         Never remember these sites
         <input
           className={input}
@@ -959,7 +967,7 @@ export function DayTab() {
   if (!d) return <Card label="Day">{line ?? <p className={muted}>Adding up…</p>}</Card>;
   const top = Math.max(1, ...d.byCategory.map((c) => c.ms));
   return (
-    <Card label="Day">
+    <Card label="Day" module="devices">
       <div className="grid grid-cols-3 gap-2">
         {(
           [
@@ -968,33 +976,35 @@ export function DayTab() {
             ['Switches', String(d.switches)],
           ] as const
         ).map(([k, v]) => (
-          <div key={k} className="pane p-2">
-            <p className="text-[11px] text-orv-muted">{k}</p>
-            <p className="text-[15px] font-semibold tabular-nums">{v}</p>
+          <div key={k} className="tile min-w-0 px-3 py-2.5">
+            <p className="text-caption font-normal text-orv-text2">{k}</p>
+            <p className="tabular mt-0.5 truncate text-body font-semibold">{v}</p>
           </div>
         ))}
       </div>
-      <ul className="mt-2">
+      <p className="eyebrow mt-4 mb-1.5">Where the time went</p>
+      <ul>
         {d.byCategory.slice(0, 5).map((c) => (
-          <li key={c.category} className="flex items-center gap-2 py-0.5 text-[12px]">
-            <span className="w-16 capitalize text-orv-muted">{c.category}</span>
-            <span className="h-2 flex-1 overflow-hidden rounded-full bg-orv-track">
+          <li key={c.category} className="flex items-center gap-3 py-1 text-callout">
+            <span className="w-16 truncate capitalize text-orv-text2">{c.category}</span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-orv-sunken">
               <span
-                className="block h-full rounded-full [background:var(--orv-accent-grad)]"
+                className="block h-full rounded-full bg-orv-accent"
                 style={{ width: `${(c.ms / top) * 100}%` }}
               />
             </span>
-            <span className="w-20 text-right tabular-nums">{duration(c.ms)}</span>
+            <span className="tabular w-20 text-right">{duration(c.ms)}</span>
           </li>
         ))}
       </ul>
-      <ul className="mt-2 max-h-40 overflow-y-auto">
+      <p className="eyebrow mt-4 mb-1">Places</p>
+      <ul className="max-h-40 divide-y divide-orv-line overflow-y-auto">
         {d.places.slice(0, 12).map((p) => (
-          <li key={p.place} className="flex justify-between gap-2 py-0.5 text-[12px]">
+          <li key={p.place} className="flex justify-between gap-3 py-2 text-callout">
             <span className="min-w-0 truncate">
-              {p.place} <span className="text-orv-muted">{p.whats[0]?.what}</span>
+              {p.place} <span className="text-orv-text2">{p.whats[0]?.what}</span>
             </span>
-            <span className="shrink-0 tabular-nums">{duration(p.ms)}</span>
+            <span className="tabular shrink-0">{duration(p.ms)}</span>
           </li>
         ))}
         {!d.places.length ? <p className={muted}>Nothing yet. It fills in as you browse.</p> : null}
@@ -1003,9 +1013,9 @@ export function DayTab() {
         href={`${WEB_URL}/day`}
         target="_blank"
         rel="noreferrer"
-        className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-orv-accent"
+        className="mt-3 inline-flex h-(--orv-size-xs) items-center gap-1.5 rounded-orv-sm px-2 text-callout font-medium text-orv-accent-ink hover:bg-orv-accent-soft"
       >
-        <Clock size={13} aria-hidden /> The whole day, hour by hour
+        <Clock size={14} aria-hidden /> The whole day, hour by hour
       </a>
       {line}
     </Card>

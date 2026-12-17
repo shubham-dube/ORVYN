@@ -1,11 +1,11 @@
-/* Quick add on Windows: one field on Aurora Glass. Colours, radii and fonts come only from tokens.css. */
+/*
+ * Quick add on Windows (spec 0026 §5/§7, Ink & Paper): one 48 px field, radius 14, and a row of what was understood.
+ * Colours, radii, sizes, durations and fonts come only from tokens.css.
+ */
 html,
 body {
   margin: 0;
   height: 100%;
-  background: transparent;
-  font-family: var(--orv-font-sans);
-  color: var(--orv-text);
   overflow: hidden;
 }
 body {
@@ -13,65 +13,175 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--orv-space-2);
-  padding: var(--orv-space-4);
-  background: var(--orv-base);
-  border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-radius-lg);
+  padding: var(--orv-space-3);
+  background: var(--orv-bg);
+  color: var(--orv-text);
+  font-family: var(--orv-font-sans);
+  font-size: var(--orv-type-body-size);
+  line-height: var(--orv-type-body-line);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
 }
 form {
+  margin: 0;
+}
+.field {
   display: flex;
   align-items: center;
   gap: var(--orv-space-3);
-  padding: 0 var(--orv-space-3);
-  height: 52px;
-  background: var(--orv-field);
-  border: 1px solid var(--orv-edge);
+  height: var(--orv-size-lg);
+  box-sizing: border-box;
+  padding: 0 var(--orv-space-2) 0 var(--orv-space-4);
+  background: var(--orv-surface);
+  border: 1px solid var(--orv-line-strong);
   border-radius: var(--orv-radius-md);
+  box-shadow: var(--orv-shadow-sm);
+  transition:
+    border-color var(--orv-duration-fast) var(--orv-ease-out),
+    box-shadow var(--orv-duration-fast) var(--orv-ease-out);
 }
-form:focus-within {
-  outline: 2px solid var(--orv-accent);
+.field:focus-within {
+  border-color: var(--orv-accent-fill);
+  box-shadow: 0 0 0 4px var(--orv-ring);
 }
-.orb {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--orv-radius-full);
-  background: var(--orv-accent-grad);
+.plus {
+  width: 18px;
+  height: 18px;
   flex: none;
+  fill: none;
+  stroke: var(--orv-text2);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 input {
   flex: 1;
   min-width: 0;
+  height: 100%;
   border: 0;
   outline: 0;
+  padding: 0;
   background: transparent;
   color: var(--orv-text);
   font: inherit;
   font-size: var(--orv-type-heading-size);
+  font-weight: 500;
+  letter-spacing: var(--orv-type-heading-tracking);
+  user-select: text;
 }
 input::placeholder {
-  color: var(--orv-faint);
+  color: var(--orv-text3);
+  font-weight: 400;
 }
 kbd {
-  font-family: var(--orv-font-mono);
-  font-size: var(--orv-type-label-size);
-  color: var(--orv-faint);
-  border: 1px solid var(--orv-edge);
+  flex: none;
+  font-family: var(--orv-font-sans);
+  font-size: var(--orv-type-caption-size);
+  font-weight: var(--orv-type-caption-weight);
+  color: var(--orv-text2);
+  background: var(--orv-sunken);
   border-radius: var(--orv-radius-xs);
-  padding: 2px 6px;
+  padding: 3px var(--orv-space-2);
+}
+
+/* the line under the field: chips of what was understood, or what happened */
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--orv-space-2);
+  height: var(--orv-size-xs);
+  min-width: 0;
+}
+#chips {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  overflow: hidden;
+}
+#chips:empty {
+  display: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: var(--orv-size-xs);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--orv-line);
+  border-radius: var(--orv-radius-sm);
+  background: var(--orv-surface);
+  font-size: var(--orv-type-callout-size);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chip svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--orv-accent-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* what it will be: a small mark in the place's colour */
+.chip.kind {
+  background: color-mix(in srgb, var(--orv-accent) 12%, transparent);
+  border-color: transparent;
+  font-weight: 600;
+}
+.chip.kind::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--orv-radius-full);
+  background: var(--orv-accent);
+}
+[data-phase='dusk'] .chip.kind,
+[data-phase='night'] .chip.kind {
+  background: color-mix(in srgb, var(--orv-accent) 15%, transparent);
 }
 #status {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: var(--orv-type-small-size);
-  color: var(--orv-muted);
+  padding-left: var(--orv-space-1);
+  font-size: var(--orv-type-caption-size);
+  color: var(--orv-text2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#chips:not(:empty) + #status.hint {
+  display: none;
+}
+#status.ok,
+#status.error {
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  align-items: center;
+  height: var(--orv-size-xs);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-radius: var(--orv-radius-sm);
+  font-size: var(--orv-type-callout-size);
+  font-weight: 500;
+}
 #status.ok {
   color: var(--orv-success);
+  background: var(--orv-success-soft);
 }
 #status.error {
   color: var(--orv-danger);
+  background: var(--orv-danger-soft);
+}
+#status.busy {
+  color: var(--orv-text2);
 }
 .sr-only {
   position: absolute;
@@ -79,4 +189,10 @@ kbd {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

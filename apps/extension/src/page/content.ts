@@ -1,3 +1,4 @@
+import { modeOf, phaseAt, tokens } from '@orvyn/design-tokens';
 import { answers, fill, scan, undo, visible } from './form';
 
 /**
@@ -241,6 +242,34 @@ function typeInto(el: HTMLInputElement, value: string): void {
 
 // ------------------------------------------------------------------ the focus shield
 
+/**
+ * The shield's look: Ink & Paper from the tokens (light or dark by the same clock as the popup), inside a closed
+ * shadow root so nothing leaks into the page or in from it. Geist is not loaded into pages; the token's font stack
+ * falls back to the system face.
+ */
+function shieldCss(): string {
+  const m = tokens.modes[modeOf(phaseAt(new Date()))]!;
+  const { radius: r, size, type: t, font, motion } = tokens;
+  const px = (n: number | undefined) => `${n ?? 0}px`;
+  const type = (k: string) => {
+    const x = t[k]!;
+    return `font-size:${px(x.web)};font-weight:${x.weight};letter-spacing:${x.tracking}em;line-height:${x.line}`;
+  };
+  return `:host{all:initial}
+.w{position:fixed;inset:0;display:grid;place-items:center;background:${m.bg};color:${m.text};font-family:${font.sans};${type('body')};-webkit-font-smoothing:antialiased}
+.c{box-sizing:border-box;width:min(440px,calc(100vw - 32px));padding:32px;background:${m.surface};border:1px solid ${m.line};border-radius:${px(r.xl)};box-shadow:${m.shadowBig};text-align:left}
+.o{display:block;${type('label')};text-transform:uppercase;color:${m.text2};margin:0 0 12px}
+h1{${type('title')};margin:0 0 8px;overflow-wrap:anywhere}
+p{${type('body')};color:${m.text2};margin:0 0 24px;font-variant-numeric:tabular-nums}
+.r{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;${type('body')};font-weight:600;height:${px(size.md)};padding:0 16px;border-radius:${px(r.md)};cursor:pointer;transition:filter ${motion.duration.fast}ms}
+.a{flex:1;border:0;background:${m.accentFill};color:${m.onAccent}}
+.b{border:1px solid ${m.lineStrong};background:${m.surface};color:${m.text};font-weight:500}
+button:hover{filter:brightness(1.06)}
+button:focus-visible{outline:2px solid ${m.accentFill};outline-offset:2px;box-shadow:0 0 0 4px ${m.ring}}
+@media (prefers-reduced-motion:reduce){button{transition:none}}`;
+}
+
 let shield: HTMLElement | null = null;
 async function checkShield(): Promise<void> {
   if (!top) return;
@@ -256,24 +285,30 @@ async function checkShield(): Promise<void> {
   shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647';
   const root = shield.attachShadow({ mode: 'closed' });
   const css = document.createElement('style');
-  css.textContent = `.w{position:fixed;inset:0;display:grid;place-items:center;background:#0b1020f5;color:#eef2ff;font:16px system-ui,'Segoe UI',sans-serif}
-.c{max-width:440px;padding:32px;text-align:center}h1{font-size:26px;margin:0 0 10px}p{color:#a5b0cf;margin:0 0 22px}
-button{font:inherit;border:0;border-radius:12px;padding:11px 18px;margin:4px;cursor:pointer}.a{background:#3b82f6;color:#fff}.b{background:#ffffff1a;color:#cbd5f5}`;
+  css.textContent = shieldCss();
   const w = document.createElement('div');
   w.className = 'w';
   const c = document.createElement('div');
   c.className = 'c';
   c.setAttribute('role', 'dialog');
+  c.setAttribute('aria-modal', 'true');
+  c.setAttribute('aria-labelledby', 'orvyn-focus-title');
+  const o = document.createElement('span');
+  o.className = 'o';
+  o.textContent = 'Focus · ORVYN';
   const h = document.createElement('h1');
+  h.id = 'orvyn-focus-title';
   h.textContent = s.what || 'You are focusing';
   const p = document.createElement('p');
   p.textContent = `${s.minutes} min left. This can wait.`;
   const back = document.createElement('button');
   back.className = 'a';
+  back.type = 'button';
   back.textContent = 'Back to it';
   back.onclick = () => (history.length > 1 ? history.back() : window.close());
   const five = document.createElement('button');
   five.className = 'b';
+  five.type = 'button';
   five.textContent = '5 minutes here';
   five.onclick = async (e) => {
     if (!e.isTrusted) return;
@@ -281,10 +316,14 @@ button{font:inherit;border:0;border-radius:12px;padding:11px 18px;margin:4px;cur
     shield?.remove();
     shield = null;
   };
-  c.append(h, p, back, five);
+  const row = document.createElement('div');
+  row.className = 'r';
+  row.append(back, five);
+  c.append(o, h, p, row);
   w.append(c);
   root.append(css, w);
   document.documentElement.append(shield);
+  back.focus();
 }
 if (top) {
   void checkShield();
