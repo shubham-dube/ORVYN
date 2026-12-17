@@ -11,7 +11,7 @@
 | A friend reading another friend's data   | every query scoped by `owner_id`; tests per module; sharing only through explicit share objects                                                                                            |
 | A friend using hidden features           | entitlements checked on the server for every request and websocket topic                                                                                                                   |
 | Prompt injection via documents/web pages | content is passed to the AI as data; the AI cannot act without the person's confirmation on anything consequential; vault is never in AI context                                           |
-| Over-collection                          | Money's SMS parsing runs on the phone; only parsed transactions are uploaded unless the person opts in                                                                                     |
+| Over-collection                          | Money's SMS parsing runs on the phone; only parsed transactions are uploaded. Bank alert mails (opt-in, ADR-0021) are parsed by rules on the server from known sender domains only; bodies are never stored, logged or sent to the AI                                                                                     |
 
 ## Sign-in (ADR-0003)
 

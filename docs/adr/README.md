@@ -18,3 +18,4 @@
 | [0018](0018-activity-record.md)                | The activity record                         | Accepted |
 | [0019](0019-remote-terminal.md)                | Running commands on the PC from elsewhere   | Proposed |
 | [0020](0020-ink-and-paper.md)                | Ink & Paper, the design system for every app | Accepted |
+| [0021](0021-money-capture-from-mail.md)       | Money capture from bank alert mails, parsed on the server | Accepted |

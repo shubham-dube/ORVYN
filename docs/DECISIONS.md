@@ -2,6 +2,15 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-18 (spec 0027, Money v2 — the founder asked for mail capture; the rest chosen for you; change any)
+
+| #        | Topic         | Decision                                                                                                                                       |
+| -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-0027-1 | Mail capture  | Bank alert mails become payments (ADR-0021). Off until the person turns on "Payments from mail" with one tap; then every connected mailbox. |
+| D-0027-2 | Mail privacy  | Only known bank/payment-app sender domains are read in full; rules only, no AI; the body is never stored or logged.                            |
+| D-0027-3 | One payment   | SMS, notification, mail, statement and recurring sightings of one payment merge into one row (`seenIn`); different refs never merge.          |
+| D-0027-4 | Bills         | Card statements and bills from mail (or the inbox) become bills with a due date, reminded 3 and 1 days before, marked paid by the payment.     |
+| D-0027-5 | Refunds       | A refund is proposed, never assumed; once confirmed it reduces the original category's spending.                                               |
 ## Decided — 2026-11-25 (specs 0020 and 0021 — the founder's words)
 
 | #        | Topic      | Decision                                                                                                                                                 |
