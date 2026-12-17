@@ -24,9 +24,11 @@ const header = '/* Generated from packages/design-tokens/tokens.json — do not 
 const css: string[] = [header, ':root {'];
 for (const [k, v] of Object.entries(T.radius)) css.push(`  --orv-radius-${k}: ${v}px;`);
 for (const [k, v] of Object.entries(T.space)) css.push(`  --orv-space-${k}: ${v}px;`);
+for (const [k, v] of Object.entries(T.size)) css.push(`  --orv-size-${kebab(k)}: ${v}px;`);
 css.push(`  --orv-font-sans: ${T.font.sans};`, `  --orv-font-mono: ${T.font.mono};`);
 for (const [k, v] of Object.entries<Record<string, number>>(T.type)) {
-  css.push(`  --orv-type-${k}-size: ${v.size}px;`, `  --orv-type-${k}-weight: ${v.weight};`);
+  // the web is denser than the phone: CSS takes the web size, Dart the phone size
+  css.push(`  --orv-type-${k}-size: ${v.web ?? v.size}px;`, `  --orv-type-${k}-weight: ${v.weight};`);
   css.push(`  --orv-type-${k}-tracking: ${v.tracking}em;`, `  --orv-type-${k}-line: ${v.line};`);
 }
 for (const [k, v] of Object.entries<Record<string, number>>(T.glass)) {
@@ -89,7 +91,12 @@ for (const k of [...modeKeys.filter((k) => !k.startsWith('shadow')), 'base', 've
   theme.push(`  --color-orv-${kebab(k)}: var(--orv-${kebab(k)});`);
 }
 for (const k of Object.keys(T.radius)) theme.push(`  --radius-orv-${k}: var(--orv-radius-${k});`);
-theme.push('  --shadow-orv: var(--orv-shadow);', '  --shadow-orv-big: var(--orv-shadow-big);');
+theme.push(
+  '  --shadow-orv-sm: var(--orv-shadow-sm);',
+  '  --shadow-orv: var(--orv-shadow);',
+  '  --shadow-orv-float: var(--orv-shadow-float);',
+  '  --shadow-orv-big: var(--orv-shadow-big);',
+);
 theme.push('  --font-sans: var(--orv-font-sans);', '  --font-mono: var(--orv-font-mono);');
 for (const k of Object.keys(T.type)) {
   theme.push(
@@ -150,8 +157,9 @@ export declare const tokens: {
   glass: Record<'pane' | 'float' | 'halo', { blur: number; saturate: number; radius: number }>;
   radius: Record<string, number>;
   space: Record<string, number>;
+  size: Record<string, number>;
   font: { sans: string; mono: string };
-  type: Record<string, { size: number; weight: number; tracking: number; line: number }>;
+  type: Record<string, { size: number; web: number; weight: number; tracking: number; line: number }>;
   motion: { springs: Record<'snappy' | 'smooth' | 'gentle', Spring>; duration: Record<string, number>; easing: Record<string, string> };
   haptics: Record<string, string>;
 };
@@ -259,6 +267,9 @@ dart.push(
 );
 for (const [k, v] of Object.entries(T.radius))
   dart.push(`  static const double radius${k[0]!.toUpperCase()}${k.slice(1)} = ${v};`);
+for (const [k, v] of Object.entries(T.space)) dart.push(`  static const double space${k} = ${v};`);
+for (const [k, v] of Object.entries(T.size))
+  dart.push(`  static const double size${k[0]!.toUpperCase()}${k.slice(1)} = ${v};`);
 for (const [k, v] of Object.entries<Record<string, number>>(T.glass))
   dart.push(`  static const double glass${k[0]!.toUpperCase()}${k.slice(1)}Blur = ${v.blur};`);
 for (const [k, v] of Object.entries<Record<string, number>>(T.motion.springs)) {
