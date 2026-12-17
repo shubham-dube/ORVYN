@@ -236,7 +236,7 @@ export function TaskRow({
       )}
     >
       {timeCol ? (
-        <span className="tabular w-[52px] shrink-0 text-callout text-orv-text2">
+        <span className="tabular w-16 shrink-0 whitespace-nowrap text-callout text-orv-text2">
           {moment ? clockWords(moment) : ''}
         </span>
       ) : null}

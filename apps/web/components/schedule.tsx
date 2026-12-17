@@ -327,7 +327,7 @@ function MeetingRow({
       )}
     >
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="flex w-[52px] shrink-0 flex-col">
+        <span className="flex w-16 shrink-0 flex-col whitespace-nowrap">
           <span className="tabular text-callout font-medium">{time(m.start)}</span>
           <span className="tabular text-caption text-orv-text2">{hm(Math.round((m.end - m.start) / 60_000))}</span>
         </span>

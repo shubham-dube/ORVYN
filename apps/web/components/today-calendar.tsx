@@ -307,9 +307,11 @@ function DayRiver({
                   height: ((f.end - f.start) / 60) * HOUR_PX,
                 }}
               >
-                <span className="tabular absolute right-2 top-1 text-caption text-orv-text2">
-                  Free · {durationLabel(f.end - f.start)}
-                </span>
+                {((f.end - f.start) / 60) * HOUR_PX >= 24 ? (
+                  <span className="tabular absolute right-2 top-1 text-caption text-orv-text2">
+                    Free · {durationLabel(f.end - f.start)}
+                  </span>
+                ) : null}
               </div>
             ))}
 
@@ -346,6 +348,9 @@ function DayRiver({
                   : undefined;
               const width = 100 / (b.cols ?? 1);
               const colour = b.kind === 'event' ? labelColour(b.colour) : 'var(--orv-accent-fill)';
+              const height = Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2);
+              /** too short for two lines: title and time share one */
+              const short = height < 36;
               return (
                 <motion.button
                   key={b.key}
@@ -361,12 +366,13 @@ function DayRiver({
                   onClick={() => (task ? onOpenTask(task) : ev ? onEdit(draftFrom(events, ev)) : undefined)}
                   aria-label={`${b.title}, ${timeLabel(atLocal(day, b.start))} to ${timeLabel(atLocal(day, b.end))}${b.kind === 'task' ? ', task' : ''}`}
                   className={cn(
-                    'absolute overflow-hidden rounded-orv-sm border px-2 py-1 text-left text-caption leading-tight',
+                    'absolute overflow-hidden rounded-orv-sm border px-2 text-left text-caption leading-tight',
+                    short ? 'flex items-center gap-1.5' : 'py-1',
                     b.kind === 'task' ? 'border-dashed' : 'border-transparent',
                   )}
                   style={{
                     top: (b.start / 60) * HOUR_PX + 1,
-                    height: Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2),
+                    height,
                     left: `calc(${(b.col ?? 0) * width}% + 4px)`,
                     width: `calc(${width}% - 8px)`,
                     color: 'var(--orv-text)',
@@ -378,8 +384,8 @@ function DayRiver({
                     boxShadow: b.kind === 'event' ? `inset 3px 0 0 ${colour}` : undefined,
                   }}
                 >
-                  <span className="block truncate font-semibold">{b.title}</span>
-                  <span className="tabular text-orv-text2">
+                  <span className={cn('truncate font-semibold', short ? 'min-w-0' : 'block')}>{b.title}</span>
+                  <span className="tabular shrink-0 text-orv-text2">
                     {timeLabel(atLocal(day, b.start))}
                     {b.end - b.start >= 45 ? ` – ${timeLabel(atLocal(day, b.end))}` : ''}
                   </span>

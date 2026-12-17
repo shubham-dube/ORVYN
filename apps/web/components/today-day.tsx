@@ -280,7 +280,7 @@ function NowLine({
       aria-label={`Now, ${time(at)}`}
       className={cn('flex h-6 items-center gap-2 px-2', over && 'rounded-orv-sm bg-orv-accent-soft')}
     >
-      <span className="tabular w-[52px] shrink-0 text-caption font-semibold text-orv-accent-ink">{time(at)}</span>
+      <span className="tabular w-16 shrink-0 whitespace-nowrap text-caption font-semibold text-orv-accent-ink">{time(at)}</span>
       <span aria-hidden className="-ml-1 size-2 shrink-0 rounded-full bg-orv-accent-fill" />
       <span aria-hidden className="h-[1.5px] flex-1 rounded-full bg-orv-accent-fill" />
     </div>
@@ -302,7 +302,7 @@ function GapRow({
 }) {
   return (
     <div {...drop} className="flex items-center gap-3 px-2 py-1">
-      <span className="tabular w-[52px] shrink-0 text-caption text-orv-text3">{time(gap.start)}</span>
+      <span className="tabular w-16 shrink-0 whitespace-nowrap text-caption text-orv-text3">{time(gap.start)}</span>
       <div
         className={cn(
           'flex h-9 flex-1 items-center gap-2 rounded-orv-sm border border-dashed pl-3 pr-1 transition-colors',
@@ -350,7 +350,7 @@ function EventRow({
       )}
     >
       <button type="button" data-row-open onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="tabular w-[52px] shrink-0 text-callout text-orv-text2">{time(m.start)}</span>
+        <span className="tabular w-16 shrink-0 whitespace-nowrap text-callout text-orv-text2">{time(m.start)}</span>
         <span className="flex w-5 shrink-0 justify-center" aria-hidden>
           <span className="h-8 w-1 rounded-full" style={{ background: m.colour }} />
         </span>

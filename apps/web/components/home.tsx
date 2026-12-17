@@ -154,6 +154,13 @@ export function HomeHero({ now, first, home }: { now: Date; first: string; home:
 /** "Your day" (WebHome board): today's events on a 6 am – midnight ribbon, the past dimmed, a now line. */
 export function DayRibbon({ now }: { now: Date }) {
   const today = useTodayMaybe();
+  const [track, setTrack] = useState(0);
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setTrack(e?.contentRect.width ?? 0));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const v = useMemo(() => {
     if (!today?.ready) return null;
     const d0 = new Date(now);
@@ -195,33 +202,49 @@ export function DayRibbon({ now }: { now: Date }) {
           ) : null}
         </span>
       </div>
-      <div className="relative h-16 overflow-hidden rounded-orv-sm bg-orv-sunken">
+      {/* a band on top holds the now marker, so it never sits on an event's title */}
+      <div ref={measure} className="relative h-[84px] overflow-hidden rounded-orv-md bg-orv-sunken">
         <div aria-hidden className="absolute inset-y-0 left-0 bg-orv-fill" style={{ width: `${nowPct}%` }} />
-        {v.ev.map((x) => (
-          <div
-            key={x.key}
-            title={x.title}
-            className="absolute bottom-2 top-2 flex flex-col gap-px overflow-hidden rounded-orv-sm px-2 py-1.5"
-            style={{
-              left: `${pos(x.s)}%`,
-              width: `max(6px, ${pos(x.e) - pos(x.s)}%)`,
-              background: `color-mix(in srgb, ${x.hue} var(--orv-tile-mix), var(--orv-surface))`,
-              borderLeft: `3px solid ${x.hue}`,
-              opacity: x.e < now.getTime() ? 0.6 : 1,
-            }}
-          >
-            <span className="truncate text-caption font-semibold">{x.title}</span>
-            <span className="tabular truncate text-[11px] text-orv-text2">{hm(new Date(x.s))}</span>
-          </div>
-        ))}
+        {v.ev.map((x) => {
+          // a block too narrow to read is a coloured sliver: its title would only show as "Lu…" (the tooltip names it)
+          const roomy = ((pos(x.e) - pos(x.s)) / 100) * track >= 72;
+          return (
+            <div
+              key={x.key}
+              title={`${x.title} · ${hm(new Date(x.s))}`}
+              className={cn(
+                'absolute bottom-2.5 top-[26px] flex flex-col justify-center gap-px overflow-hidden rounded-orv-sm',
+                roomy ? 'px-2' : '',
+              )}
+              style={{
+                left: `${pos(x.s)}%`,
+                width: `max(6px, calc(${pos(x.e) - pos(x.s)}% - 2px))`,
+                background: `color-mix(in srgb, ${x.hue} var(--orv-tile-mix), var(--orv-surface))`,
+                borderLeft: `3px solid ${x.hue}`,
+                opacity: x.e < now.getTime() ? 0.6 : 1,
+              }}
+            >
+              {roomy ? (
+                <>
+                  <span className="truncate text-caption font-semibold">{x.title}</span>
+                  <span className="tabular truncate text-[11px] text-orv-text2">{hm(new Date(x.s))}</span>
+                </>
+              ) : null}
+            </div>
+          );
+        })}
         {nowPct > 0 && nowPct < 100 ? (
           <>
-            <div aria-hidden className="absolute inset-y-0 w-0.5 bg-orv-accent-fill" style={{ left: `${nowPct}%` }} />
+            <div
+              aria-hidden
+              className="absolute bottom-0 top-[18px] w-0.5 -translate-x-1/2 bg-orv-accent-fill"
+              style={{ left: `${nowPct}%` }}
+            />
             <span
-              className="tabular absolute top-1 ml-1.5 text-[11px] font-semibold text-orv-accent-ink"
+              className="tabular absolute top-1.5 -translate-x-1/2 rounded-orv-full bg-orv-accent-fill px-1.5 text-[11px] font-semibold leading-[16px] text-orv-on-accent"
               style={{ left: `${nowPct}%` }}
             >
-              now
+              {hm(now)}
             </span>
           </>
         ) : null}

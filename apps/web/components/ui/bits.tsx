@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { Logo } from '@/components/logo';
 
 export function Glass({
   level = 'pane',
@@ -129,17 +128,23 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  fullOnPhone,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange(v: T): void;
   label: string;
+  /** below md, span the row with equal segments (a view switch under a phone header) */
+  fullOnPhone?: boolean;
 }) {
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex shrink-0 gap-0.5 rounded-[13px] bg-orv-sunken p-[3px] ring-1 ring-inset ring-orv-line"
+      className={cn(
+        'shrink-0 gap-0.5 rounded-[calc(var(--orv-radius-sm)+3px)] bg-orv-sunken p-[3px] ring-1 ring-inset ring-orv-line',
+        fullOnPhone ? 'flex w-full md:inline-flex md:w-auto' : 'inline-flex',
+      )}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -152,6 +157,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               'relative h-[30px] rounded-orv-sm px-3 text-[13px] font-medium transition-colors',
+              fullOnPhone && 'flex-1 md:flex-none',
               on ? 'font-semibold text-orv-text' : 'text-orv-text2 hover:text-orv-text',
             )}
           >
@@ -181,8 +187,9 @@ export function Empty({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <span aria-hidden className="grid size-12 place-items-center rounded-orv-md bg-orv-sunken">
-        <Logo size={28} glyph className="opacity-80" />
+      {/* the Ink & Paper ring, quiet: an empty place, not a brand moment */}
+      <span aria-hidden className="grid size-12 place-items-center rounded-orv-md bg-orv-fill">
+        <span className="size-[18px] rounded-full border-[3px] border-orv-text3" />
       </span>
       <p className="text-heading">{title}</p>
       {children ? <p className="max-w-sm text-small text-orv-text2">{children}</p> : null}

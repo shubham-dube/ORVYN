@@ -281,7 +281,7 @@ function TodayView() {
                 {ready ? summary : '\u00a0'}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
               <TimerPill />
               {pending ? (
                 <span className="tabular inline-flex h-7 items-center rounded-full bg-orv-fill px-2.5 text-caption text-orv-text2">
@@ -296,6 +296,7 @@ function TodayView() {
               </Button>
               <Segmented<TodayViewKey>
                 label="Today view"
+                fullOnPhone
                 value={view}
                 onChange={pickView}
                 options={TODAY_VIEWS.map((v) => ({ value: v, label: VIEW_LABEL[v] }))}
