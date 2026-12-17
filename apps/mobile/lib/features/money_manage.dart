@@ -45,8 +45,8 @@ class _ManageSheetState extends ConsumerState<ManageSheet> {
       selected: _tab == id,
       showCheckmark: false,
       onSelected: (_) => setState(() => _tab = id),
-      selectedColor: l.accent.withValues(alpha: 0.16),
-      side: BorderSide(color: _tab == id ? l.accent : l.c.edge),
+      selectedColor: l.c.accentSoft,
+      side: BorderSide(color: _tab == id ? l.c.accentFill : l.c.line),
       backgroundColor: Colors.transparent,
     );
     return SingleChildScrollView(
@@ -176,12 +176,12 @@ class _RepeatingList extends ConsumerWidget {
                 if (r.paused) Text('Paused', style: OrvText.muted(l).copyWith(color: l.c.warning)),
                 IconButton(
                   tooltip: r.paused ? 'Resume ${r.title}' : 'Pause ${r.title}',
-                  icon: Icon(r.paused ? LucideIcons.play : LucideIcons.pause, size: 18, color: l.c.muted),
+                  icon: Icon(r.paused ? LucideIcons.play : LucideIcons.pause, size: 18, color: l.c.text2),
                   onPressed: () => ref.read(moneyActionsProvider).saveRecurring(r.id, {'paused': !r.paused}),
                 ),
                 IconButton(
                   tooltip: 'Delete ${r.title}',
-                  icon: Icon(LucideIcons.trash2, size: 18, color: l.c.muted),
+                  icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
                   onPressed: () {
                     final toaster = Toaster.of(context);
                     ref.read(moneyActionsProvider).removeRecurring(r.id);
@@ -247,7 +247,7 @@ class _AccountsState extends ConsumerState<_Accounts> {
               ),
               IconButton(
                 tooltip: 'Archive ${a.name}',
-                icon: Icon(LucideIcons.trash2, size: 18, color: l.c.muted),
+                icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
                 onPressed: () => ref.read(moneyActionsProvider).saveAccount(a.id, {'archived': true}),
               ),
             ],
@@ -264,8 +264,8 @@ class _AccountsState extends ConsumerState<_Accounts> {
                 selected: _kind == e.key,
                 showCheckmark: false,
                 onSelected: (_) => setState(() => _kind = e.key),
-                selectedColor: l.accent.withValues(alpha: 0.16),
-                side: BorderSide(color: _kind == e.key ? l.accent : l.c.edge),
+                selectedColor: l.c.accentSoft,
+                side: BorderSide(color: _kind == e.key ? l.c.accentFill : l.c.line),
                 backgroundColor: Colors.transparent,
               ),
           ],
@@ -332,7 +332,7 @@ class _CategoriesState extends ConsumerState<_Categories> {
               if (c.kind != 'expense') Text(c.kind, style: OrvText.muted(l).copyWith(fontSize: 12)),
               IconButton(
                 tooltip: 'Archive ${c.name}',
-                icon: Icon(LucideIcons.trash2, size: 18, color: l.c.muted),
+                icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
                 onPressed: () => ref.read(moneyActionsProvider).saveCategory(c.id, {'archived': true}),
               ),
             ],
@@ -349,8 +349,8 @@ class _CategoriesState extends ConsumerState<_Categories> {
                 selected: _kind == e.key,
                 showCheckmark: false,
                 onSelected: (_) => setState(() => _kind = e.key),
-                selectedColor: l.accent.withValues(alpha: 0.16),
-                side: BorderSide(color: _kind == e.key ? l.accent : l.c.edge),
+                selectedColor: l.c.accentSoft,
+                side: BorderSide(color: _kind == e.key ? l.c.accentFill : l.c.line),
                 backgroundColor: Colors.transparent,
               ),
           ],
@@ -444,9 +444,9 @@ class SmartFill extends ConsumerWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: l.accent.withValues(alpha: 0.08),
+                              color: l.accentTint,
                               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                              border: Border.all(color: l.accent.withValues(alpha: 0.3)),
+                              border: Border.all(color: l.c.line),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,7 +486,7 @@ class SmartFill extends ConsumerWidget {
                     label: Text(formatMoney(a)),
                     onPressed: () => onAmount(a),
                     backgroundColor: Colors.transparent,
-                    side: BorderSide(color: l.c.edge),
+                    side: BorderSide(color: l.c.line),
                   ),
               ],
             ),

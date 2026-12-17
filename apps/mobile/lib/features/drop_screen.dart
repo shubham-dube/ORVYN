@@ -69,7 +69,7 @@ class _DropScreenState extends ConsumerState<DropScreen> {
                 if (done.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   InkWell(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                     onTap: () => setState(() => _showDone = !_showDone),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -77,7 +77,7 @@ class _DropScreenState extends ConsumerState<DropScreen> {
                         children: [
                           Text('Done · ${done.length}', style: OrvText.label(l)),
                           const SizedBox(width: 4),
-                          Icon(_showDone ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 14, color: l.c.muted),
+                          Icon(_showDone ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 14, color: l.c.text2),
                         ],
                       ),
                     ),
@@ -127,7 +127,7 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 28, 8, 8),
       child: Column(
         children: [
-          Icon(LucideIcons.inbox, size: 30, color: l.c.faint),
+          Icon(LucideIcons.inbox, size: 30, color: l.c.text3),
           const SizedBox(height: 10),
           Text('Nothing waiting', style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
@@ -160,11 +160,10 @@ class _Group extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     return Glass(
-      blur: false,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Column(
         children: [
-          for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(height: 1, color: l.c.edge), children[i]],
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(height: 1, color: l.c.line), children[i]],
         ],
       ),
     );
@@ -237,7 +236,7 @@ class _ReadyRow extends ConsumerWidget {
               IconButton(
                 tooltip: 'Edit: ${item.summary}',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.pencil, size: 17, color: l.c.muted),
+                icon: Icon(LucideIcons.pencil, size: 17, color: l.c.text2),
                 onPressed: edit,
               ),
               _AcceptButton(item: item, kind: kind),
@@ -258,8 +257,8 @@ class _KindIcon extends StatelessWidget {
     return Container(
       width: 32,
       height: 32,
-      decoration: BoxDecoration(color: l.c.field, borderRadius: BorderRadius.circular(10)),
-      child: Icon(_kindIcon(item), size: 16, color: l.c.muted),
+      decoration: BoxDecoration(color: l.c.raised, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
+      child: Icon(_kindIcon(item), size: 16, color: l.c.text2),
     );
   }
 }
@@ -299,15 +298,10 @@ class _AcceptButton extends ConsumerWidget {
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: l.c.accentFill, borderRadius: BorderRadius.circular(OrvTokens.radiusLg)),
           child: Text(
             label,
-            style: const TextStyle(
-              fontFamily: fontFamily,
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
+            style: TextStyle(fontFamily: fontFamily, color: l.c.onAccent, fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ),
       ),
@@ -382,7 +376,7 @@ class _StuckRow extends ConsumerWidget {
                 IconButton(
                   tooltip: 'Dismiss',
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(LucideIcons.x, size: 17, color: l.c.faint),
+                  icon: Icon(LucideIcons.x, size: 17, color: l.c.text3),
                   onPressed: () => actions.dismiss(item),
                 ),
               ],
@@ -438,7 +432,7 @@ class _ProposalSheet extends ConsumerWidget {
       title: 'What is it?',
       trailing: IconButton(
         tooltip: 'Dismiss',
-        icon: Icon(LucideIcons.trash2, size: 18, color: l.c.muted),
+        icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
         onPressed: () async {
           await ref.read(dropActionsProvider).dismiss(item);
           if (context.mounted) Navigator.of(context).pop();
@@ -606,7 +600,7 @@ class _ComposerState extends ConsumerState<_Composer> {
             style: OrvText.body(l).copyWith(fontSize: 16),
             decoration: InputDecoration(
               hintText: 'Drop anything… “dentist friday 11”, “spent 240 on lunch”',
-              hintStyle: OrvText.body(l).copyWith(color: l.c.faint, fontSize: 16),
+              hintStyle: OrvText.body(l).copyWith(color: l.c.text3, fontSize: 16),
               border: InputBorder.none,
             ),
           ),
@@ -633,7 +627,10 @@ class _ComposerState extends ConsumerState<_Composer> {
                       margin: const EdgeInsets.symmetric(horizontal: 1.5),
                       width: 3,
                       height: 4 + 16 * _level * k,
-                      decoration: BoxDecoration(color: l.accent, borderRadius: BorderRadius.circular(2)),
+                      decoration: BoxDecoration(
+                        color: l.accent,
+                        borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+                      ),
                     ),
                   const Spacer(),
                   TextButton(onPressed: () => _stopRecording(keep: false), child: const Text('Discard')),
@@ -644,24 +641,24 @@ class _ComposerState extends ConsumerState<_Composer> {
             children: [
               IconButton(
                 tooltip: 'Take a photo',
-                icon: Icon(LucideIcons.camera, color: l.c.muted),
+                icon: Icon(LucideIcons.camera, color: l.c.text2),
                 onPressed: _busy ? null : () => _photo(true),
               ),
               IconButton(
                 tooltip: 'Choose a photo',
-                icon: Icon(LucideIcons.image, color: l.c.muted),
+                icon: Icon(LucideIcons.image, color: l.c.text2),
                 onPressed: _busy ? null : () => _photo(false),
               ),
               IconButton(
                 tooltip: 'Attach a file',
-                icon: Icon(LucideIcons.paperclip, color: l.c.muted),
+                icon: Icon(LucideIcons.paperclip, color: l.c.text2),
                 onPressed: _busy || _recordingSince != null ? null : _file,
               ),
               IconButton(
                 tooltip: _recordingSince == null ? 'Record a voice note' : 'Stop and keep the voice note',
                 icon: Icon(
                   _recordingSince == null ? LucideIcons.audioLines : LucideIcons.square,
-                  color: _recordingSince == null ? l.c.muted : l.c.danger,
+                  color: _recordingSince == null ? l.c.text2 : l.c.danger,
                 ),
                 onPressed: _busy ? null : _record,
               ),
@@ -669,7 +666,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                 tooltip: _listening ? 'Listening' : 'Speak',
                 icon: Icon(
                   _listening ? LucideIcons.audioLines : LucideIcons.mic,
-                  color: _listening ? l.accent : l.c.muted,
+                  color: _listening ? l.accent : l.c.text2,
                 ),
                 onPressed: _listening ? null : _speak,
               ),
@@ -794,8 +791,8 @@ class _ProposalState extends ConsumerState<_Proposal> {
       selected: on,
       showCheckmark: false,
       onSelected: (_) => tap(),
-      selectedColor: l.accent.withValues(alpha: 0.16),
-      side: BorderSide(color: on ? l.accent : l.c.edge),
+      selectedColor: l.c.accentSoft,
+      side: BorderSide(color: on ? l.c.accentFill : l.c.line),
       backgroundColor: Colors.transparent,
     );
     return Column(

@@ -44,7 +44,6 @@ class _MailScreenState extends ConsumerState<MailScreen> {
       return Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Glass(
-          blur: false,
           padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -68,7 +67,7 @@ class _MailScreenState extends ConsumerState<MailScreen> {
                         ),
                       ),
                       if (collapsible)
-                        Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 17, color: l.c.muted),
+                        Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 17, color: l.c.text2),
                     ],
                   ),
                 ),
@@ -116,7 +115,7 @@ class _MailScreenState extends ConsumerState<MailScreen> {
                       tooltip: 'Check now',
                       icon: _checking
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(LucideIcons.refreshCw, color: l.c.muted, size: 19),
+                          : Icon(LucideIcons.refreshCw, color: l.c.text2, size: 19),
                       onPressed: () async {
                         setState(() => _checking = true);
                         try {
@@ -201,8 +200,8 @@ class _MailScreenState extends ConsumerState<MailScreen> {
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
                             onSelected: (_) => setState(() => _box = a),
-                            selectedColor: l.accent.withValues(alpha: 0.16),
-                            side: BorderSide(color: _box == a ? l.accent : l.c.edge),
+                            selectedColor: l.c.accentSoft,
+                            side: BorderSide(color: _box == a ? l.c.accentFill : l.c.line),
                             backgroundColor: Colors.transparent,
                           ),
                         ),
@@ -224,10 +223,8 @@ class _MailScreenState extends ConsumerState<MailScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-                    gradient: LinearGradient(
-                      colors: [l.accent.withValues(alpha: 0.18), l.accent.withValues(alpha: 0.05)],
-                    ),
-                    border: Border.all(color: l.accent.withValues(alpha: 0.2)),
+                    color: l.accentTint,
+                    border: Border.all(color: l.c.line),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

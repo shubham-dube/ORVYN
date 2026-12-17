@@ -212,7 +212,7 @@ class _TaskSheetState extends ConsumerState<TaskSheet> {
     final v = await pickOne<int>(context, 'Priority', [
       PickOption(3, 'High', colour: l.c.danger, sub: '!!! or p1', selected: _priority == 3),
       PickOption(2, 'Medium', colour: l.c.warning, sub: '!! or p2', selected: _priority == 2),
-      PickOption(1, 'Low', colour: l.c.faint, sub: '! or p3', selected: _priority == 1),
+      PickOption(1, 'Low', colour: l.c.text3, sub: '! or p3', selected: _priority == 1),
       PickOption(0, 'None', icon: LucideIcons.circleSlash, selected: _priority == 0),
     ]);
     if (v != null) setState(() => _priority = v);
@@ -285,7 +285,7 @@ class _TaskSheetState extends ConsumerState<TaskSheet> {
     final project = projects.where((p) => p.id == _projectId).firstOrNull;
     final allTasks = ref.watch(tasksProvider).value ?? const <TaskItem>[];
     final dlTone = deadlineTone(_deadline, now);
-    final priorityColour = [l.c.faint, l.c.faint, l.c.warning, l.c.danger][_priority];
+    final priorityColour = [l.c.text3, l.c.text3, l.c.warning, l.c.danger][_priority];
 
     Widget plusRow(String key, IconData icon, String label, Widget editor) {
       final on = _open.contains(key);
@@ -321,11 +321,11 @@ class _TaskSheetState extends ConsumerState<TaskSheet> {
                   padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.plus, size: 16, color: l.c.muted),
+                      Icon(LucideIcons.plus, size: 16, color: l.c.text2),
                       const SizedBox(width: 10),
-                      Icon(icon, size: 15, color: l.c.faint),
+                      Icon(icon, size: 15, color: l.c.text3),
                       const SizedBox(width: 8),
-                      Text(label, style: OrvText.body(l).copyWith(color: l.c.muted)),
+                      Text(label, style: OrvText.body(l).copyWith(color: l.c.text2)),
                     ],
                   ),
                 ),
@@ -398,7 +398,7 @@ class _TaskSheetState extends ConsumerState<TaskSheet> {
                 style: OrvText.heading(l).copyWith(
                   fontSize: 20,
                   decoration: _done ? TextDecoration.lineThrough : null,
-                  color: _done ? l.c.muted : l.c.text,
+                  color: _done ? l.c.text2 : l.c.text,
                 ),
                 decoration: bareInput(l, hint: 'What needs doing?', fontSize: 20),
               ),
@@ -604,19 +604,19 @@ class _StatusSwitch extends StatelessWidget {
                     duration: OrvTokens.durationFast,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: value == v ? l.accent.withValues(alpha: 0.14) : Colors.transparent,
+                      color: value == v ? l.accentTint : Colors.transparent,
                       borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                     ),
                     child: Row(
                       children: [
-                        Icon(icon, size: 13, color: value == v ? l.accent : l.c.faint),
+                        Icon(icon, size: 13, color: value == v ? l.accent : l.c.text3),
                         const SizedBox(width: 5),
                         Text(
                           name,
                           style: OrvText.muted(l).copyWith(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: value == v ? l.accent : l.c.muted,
+                            color: value == v ? l.accent : l.c.text2,
                           ),
                         ),
                       ],
@@ -631,7 +631,8 @@ class _StatusSwitch extends StatelessWidget {
   }
 }
 
-/// The round "done" button: an outline that fills with the accent and a tick, with a little glow as it settles.
+/// The "done" box (spec 0026 §4): 20 px, radius 6, a `lineStrong` ring; done fills `text2` with a check. A task
+/// being worked on shows a small accent square inside. Hit area stays ≥ 44 px.
 class CompleteCircle extends StatefulWidget {
   const CompleteCircle({
     super.key,
@@ -639,13 +640,17 @@ class CompleteCircle extends StatefulWidget {
     required this.onTap,
     required this.label,
     this.doing = false,
-    this.size = 26,
+    this.size = 20,
+    this.tone,
   });
   final bool done;
   final bool doing;
   final Future<void> Function()? onTap;
   final String label;
   final double size;
+
+  /// the ring's colour (an overdue task uses `warning`)
+  final Color? tone;
   @override
   State<CompleteCircle> createState() => _CompleteCircleState();
 }
@@ -675,35 +680,21 @@ class _CompleteCircleState extends State<CompleteCircle> {
                 await widget.onTap!();
                 if (mounted) setState(() => _settling = false);
               },
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: AnimatedContainer(
-            duration: OrvTokens.durationBase,
-            curve: springSnappy,
-            width: widget.size,
-            height: widget.size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: on ? l.accentGradient : null,
-              border: Border.all(
-                color: on ? Colors.transparent : (widget.doing ? l.accent : l.c.faint.withValues(alpha: 0.7)),
-                width: 2,
-              ),
-              boxShadow: _settling
-                  ? [BoxShadow(color: l.accentFrom.withValues(alpha: 0.55), blurRadius: 16, spreadRadius: 3)]
-                  : null,
+        child: SizedBox.square(
+          dimension: OrvTokens.sizeTouch,
+          child: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                OrvCheck(on: on, size: widget.size, tone: on ? null : (widget.doing ? l.c.accentFill : widget.tone)),
+                if (widget.doing && !on)
+                  Container(
+                    width: widget.size * 0.4,
+                    height: widget.size * 0.4,
+                    decoration: ShapeDecoration(color: l.c.accentFill, shape: smoothShape(2)),
+                  ),
+              ],
             ),
-            child: on
-                ? Icon(Icons.check_rounded, size: widget.size * 0.62, color: Colors.white)
-                : widget.doing
-                ? Center(
-                    child: Container(
-                      width: widget.size * 0.42,
-                      height: widget.size * 0.42,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: l.accent.withValues(alpha: 0.85)),
-                    ),
-                  )
-                : null,
           ),
         ),
       ),

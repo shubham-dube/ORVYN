@@ -112,7 +112,7 @@ class ClickUpRow extends ConsumerWidget {
       'urgent' => l.c.danger,
       'high' => l.c.warning,
       'normal' => l.accent,
-      _ => l.c.faint,
+      _ => l.c.text3,
     };
     final tracked = (task['trackedMin'] as num?)?.toInt() ?? 0;
     return InkWell(
@@ -183,7 +183,7 @@ class ClickUpRow extends ConsumerWidget {
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.6,
-                              color: l.dark ? Colors.white : colour,
+                              color: l.dark ? l.c.text : colour,
                             ),
                           ),
                         ),
@@ -196,7 +196,7 @@ class ClickUpRow extends ConsumerWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.calendar, size: 11, color: late ? l.c.danger : l.c.faint),
+                            Icon(LucideIcons.calendar, size: 11, color: late ? l.c.danger : l.c.text3),
                             const SizedBox(width: 3),
                             Text(
                               dayWords(dayKey(due), now),
@@ -208,7 +208,7 @@ class ClickUpRow extends ConsumerWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.timer, size: 11, color: l.c.faint),
+                            Icon(LucideIcons.timer, size: 11, color: l.c.text3),
                             const SizedBox(width: 3),
                             Text(hm(tracked), style: OrvText.muted(l).copyWith(fontSize: 12)),
                           ],
@@ -476,7 +476,7 @@ class _ClickUpScreenState extends ConsumerState<ClickUpScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Row(
                         children: [
-                          Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                          Icon(LucideIcons.search, size: 16, color: l.c.text3),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
@@ -488,7 +488,7 @@ class _ClickUpScreenState extends ConsumerState<ClickUpScreen> {
                           if (_search.text.isNotEmpty)
                             GestureDetector(
                               onTap: _search.clear,
-                              child: Icon(LucideIcons.x, size: 16, color: l.c.muted),
+                              child: Icon(LucideIcons.x, size: 16, color: l.c.text2),
                             ),
                         ],
                       ),
@@ -549,7 +549,7 @@ class _ClickUpScreenState extends ConsumerState<ClickUpScreen> {
                                 trailing: Icon(
                                   _isCollapsed(k, groups) ? LucideIcons.chevronDown : LucideIcons.chevronUp,
                                   size: 16,
-                                  color: l.c.muted,
+                                  color: l.c.text2,
                                 ),
                               ),
                             ),
@@ -592,9 +592,9 @@ class _ListBoard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: l.c.glassStrong,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: l.c.edge),
+        color: l.c.surface,
+        borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
+        border: Border.all(color: l.c.line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -619,10 +619,10 @@ class _ListBoard extends StatelessWidget {
                   width: 38,
                   height: 32,
                   decoration: BoxDecoration(
-                    gradient: board == v ? l.accentGradient : null,
-                    borderRadius: BorderRadius.circular(11),
+                    color: board == v ? l.c.accentFill : null,
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                   ),
-                  child: Icon(icon, size: 17, color: board == v ? Colors.white : l.c.muted),
+                  child: Icon(icon, size: 17, color: board == v ? l.c.onAccent : l.c.text2),
                 ),
               ),
             ),
@@ -657,7 +657,7 @@ class _ClosedGroup extends ConsumerWidget {
             icon: LucideIcons.circleCheck,
             tone: l.c.success,
             count: open && closed?.hasValue == true ? items.length : null,
-            trailing: Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: l.c.muted),
+            trailing: Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: l.c.text2),
           ),
         ),
         if (open) ...[
@@ -711,7 +711,6 @@ class _StatusBoard extends ConsumerWidget {
                     ),
                   ),
                   child: Glass(
-                    blur: false,
                     padding: const EdgeInsets.all(10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -860,7 +859,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
       PickOption(1, names[1]!, colour: l.c.danger, selected: cur == 1),
       PickOption(2, names[2]!, colour: l.c.warning, selected: cur == 2),
       PickOption(3, names[3]!, colour: l.accent, selected: cur == 3),
-      PickOption(4, names[4]!, colour: l.c.faint, selected: cur == 4),
+      PickOption(4, names[4]!, colour: l.c.text3, selected: cur == 4),
       PickOption(0, 'None', icon: LucideIcons.circleSlash, selected: cur == 0),
     ]);
     if (v == null || v == cur || !mounted) return;
@@ -927,7 +926,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
             child: Container(
               width: 36,
               height: 4,
-              decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
             ),
           ),
           // ---------------------------------------------- header
@@ -947,7 +946,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                 if (t['url'] != null)
                   IconButton(
                     tooltip: 'Open in ClickUp',
-                    icon: Icon(LucideIcons.externalLink, size: 17, color: l.c.muted),
+                    icon: Icon(LucideIcons.externalLink, size: 17, color: l.c.text2),
                     onPressed: () => open(Uri.parse(t['url'] as String)),
                   ),
               ],
@@ -979,23 +978,22 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                             decoration: BoxDecoration(
                               color: colour,
                               borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                              boxShadow: [BoxShadow(color: colour.withValues(alpha: 0.35), blurRadius: 12)],
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   (t['status'] as String).toUpperCase(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: fontFamily,
-                                    color: Colors.white,
+                                    color: l.c.onAccent,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12,
                                     letterSpacing: 0.8,
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(LucideIcons.chevronDown, size: 14, color: Colors.white),
+                                Icon(LucideIcons.chevronDown, size: 14, color: l.c.onAccent),
                               ],
                             ),
                           ),
@@ -1041,7 +1039,6 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                 const SizedBox(height: 16),
                 // ------------------------------------------ time
                 Glass(
-                  blur: false,
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1133,7 +1130,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Row(
                               children: [
-                                Icon(LucideIcons.clock, size: 13, color: l.c.faint),
+                                Icon(LucideIcons.clock, size: 13, color: l.c.text3),
                                 const SizedBox(width: 8),
                                 SizedBox(
                                   width: 64,
@@ -1210,7 +1207,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                               s['name'] as String,
                               style: OrvText.body(l).copyWith(
                                 fontSize: 14,
-                                color: s['done'] == true ? l.c.muted : null,
+                                color: s['done'] == true ? l.c.text2 : null,
                                 decoration: s['done'] == true ? TextDecoration.lineThrough : null,
                               ),
                             ),
@@ -1244,7 +1241,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
           // ---------------------------------------------- composer, pinned
           DecoratedBox(
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: l.c.hairline)),
+              border: Border(top: BorderSide(color: l.c.line)),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
@@ -1278,13 +1275,12 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                         height: 42,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: _comment.text.trim().isEmpty ? null : l.accentGradient,
-                          color: _comment.text.trim().isEmpty ? l.c.track : null,
+                          color: _comment.text.trim().isEmpty ? l.c.line : l.c.accentFill,
                         ),
                         child: Icon(
                           LucideIcons.arrowUp,
                           size: 18,
-                          color: _comment.text.trim().isEmpty ? l.c.faint : Colors.white,
+                          color: _comment.text.trim().isEmpty ? l.c.text3 : l.c.onAccent,
                         ),
                       ),
                     ),
@@ -1330,24 +1326,13 @@ class _TimerButton extends StatelessWidget {
           curve: springSnappy,
           width: 60,
           height: 60,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: running ? null : l.accentGradient,
-            color: running ? l.c.danger : null,
-            boxShadow: [
-              BoxShadow(
-                color: (running ? l.c.danger : l.accentFrom).withValues(alpha: 0.4),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: running ? l.c.danger : l.c.accentFill),
           child: busy
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.all(19),
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: l.c.onAccent),
                 )
-              : Icon(running ? LucideIcons.square : LucideIcons.play, color: Colors.white, size: 24),
+              : Icon(running ? LucideIcons.square : LucideIcons.play, color: l.c.onAccent, size: 24),
         ),
       ),
     );
@@ -1375,12 +1360,12 @@ class _Comment extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
               decoration: BoxDecoration(
-                color: mine ? l.accent.withValues(alpha: 0.10) : l.c.field,
+                color: mine ? l.accentTint : l.c.raised,
                 borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(14),
-                  bottomLeft: Radius.circular(14),
-                  bottomRight: Radius.circular(14),
-                  topLeft: Radius.circular(4),
+                  topRight: Radius.circular(OrvTokens.radiusMd),
+                  bottomLeft: Radius.circular(OrvTokens.radiusMd),
+                  bottomRight: Radius.circular(OrvTokens.radiusMd),
+                  topLeft: Radius.circular(OrvTokens.radiusXs),
                 ),
               ),
               child: Column(
@@ -1393,7 +1378,7 @@ class _Comment extends StatelessWidget {
                         style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w700, color: l.c.text, fontSize: 12.5),
                       ),
                       const SizedBox(width: 6),
-                      Text(timeAgo(at, now), style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.faint)),
+                      Text(timeAgo(at, now), style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.text3)),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -1485,7 +1470,7 @@ class _AddTimeSheetState extends ConsumerState<AddTimeSheet> {
             IconButton(
               tooltip: 'Less',
               onPressed: v <= 0 ? null : () => set((v - step).clamp(0, max)),
-              icon: Icon(LucideIcons.minus, size: 16, color: l.c.muted),
+              icon: Icon(LucideIcons.minus, size: 16, color: l.c.text2),
             ),
             Expanded(
               child: Column(
@@ -1535,7 +1520,7 @@ class _AddTimeSheetState extends ConsumerState<AddTimeSheet> {
         // Duration | Range
         Container(
           padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
+          decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
           child: Row(
             children: [
               for (final (v, name) in const [(false, 'Duration'), (true, 'From – to')])
@@ -1550,18 +1535,16 @@ class _AddTimeSheetState extends ConsumerState<AddTimeSheet> {
                       height: 34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: _range == v ? l.c.glassStrong : Colors.transparent,
+                        color: _range == v ? l.c.surface : Colors.transparent,
                         borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                        boxShadow: _range == v
-                            ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6)]
-                            : null,
+                        boxShadow: _range == v ? OrvDepth.small(l) : null,
                       ),
                       child: Text(
                         name,
                         style: OrvText.body(l).copyWith(
                           fontSize: 14,
                           fontWeight: _range == v ? FontWeight.w700 : FontWeight.w500,
-                          color: _range == v ? l.c.text : l.c.muted,
+                          color: _range == v ? l.c.text : l.c.text2,
                         ),
                       ),
                     ),
@@ -1625,7 +1608,7 @@ class _AddTimeSheetState extends ConsumerState<AddTimeSheet> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(LucideIcons.arrowRight, size: 16, color: l.c.faint),
+                child: Icon(LucideIcons.arrowRight, size: 16, color: l.c.text3),
               ),
               Expanded(
                 child: _TimeBox(

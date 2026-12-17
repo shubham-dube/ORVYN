@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <gradient android:angle="315" android:startColor="@color/orvyn_accent_from" android:endColor="@color/orvyn_accent_to"/>
+<!-- The + on the widget: an ink button (the token text colour) with the paper colour on it, like the app's dock. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/orvyn_text"/>
+    <corners android:radius="@dimen/orvyn_radius"/>
 </shape>

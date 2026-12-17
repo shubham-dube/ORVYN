@@ -44,6 +44,9 @@ Future<FakeSyncBackend> openToday(WidgetTester tester, AppHarness h, [void Funct
   addTearDown(tester.view.reset);
   await tester.tap(find.bySemanticsLabel('Today'));
   await settle(tester, 20);
+  // these cover the grouped List (Day is the default view since spec 0026)
+  await tester.tap(find.bySemanticsLabel('List'));
+  await settle(tester);
   return b;
 }
 

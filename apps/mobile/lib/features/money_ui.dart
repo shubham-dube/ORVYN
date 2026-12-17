@@ -54,7 +54,7 @@ class SheetHead extends StatelessWidget {
           Container(
             width: 36,
             height: 4,
-            decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
           ),
           const SizedBox(height: 8),
           Row(
@@ -89,7 +89,7 @@ class Segment<T> extends StatelessWidget {
     final l = context.orv;
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
+      decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
       child: Row(
         children: [
           for (final (v, label, icon, tone) in options)
@@ -110,17 +110,9 @@ class Segment<T> extends StatelessWidget {
                     height: dense ? 32 : 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: v == value ? (tone ?? l.c.glassStrong) : Colors.transparent,
+                      color: v == value ? (tone ?? l.c.surface) : Colors.transparent,
                       borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                      boxShadow: v == value
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.10),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
+                      boxShadow: v == value ? OrvDepth.small(l) : null,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -129,7 +121,7 @@ class Segment<T> extends StatelessWidget {
                           Icon(
                             icon,
                             size: 14,
-                            color: v == value ? (tone != null ? Colors.white : l.c.text) : l.c.muted,
+                            color: v == value ? (tone != null ? l.c.onAccent : l.c.text) : l.c.text2,
                           ),
                           const SizedBox(width: 5),
                         ],
@@ -138,7 +130,7 @@ class Segment<T> extends StatelessWidget {
                           style: OrvText.body(l).copyWith(
                             fontSize: dense ? 12.5 : 13.5,
                             fontWeight: v == value ? FontWeight.w700 : FontWeight.w500,
-                            color: v == value ? (tone != null ? Colors.white : l.c.text) : l.c.muted,
+                            color: v == value ? (tone != null ? l.c.onAccent : l.c.text) : l.c.text2,
                           ),
                         ),
                       ],
@@ -283,7 +275,7 @@ class CategoryPicker extends StatelessWidget {
                             color: on ? tone : tone.withValues(alpha: l.dark ? 0.2 : 0.13),
                             boxShadow: on ? [BoxShadow(color: tone.withValues(alpha: 0.45), blurRadius: 12)] : null,
                           ),
-                          child: Icon(c.iconData, size: 19, color: on ? Colors.white : tone),
+                          child: Icon(c.iconData, size: 19, color: on ? l.c.onAccent : tone),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -293,7 +285,7 @@ class CategoryPicker extends StatelessWidget {
                           style: OrvText.muted(l).copyWith(
                             fontSize: 11,
                             fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                            color: on ? l.c.text : l.c.muted,
+                            color: on ? l.c.text : l.c.text2,
                           ),
                         ),
                       ],
@@ -340,9 +332,9 @@ class SheetRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: tone ?? l.c.muted),
+            Icon(icon, size: 18, color: tone ?? l.c.text2),
             const SizedBox(width: 12),
-            Text(label, style: OrvText.body(l).copyWith(fontSize: 14.5, color: l.c.muted)),
+            Text(label, style: OrvText.body(l).copyWith(fontSize: 14.5, color: l.c.text2)),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -356,7 +348,7 @@ class SheetRow extends StatelessWidget {
             if (trailing != null) ...[const SizedBox(width: 6), trailing!],
             if (onTap != null && trailing == null) ...[
               const SizedBox(width: 4),
-              Icon(LucideIcons.chevronRight, size: 16, color: l.c.faint),
+              Icon(LucideIcons.chevronRight, size: 16, color: l.c.text3),
             ],
           ],
         ),
@@ -369,7 +361,7 @@ class SheetRow extends StatelessWidget {
 class SheetRule extends StatelessWidget {
   const SheetRule({super.key});
   @override
-  Widget build(BuildContext context) => Divider(height: 1, thickness: 1, color: context.orv.c.hairline);
+  Widget build(BuildContext context) => Divider(height: 1, thickness: 1, color: context.orv.c.line);
 }
 
 /// A field with no box of its own, for inside a sheet's card ("What for", notes).
@@ -399,7 +391,7 @@ class InlineField extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(top: maxLines > 1 ? 13 : 0),
-          child: Icon(icon, size: 18, color: l.c.muted),
+          child: Icon(icon, size: 18, color: l.c.text2),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -413,7 +405,7 @@ class InlineField extends StatelessWidget {
             decoration: InputDecoration(
               isDense: true,
               hintText: hint,
-              hintStyle: OrvText.body(l).copyWith(fontSize: size, color: l.c.faint),
+              hintStyle: OrvText.body(l).copyWith(fontSize: size, color: l.c.text3),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -437,9 +429,9 @@ class SheetCard extends StatelessWidget {
     return Container(
       padding: padding ?? const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: l.c.field,
+        color: l.c.raised,
         borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-        border: Border.all(color: l.c.edge),
+        border: Border.all(color: l.c.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -484,8 +476,8 @@ class MonthSwitcher extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: l.c.glassStrong,
-              border: Border.all(color: l.c.edge),
+              color: l.c.surface,
+              border: Border.all(color: l.c.line),
             ),
             child: Icon(i, size: 17, color: l.c.text),
           ),
@@ -509,7 +501,7 @@ class MonthSwitcher extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               margin: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                color: atNow ? Colors.transparent : l.accent.withValues(alpha: 0.12),
+                color: atNow ? Colors.transparent : l.accentTint,
                 borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
               ),
               child: Column(
@@ -589,8 +581,7 @@ class _MonthGridState extends State<_MonthGrid> {
                         duration: OrvTokens.durationFast,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: on ? l.accentGradient : null,
-                          color: on ? null : l.c.field,
+                          color: on ? l.c.accentFill : l.c.raised,
                           borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
                           border: Border.all(color: key == widget.thisMonth && !on ? l.accent : Colors.transparent),
                         ),
@@ -598,7 +589,7 @@ class _MonthGridState extends State<_MonthGrid> {
                           loc.formatMonthYear(DateTime(_year, m)).substring(0, 3),
                           style: OrvText.body(l).copyWith(
                             fontWeight: FontWeight.w600,
-                            color: on ? Colors.white : (future ? l.c.faint : l.c.text),
+                            color: on ? l.c.onAccent : (future ? l.c.text3 : l.c.text),
                           ),
                         ),
                       ),

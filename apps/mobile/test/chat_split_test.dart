@@ -130,7 +130,7 @@ void main() {
       await h.pump(tester);
       tester.view.physicalSize = const Size(1170, 2532);
       addTearDown(tester.view.reset);
-      await tester.tap(find.bySemanticsLabel('More'));
+      await tester.tap(find.bySemanticsLabel('Spaces'));
       await settle(tester);
       await tester.tap(find.bySemanticsLabel('Open Chat'));
       await settle(tester, 20);
@@ -302,7 +302,7 @@ void main() {
     await h.pump(tester);
     tester.view.physicalSize = const Size(1170, 4000);
     addTearDown(tester.view.reset);
-    await tester.tap(find.bySemanticsLabel('More'));
+    await tester.tap(find.bySemanticsLabel('Spaces'));
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('Open Split'));
     await settle(tester, 20);

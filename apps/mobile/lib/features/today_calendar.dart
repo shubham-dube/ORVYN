@@ -42,10 +42,13 @@ String _dur(int min) {
 
 enum CalView { day, week }
 
-/// Today's calendar on the phone: the day as a river (events, timed tasks, free time, now), a week agenda,
-/// events with repeats and per-occurrence changes, and "plan my day" (spec 0002 M4/M5).
+/// Today's calendar on the phone: the picked day as a river (events, timed tasks, free time, now) or its week as
+/// an agenda; events with repeats and per-occurrence changes (spec 0002 M4/M5). The day comes from Today's week
+/// strip; "Plan my day" lives in Today's header (spec 0026).
 class TodayCalendar extends ConsumerStatefulWidget {
-  const TodayCalendar({super.key, required this.onOpenTask});
+  const TodayCalendar({super.key, required this.day, required this.onDay, required this.onOpenTask});
+  final String day;
+  final ValueChanged<String> onDay;
   final void Function(TaskItem) onOpenTask;
   @override
   ConsumerState<TodayCalendar> createState() => _TodayCalendarState();
@@ -53,47 +56,42 @@ class TodayCalendar extends ConsumerStatefulWidget {
 
 class _TodayCalendarState extends ConsumerState<TodayCalendar> {
   CalView _view = CalView.day;
-  late String _day = dayKey(ref.read(clockProvider)());
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
     final loc = MaterialLocalizations.of(context);
-    final today = dayKey(ref.watch(clockProvider)());
+    final day = widget.day;
     final step = _view == CalView.day ? 1 : 7;
-    final week = _weekOf(_day);
+    final week = _weekOf(day);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            for (final (v, name) in const [(CalView.day, 'Day'), (CalView.week, 'Week')])
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text(name),
-                  selected: _view == v,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _view = v),
-                  selectedColor: l.accent.withValues(alpha: 0.16),
-                  side: BorderSide(color: _view == v ? l.accent : l.c.edge),
-                  backgroundColor: Colors.transparent,
-                ),
-              ),
+            Segmented<CalView>(
+              value: _view,
+              options: const [(CalView.day, 'Day', null), (CalView.week, 'Week', null)],
+              onChanged: (v) => setState(() => _view = v),
+            ),
             const Spacer(),
-            IconButton(
-              tooltip: 'Previous',
-              icon: Icon(LucideIcons.chevronLeft, color: l.c.muted),
-              onPressed: () => setState(() => _day = _shift(_day, -step)),
+            Tooltip(
+              message: 'Previous',
+              child: OrvIconButton(
+                icon: LucideIcons.chevronLeft,
+                label: 'Previous',
+                bare: true,
+                onTap: () => widget.onDay(_shift(day, -step)),
+              ),
             ),
-            TextButton(
-              onPressed: () => setState(() => _day = today),
-              child: Text('Today', style: OrvText.muted(l).copyWith(color: _day == today ? l.accent : l.c.muted)),
-            ),
-            IconButton(
-              tooltip: 'Next',
-              icon: Icon(LucideIcons.chevronRight, color: l.c.muted),
-              onPressed: () => setState(() => _day = _shift(_day, step)),
+            Tooltip(
+              message: 'Next',
+              child: OrvIconButton(
+                icon: LucideIcons.chevronRight,
+                label: 'Next',
+                bare: true,
+                onTap: () => widget.onDay(_shift(day, step)),
+              ),
             ),
           ],
         ),
@@ -106,36 +104,33 @@ class _TodayCalendarState extends ConsumerState<TodayCalendar> {
                   header: true,
                   child: Text(
                     _view == CalView.day
-                        ? loc.formatFullDate(DateTime.parse(_day))
+                        ? loc.formatFullDate(DateTime.parse(day))
                         : 'Week of ${loc.formatShortMonthDay(DateTime.parse(week.first))}',
                     style: OrvText.heading(l),
                   ),
                 ),
               ),
-              if (_view == CalView.day)
-                OrvButton(label: 'Plan my day', small: true, icon: LucideIcons.wandSparkles, onPressed: _plan),
-              const SizedBox(width: 6),
               OrvButton(
                 label: 'Event',
                 small: true,
                 variant: ButtonVariant.secondary,
                 icon: LucideIcons.calendarPlus,
                 onPressed: () =>
-                    showGlassSheet<void>(context, (_) => EventSheet(draft: EventDraft.blank(_day, 10 * 60))),
+                    showGlassSheet<void>(context, (_) => EventSheet(draft: EventDraft.blank(day, 10 * 60))),
               ),
             ],
           ),
         ),
         if (_view == CalView.day)
-          DayRiver(day: _day, onOpenTask: widget.onOpenTask)
+          DayRiver(day: day, onOpenTask: widget.onOpenTask)
         else
           _WeekAgenda(
             days: week,
             onOpenTask: widget.onOpenTask,
-            onPickDay: (d) => setState(() {
-              _day = d;
-              _view = CalView.day;
-            }),
+            onPickDay: (d) {
+              setState(() => _view = CalView.day);
+              widget.onDay(d);
+            },
           ),
       ],
     );
@@ -146,22 +141,24 @@ class _TodayCalendarState extends ConsumerState<TodayCalendar> {
     final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
     return [for (var i = 0; i < 7; i++) dayKey(DateTime(monday.year, monday.month, monday.day + i))];
   }
+}
 
-  Future<void> _plan() async {
-    final toaster = Toaster.of(context);
-    try {
-      final p = await ref.read(calendarActionsProvider).preview(_day);
-      if (!mounted) return;
-      await showGlassSheet<void>(context, (_) => PlanSheet(plan: p));
-    } on ApiError catch (e) {
-      toaster.show(
-        e.code == 'no_working_hours' ? 'Set your working hours first' : 'Couldn’t plan right now',
-        body: e.code == 'no_working_hours' ? 'Settings → Working hours & reminders.' : null,
-        tone: ToastTone.danger,
-      );
-    } catch (_) {
-      toaster.show('Planning needs a connection', tone: ToastTone.danger);
-    }
+/// "Plan my day" (spec 0002 M5, 0026 §1): the server proposes times for untimed tasks in the free gaps of [day];
+/// nothing changes until the person accepts the preview.
+Future<void> planDay(BuildContext context, WidgetRef ref, String day) async {
+  final toaster = Toaster.of(context);
+  try {
+    final p = await ref.read(calendarActionsProvider).preview(day);
+    if (!context.mounted) return;
+    await showGlassSheet<void>(context, (_) => PlanSheet(plan: p));
+  } on ApiError catch (e) {
+    toaster.show(
+      e.code == 'no_working_hours' ? 'Set your working hours first' : 'Couldn’t plan right now',
+      body: e.code == 'no_working_hours' ? 'Settings → Working hours & reminders.' : null,
+      tone: ToastTone.danger,
+    );
+  } catch (_) {
+    toaster.show('Planning needs a connection', tone: ToastTone.danger);
   }
 }
 
@@ -355,7 +352,7 @@ class _DayRiverState extends ConsumerState<DayRiver> {
                                 right: 6,
                                 child: Text(
                                   _hm(context, _at(day, h * 60)).replaceAll(':00', ''),
-                                  style: OrvText.muted(l).copyWith(fontSize: 10, color: l.c.faint),
+                                  style: OrvText.muted(l).copyWith(fontSize: 10, color: l.c.text3),
                                 ),
                               ),
                           ],
@@ -389,7 +386,7 @@ class _DayRiverState extends ConsumerState<DayRiver> {
                                       top: h * hourPx,
                                       left: 0,
                                       right: 0,
-                                      child: Container(height: 1, color: l.c.hairline),
+                                      child: Container(height: 1, color: l.c.line),
                                     ),
                                   for (final f in free)
                                     Positioned(
@@ -402,15 +399,15 @@ class _DayRiverState extends ConsumerState<DayRiver> {
                                         excludeSemantics: true,
                                         child: Container(
                                           decoration: BoxDecoration(
-                                            color: l.accent.withValues(alpha: candidates.isNotEmpty ? 0.12 : 0.05),
+                                            color: candidates.isNotEmpty ? l.c.accentSoft : l.c.sunken,
                                             borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                                            border: Border.all(color: l.c.edge),
+                                            border: Border.all(color: l.c.line),
                                           ),
                                           alignment: Alignment.topRight,
                                           padding: const EdgeInsets.all(4),
                                           child: Text(
                                             'Free · ${_dur(f.end - f.start)}',
-                                            style: OrvText.muted(l).copyWith(fontSize: 10, color: l.c.faint),
+                                            style: OrvText.muted(l).copyWith(fontSize: 10, color: l.c.text3),
                                           ),
                                         ),
                                       ),
@@ -436,10 +433,7 @@ class _DayRiverState extends ConsumerState<DayRiver> {
                                       right: 0,
                                       child: Semantics(
                                         label: 'Now, ${_hm(context, now)}',
-                                        child: Container(
-                                          height: 2,
-                                          decoration: BoxDecoration(gradient: l.accentGradient),
-                                        ),
+                                        child: Container(height: 2, decoration: BoxDecoration(color: l.c.accentFill)),
                                       ),
                                     ),
                                 ],
@@ -481,11 +475,10 @@ class _DayRiverState extends ConsumerState<DayRiver> {
                 ),
               ),
               child: Glass(
-                blur: false,
                 padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.gripVertical, size: 16, color: l.c.faint),
+                    Icon(LucideIcons.gripVertical, size: 16, color: l.c.text3),
                     const SizedBox(width: 8),
                     Expanded(
                       child: GestureDetector(
@@ -551,7 +544,7 @@ class _BlockTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(8, 3, 6, 3),
           decoration: BoxDecoration(
-            color: Color.alphaBlend(colour.withValues(alpha: isTask ? 0.10 : 0.20), l.c.glassStrong),
+            color: Color.alphaBlend(colour.withValues(alpha: isTask ? 0.10 : 0.20), l.c.surface),
             borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
             border: isTask ? Border.all(color: colour) : Border(left: BorderSide(color: colour, width: 3)),
           ),
@@ -607,7 +600,6 @@ class _WeekAgenda extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Glass(
-              blur: false,
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -616,7 +608,7 @@ class _WeekAgenda extends ConsumerWidget {
                     onTap: () => onPickDay(d),
                     child: Text(
                       loc.formatMediumDate(DateTime.parse(d)),
-                      style: OrvText.label(l).copyWith(color: d == today ? l.accent : l.c.muted),
+                      style: OrvText.label(l).copyWith(color: d == today ? l.accent : l.c.text2),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -861,8 +853,8 @@ class _EventSheetState extends ConsumerState<EventSheet> {
       selected: on,
       showCheckmark: false,
       onSelected: (_) => setState(tap),
-      selectedColor: l.accent.withValues(alpha: 0.16),
-      side: BorderSide(color: on ? l.accent : l.c.edge),
+      selectedColor: l.c.accentSoft,
+      side: BorderSide(color: on ? l.c.accentFill : l.c.line),
       backgroundColor: Colors.transparent,
     );
     Future<void> pickDate(bool last) async {
@@ -1011,7 +1003,6 @@ class PlanSheet extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Glass(
-                blur: false,
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

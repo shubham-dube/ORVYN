@@ -51,7 +51,11 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Today'));
     await settle(tester);
-    expect(find.text('Nothing planned for today. Add something above, or enjoy it.'), findsOneWidget);
+    // Day, the default view, says so calmly; the grouped List has the Inbox this test needs
+    expect(find.text('Nothing planned.'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('List'));
+    await settle(tester);
+    expect(find.text('Nothing planned for today. Add something below, or enjoy it.'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('quick-add')), 'Pay electricity bill');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -92,9 +96,9 @@ void main() {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     final backend = FakeSyncBackend()..attach(h.server);
     await h.pump(tester);
-    await tester.tap(find.bySemanticsLabel('Ask or do anything'));
+    await tester.tap(find.bySemanticsLabel('Capture'));
     await settle(tester);
-    await tester.enterText(find.byType(TextField).last, 'Renew passport');
+    await tester.enterText(find.byKey(const Key('capture-field')), 'Renew passport');
     await settle(tester);
     await tester.tap(find.text('Add “Renew passport” to Today'));
     await settle(tester, 20);

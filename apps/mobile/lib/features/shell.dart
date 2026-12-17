@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,14 +10,14 @@ import '../app/home_widget.dart';
 import '../drop/drop.dart';
 import '../app/notifications.dart';
 import '../app/state.dart';
-import '../design/orb.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import '../design/controls.dart';
+import 'capture.dart';
 import 'launcher.dart';
 import 'sheets.dart';
 
-/// The signed-in frame: content, a glass dock in thumb reach with the Orb in the middle, a bell up top.
+/// The signed-in frame: content, the floating dock in thumb reach with Capture in the middle, a bell up top.
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key, required this.child, required this.location});
   final Widget child;
@@ -66,11 +65,11 @@ class _ShellState extends ConsumerState<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final l = context.orv;
     final unread = ref.watch(notificationsProvider).where((n) => n.readAt == null).length;
     final session = ref.watch(sessionProvider);
     final canToday = session is SignedIn && session.me.can('today');
     final canMoney = session is SignedIn && session.me.can('money');
+    final loc = widget.location;
     return Scaffold(
       extendBody: true,
       body: SafeArea(
@@ -79,24 +78,34 @@ class _ShellState extends ConsumerState<Shell> {
           children: [
             Positioned.fill(child: widget.child),
             Positioned(
-              top: 8,
-              right: 12,
+              top: 6,
+              right: 10,
               child: Row(
                 children: [
-                  _Bell(count: unread, onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet())),
-                  const SizedBox(width: 8),
+                  OrvIconButton(
+                    icon: LucideIcons.bell,
+                    label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+                    badge: unread,
+                    onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet()),
+                  ),
                   Semantics(
                     container: true,
                     button: true,
                     label: 'Settings',
                     excludeSemantics: true,
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => context.go('/settings'),
-                      child: OrvAvatar(
-                        name: session is SignedIn
-                            ? (session.me.name.isEmpty ? session.me.email : session.me.name)
-                            : '?',
-                        size: 42,
+                      child: SizedBox.square(
+                        dimension: OrvTokens.sizeTouch,
+                        child: Center(
+                          child: OrvAvatar(
+                            name: session is SignedIn
+                                ? (session.me.name.isEmpty ? session.me.email : session.me.name)
+                                : '?',
+                            size: 36,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -107,80 +116,72 @@ class _ShellState extends ConsumerState<Shell> {
         ),
       ),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: SizedBox(
-          height: 84,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.bottomCenter,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: OrvTokens.glassFloatBlur / 2, sigmaY: OrvTokens.glassFloatBlur / 2),
-                  child: Container(
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: l.c.glassStrong,
-                      borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-                      border: Border.all(color: l.c.edge),
-                    ),
-                    child: Row(
-                      children: [
-                        _DockItem(
-                          icon: LucideIcons.house,
-                          label: 'Home',
-                          active: widget.location == '/',
-                          onTap: () => context.go('/'),
-                        ),
-                        if (canToday)
-                          _DockItem(
-                            icon: LucideIcons.circleCheck,
-                            label: 'Today',
-                            active: widget.location.startsWith('/today'),
-                            onTap: () => context.go('/today'),
-                          ),
-                        const Spacer(flex: 3),
-                        if (canMoney)
-                          _DockItem(
-                            icon: LucideIcons.wallet,
-                            label: 'Money',
-                            active: widget.location.startsWith('/money'),
-                            onTap: () => context.go('/money'),
-                          ),
-                        _DockItem(
-                          icon: _moreIcon(widget.location),
-                          label: 'More',
-                          active: moreRoutes.any(widget.location.startsWith),
-                          onTap: () => showGlassSheet<void>(context, (_) => ModuleLauncher(location: widget.location)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        minimum: const EdgeInsets.fromLTRB(OrvTokens.space4, 0, OrvTokens.space4, OrvTokens.space4),
+        child: Dock(
+          children: [
+            DockItem(icon: LucideIcons.house, label: 'Home', active: loc == '/', onTap: () => context.go('/')),
+            if (canToday)
+              DockItem(
+                icon: LucideIcons.calendarCheck,
+                label: 'Today',
+                active: loc.startsWith('/today'),
+                onTap: () => context.go('/today'),
               ),
-              Positioned(
-                bottom: 18,
-                child: Orb(size: 64, onTap: () => showGlassSheet<void>(context, (_) => const CommandSheet())),
+            CaptureButton(
+              onTap: () => showGlassSheet<void>(context, (_) => const CaptureSheet()),
+              onHold: () => showGlassSheet<void>(context, (_) => const CaptureSheet(listen: true)),
+            ),
+            if (canMoney)
+              DockItem(
+                icon: LucideIcons.wallet,
+                label: 'Money',
+                active: loc.startsWith('/money'),
+                onTap: () => context.go('/money'),
               ),
-            ],
-          ),
+            DockItem(
+              icon: _spacesIcon(loc),
+              label: 'Spaces',
+              active: moreRoutes.any(loc.startsWith),
+              onTap: () => showGlassSheet<void>(context, (_) => SpacesSheet(location: loc)),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// The More slot shows the module you are in, so you always know where you are.
-IconData _moreIcon(String location) {
+/// The Spaces slot shows the place you are in, so you always know where you are.
+IconData _spacesIcon(String location) {
   for (final m in launcherModules) {
     if (moreRoutes.contains(m.route) && location.startsWith(m.route)) return m.icon;
   }
   return LucideIcons.layoutGrid;
 }
 
-class _DockItem extends StatelessWidget {
-  const _DockItem({required this.icon, required this.label, required this.active, required this.onTap});
+/// The floating dock (spec 0025 Navigation): 64 high, radius 26, 16 from the edges. Light: ink; dark: raised with
+/// a strong hairline.
+class Dock extends StatelessWidget {
+  const Dock({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    return Container(
+      height: OrvTokens.sizeDock,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: ShapeDecoration(
+        color: l.dark ? l.c.raised : l.c.inverse,
+        shape: smoothShape(OrvTokens.radiusXl, side: l.dark ? BorderSide(color: l.c.lineStrong) : BorderSide.none),
+        shadows: OrvDepth.float(l),
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: children),
+    );
+  }
+}
+
+class DockItem extends StatelessWidget {
+  const DockItem({super.key, required this.icon, required this.label, required this.active, required this.onTap});
   final IconData icon;
   final String label;
   final bool active;
@@ -188,29 +189,37 @@ class _DockItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final c = active ? l.accent : l.c.muted;
-    return Expanded(
-      flex: 2,
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: active,
-        label: label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
+    final ink = l.dark ? l.c.text : l.c.onInverse;
+    final c = active ? ink : ink.withValues(alpha: 0.62);
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: SizedBox(
+          width: 58,
+          height: OrvTokens.sizeDock,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, color: c, size: 22),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 label,
-                style: TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w600, color: c),
+                maxLines: 1,
+                style: OrvTokens.label.copyWith(
+                  fontFamily: fontFamily,
+                  letterSpacing: 0,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: c,
+                ),
               ),
             ],
           ),
@@ -220,62 +229,50 @@ class _DockItem extends StatelessWidget {
   }
 }
 
-class _Bell extends StatelessWidget {
-  const _Bell({required this.count, required this.onTap});
-  final int count;
+/// The middle of the dock: tap to capture by typing, hold to speak (the Orb's jobs, ADR-0020).
+class CaptureButton extends StatefulWidget {
+  const CaptureButton({super.key, required this.onTap, required this.onHold});
   final VoidCallback onTap;
+  final VoidCallback onHold;
+  @override
+  State<CaptureButton> createState() => _CaptureButtonState();
+}
+
+class _CaptureButtonState extends State<CaptureButton> {
+  bool _down = false;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
     return Semantics(
       container: true,
       button: true,
-      label: count > 0 ? 'Notifications, $count unread' : 'Notifications',
+      label: 'Capture',
+      hint: 'Tap to type, hold to speak',
       excludeSemantics: true,
+      onLongPress: widget.onHold,
       child: GestureDetector(
-        onTap: onTap,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: l.c.glassStrong,
-                border: Border.all(color: l.c.edge),
-              ),
-              child: Icon(LucideIcons.bell, size: 19, color: l.c.text),
-            ),
-            if (count > 0)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey(count),
-                  tween: Tween(begin: 0.6, end: 1),
-                  duration: OrvTokens.durationSlow,
-                  curve: springSnappy,
-                  builder: (_, s, child) => Transform.scale(scale: s, child: child),
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 18),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    height: 18,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(9)),
-                    child: Text(
-                      count > 9 ? '9+' : '$count',
-                      style: const TextStyle(
-                        fontFamily: fontFamily,
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
+        onLongPress: () {
+          setState(() => _down = false);
+          HapticFeedback.heavyImpact();
+          widget.onHold();
+        },
+        child: AnimatedScale(
+          scale: _down ? 0.92 : 1,
+          duration: OrvTokens.durationFast,
+          curve: springSnappy,
+          child: Container(
+            width: 52,
+            height: 52,
+            decoration: ShapeDecoration(color: l.c.accentFill, shape: smoothShape(OrvTokens.radiusLg)),
+            child: Icon(LucideIcons.plus, color: l.c.onAccent, size: 26),
+          ),
         ),
       ),
     );

@@ -12,7 +12,7 @@ import 'sheets.dart';
 Color hexColour(String? hex, OrvLook l) {
   final h = (hex ?? '').replaceFirst('#', '');
   final v = int.tryParse(h.length == 3 ? h.split('').map((c) => '$c$c').join() : h, radix: 16);
-  if (v == null || (h.length != 6 && h.length != 3)) return l.c.faint;
+  if (v == null || (h.length != 6 && h.length != 3)) return l.c.text3;
   return Color(0xFF000000 | v);
 }
 
@@ -57,20 +57,16 @@ class FactPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: set ? c.withValues(alpha: l.dark ? 0.18 : 0.11) : Colors.transparent,
             borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-            border: Border.all(color: set ? c.withValues(alpha: 0.45) : l.c.edge),
+            border: Border.all(color: set ? c.withValues(alpha: 0.45) : l.c.line),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(set ? icon : LucideIcons.plus, size: 15, color: set ? c : l.c.muted),
+              Icon(set ? icon : LucideIcons.plus, size: 15, color: set ? c : l.c.text2),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: OrvText.muted(l).copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: set ? (l.dark ? Colors.white : c) : l.c.muted,
-                ),
+                style: OrvText.muted(l).copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: set ? c : l.c.text2),
               ),
               if (onClear != null && set)
                 GestureDetector(
@@ -111,7 +107,7 @@ class _SkeletonRowsState extends State<SkeletonRows> with SingleTickerProviderSt
     Widget bar(double w, double h) => Container(
       width: w,
       height: h,
-      decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusXs)),
     );
     return Semantics(
       container: true,
@@ -128,7 +124,7 @@ class _SkeletonRowsState extends State<SkeletonRows> with SingleTickerProviderSt
                     Container(
                       width: 22,
                       height: 22,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.track),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.line),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -176,7 +172,7 @@ Future<T?> pickOne<T>(BuildContext context, String title, List<PickOption<T>> op
               child: Container(
                 width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
               ),
             ),
             Padding(
@@ -198,7 +194,7 @@ Future<T?> pickOne<T>(BuildContext context, String title, List<PickOption<T>> op
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         decoration: BoxDecoration(
-                          color: o.selected ? l.accent.withValues(alpha: 0.10) : null,
+                          color: o.selected ? l.accentTint : null,
                           borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
                         ),
                         child: Row(
@@ -213,7 +209,7 @@ Future<T?> pickOne<T>(BuildContext context, String title, List<PickOption<T>> op
                             else if (o.icon != null)
                               Padding(
                                 padding: const EdgeInsets.only(right: 12),
-                                child: Icon(o.icon, size: 18, color: o.selected ? l.accent : l.c.muted),
+                                child: Icon(o.icon, size: 18, color: o.selected ? l.accent : l.c.text2),
                               ),
                             Expanded(
                               child: Column(
@@ -254,7 +250,7 @@ class GroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final c = tone ?? l.accent;
+    final c = tone ?? l.c.text2;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
       child: Column(
@@ -272,12 +268,12 @@ class GroupHeader extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                   decoration: BoxDecoration(
-                    color: c.withValues(alpha: 0.12),
+                    color: tone == null ? l.c.sunken : l.tint(c),
                     borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                   ),
                   child: Text(
                     '$count',
-                    style: OrvText.muted(l).copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: c),
+                    style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w600, color: c),
                   ),
                 ),
               const Spacer(),
@@ -304,7 +300,6 @@ class GroupCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: Glass(
-      blur: false,
       padding: padding ?? const EdgeInsets.fromLTRB(10, 14, 10, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     ),

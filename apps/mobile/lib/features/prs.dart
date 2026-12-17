@@ -12,6 +12,7 @@ import '../design/toast.dart';
 import 'common.dart';
 import 'connections.dart';
 import 'sheets.dart';
+import 'today_calendar.dart' show labelColour;
 import 'today_kit.dart';
 import 'tools.dart' show githubWorkProvider;
 
@@ -101,7 +102,7 @@ class _PrsScreenState extends ConsumerState<PrsScreen> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: IconButton(
                             tooltip: 'Notifications for pull requests',
-                            icon: Icon(LucideIcons.bellRing, size: 19, color: l.c.muted),
+                            icon: Icon(LucideIcons.bellRing, size: 19, color: l.c.text2),
                             onPressed: () => showGlassSheet<void>(context, (_) => const PrPingsSheet()),
                           ),
                         ),
@@ -111,7 +112,7 @@ class _PrsScreenState extends ConsumerState<PrsScreen> {
                     Container(
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: l.c.track,
+                        color: l.c.line,
                         borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                       ),
                       child: Row(
@@ -132,7 +133,7 @@ class _PrsScreenState extends ConsumerState<PrsScreen> {
                                   height: 36,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: _tab == v ? l.c.glassStrong : Colors.transparent,
+                                    color: _tab == v ? l.c.surface : Colors.transparent,
                                     borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                                   ),
                                   child: Text(
@@ -142,7 +143,7 @@ class _PrsScreenState extends ConsumerState<PrsScreen> {
                                     style: OrvText.muted(l).copyWith(
                                       fontSize: 13,
                                       fontWeight: _tab == v ? FontWeight.w700 : FontWeight.w500,
-                                      color: _tab == v ? l.c.text : l.c.muted,
+                                      color: _tab == v ? l.c.text : l.c.text2,
                                     ),
                                   ),
                                 ),
@@ -197,7 +198,7 @@ class _PrsScreenState extends ConsumerState<PrsScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                          border: Border.all(color: l.c.hairline),
+                          border: Border.all(color: l.c.line),
                         ),
                         child: Row(
                           children: [
@@ -218,7 +219,7 @@ class _PrsScreenState extends ConsumerState<PrsScreen> {
                                 ],
                               ),
                             ),
-                            Icon(LucideIcons.plus, size: 16, color: l.c.muted),
+                            Icon(LucideIcons.plus, size: 16, color: l.c.text2),
                           ],
                         ),
                       ),
@@ -247,12 +248,12 @@ class PrRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
-    const violet = Color(0xFF8B5CF6);
+    final violet = labelColour(l, 'violet');
     final state = pr['state'] as String? ?? 'open';
     final (icon, tone) = switch (state) {
       'merged' => (LucideIcons.gitMerge, violet),
-      'closed' => (LucideIcons.gitPullRequestClosed, l.c.faint),
-      _ when pr['draft'] == true => (LucideIcons.gitPullRequestDraft, l.c.faint),
+      'closed' => (LucideIcons.gitPullRequestClosed, l.c.text3),
+      _ when pr['draft'] == true => (LucideIcons.gitPullRequestDraft, l.c.text3),
       _ => (LucideIcons.gitPullRequest, l.c.success),
     };
     final rv = pr['review'] as String?;
@@ -312,8 +313,8 @@ class PrRow extends ConsumerWidget {
                         style: OrvText.muted(l).copyWith(fontSize: 12, fontFamily: monoFamily),
                       ),
                       if (state == 'merged') badge('Merged', violet, LucideIcons.gitMerge),
-                      if (state == 'closed') badge('Closed', l.c.faint, LucideIcons.x),
-                      if (pr['draft'] == true && state == 'open') badge('Draft', l.c.faint, LucideIcons.pencil),
+                      if (state == 'closed') badge('Closed', l.c.text3, LucideIcons.x),
+                      if (pr['draft'] == true && state == 'open') badge('Draft', l.c.text3, LucideIcons.pencil),
                       if (review) badge('Your review', l.accent, LucideIcons.eye),
                       if (rv == 'approved') badge('Approved', l.c.success, LucideIcons.check),
                       if (rv == 'changes') badge('Changes requested', l.c.danger, LucideIcons.messageSquareWarning),
@@ -328,7 +329,7 @@ class PrRow extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 6),
-            if (when != null) Text(_age(when, now), style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint)),
+            if (when != null) Text(_age(when, now), style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.text3)),
           ],
         ),
       ),

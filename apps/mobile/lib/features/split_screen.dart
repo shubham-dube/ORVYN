@@ -55,7 +55,7 @@ Widget _owe(OrvLook l, num v, {double size = 14}) => Text(
         ? l.c.success
         : v < 0
         ? l.c.danger
-        : l.c.muted,
+        : l.c.text2,
   ),
 );
 
@@ -206,7 +206,6 @@ class _SplitListScreenState extends ConsumerState<SplitListScreen> {
                       onTap: () => context.push('/split/${g['id']}'),
                       onLongPress: g['admin'] == true ? () => _delete(g) : null,
                       child: Glass(
-                        blur: false,
                         padding: const EdgeInsets.all(14),
                         child: Row(
                           children: [
@@ -232,7 +231,7 @@ class _SplitListScreenState extends ConsumerState<SplitListScreen> {
                               IconButton(
                                 tooltip: 'Delete ${g['name']}',
                                 visualDensity: VisualDensity.compact,
-                                icon: Icon(LucideIcons.trash2, size: 18, color: l.c.muted),
+                                icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
                                 onPressed: () => _delete(g),
                               ),
                           ],
@@ -459,7 +458,7 @@ class SplitGroupScreen extends ConsumerWidget {
                           ),
                         IconButton(
                           tooltip: 'Copy summary',
-                          icon: Icon(LucideIcons.copy, color: l.c.muted),
+                          icon: Icon(LucideIcons.copy, color: l.c.text2),
                           onPressed: () async {
                             final t = await api.get<J>('/split/groups/$id/summary');
                             await Clipboard.setData(ClipboardData(text: t['text'] as String));
@@ -622,7 +621,7 @@ class SplitGroupScreen extends ConsumerWidget {
                                 if (m['guest'] == true)
                                   IconButton(
                                     tooltip: 'Copy ${m['name']}’s link',
-                                    icon: Icon(LucideIcons.link2, size: 16, color: l.c.muted),
+                                    icon: Icon(LucideIcons.link2, size: 16, color: l.c.text2),
                                     onPressed: () async {
                                       final r = await api.post<J>('/split/groups/$id/members/${m['id']}/link');
                                       await Clipboard.setData(ClipboardData(text: r['url'] as String));

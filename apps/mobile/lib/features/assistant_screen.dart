@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/state.dart';
 import '../design/glass.dart';
-import '../design/orb.dart';
+import '../design/controls.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import 'common.dart';
@@ -150,7 +150,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     Expanded(child: Text('Assistant', style: OrvText.title(l))),
                     IconButton(
                       tooltip: 'Conversations',
-                      icon: Icon(LucideIcons.history, color: l.c.muted),
+                      icon: Icon(LucideIcons.history, color: l.c.text2),
                       onPressed: _pickThread,
                     ),
                   ],
@@ -161,7 +161,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     ? ListView(
                         padding: const EdgeInsets.fromLTRB(20, 30, 20, 20),
                         children: [
-                          const Center(child: Orb(size: 64)),
+                          const Center(child: OrvMark(size: 56)),
                           const SizedBox(height: 18),
                           Text(
                             name.isEmpty ? 'How can I help?' : 'How can I help, $name?',
@@ -184,8 +184,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                                 ActionChip(
                                   label: Text(s),
                                   onPressed: () => _send(s),
-                                  backgroundColor: l.c.glassStrong,
-                                  side: BorderSide(color: l.c.edge),
+                                  backgroundColor: l.c.surface,
+                                  side: BorderSide(color: l.c.line),
                                 ),
                             ],
                           ),
@@ -202,7 +202,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Row(
                                 children: [
-                                  const Orb(size: 26, state: OrbState.thinking, label: 'Thinking'),
+                                  const Thinking(),
                                   const SizedBox(width: 10),
                                   Text('Looking through your things…', style: OrvText.muted(l)),
                                 ],
@@ -233,7 +233,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                             counterText: '',
                             border: InputBorder.none,
                             hintText: 'Ask about your day, money or papers…',
-                            hintStyle: OrvText.body(l).copyWith(color: l.c.faint, fontSize: 16),
+                            hintStyle: OrvText.body(l).copyWith(color: l.c.text3, fontSize: 16),
                           ),
                         ),
                       ),
@@ -241,7 +241,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                         tooltip: 'Send',
                         onPressed: _c.text.trim().isEmpty || _thinking != null ? null : () => _send(_c.text),
                         style: IconButton.styleFrom(backgroundColor: l.accent),
-                        icon: const Icon(LucideIcons.arrowUp, color: Colors.white, size: 18),
+                        icon: Icon(LucideIcons.arrowUp, color: l.c.onAccent, size: 18),
                       ),
                     ],
                   ),
@@ -269,19 +269,18 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.82),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          gradient: mine ? l.accentGradient : null,
-          color: mine ? null : l.c.glassStrong,
-          border: mine ? null : Border.all(color: l.c.edge),
+          color: mine ? l.c.accentFill : l.c.surface,
+          border: mine ? null : Border.all(color: l.c.line),
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
+            topLeft: const Radius.circular(OrvTokens.radiusLg),
+            topRight: const Radius.circular(OrvTokens.radiusLg),
             bottomLeft: Radius.circular(mine ? 18 : 6),
             bottomRight: Radius.circular(mine ? 6 : 18),
           ),
         ),
         child: SelectableText(
           text,
-          style: OrvText.body(l).copyWith(color: mine ? Colors.white : l.c.text, fontSize: 15, height: 1.4),
+          style: OrvText.body(l).copyWith(color: mine ? l.c.onAccent : l.c.text, fontSize: 15, height: 1.4),
         ),
       ),
     );
@@ -307,20 +306,23 @@ class _Message extends StatelessWidget {
             margin: const EdgeInsets.only(top: 4, bottom: 4),
             padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
             decoration: BoxDecoration(
-              color: l.c.glassStrong,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: l.c.edge),
+              color: l.c.surface,
+              borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
+              border: Border.all(color: l.c.line),
             ),
             child: Row(
               children: [
                 Container(
                   width: 34,
                   height: 34,
-                  decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                    color: l.c.accentFill,
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                  ),
                   child: Icon(
                     _icons[(p['proposal'] as Map)['type']] ?? LucideIcons.check,
                     size: 17,
-                    color: Colors.white,
+                    color: l.c.onAccent,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -336,7 +338,7 @@ class _Message extends StatelessWidget {
                     children: [
                       IconButton(
                         tooltip: 'Not now',
-                        icon: Icon(LucideIcons.x, size: 18, color: l.c.muted),
+                        icon: Icon(LucideIcons.x, size: 18, color: l.c.text2),
                         onPressed: () => onDecide(p['index'] as int, false),
                       ),
                       FilledButton(
@@ -374,7 +376,7 @@ class _Message extends StatelessWidget {
                 for (final s in sources)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
                     child: Text(s, style: OrvText.muted(l).copyWith(fontSize: 11)),
                   ),
               ],
@@ -414,7 +416,7 @@ class _Threads extends ConsumerWidget {
               onTap: () => Navigator.of(context).pop(t['id'] as String),
               trailing: IconButton(
                 tooltip: 'Delete ${t['title']}',
-                icon: Icon(LucideIcons.trash2, size: 16, color: l.c.muted),
+                icon: Icon(LucideIcons.trash2, size: 16, color: l.c.text2),
                 onPressed: () async {
                   await ref.read(apiProvider).delete<dynamic>('/assistant/threads/${t['id']}');
                   ref.invalidate(_threadsProvider);

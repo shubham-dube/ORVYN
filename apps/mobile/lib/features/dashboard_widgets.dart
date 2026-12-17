@@ -44,7 +44,7 @@ class ProgressRing extends StatelessWidget {
               duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
               builder: (_, v, _) =>
-                  CustomPaint(size: Size.square(size), painter: _RingPainter(v, l.c.track, l.accentFrom, l.accentTo)),
+                  CustomPaint(size: Size.square(size), painter: _RingPainter(v, l.c.sunken, l.accent, l.accent)),
             ),
             Column(
               mainAxisSize: MainAxisSize.min,
@@ -255,9 +255,8 @@ class TodayCard extends ConsumerWidget {
                   width: 4,
                   height: 18,
                   decoration: BoxDecoration(
-                    gradient: n.kind == 'event' ? l.accentGradient : null,
-                    color: n.kind == 'event' ? null : l.c.edge,
-                    borderRadius: BorderRadius.circular(2),
+                    color: n.kind == 'event' ? l.c.accentFill : l.c.line,
+                    borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -314,9 +313,8 @@ class WeekCard extends ConsumerWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           height: 6 + d.count / mx * 50,
                           decoration: BoxDecoration(
-                            gradient: i == 0 ? l.accentGradient : null,
-                            color: i == 0 ? null : l.c.track,
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                            color: i == 0 ? l.c.accentFill : l.c.line,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(OrvTokens.radiusXs)),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -324,7 +322,7 @@ class WeekCard extends ConsumerWidget {
                           letters[DateTime.parse(d.date).weekday - 1],
                           style: OrvText.muted(l).copyWith(
                             fontSize: 11,
-                            color: i == 0 ? l.accent : l.c.muted,
+                            color: i == 0 ? l.accent : l.c.text2,
                             fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w400,
                           ),
                         ),
@@ -370,7 +368,7 @@ class MoneyCard extends ConsumerWidget {
           label: 'Spending each day this month',
           child: SizedBox(
             height: 56,
-            child: CustomPaint(painter: _SparkPainter(daily, l.accentFrom), size: Size.infinite),
+            child: CustomPaint(painter: _SparkPainter(daily, l.accent), size: Size.infinite),
           ),
         ),
         const SizedBox(height: 8),
@@ -382,24 +380,24 @@ class MoneyCard extends ConsumerWidget {
               Text(
                 '${formatMoney(overall.used)} / ${formatMoney(overall.budget.amountMinor)}',
                 style: OrvText.muted(l)
-                    .copyWith(fontSize: 12, color: overall.used > overall.budget.amountMinor ? l.c.danger : l.c.muted),
+                    .copyWith(fontSize: 12, color: overall.used > overall.budget.amountMinor ? l.c.danger : l.c.text2),
               ),
             ],
           ),
           const SizedBox(height: 4),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
             child: LinearProgressIndicator(
               value: (overall.used / math.max(1, overall.budget.amountMinor)).clamp(0, 1),
               minHeight: 6,
-              backgroundColor: l.c.track,
+              backgroundColor: l.c.line,
               color: overall.used > overall.budget.amountMinor ? l.c.danger : l.accent,
             ),
           ),
         ] else
           Text(
             'Set a monthly budget in Money to see it here.',
-            style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.faint),
+            style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.text3),
           ),
         if (fresh > 0)
           Padding(
@@ -442,7 +440,6 @@ class DropCard extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Glass(
-              blur: false,
               padding: const EdgeInsets.all(10),
               child: SizedBox(
                 width: double.infinity,
@@ -540,8 +537,8 @@ class _QuickAddCardState extends ConsumerState<QuickAddCard> {
                         selected: _mode == m,
                         showCheckmark: false,
                         onSelected: (_) => setState(() => _mode = m),
-                        selectedColor: l.accent.withValues(alpha: 0.16),
-                        side: BorderSide(color: _mode == m ? l.accent : l.c.edge),
+                        selectedColor: l.c.accentSoft,
+                        side: BorderSide(color: _mode == m ? l.c.accentFill : l.c.line),
                         backgroundColor: Colors.transparent,
                         visualDensity: VisualDensity.compact,
                       ),
@@ -564,7 +561,7 @@ class _QuickAddCardState extends ConsumerState<QuickAddCard> {
                         'expense' => 'spent 240 on lunch yesterday',
                         _ => 'A link, a thought, something to sort out…',
                       },
-                      hintStyle: OrvText.body(l).copyWith(color: l.c.faint, fontSize: 16),
+                      hintStyle: OrvText.body(l).copyWith(color: l.c.text3, fontSize: 16),
                       border: InputBorder.none,
                     ),
                   ),

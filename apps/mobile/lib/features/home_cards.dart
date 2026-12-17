@@ -63,12 +63,9 @@ class HomeHero extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(OrvTokens.radiusXl),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [l.accent.withValues(alpha: 0.24), l.accent.withValues(alpha: 0.04)],
-        ),
-        border: Border.all(color: l.accent.withValues(alpha: 0.22)),
+        color: l.dark ? l.c.surface : l.c.surface,
+        border: Border.all(color: l.c.line),
+        boxShadow: OrvDepth.card(l),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,10 +85,7 @@ class HomeHero extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first',
-            style: OrvText.heading(l).copyWith(fontSize: 27, height: 1.15),
-          ),
+          Text(first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first', style: OrvText.title(l)),
           if (w != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -169,8 +163,8 @@ class NowNext extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       decoration: BoxDecoration(
-        color: tone == 0 ? l.c.success.withValues(alpha: 0.12) : l.c.track,
-        borderRadius: BorderRadius.circular(18),
+        color: tone == 0 ? l.c.success.withValues(alpha: 0.12) : l.c.line,
+        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
       ),
       child: Row(
         children: [
@@ -178,11 +172,14 @@ class NowNext extends ConsumerWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: tone == 0 ? l.c.success : (tone == 2 ? l.c.muted : null),
-              gradient: tone == 1 ? l.accentGradient : null,
-              borderRadius: BorderRadius.circular(12),
+              color: l.tint(tone == 0 ? l.c.success : (tone == 2 ? l.c.text2 : l.accent)),
+              borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
             ),
-            child: Icon(tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock, size: 18, color: Colors.white),
+            child: Icon(
+              tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock,
+              size: 18,
+              color: tone == 0 ? l.c.success : (tone == 2 ? l.c.text2 : l.accent),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -191,7 +188,7 @@ class NowNext extends ConsumerWidget {
               children: [
                 Text(
                   label.toUpperCase(),
-                  style: OrvText.label(l).copyWith(fontSize: 10, color: tone == 0 ? l.c.success : l.c.muted),
+                  style: OrvText.label(l).copyWith(fontSize: 10, color: tone == 0 ? l.c.success : l.c.text2),
                 ),
                 Text(
                   title,
@@ -310,7 +307,7 @@ class NeedsYouCard extends ConsumerWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: l.c.success.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
                 ),
                 child: Row(
                   children: [
@@ -327,7 +324,7 @@ class NeedsYouCard extends ConsumerWidget {
               ),
             for (final i in items)
               InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
                 onTap: () {
                   final url = i['url'] as String?;
                   if (url != null) {
@@ -347,8 +344,8 @@ class NeedsYouCard extends ConsumerWidget {
                         width: 4,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: i['urgency'] == 0 ? l.c.danger : (i['urgency'] == 1 ? l.c.warning : l.c.edge),
-                          borderRadius: BorderRadius.circular(2),
+                          color: i['urgency'] == 0 ? l.c.danger : (i['urgency'] == 1 ? l.c.warning : l.c.line),
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -356,13 +353,13 @@ class NeedsYouCard extends ConsumerWidget {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: i['urgency'] == 0 ? l.c.danger.withValues(alpha: 0.12) : l.c.track,
-                          borderRadius: BorderRadius.circular(11),
+                          color: i['urgency'] == 0 ? l.c.danger.withValues(alpha: 0.12) : l.c.line,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                         ),
                         child: Icon(
                           _kindIcon[i['kind']] ?? LucideIcons.dot,
                           size: 16,
-                          color: i['urgency'] == 0 ? l.c.danger : l.c.muted,
+                          color: i['urgency'] == 0 ? l.c.danger : l.c.text2,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -394,7 +391,7 @@ class NeedsYouCard extends ConsumerWidget {
                       else
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
-                          child: Icon(LucideIcons.chevronRight, size: 17, color: l.c.faint),
+                          child: Icon(LucideIcons.chevronRight, size: 17, color: l.c.text3),
                         ),
                     ],
                   ),
@@ -434,8 +431,8 @@ Color catTone(OrvLook l, String c) => switch (c) {
   'bill' => l.c.danger,
   'security' => l.c.warning,
   'money' || 'delivery' => l.c.success,
-  'newsletter' || 'promotion' || 'social' => l.c.faint,
-  'work' || 'update' => l.c.muted,
+  'newsletter' || 'promotion' || 'social' => l.c.text3,
+  'work' || 'update' => l.c.text2,
   _ => l.accent,
 };
 
@@ -574,7 +571,10 @@ class SmartMailRow extends ConsumerWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(color: l.c.success.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(
+          color: l.c.success.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -594,7 +594,7 @@ class SmartMailRow extends ConsumerWidget {
         _act(ref, context, 'done').catchError((Object _) => swept.remove(id));
       },
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
         onTap: m['url'] == null
             ? () => _more(ref, context)
             : () => ref.read(urlOpenerProvider)(Uri.parse(m['url'] as String)),
@@ -611,18 +611,10 @@ class SmartMailRow extends ConsumerWidget {
                     width: 40,
                     height: 40,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [acc, acc.withValues(alpha: 0.65)]),
-                    ),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: l.tint(acc)),
                     child: Text(
                       name.characters.first.toUpperCase(),
-                      style: const TextStyle(
-                        fontFamily: fontFamily,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
+                      style: TextStyle(fontFamily: fontFamily, color: acc, fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                   ),
                   if (m['sender'] == 'vip')
@@ -650,7 +642,7 @@ class SmartMailRow extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
                               color: acc.withValues(alpha: 0.13),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
                             ),
                             child: Text(
                               (m['account'] as String).split('@').first,
@@ -660,7 +652,7 @@ class SmartMailRow extends ConsumerWidget {
                         const SizedBox(width: 6),
                         Text(
                           _ago(m['at'] as String?),
-                          style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.faint),
+                          style: OrvText.muted(l).copyWith(fontSize: 11, color: l.c.text3),
                         ),
                       ],
                     ),
@@ -685,7 +677,7 @@ class SmartMailRow extends ConsumerWidget {
                             l,
                             dueWords(due),
                             null,
-                            dueWords(due) == 'due today' || dueWords(due) == 'overdue' ? l.c.danger : l.c.muted,
+                            dueWords(due) == 'due today' || dueWords(due) == 'overdue' ? l.c.danger : l.c.text2,
                           ),
                         if (m['pinned'] == true) Icon(LucideIcons.pin, size: 13, color: l.accent),
                       ],
@@ -696,7 +688,7 @@ class SmartMailRow extends ConsumerWidget {
               IconButton(
                 tooltip: 'More for ${m['subject']}',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.ellipsis, size: 18, color: l.c.muted),
+                icon: Icon(LucideIcons.ellipsis, size: 18, color: l.c.text2),
                 onPressed: () => _more(ref, context),
               ),
             ],
@@ -708,7 +700,10 @@ class SmartMailRow extends ConsumerWidget {
 
   Widget _chip(OrvLook l, String text, IconData? icon, Color c) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+    decoration: BoxDecoration(
+      color: c.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+    ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -755,10 +750,7 @@ class InboxPreview extends ConsumerWidget {
               Container(
                 margin: const EdgeInsets.only(top: 4, bottom: 4, right: 6),
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                decoration: BoxDecoration(
-                  color: l.accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                decoration: BoxDecoration(color: l.accentTint, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -819,7 +811,10 @@ class LiveCard extends ConsumerWidget {
                       child: Container(
                         margin: const EdgeInsets.only(right: 6, bottom: 8),
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(14)),
+                        decoration: BoxDecoration(
+                          color: l.c.line,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -864,7 +859,7 @@ class LiveCard extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      Icon(LucideIcons.chevronRight, size: 16, color: l.c.faint),
+                      Icon(LucideIcons.chevronRight, size: 16, color: l.c.text3),
                     ],
                   ),
                 ),

@@ -1,14 +1,14 @@
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'glass.dart';
 import 'theme.dart';
 
 enum ToastTone { neutral, success, danger }
 
-/// Quiet notifications: a soft glow runs down the screen edge and a small glass card settles at the top —
-/// never a banner over content.
+/// Quiet notes (spec 0025 Feedback): an ink card (`inverse`) at the top, with an Undo when there is one to take.
+/// Never a banner over content; it goes by itself.
 class Toaster extends StatefulWidget {
   const Toaster({super.key, required this.child});
   final Widget child;
@@ -20,11 +20,13 @@ class Toaster extends StatefulWidget {
 }
 
 class _Toast {
-  _Toast(this.id, this.title, this.body, this.tone);
+  _Toast(this.id, this.title, this.body, this.tone, this.action, this.onAction);
   final int id;
   final String title;
   final String? body;
   final ToastTone tone;
+  final String? action;
+  final VoidCallback? onAction;
 }
 
 class ToasterState extends State<Toaster> {
@@ -40,106 +42,135 @@ class ToasterState extends State<Toaster> {
     super.dispose();
   }
 
-  void show(String title, {String? body, ToastTone tone = ToastTone.neutral}) {
-    final t = _Toast(_next++, title, body, tone);
+  /// [action] (e.g. "Undo") shows a button that runs [onAction] and closes the note.
+  void show(String title, {String? body, ToastTone tone = ToastTone.neutral, String? action, VoidCallback? onAction}) {
+    final t = _Toast(_next++, title, body, tone, action, onAction);
     setState(() {
       _items.add(t);
       if (_items.length > 3) _items.removeAt(0);
     });
     late final Timer timer;
-    timer = Timer(const Duration(seconds: 5), () {
+    timer = Timer(Duration(seconds: action == null ? 5 : 6), () {
       _timers.remove(timer);
       if (mounted) setState(() => _items.remove(t));
     });
     _timers.add(timer);
   }
 
+  void _close(_Toast t) => setState(() => _items.remove(t));
+
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final c = l.c;
+    // marks on the ink card use the other mode's colours (they are made for that surface)
+    final other = l.dark ? OrvTokens.light : OrvTokens.dark;
     return Stack(
       children: [
         widget.child,
-        // toasts never block what is under them (the bell sits up there too)
+        // toasts never block what is under them (the bell sits up there too); only an Undo takes a tap
         Positioned(
           top: MediaQuery.paddingOf(context).top + 8,
           left: 12,
-          right: 64,
-          child: IgnorePointer(
-            child: Column(
-              children: [
-                for (final t in _items)
-                  TweenAnimationBuilder<double>(
-                    key: ValueKey(t.id),
-                    tween: Tween(begin: 0, end: 1),
-                    duration: OrvTokens.durationSlow,
-                    curve: springSmooth,
-                    builder: (context, v, child) => Opacity(
-                      opacity: v.clamp(0, 1),
-                      child: Transform.translate(offset: Offset(0, -16 * (1 - v)), child: child),
+          right: 12,
+          child: Column(
+            children: [
+              for (final t in _items)
+                TweenAnimationBuilder<double>(
+                  key: ValueKey(t.id),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: context.reduceMotion ? OrvTokens.durationFast : OrvTokens.durationSlow,
+                  curve: springSmooth,
+                  builder: (context, v, child) => Opacity(
+                    opacity: v.clamp(0, 1),
+                    child: Transform.translate(
+                      offset: Offset(0, context.reduceMotion ? 0 : -12 * (1 - v)),
+                      child: child,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: IgnorePointer(
+                      ignoring: t.action == null,
                       child: Semantics(
                         liveRegion: true,
-                        child: Glass(
-                          level: GlassLevel.float,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  t.title,
-                                  style: OrvText.body(l).copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: switch (t.tone) {
-                                      ToastTone.danger => l.c.danger,
-                                      ToastTone.success => l.c.success,
-                                      ToastTone.neutral => l.c.text,
+                        child: Container(
+                          width: double.infinity,
+                          constraints: const BoxConstraints(minHeight: OrvTokens.sizeRow),
+                          padding: EdgeInsets.fromLTRB(14, 10, t.action == null ? 14 : 8, 10),
+                          decoration: ShapeDecoration(
+                            color: c.inverse,
+                            shape: smoothShape(OrvTokens.radiusMd),
+                            shadows: OrvDepth.float(l),
+                          ),
+                          child: Row(
+                            children: [
+                              if (t.tone != ToastTone.neutral) ...[
+                                Icon(
+                                  t.tone == ToastTone.success ? LucideIcons.circleCheck : LucideIcons.circleAlert,
+                                  size: 18,
+                                  color: t.tone == ToastTone.success ? other.success : other.danger,
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      t.title,
+                                      style: OrvText.callout(l)
+                                          .copyWith(color: c.onInverse, fontWeight: FontWeight.w500),
+                                    ),
+                                    if (t.body != null)
+                                      Text(
+                                        t.body!,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: OrvText.small(l).copyWith(color: other.text2),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (t.action != null)
+                                Semantics(
+                                  button: true,
+                                  label: t.action,
+                                  excludeSemantics: true,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      _close(t);
+                                      t.onAction?.call();
                                     },
+                                    child: Container(
+                                      height: OrvTokens.sizeSm,
+                                      margin: const EdgeInsets.only(left: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                      alignment: Alignment.center,
+                                      decoration: ShapeDecoration(
+                                        color: c.onInverse.withValues(alpha: 0.12),
+                                        shape: smoothShape(OrvTokens.radiusSm),
+                                      ),
+                                      child: Text(
+                                        t.action!,
+                                        style: OrvText.small(l)
+                                            .copyWith(color: c.onInverse, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                if (t.body != null) Text(t.body!, style: OrvText.muted(l)),
-                              ],
-                            ),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
-        if (_items.isNotEmpty)
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 4,
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<double>(
-                key: ValueKey(_items.last.id),
-                tween: Tween(begin: 1, end: 0),
-                duration: const Duration(milliseconds: 2400),
-                builder: (_, v, _) => DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        l.accent.withValues(alpha: 0),
-                        l.accent.withValues(alpha: v),
-                        l.accent.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
       ],
     );
   }

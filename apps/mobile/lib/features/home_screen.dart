@@ -101,8 +101,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(
-                                    gradient: ml.accentGradient,
-                                    borderRadius: BorderRadius.circular(10),
+                                    color: ml.accentTint,
+                                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
                                   ),
                                 ),
                                 const SizedBox(width: 12),

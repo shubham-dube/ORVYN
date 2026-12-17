@@ -1,22 +1,24 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
+/// The three raised surfaces of Ink & Paper (ADR-0020). The names stay from Aurora Glass so every screen moved at
+/// once: [GlassLevel.pane] is a card, [GlassLevel.float] a menu/toast/bar that floats over content, and
+/// [GlassLevel.halo] a sheet or dialog.
 enum GlassLevel { pane, float, halo }
 
-/// Frosted glass with a fixed recipe per elevation (never ad hoc): blur, tint, hairline edge, and a 1px
-/// edge-light along the top where the glass catches the light.
+/// A solid surface with a fixed recipe per level (never ad hoc): fill, 1 px hairline, smooth corners, depth.
+/// Light: white over paper with soft shadows. Dark: lighter surfaces as they rise, with a 1 px top highlight.
+/// No blur anywhere.
 class Glass extends StatelessWidget {
-  const Glass({super.key, this.level = GlassLevel.pane, this.padding, this.child, this.radius, this.blur = true});
+  const Glass({super.key, this.level = GlassLevel.pane, this.padding, this.child, this.radius, this.color});
   final GlassLevel level;
   final EdgeInsetsGeometry? padding;
   final Widget? child;
   final double? radius;
 
-  /// Lists of many panes pass false: glass stays tinted but only the surrounding layer blurs (perf budget).
-  final bool blur;
+  /// overrides the level's fill (a selected row, a soft state)
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -24,61 +26,63 @@ class Glass extends StatelessWidget {
     final r =
         radius ??
         switch (level) {
-          GlassLevel.pane => OrvTokens.radiusMd,
+          GlassLevel.pane => OrvTokens.radiusLg,
           GlassLevel.float => OrvTokens.radiusLg,
           GlassLevel.halo => OrvTokens.radiusXl,
         };
-    final sigma = switch (level) {
-      GlassLevel.pane => OrvTokens.glassPaneBlur,
-      GlassLevel.float => OrvTokens.glassFloatBlur,
-      GlassLevel.halo => OrvTokens.glassHaloBlur,
+    final fill =
+        color ??
+        switch (level) {
+          GlassLevel.pane => l.c.surface,
+          GlassLevel.float => l.dark ? l.c.raised : l.c.surface,
+          GlassLevel.halo => l.dark ? l.c.surface : l.c.bg,
+        };
+    final shadow = switch (level) {
+      GlassLevel.pane => OrvDepth.card(l),
+      GlassLevel.float => OrvDepth.float(l),
+      GlassLevel.halo => OrvDepth.big(l),
     };
-    final tint = level == GlassLevel.pane ? l.c.glass : l.c.glassStrong;
-    final radius_ = BorderRadius.circular(r);
-    Widget body = DecoratedBox(
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: radius_,
-        border: Border.all(color: l.c.edge),
-        boxShadow: level == GlassLevel.pane
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: l.dark ? 0.35 : 0.10),
-                  blurRadius: 40,
-                  offset: const Offset(0, 18),
-                ),
-              ],
-      ),
-      child: Stack(
+    final edge = level == GlassLevel.float && l.dark ? l.c.lineStrong : l.c.line;
+    Widget body = Padding(padding: padding ?? EdgeInsets.zero, child: child);
+    if (l.dark) {
+      final glow = switch (level) {
+        GlassLevel.pane => 0.04,
+        GlassLevel.float => 0.06,
+        GlassLevel.halo => 0.08,
+      };
+      body = Stack(
         children: [
+          body,
           Positioned(
-            left: r,
-            right: r,
+            left: r * 0.6,
+            right: r * 0.6,
             top: 0,
             height: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.white.withValues(alpha: 0),
-                    Colors.white.withValues(alpha: l.dark ? 0.35 : 0.9),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
+            child: IgnorePointer(child: ColoredBox(color: OrvDepth.highlight(glow))),
           ),
-          Padding(padding: padding ?? EdgeInsets.zero, child: child),
         ],
-      ),
-    );
-    if (blur) {
-      body = BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigma / 2, sigmaY: sigma / 2),
-        child: body,
       );
     }
-    return ClipRRect(borderRadius: radius_, child: body);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: fill,
+        shape: smoothShape(r, side: BorderSide(color: edge)),
+        shadows: shadow,
+      ),
+      child: ClipRSuperellipse(borderRadius: BorderRadius.circular(r), child: body),
+    );
   }
+}
+
+/// The page behind everything: plain paper (`bg`), crossfading when light and dark swap. No ambient motion.
+class Paper extends StatelessWidget {
+  const Paper({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: context.reduceMotion ? Duration.zero : OrvTokens.durationTheme,
+    curve: Curves.easeInOut,
+    color: context.orv.c.bg,
+    child: child,
+  );
 }

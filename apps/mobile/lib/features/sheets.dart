@@ -1,15 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/notifications.dart';
 import '../app/state.dart';
-import '../app/smart_add.dart';
-import '../app/today.dart';
-import '../drop/drop.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
@@ -17,12 +13,13 @@ import '../design/toast.dart';
 import 'common.dart';
 import 'notification_host.dart' show openNotificationUrl;
 
-/// Glass bottom sheet that inherits the current light.
+/// A bottom sheet on the current look (spec 0025 rule 2): attached to the bottom edge, radius 26 on top, the
+/// big shadow over the scrim. Light: paper (`bg`) so white cards sit on it; dark: `surface` with its highlight.
 Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext) builder) {
   final look = context.orv;
   return showModalBottomSheet<T>(
     context: context,
-    // above the shell's bottom nav, never under it (spec 0012 follow-up)
+    // above the shell's dock, never under it (spec 0012 follow-up)
     useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -30,16 +27,50 @@ Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext)
     builder: (ctx) => OrvTheme(
       look: look,
       child: Padding(
-        padding: EdgeInsets.only(left: 8, right: 8, bottom: MediaQuery.viewInsetsOf(ctx).bottom + 8),
-        child: Glass(
-          level: GlassLevel.halo,
-          // list tiles and ripples paint on a transparent Material inside the glass
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SheetSurface(
+          // list tiles and ripples paint on a transparent Material inside the sheet
           child: Material(
             type: MaterialType.transparency,
             child: SafeArea(top: false, child: builder(ctx)),
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// The sheet's own surface (also used by full-height sheets that are not opened through [showGlassSheet]).
+class SheetSurface extends StatelessWidget {
+  const SheetSurface({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    const top = BorderRadius.vertical(top: Radius.circular(OrvTokens.radiusXl));
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: l.dark ? l.c.surface : l.c.bg,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: top,
+          side: l.dark ? BorderSide(color: l.c.line) : BorderSide.none,
+        ),
+        shadows: OrvDepth.big(l),
+      ),
+      child: ClipRSuperellipse(borderRadius: top, child: child),
+    );
+  }
+}
+
+/// The grab handle at the top of a sheet.
+class SheetHandle extends StatelessWidget {
+  const SheetHandle({super.key});
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 40,
+      height: 5,
+      decoration: ShapeDecoration(color: context.orv.c.lineStrong, shape: const StadiumBorder()),
     ),
   );
 }
@@ -75,7 +106,7 @@ class NotificationsSheet extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
               child: Column(
                 children: [
-                  Icon(LucideIcons.bellOff, color: l.c.muted),
+                  Icon(LucideIcons.bellOff, color: l.c.text2),
                   const SizedBox(height: 8),
                   Text('All quiet', style: OrvText.heading(l)),
                   Text('Nothing needs you right now.', style: OrvText.muted(l)),
@@ -98,7 +129,6 @@ class NotificationsSheet extends ConsumerWidget {
                     child: OrvModule(
                       module: n.module,
                       child: Glass(
-                        blur: false,
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +140,7 @@ class NotificationsSheet extends ConsumerWidget {
                                 height: 8,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: n.readAt == null ? context.orv.accent : Colors.transparent,
+                                  color: n.readAt == null ? context.orv.c.accentFill : Colors.transparent,
                                 ),
                               ),
                             ),
@@ -132,7 +162,7 @@ class NotificationsSheet extends ConsumerWidget {
                                     const SizedBox(height: 2),
                                     Text(
                                       timeAgo(n.createdAt, now),
-                                      style: OrvText.muted(l).copyWith(color: l.c.faint, fontSize: 11),
+                                      style: OrvText.caption(l).copyWith(color: l.c.text3),
                                     ),
                                     if (n.actions.any((a) => a.open == null && a.reply == null))
                                       Padding(
@@ -175,7 +205,7 @@ class NotificationsSheet extends ConsumerWidget {
                                 onTap: () => ctl.dismiss(n.id).catchError((Object _) {}),
                                 child: Padding(
                                   padding: const EdgeInsets.all(6),
-                                  child: Icon(LucideIcons.x, size: 18, color: l.c.muted),
+                                  child: Icon(LucideIcons.x, size: 18, color: l.c.text2),
                                 ),
                               ),
                             ),
@@ -189,157 +219,6 @@ class NotificationsSheet extends ConsumerWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _Command {
-  const _Command(this.label, this.icon, this.run, {this.hint});
-  final String label;
-  final IconData icon;
-  final Future<void> Function() run;
-  final String? hint;
-}
-
-/// Tap the Orb: navigate, change the light, send a test — and, once Drop and the Assistant arrive, type or
-/// say anything.
-class CommandSheet extends ConsumerStatefulWidget {
-  const CommandSheet({super.key});
-  @override
-  ConsumerState<CommandSheet> createState() => _CommandSheetState();
-}
-
-class _CommandSheetState extends ConsumerState<CommandSheet> {
-  final _q = TextEditingController();
-
-  @override
-  void dispose() {
-    _q.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.orv;
-    final router = GoRouter.of(context);
-    final toaster = Toaster.of(context);
-    final theme = ref.read(themePreferenceProvider.notifier);
-    final commands = <_Command>[
-      _Command('Go to Home', LucideIcons.house, () async => router.go('/')),
-      _Command('Open Settings', LucideIcons.settings, () async => router.go('/settings')),
-      if (ref.read(sessionProvider) case SignedIn(:final me) when me.can('drop'))
-        _Command('Open Drop', LucideIcons.arrowDownToLine, () async => router.go('/drop')),
-      if (ref.read(sessionProvider) case SignedIn(:final me) when me.can('money'))
-        _Command('Open Money', LucideIcons.wallet, () async => router.go('/money')),
-      _Command(
-        'Send me a test notification',
-        LucideIcons.bell,
-        () => ref.read(notificationsProvider.notifier).sendTest(),
-      ),
-      _Command('Light: follow the sun', LucideIcons.sparkles, () => theme.set(ThemePreference.auto), hint: 'Auto'),
-      _Command('Light: dawn', LucideIcons.sunrise, () => theme.set(ThemePreference.dawn)),
-      _Command('Light: day', LucideIcons.sun, () => theme.set(ThemePreference.day)),
-      _Command('Light: dusk', LucideIcons.sunset, () => theme.set(ThemePreference.dusk)),
-      _Command('Light: night', LucideIcons.moon, () => theme.set(ThemePreference.night)),
-      _Command('Sign out', LucideIcons.logOut, () => ref.read(sessionProvider.notifier).signOut()),
-    ];
-    final q = _q.text.trim().toLowerCase();
-    final shown = commands.where((c) => c.label.toLowerCase().contains(q)).toList();
-    // anything typed can become a task (natural-language dates arrive with the parser, spec 0002 M2)
-    final session = ref.read(sessionProvider);
-    final typed = _q.text.trim();
-    if (typed.length > 1 && session is SignedIn && session.me.can('assistant')) {
-      final ask = _Command('Ask ORVYN “$typed”', LucideIcons.sparkles, () async {
-        router.go('/assistant?q=${Uri.encodeComponent(typed)}');
-      }, hint: 'Assistant');
-      // a question goes first
-      if (RegExp(
-        r'\?\s*$|^(what|how|when|where|who|which|why|do|did|does|is|are|can|show|find)\b',
-        caseSensitive: false,
-      ).hasMatch(typed)) {
-        shown.insert(0, ask);
-      } else {
-        shown.add(ask);
-      }
-    }
-    if (typed.length > 1 && session is SignedIn && session.me.can('drop')) {
-      shown.add(
-        _Command('Drop “$typed”', LucideIcons.arrowDownToLine, () async {
-          await ref.read(dropActionsProvider).dropText(typed);
-          toaster.show('Dropped', body: 'A suggestion is on its way in Drop.', tone: ToastTone.success);
-          router.go('/drop');
-        }, hint: 'Drop'),
-      );
-    }
-    if (typed.length > 1 && session is SignedIn && session.me.can('today')) {
-      shown.add(
-        _Command('Add “$typed” to Today', LucideIcons.circlePlus, () async {
-          final today = dayKey(ref.read(clockProvider)());
-          final p = await parseOnline(ref, typed, const []);
-          if (p != null) {
-            await ref.read(todayActionsProvider).addParsed(p.fields(today), newProject: p.projectName, source: 'orb');
-          } else {
-            await ref.read(todayActionsProvider).add(typed, dueDate: today, source: 'orb'); // offline: as typed
-          }
-          toaster.show('Added to Today', body: typed, tone: ToastTone.success);
-        }, hint: 'Task'),
-      );
-    }
-    Future<void> run(_Command c) async {
-      Navigator.of(context).pop();
-      try {
-        await c.run();
-      } catch (e) {
-        toaster.show('That didn’t work', body: messageFor(e), tone: ToastTone.danger);
-      }
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: TextField(
-            controller: _q,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => shown.isEmpty ? null : run(shown.first),
-            style: OrvText.body(l).copyWith(fontSize: 17),
-            decoration: InputDecoration(
-              hintText: 'Ask or do anything…',
-              hintStyle: OrvText.body(l).copyWith(color: l.c.faint, fontSize: 17),
-              border: InputBorder.none,
-              prefixIcon: Icon(LucideIcons.search, color: l.accent),
-            ),
-          ),
-        ),
-        Divider(height: 1, color: l.c.hairline),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
-          child: shown.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Nothing matches yet. Drop and the Assistant will understand anything you type here.',
-                    style: OrvText.muted(l),
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              : ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  children: [
-                    for (final c in shown)
-                      ListTile(
-                        leading: Icon(c.icon, color: l.accent, size: 20),
-                        title: Text(c.label, style: OrvText.body(l)),
-                        trailing: c.hint == null ? null : Text(c.hint!, style: OrvText.muted(l)),
-                        onTap: () => run(c),
-                      ),
-                  ],
-                ),
-        ),
-      ],
     );
   }
 }
@@ -367,11 +246,7 @@ class StickySheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
             child: Column(
               children: [
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
-                ),
+                const SheetHandle(),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -394,7 +269,7 @@ class StickySheet extends StatelessWidget {
           ),
           DecoratedBox(
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: l.c.hairline)),
+              border: Border(top: BorderSide(color: l.c.line)),
             ),
             child: Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 10), child: footer),
           ),
@@ -448,7 +323,7 @@ class _ReplyFieldState extends State<ReplyField> {
         children: [
           Expanded(
             child: FocusRing(
-              radius: 20,
+              radius: OrvTokens.radiusMd,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: TextField(
                 key: Key('reply-${widget.label}'),
@@ -470,14 +345,10 @@ class _ReplyFieldState extends State<ReplyField> {
           IconButton.filled(
             tooltip: 'Send reply',
             onPressed: _busy ? null : _send,
-            style: IconButton.styleFrom(backgroundColor: l.accent),
+            style: IconButton.styleFrom(backgroundColor: l.c.accentFill, shape: smoothShape(OrvTokens.radiusMd)),
             icon: _busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(LucideIcons.send, size: 16, color: Colors.white),
+                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: l.c.onAccent))
+                : Icon(LucideIcons.send, size: 16, color: l.c.onAccent),
           ),
         ],
       ),

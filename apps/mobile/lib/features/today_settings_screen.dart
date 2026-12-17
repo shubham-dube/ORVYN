@@ -140,7 +140,6 @@ class _TodaySettingsScreenState extends ConsumerState<TodaySettingsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Glass(
-                    blur: false,
                     padding: const EdgeInsets.all(10),
                     child: Row(
                       children: [
@@ -160,7 +159,7 @@ class _TodaySettingsScreenState extends ConsumerState<TodaySettingsScreen> {
                         ),
                         IconButton(
                           tooltip: 'Remove ${fmt(o['date'] as String)}',
-                          icon: Icon(LucideIcons.x, size: 18, color: l.c.muted),
+                          icon: Icon(LucideIcons.x, size: 18, color: l.c.text2),
                           onPressed: () => edit(() => (d['dayOverrides'] as List).remove(o)),
                         ),
                       ],
@@ -401,7 +400,7 @@ class _RangesEditor extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              border: Border.all(color: l.c.edge),
+              border: Border.all(color: l.c.line),
               borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
             ),
             child: Row(
@@ -419,7 +418,7 @@ class _RangesEditor extends StatelessWidget {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: 'Remove $label range ${i + 1}',
-                  icon: Icon(LucideIcons.x, size: 14, color: l.c.muted),
+                  icon: Icon(LucideIcons.x, size: 14, color: l.c.text2),
                   onPressed: () {
                     ranges.removeAt(i);
                     onChanged();

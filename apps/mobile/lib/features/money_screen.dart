@@ -136,7 +136,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       padding: const EdgeInsets.only(bottom: 14),
                       child: PopupMenuButton<String>(
                         tooltip: 'More',
-                        icon: Icon(LucideIcons.ellipsisVertical, color: l.c.muted),
+                        icon: Icon(LucideIcons.ellipsisVertical, color: l.c.text2),
                         onSelected: (v) async {
                           if (v == 'copy') {
                             final toaster = Toaster.of(context);
@@ -292,7 +292,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                               fontSize: 15,
                               padding: const EdgeInsets.symmetric(vertical: 11),
                             ).copyWith(
-                              prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.faint),
+                              prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
                               prefixIconConstraints: const BoxConstraints(minWidth: 30),
                             ),
                       ),
@@ -350,7 +350,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     ),
                   ),
                   Glass(
-                    blur: false,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                     child: Column(
                       children: [for (final t in list) _TxRow(tx: t, category: cat(t.categoryId))],
@@ -405,10 +404,10 @@ class _ToolIcon extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: on ? l.accent.withValues(alpha: 0.14) : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
+                color: on ? l.accentTint : Colors.transparent,
+                borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
               ),
-              child: Icon(icon, size: 18, color: on ? l.accent : l.c.muted),
+              child: Icon(icon, size: 18, color: on ? l.accent : l.c.text2),
             ),
             if (badge > 0)
               Positioned(
@@ -418,12 +417,12 @@ class _ToolIcon extends StatelessWidget {
                   width: 15,
                   height: 15,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: l.c.accentFill, shape: BoxShape.circle),
                   child: Text(
                     '$badge',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: fontFamily,
-                      color: Colors.white,
+                      color: l.c.onAccent,
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                     ),
@@ -493,7 +492,7 @@ class _Hero extends StatelessWidget {
           if (total > 0) ...[
             const SizedBox(height: 14),
             ClipRRect(
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
               child: SizedBox(
                 height: 10,
                 child: Row(
@@ -506,7 +505,7 @@ class _Hero extends StatelessWidget {
                     if (rest > 0)
                       Expanded(
                         flex: (rest * 1000 ~/ total).clamp(1, 1000),
-                        child: Container(color: l.c.track),
+                        child: Container(color: l.c.line),
                       ),
                   ],
                 ),
@@ -641,9 +640,8 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
           const SizedBox(width: 5),
           Text(
             text,
-            style: OrvText.muted(
-              l,
-            ).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: l.dark ? Colors.white : (tone ?? l.accent)),
+            style: OrvText.muted(l)
+                .copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: l.dark ? l.c.text : (tone ?? l.accent)),
           ),
         ],
       ),
@@ -652,9 +650,7 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
       duration: OrvTokens.durationBase,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-        boxShadow: _focus.hasFocus
-            ? [BoxShadow(color: l.accent.withValues(alpha: l.dark ? 0.30 : 0.20), spreadRadius: 3.5)]
-            : const [],
+        boxShadow: _focus.hasFocus ? [BoxShadow(color: l.c.ring, spreadRadius: 3.5)] : const [],
       ),
       child: Stack(
         children: [
@@ -696,7 +692,7 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                       key: const Key('money-open-add'),
                       tooltip: 'Add with details',
                       visualDensity: VisualDensity.compact,
-                      icon: Icon(LucideIcons.maximize2, size: 18, color: empty ? l.c.faint : l.c.muted),
+                      icon: Icon(LucideIcons.maximize2, size: 18, color: empty ? l.c.text3 : l.c.text2),
                       onPressed: () => showAddTransaction(context),
                     ),
                     AnimatedSwitcher(
@@ -718,18 +714,8 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                                     width: 36,
                                     height: 36,
                                     margin: const EdgeInsets.only(left: 2, right: 4),
-                                    decoration: BoxDecoration(
-                                      gradient: l.accentGradient,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: l.accentFrom.withValues(alpha: 0.4),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Icon(LucideIcons.arrowUp, size: 18, color: Colors.white),
+                                    decoration: BoxDecoration(color: l.c.accentFill, shape: BoxShape.circle),
+                                    child: Icon(LucideIcons.arrowUp, size: 18, color: l.c.onAccent),
                                   ),
                                 ),
                               ),
@@ -817,7 +803,6 @@ class _CaptureCardState extends ConsumerState<_CaptureCard> with WidgetsBindingO
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Glass(
-        blur: false,
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         child: Row(
           children: [
@@ -868,7 +853,7 @@ class _Budgets extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              border: Border.all(color: l.c.hairline),
+              border: Border.all(color: l.c.line),
             ),
             child: Row(
               children: [
@@ -880,7 +865,7 @@ class _Budgets extends ConsumerWidget {
                     style: OrvText.body(l).copyWith(fontSize: 14),
                   ),
                 ),
-                Icon(LucideIcons.chevronRight, size: 16, color: l.c.muted),
+                Icon(LucideIcons.chevronRight, size: 16, color: l.c.text2),
               ],
             ),
           ),
@@ -930,7 +915,7 @@ class _Budgets extends ConsumerWidget {
                         Text(
                           '${formatMoney(p.used)} / ${formatMoney(p.budget.amountMinor)}',
                           style: OrvText.muted(l)
-                              .copyWith(color: p.used > p.budget.amountMinor ? l.c.danger : l.c.muted),
+                              .copyWith(color: p.used > p.budget.amountMinor ? l.c.danger : l.c.text2),
                         ),
                       ],
                     ),
@@ -940,7 +925,7 @@ class _Budgets extends ConsumerWidget {
                       child: LinearProgressIndicator(
                         value: (p.used / p.budget.amountMinor).clamp(0, 1).toDouble(),
                         minHeight: 6,
-                        backgroundColor: l.c.track,
+                        backgroundColor: l.c.line,
                         color: p.used > p.budget.amountMinor
                             ? l.c.danger
                             : (p.used > p.budget.amountMinor * 0.8 ? l.c.warning : l.accent),
@@ -1028,12 +1013,12 @@ class _TxRow extends ConsumerWidget {
                   '${tx.credit ? '+' : (tx.transfer ? '' : '−')}${formatMoney(tx.amountMinor, currency: tx.currency)}',
                   style: OrvText.body(l).copyWith(
                     fontWeight: FontWeight.w700,
-                    color: tx.transfer ? l.c.muted : (tx.credit ? l.c.success : l.c.text),
+                    color: tx.transfer ? l.c.text2 : (tx.credit ? l.c.success : l.c.text),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 if (!tx.counted && !tx.transfer)
-                  Text('not counted', style: OrvText.muted(l).copyWith(fontSize: 10.5, color: l.c.faint)),
+                  Text('not counted', style: OrvText.muted(l).copyWith(fontSize: 10.5, color: l.c.text3)),
               ],
             ),
             if (waitingCredit) ...[
@@ -1047,7 +1032,7 @@ class _TxRow extends ConsumerWidget {
               _Mini(
                 icon: LucideIcons.x,
                 label: 'Not income',
-                tone: l.c.muted,
+                tone: l.c.text2,
                 onTap: () => ref.read(moneyActionsProvider).update(tx.id, {'reviewed': true, 'counted': false}),
               ),
             ] else if (fresh)

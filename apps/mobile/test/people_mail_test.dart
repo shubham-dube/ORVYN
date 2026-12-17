@@ -157,7 +157,7 @@ void main() {
     await h.pump(tester);
     tester.view.physicalSize = const Size(1170, 4000);
     addTearDown(tester.view.reset);
-    await tester.tap(find.bySemanticsLabel('More'));
+    await tester.tap(find.bySemanticsLabel('Spaces'));
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('Open Mail'));
     await settle(tester, 20);

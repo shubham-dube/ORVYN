@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app/state.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
-import '../design/orb.dart';
 import '../design/theme.dart';
 import 'common.dart';
 
@@ -98,7 +97,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Orb(size: 56, label: 'ORVYN'),
+                    const OrvMark(size: 56),
                     const SizedBox(height: 16),
                     Semantics(
                       header: true,
@@ -240,9 +239,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
     final p = _preview;
     if (p == null) {
       return const Scaffold(
-        body: Center(
-          child: Orb(size: 56, state: OrbState.thinking, label: 'Loading'),
-        ),
+        body: Center(child: Thinking(size: 22, label: 'Loading')),
       );
     }
     if (p['valid'] != true) {

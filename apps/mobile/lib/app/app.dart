@@ -4,10 +4,11 @@ import '../money/capture.dart';
 import 'home_widget.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/aurora.dart';
-import '../design/orb.dart';
+import '../design/controls.dart';
+import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import 'lock.dart';
@@ -25,6 +26,15 @@ class _OrvynAppState extends ConsumerState<OrvynApp> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => didChangePlatformBrightness());
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (!mounted) return;
+    ref
+        .read(systemDarkProvider.notifier)
+        .set(WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
   }
 
   @override
@@ -41,7 +51,7 @@ class _OrvynAppState extends ConsumerState<OrvynApp> with WidgetsBindingObserver
       lock.resumed();
       ref.read(realtimeProvider).kick();
       if (ref.read(sessionProvider) is SignedIn) ref.read(syncProvider).sync().catchError((_) {});
-      ref.invalidate(phaseProvider);
+      ref.invalidate(darkProvider);
     }
   }
 
@@ -53,7 +63,7 @@ class _OrvynAppState extends ConsumerState<OrvynApp> with WidgetsBindingObserver
     ref.watch(
       phoneDaySyncProvider,
     ); // My Day on this phone (spec 0024) // payment messages read on this phone become transactions (ADR-0012)
-    final look = OrvLook(phase: ref.watch(phaseProvider), module: 'core');
+    final look = OrvLook(dark: ref.watch(darkProvider));
     final locked = ref.watch(lockProvider).locked && ref.watch(sessionProvider) is SignedIn;
     return OrvTheme(
       look: look,
@@ -66,7 +76,7 @@ class _OrvynAppState extends ConsumerState<OrvynApp> with WidgetsBindingObserver
         supportedLocales: const [Locale('en', 'IN'), Locale('en'), Locale('hi')],
         builder: (context, child) => OrvTheme(
           look: look,
-          child: Aurora(
+          child: Paper(
             child: Toaster(
               // locked: the app keeps its state but is not painted, tappable or read out
               child: Stack(
@@ -87,7 +97,7 @@ class _OrvynAppState extends ConsumerState<OrvynApp> with WidgetsBindingObserver
   }
 }
 
-/// Only the living light and the Orb until the person unlocks.
+/// Only the ORVYN mark and an Unlock button until the person unlocks.
 class _LockScreen extends ConsumerStatefulWidget {
   const _LockScreen();
   @override
@@ -110,10 +120,21 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Orb(size: 72, label: 'Unlock ORVYN', onTap: () => ref.read(lockProvider.notifier).unlock()),
+              Container(
+                width: 64,
+                height: 64,
+                decoration: ShapeDecoration(color: l.c.inverse, shape: smoothShape(OrvTokens.radiusLg)),
+                child: Icon(LucideIcons.lockKeyhole, color: l.c.onInverse, size: 26),
+              ),
               const SizedBox(height: 16),
               Text('ORVYN is locked', style: OrvText.heading(l)),
-              Text('Tap the orb to unlock', style: OrvText.muted(l)),
+              const SizedBox(height: 16),
+              OrvButton(
+                label: 'Unlock',
+                variant: ButtonVariant.primary,
+                semanticLabel: 'Unlock ORVYN',
+                onPressed: () => ref.read(lockProvider.notifier).unlock(),
+              ),
             ],
           ),
         ),

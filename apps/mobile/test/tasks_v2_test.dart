@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orvyn/design/controls.dart' show OrvField;
 
 import 'calendar_screen_test.dart' show seed, tapIt;
 import 'support/fake_server.dart';
@@ -16,6 +17,9 @@ Future<FakeSyncBackend> openToday(WidgetTester tester, AppHarness h, void Functi
   tester.view.physicalSize = const Size(1080, 4800);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
+  await settle(tester);
+  // the grouped List (Day is the default view since spec 0026)
+  await tester.tap(find.bySemanticsLabel('List'));
   await settle(tester);
   return b;
 }
@@ -68,7 +72,8 @@ void main() {
     expect(find.bySemanticsLabel('Filters'), findsOneWidget);
     expect(find.text('Buy milk'), findsNothing);
     await tapIt(tester, find.text('Save this filter'));
-    await tester.enterText(find.widgetWithText(TextField, '').last, 'Urgent');
+    // the name field (quick add, pinned at the bottom, is a text field too)
+    await tester.enterText(find.descendant(of: find.byType(OrvField), matching: find.byType(TextField)), 'Urgent');
     await tapIt(tester, find.text('Save'));
     final saved = b.rows.entries.where((e) => e.key.startsWith('today.filter/')).single.value;
     expect(saved, containsPair('name', 'Urgent'));

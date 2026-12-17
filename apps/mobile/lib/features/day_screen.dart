@@ -179,7 +179,6 @@ class _DayScreenState extends ConsumerState<DayScreen> with WidgetsBindingObserv
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Glass(
-            blur: false,
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,7 +192,7 @@ class _DayScreenState extends ConsumerState<DayScreen> with WidgetsBindingObserv
                         _ => LucideIcons.globe,
                       },
                       size: 16,
-                      color: l.c.muted,
+                      color: l.c.text2,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -247,7 +246,6 @@ class _Tile extends StatelessWidget {
     return SizedBox(
       width: 160,
       child: Glass(
-        blur: false,
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,7 +270,6 @@ class _PhoneCard extends StatelessWidget {
     final l = context.orv;
     if (on == null) return const SizedBox.shrink();
     return Glass(
-      blur: false,
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

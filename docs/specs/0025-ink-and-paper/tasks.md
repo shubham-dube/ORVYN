@@ -6,7 +6,7 @@
 - [x] T3 Web: primitives (`glass-*` utilities become cards/floats/sheets, aurora and orb retired, buttons, fields,
       bits), the app shell (sidebar, rail, phone dock, Spaces sheet), command bar, notification centre, every page
       swept for gradients, blur and hard-coded colours; light and dark.
-- [ ] T4 Android: `design/` (theme, Glass → cards, Aurora → paper, orb → dock capture, controls, toast), shell
+- [x] T4 Android: `design/` (theme, Glass → cards, Aurora → paper, orb → dock capture, controls, toast), shell
       (dock + Spaces sheet), every feature screen swept; home widget layout and colours; light and dark.
 - [ ] T5 Chrome extension: popup, side panel and content UI on the tokens; segmented tabs.
 - [ ] T6 Windows companion: quick add and This PC pages on the tokens.
@@ -27,3 +27,12 @@
 - The command bar dialog is named "Search or ask" (it was "Ask or do anything"); theme commands are
   "Appearance: …". Stored theme values from before are mapped: dawn/day → light, dusk/night → dark, auto → clock.
 - The Google "G" in the sign-in button keeps Google's own colours; code-like text keeps the mono font.
+- Android: the theme setting is Phone · Light · Dark · Clock (default: follow the phone); stored values from before
+  map as on the web. Sheets are attached bottom sheets (light `bg`, dark `surface` + hairline, radius 26 on top).
+- Android: the dock's Capture opens one sheet: the field (understood words highlighted, a Task card with "Add to
+  Today"), Photo · Scan bill · Voice · File · Paste, "Or ask ORVYN" chips, "Just dropped", and typed commands (open a
+  place, appearance, sign out). Holding Capture opens it listening. The old command list moved here from the Orb.
+- Android: hard-coded radii were mapped to the nearest radius token (2–3 → full, 4–8 → xs, 9–12 → sm, 14–16 → md,
+  18–20 → lg, 28 → xl); accent-alpha fills became the place's tint (`accentTint`), glows were removed.
+- Android widget: the + is an ink button (token text colour with the paper colour on it, like the dock), radius
+  `orvyn_radius` (so a circle at 40 dp); the generated colours have no on-accent, so the accent isn't used as a fill.

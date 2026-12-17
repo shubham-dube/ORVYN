@@ -38,19 +38,21 @@ class Meeting {
   }
 }
 
-/// Today's timed events from every visible calendar, in order; all-day ones separately.
-final todayMeetingsProvider = Provider.autoDispose<({List<Meeting> timed, List<Instance> allDay})>((ref) {
+/// A day's timed events from every visible calendar, in order; all-day ones separately.
+final dayMeetingsProvider = Provider.autoDispose.family<({List<Meeting> timed, List<Instance> allDay}), String>((
+  ref,
+  day,
+) {
   final events = ref.watch(eventsProvider).value ?? const <EventItem>[];
   final calendars = ref.watch(calendarsProvider).value ?? const <CalendarItem>[];
-  final now = ref.watch(clockProvider)();
-  final d0 = DateTime(now.year, now.month, now.day);
+  final d0 = DateTime.parse(day);
   final hidden = {
     for (final c in calendars)
       if (!c.visible) c.id,
   };
   final colourOf = {for (final c in calendars) c.id: c.colour};
   final byId = {for (final e in events) e.id: e};
-  final all = expandEvents(events, d0, d0.add(const Duration(days: 1)), hidden: hidden);
+  final all = expandEvents(events, d0, DateTime(d0.year, d0.month, d0.day + 1), hidden: hidden);
   final timed = [
     for (final i in all)
       if (!i.allDay && i.start != null && i.end != null)
@@ -65,8 +67,31 @@ final todayMeetingsProvider = Provider.autoDispose<({List<Meeting> timed, List<I
   );
 });
 
+/// Today's meetings.
+final todayMeetingsProvider = Provider.autoDispose<({List<Meeting> timed, List<Instance> allDay})>(
+  (ref) => ref.watch(dayMeetingsProvider(dayKey(ref.watch(clockProvider)()))),
+);
+
+/// How many timed and all-day events each day of [days] has (the week strip's load dots).
+final weekEventCountsProvider = Provider.autoDispose.family<Map<String, int>, String>((ref, monday) {
+  final events = ref.watch(eventsProvider).value ?? const <EventItem>[];
+  final calendars = ref.watch(calendarsProvider).value ?? const <CalendarItem>[];
+  final d0 = DateTime.parse(monday);
+  final hidden = {
+    for (final c in calendars)
+      if (!c.visible) c.id,
+  };
+  final out = <String, int>{};
+  for (final i in expandEvents(events, d0, DateTime(d0.year, d0.month, d0.day + 7), hidden: hidden)) {
+    if (i.allDay) continue;
+    final k = dayKey(i.start!);
+    out[k] = (out[k] ?? 0) + 1;
+  }
+  return out;
+});
+
 /// Rebuilds every 30 s so "in 8 min", "ends in 20 min" and the progress stay true.
-mixin _Ticking<T extends StatefulWidget> on State<T> {
+mixin Ticking<T extends StatefulWidget> on State<T> {
   Timer? _t;
   @override
   void initState() {
@@ -98,19 +123,22 @@ void _openEvent(BuildContext context, WidgetRef ref, Meeting m) {
 
 /// The Schedule group at the top of Today's list.
 class ScheduleGroup extends ConsumerStatefulWidget {
-  const ScheduleGroup({super.key});
+  const ScheduleGroup({super.key, this.day});
+
+  /// the picked day (null: today)
+  final String? day;
   @override
   ConsumerState<ScheduleGroup> createState() => _ScheduleGroupState();
 }
 
-class _ScheduleGroupState extends ConsumerState<ScheduleGroup> with _Ticking {
+class _ScheduleGroupState extends ConsumerState<ScheduleGroup> with Ticking {
   bool _showEnded = false;
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final m = ref.watch(todayMeetingsProvider);
     final now = ref.watch(clockProvider)();
+    final m = ref.watch(dayMeetingsProvider(widget.day ?? dayKey(now)));
     if (m.timed.isEmpty && m.allDay.isEmpty) return const SizedBox.shrink();
     final holidayIds = {
       for (final c in ref.watch(calendarsProvider).value ?? const <CalendarItem>[])
@@ -132,7 +160,7 @@ class _ScheduleGroupState extends ConsumerState<ScheduleGroup> with _Ticking {
             child: Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [for (final a in m.allDay) _AllDayChip(a, holiday: holidayIds.contains(a.calendarId))],
+              children: [for (final a in m.allDay) AllDayChip(a, holiday: holidayIds.contains(a.calendarId))],
             ),
           ),
         for (final x in ahead) MeetingRow(meeting: x, now: now),
@@ -144,10 +172,10 @@ class _ScheduleGroupState extends ConsumerState<ScheduleGroup> with _Ticking {
               padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
               child: Row(
                 children: [
-                  Icon(_showEnded ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 15, color: l.c.faint),
+                  Icon(_showEnded ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 15, color: l.c.text3),
                   const SizedBox(width: 6),
                   Text(
-                    'Earlier today (${ended.length})',
+                    '${widget.day == null || widget.day == dayKey(now) ? 'Earlier today' : 'Earlier'} (${ended.length})',
                     style: OrvText.muted(l).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -162,9 +190,12 @@ class _ScheduleGroupState extends ConsumerState<ScheduleGroup> with _Ticking {
 }
 
 class MeetingRow extends ConsumerWidget {
-  const MeetingRow({super.key, required this.meeting, required this.now});
+  const MeetingRow({super.key, required this.meeting, required this.now, this.timeColumn = 52});
   final Meeting meeting;
   final DateTime now;
+
+  /// the width of the time column (52 on the Day timeline, spec 0026 §3)
+  final double timeColumn;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
@@ -187,41 +218,35 @@ class MeetingRow extends ConsumerWidget {
       onTap: () => _openEvent(context, ref, m),
       child: AnimatedContainer(
         duration: OrvTokens.durationBase,
-        margin: const EdgeInsets.symmetric(vertical: 2),
-        padding: const EdgeInsets.fromLTRB(6, 8, 0, 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-          color: st == MeetingState.now ? c.withValues(alpha: 0.10) : null,
-          border: Border.all(
-            color: st == MeetingState.soon || st == MeetingState.now ? c.withValues(alpha: 0.6) : Colors.transparent,
+        constraints: const BoxConstraints(minHeight: OrvTokens.sizeRow),
+        margin: const EdgeInsets.symmetric(vertical: 1),
+        padding: const EdgeInsets.fromLTRB(4, 6, 0, 6),
+        decoration: ShapeDecoration(
+          color: st == MeetingState.now ? l.tint(c) : Colors.transparent,
+          shape: smoothShape(
+            OrvTokens.radiusMd,
+            side: st == MeetingState.soon ? BorderSide(color: c.withValues(alpha: 0.6)) : BorderSide.none,
           ),
         ),
         child: Opacity(
-          opacity: ended ? 0.5 : 1,
+          opacity: ended ? 0.55 : 1,
           child: Row(
             children: [
               SizedBox(
-                width: 62,
+                width: timeColumn,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      loc.formatTimeOfDay(TimeOfDay.fromDateTime(m.start)),
-                      style: OrvText.body(l).copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    Text(hm(m.minutes), style: OrvText.muted(l).copyWith(fontSize: 11.5)),
+                    Text(loc.formatTimeOfDay(TimeOfDay.fromDateTime(m.start)), style: OrvText.caption(l)),
+                    Text(hm(m.minutes), style: OrvText.caption(l).copyWith(color: l.c.text3)),
                   ],
                 ),
               ),
               Container(
-                width: 3,
-                height: 36,
-                margin: const EdgeInsets.only(right: 10),
-                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)),
+                width: 4,
+                height: 30,
+                margin: const EdgeInsets.only(left: 8, right: 12),
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
               ),
               Expanded(
                 child: Column(
@@ -232,7 +257,7 @@ class MeetingRow extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: OrvText.body(l)
-                          .copyWith(fontWeight: FontWeight.w600, decoration: ended ? TextDecoration.lineThrough : null),
+                          .copyWith(fontWeight: FontWeight.w500, decoration: ended ? TextDecoration.lineThrough : null),
                     ),
                     if (status != null)
                       Row(
@@ -240,31 +265,25 @@ class MeetingRow extends ConsumerWidget {
                           if (st == MeetingState.now) ...[_Live(colour: c), const SizedBox(width: 6)],
                           Text(
                             status,
-                            style: OrvText.muted(l).copyWith(
-                              fontSize: 12,
+                            style: OrvText.caption(l).copyWith(
                               fontWeight: st == MeetingState.ended ? null : FontWeight.w600,
-                              color: st == MeetingState.ended ? null : c,
+                              color: st == MeetingState.ended ? null : l.c.text,
                             ),
                           ),
                         ],
                       )
                     else if (m.event != null && m.event!.location.isNotEmpty && m.join == null)
-                      Text(
-                        m.event!.location,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: OrvText.muted(l).copyWith(fontSize: 12),
-                      ),
+                      Text(m.event!.location, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.caption(l)),
                     if (st == MeetingState.now)
                       Padding(
                         padding: const EdgeInsets.only(top: 6, right: 10),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                           child: LinearProgressIndicator(
                             value: progress.clamp(0, 1),
                             minHeight: 3,
                             color: c,
-                            backgroundColor: c.withValues(alpha: 0.15),
+                            backgroundColor: l.tint(c),
                           ),
                         ),
                       ),
@@ -276,34 +295,38 @@ class MeetingRow extends ConsumerWidget {
                   padding: const EdgeInsets.only(left: 6),
                   child: Material(
                     color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                      onTap: () => ref.read(urlOpenerProvider)(Uri.parse(m.join!)),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(
-                          gradient: st == MeetingState.upcoming ? null : l.accentGradient,
-                          color: st == MeetingState.upcoming ? l.accent.withValues(alpha: 0.12) : null,
-                          borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.video,
-                              size: 14,
-                              color: st == MeetingState.upcoming ? l.accent : Colors.white,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Join',
-                              style: OrvText.muted(l).copyWith(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                                color: st == MeetingState.upcoming ? l.accent : Colors.white,
+                    child: Semantics(
+                      button: true,
+                      label: 'Join ${m.instance.title}',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        customBorder: smoothShape(OrvTokens.radiusSm),
+                        onTap: () => ref.read(urlOpenerProvider)(Uri.parse(m.join!)),
+                        child: Container(
+                          height: OrvTokens.sizeSm,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: ShapeDecoration(
+                            color: st == MeetingState.upcoming ? l.c.accentSoft : l.c.accentFill,
+                            shape: smoothShape(OrvTokens.radiusSm),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.video,
+                                size: 14,
+                                color: st == MeetingState.upcoming ? l.c.accentInk : l.c.onAccent,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 5),
+                              Text(
+                                'Join',
+                                style: OrvText.small(l).copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: st == MeetingState.upcoming ? l.c.accentInk : l.c.onAccent,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -311,7 +334,7 @@ class MeetingRow extends ConsumerWidget {
                 ),
               PopupMenuButton<String>(
                 tooltip: 'More',
-                icon: Icon(LucideIcons.ellipsisVertical, size: 16, color: l.c.faint),
+                icon: Icon(LucideIcons.ellipsisVertical, size: 16, color: l.c.text3),
                 onSelected: (v) {
                   if (v == 'follow') {
                     openTaskSheet(
@@ -389,7 +412,7 @@ class ScheduleStrip extends ConsumerStatefulWidget {
   ConsumerState<ScheduleStrip> createState() => _ScheduleStripState();
 }
 
-class _ScheduleStripState extends ConsumerState<ScheduleStrip> with _Ticking {
+class _ScheduleStripState extends ConsumerState<ScheduleStrip> with Ticking {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
@@ -415,7 +438,6 @@ class _ScheduleStripState extends ConsumerState<ScheduleStrip> with _Ticking {
                 child: GestureDetector(
                   onTap: () => _openEvent(context, ref, m),
                   child: Glass(
-                    blur: false,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Row(
                       children: [
@@ -431,7 +453,7 @@ class _ScheduleStripState extends ConsumerState<ScheduleStrip> with _Ticking {
                             margin: const EdgeInsets.only(right: 8),
                             decoration: BoxDecoration(
                               color: labelColour(l, m.colour),
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
                             ),
                           ),
                         Column(
@@ -468,8 +490,8 @@ class _ScheduleStripState extends ConsumerState<ScheduleStrip> with _Ticking {
 }
 
 /// An all-day chip. A public holiday carries a small "hide" mark: one tap hides every holiday calendar.
-class _AllDayChip extends ConsumerWidget {
-  const _AllDayChip(this.a, {required this.holiday});
+class AllDayChip extends ConsumerWidget {
+  const AllDayChip(this.a, {super.key, required this.holiday});
   final Instance a;
   final bool holiday;
   @override
@@ -477,9 +499,9 @@ class _AllDayChip extends ConsumerWidget {
     final l = context.orv;
     final chip = Container(
       padding: EdgeInsets.fromLTRB(9, 3, holiday ? 6 : 9, 3),
-      decoration: BoxDecoration(
-        color: (holiday ? l.c.warning : l.accent).withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+      decoration: ShapeDecoration(
+        color: holiday ? l.c.warningSoft : l.c.sunken,
+        shape: smoothShape(OrvTokens.radiusSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -489,7 +511,7 @@ class _AllDayChip extends ConsumerWidget {
             holiday ? a.title : 'All day · ${a.title}',
             style: OrvText.muted(l).copyWith(fontSize: 12, fontWeight: FontWeight.w600),
           ),
-          if (holiday) ...[const SizedBox(width: 4), Icon(LucideIcons.eyeOff, size: 12, color: l.c.faint)],
+          if (holiday) ...[const SizedBox(width: 4), Icon(LucideIcons.eyeOff, size: 12, color: l.c.text3)],
         ],
       ),
     );

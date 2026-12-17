@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/state.dart';
 import '../app/today.dart';
+import '../design/controls.dart';
 import '../design/theme.dart';
 import '../drop/drop.dart';
 import '../library/library.dart';
 import '../vault/vault.dart';
 import 'home_cards.dart' show inboxProvider;
+import 'sheets.dart' show SheetHandle;
 
 /// One module as the launcher shows it.
 class LauncherModule {
@@ -42,18 +44,31 @@ const launcherModules = <LauncherModule>[
   LauncherModule('settings', 'Settings', LucideIcons.settings, '/settings'),
 ];
 
-/// Routes that live behind "More" in the dock (so More lights up while you are in one of them).
+/// Routes that live behind "Spaces" in the dock (so Spaces lights up while you are in one of them).
 const moreRoutes = ['/chat', '/split', '/ipo', '/brief', '/assistant', '/drop', '/library', '/vault', '/settings'];
 
-/// Every module one tap away (spec 0007 B): a grid of tiles, each with a live line — what waits in Drop,
-/// how many documents, whether the Vault is open — so the launcher is also a glance at your life.
-class ModuleLauncher extends ConsumerWidget {
-  const ModuleLauncher({super.key, required this.location});
+/// The colour key of a place (tokens `modules`).
+String placeKey(String key) => switch (key) {
+  'day' || 'pc' || 'people' || 'settings' => 'devices',
+  _ => key,
+};
+
+/// Spaces (spec 0025 Navigation): every other place one tap away, with search — a grid of tiles, each with a live
+/// line (what waits in Drop, how many documents, whether the Vault is open), so it is also a glance at your life.
+class SpacesSheet extends ConsumerStatefulWidget {
+  const SpacesSheet({super.key, required this.location});
   final String location;
+  @override
+  ConsumerState<SpacesSheet> createState() => _SpacesSheetState();
+}
+
+class _SpacesSheetState extends ConsumerState<SpacesSheet> {
+  String _q = '';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = context.orv;
+    final location = widget.location;
     final session = ref.watch(sessionProvider);
     final me = session is SignedIn ? session.me : null;
     final shown = launcherModules
@@ -62,6 +77,8 @@ class ModuleLauncher extends ConsumerWidget {
               m.entitlement == null ||
               (m.entitlement == 'owner' ? (me?.isOwner ?? false) : (me?.can(m.entitlement!) ?? false)),
         )
+        .where((m) => m.key != 'today' && m.key != 'money') // they live in the dock
+        .where((m) => _q.isEmpty || m.name.toLowerCase().contains(_q.toLowerCase()))
         .toList();
 
     String? line(String key) {
@@ -117,37 +134,62 @@ class ModuleLauncher extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(2)),
+          const SheetHandle(),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(header: true, child: Text('Spaces', style: OrvText.title2(l))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FocusRing(
+            child: Row(
+              children: [
+                Icon(LucideIcons.search, size: 17, color: l.c.text3),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    key: const Key('spaces-search'),
+                    onChanged: (v) => setState(() => _q = v.trim()),
+                    style: OrvText.body(l),
+                    decoration: bareInput(l, hint: 'Find a place'),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
-          Text('Everything', style: OrvText.heading(l)),
-          const SizedBox(height: 12),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.02,
-            children: [
-              for (final m in shown)
-                _Tile(
-                  module: m,
-                  line: line(m.key),
-                  active: location.startsWith(m.route),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    Navigator.of(context).pop();
-                    const {'mail', 'people', 'pc', 'day'}.contains(m.key) ? context.push(m.route) : context.go(m.route);
-                  },
-                ),
-            ],
-          ),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text('No place called “$_q”.', textAlign: TextAlign.center, style: OrvText.small(l)),
+            )
+          else
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.08,
+              children: [
+                for (final m in shown)
+                  _Tile(
+                    module: m,
+                    line: line(m.key),
+                    active: location.startsWith(m.route),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).pop();
+                      const {'mail', 'people', 'pc', 'day'}.contains(m.key)
+                          ? context.push(m.route)
+                          : context.go(m.route);
+                    },
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -164,47 +206,34 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final colour = l.place(placeKey(module.key));
     return Semantics(
       button: true,
       selected: active,
       label: 'Open ${module.name}',
       excludeSemantics: true,
-      child: Material(
-        color: active ? l.accent.withValues(alpha: 0.14) : l.c.field,
-        borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              border: Border.all(color: active ? l.accent.withValues(alpha: 0.5) : l.c.edge),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(11)),
-                  child: Icon(module.icon, size: 19, color: Colors.white),
-                ),
-                const Spacer(),
-                Text(
-                  module.name,
-                  style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700, fontSize: 14),
-                  maxLines: 1,
-                ),
-                if (line != null)
-                  Text(
-                    line!,
-                    style: OrvText.muted(l).copyWith(fontSize: 11.5),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-              ],
-            ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: ShapeDecoration(
+            color: active ? l.c.selected : l.c.surface,
+            shape: smoothShape(OrvTokens.radiusLg, side: BorderSide(color: active ? l.c.accentFill : l.c.line)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconTile(icon: module.icon, colour: colour, size: 34),
+              const Spacer(),
+              Text(
+                module.name,
+                style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (line != null) Text(line!, style: OrvText.caption(l), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
           ),
         ),
       ),

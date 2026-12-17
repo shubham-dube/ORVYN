@@ -1,179 +1,240 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Today on the home screen: filled by TodayWidget.kt from the app's snapshot. -->
+<!-- Today on the home screen, Ink & Paper (spec 0026 §7): the date, "n left", the next three items with their
+     times and a + that opens Today ready to type. Filled by TodayWidget.kt from the app's snapshot; colours from
+     the generated tokens (orvyn_colors.xml, light and night). row3/row4 stay for taller widgets' ids but the widget
+     shows three. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/widget_title"
-            android:textColor="@color/orvyn_text"
-            android:textSize="16sp"
-            android:textStyle="bold"/>
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/widget_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/orvyn_muted"
+                android:textSize="12sp"/>
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/widget_title"
+                    android:textColor="@color/orvyn_text"
+                    android:textSize="20sp"/>
+                <TextView
+                    android:id="@+id/widget_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
+                    android:paddingBottom="2dp"
+                    android:textColor="@color/orvyn_faint"
+                    android:textSize="13sp"/>
+            </LinearLayout>
+        </LinearLayout>
         <TextView
             android:id="@+id/widget_add"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@drawable/widget_add_background"
             android:contentDescription="@string/widget_add"
             android:gravity="center"
             android:text="@string/widget_plus"
             android:textColor="@color/orvyn_surface"
-            android:textSize="20sp"
-            android:textStyle="bold"/>
+            android:textSize="22sp"/>
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="@color/orvyn_edge"/>
 
     <TextView
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="8dp"
+        android:paddingTop="6dp"
         android:text="@string/widget_clear"
         android:textColor="@color/orvyn_muted"
         android:textSize="13sp"/>
 
-        <LinearLayout
-            android:id="@+id/row0"
-            android:layout_width="match_parent"
+    <LinearLayout
+        android:id="@+id/row0"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="28dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/when0"
+            android:layout_width="64dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/when0"
-                android:layout_width="64dp"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_accent"
-                android:textSize="12sp"
-                android:textStyle="bold"/>
-            <TextView
-                android:id="@+id/title0"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_text"
-                android:textSize="14sp"/>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/row1"
-            android:layout_width="match_parent"
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_muted"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/title0"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/when1"
-                android:layout_width="64dp"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_accent"
-                android:textSize="12sp"
-                android:textStyle="bold"/>
-            <TextView
-                android:id="@+id/title1"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_text"
-                android:textSize="14sp"/>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/row2"
-            android:layout_width="match_parent"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_text"
+            android:textSize="14sp"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="28dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/when1"
+            android:layout_width="64dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/when2"
-                android:layout_width="64dp"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_accent"
-                android:textSize="12sp"
-                android:textStyle="bold"/>
-            <TextView
-                android:id="@+id/title2"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_text"
-                android:textSize="14sp"/>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/row3"
-            android:layout_width="match_parent"
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_muted"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/title1"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/when3"
-                android:layout_width="64dp"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_accent"
-                android:textSize="12sp"
-                android:textStyle="bold"/>
-            <TextView
-                android:id="@+id/title3"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_text"
-                android:textSize="14sp"/>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/row4"
-            android:layout_width="match_parent"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_text"
+            android:textSize="14sp"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="28dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/when2"
+            android:layout_width="64dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/when4"
-                android:layout_width="64dp"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_accent"
-                android:textSize="12sp"
-                android:textStyle="bold"/>
-            <TextView
-                android:id="@+id/title4"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/orvyn_text"
-                android:textSize="14sp"/>
-        </LinearLayout>
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_muted"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/title2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_text"
+            android:textSize="14sp"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="28dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/when3"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_muted"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/title3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_text"
+            android:textSize="14sp"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="28dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/when4"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_muted"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/title4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/orvyn_text"
+            android:textSize="14sp"/>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/widget_more"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="4dp"
+        android:paddingTop="2dp"
         android:textColor="@color/orvyn_faint"
         android:textSize="12sp"
         android:visibility="gone"/>

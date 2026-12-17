@@ -178,7 +178,10 @@ class _PaceCard extends ConsumerWidget {
                       top: 7,
                       bottom: 7,
                       child: Container(
-                        decoration: BoxDecoration(color: l.c.track, borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(
+                          color: l.c.line,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
+                        ),
                       ),
                     ),
                     // where it's heading
@@ -190,7 +193,7 @@ class _PaceCard extends ConsumerWidget {
                       child: Container(
                         decoration: BoxDecoration(
                           color: c.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
                         ),
                       ),
                     ),
@@ -201,7 +204,10 @@ class _PaceCard extends ConsumerWidget {
                       bottom: 7,
                       width: x(spent),
                       child: Container(
-                        decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(
+                          color: l.c.accentFill,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
+                        ),
                       ),
                     ),
                     if (budget != null)
@@ -266,7 +272,7 @@ class _Legend extends StatelessWidget {
       Container(
         width: 8,
         height: 8,
-        decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(2)),
+        decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
       ),
       const SizedBox(width: 5),
       Text(label, style: OrvText.muted(context.orv).copyWith(fontSize: 11)),
@@ -329,7 +335,6 @@ class _InsightCard extends ConsumerWidget {
               }
             : null,
         child: Glass(
-          blur: false,
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,7 +433,7 @@ class MerchantSheet extends ConsumerWidget {
       title: p.merchant,
       trailing: IconButton(
         tooltip: 'Rename everywhere',
-        icon: Icon(LucideIcons.pencil, size: 18, color: l.c.muted),
+        icon: Icon(LucideIcons.pencil, size: 18, color: l.c.text2),
         onPressed: () async {
           final c = TextEditingController(text: p.merchant);
           final name = await showGlassSheet<String>(
@@ -535,9 +540,8 @@ class MerchantSheet extends ConsumerWidget {
                           builder: (_, v, _) => Container(
                             height: (56 * v).clamp(3, 56),
                             decoration: BoxDecoration(
-                              gradient: m == months.last ? l.accentGradient : null,
-                              color: m == months.last ? null : l.accent.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(4),
+                              color: m == months.last ? l.c.accentFill : l.accent.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
                             ),
                           ),
                         ),
@@ -670,7 +674,6 @@ class _QuickFileSheetState extends ConsumerState<QuickFileSheet> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Glass(
-                blur: false,
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,7 +705,7 @@ class _QuickFileSheetState extends ConsumerState<QuickFileSheet> {
                             ),
                             onPressed: () => file(t, c.id),
                             backgroundColor: Colors.transparent,
-                            side: BorderSide(color: l.c.edge),
+                            side: BorderSide(color: l.c.line),
                           ),
                         ActionChip(
                           label: const Text('Other…'),
@@ -714,7 +717,7 @@ class _QuickFileSheetState extends ConsumerState<QuickFileSheet> {
                             if (v != null) await file(t, v);
                           },
                           backgroundColor: Colors.transparent,
-                          side: BorderSide(color: l.c.edge),
+                          side: BorderSide(color: l.c.line),
                         ),
                       ],
                     ),
@@ -757,7 +760,6 @@ class DuplicatesSheet extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Glass(
-              blur: false,
               padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
               child: Row(
                 children: [

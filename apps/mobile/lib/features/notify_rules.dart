@@ -184,7 +184,7 @@ class _NotifyRulesState extends ConsumerState<NotifyRules> {
                     style: OrvText.muted(l).copyWith(fontSize: 12),
                   ),
                   const SizedBox(width: 6),
-                  Icon(_open.contains(m) ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 17, color: l.c.muted),
+                  Icon(_open.contains(m) ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 17, color: l.c.text2),
                 ],
               ),
             ),
@@ -205,7 +205,7 @@ class _NotifyRulesState extends ConsumerState<NotifyRules> {
                 ],
               ),
             ),
-          Divider(height: 1, color: l.c.hairline),
+          Divider(height: 1, color: l.c.line),
         ],
       ],
     );
@@ -279,7 +279,7 @@ class _TypeRow extends ConsumerWidget {
                         selected: ways.contains(w),
                         showCheckmark: false,
                         visualDensity: VisualDensity.compact,
-                        selectedColor: l.accent.withValues(alpha: 0.16),
+                        selectedColor: l.c.accentSoft,
                         onSelected: w == 'whatsapp' && !waOk && !ways.contains(w)
                             ? null
                             : (_) => onSet({'on': true, 'ways': toggleWay(ways, w)}),

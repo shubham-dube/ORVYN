@@ -46,13 +46,13 @@ class WaysEditor extends StatelessWidget {
             children: [
               for (final w in reminderWays)
                 FilterChip(
-                  avatar: Icon(_icons[w], size: 16, color: on.contains(w) ? l.accent : l.c.muted),
+                  avatar: Icon(_icons[w], size: 16, color: on.contains(w) ? l.accent : l.c.text2),
                   label: Text(wayLabels[w]!),
                   selected: on.contains(w),
                   showCheckmark: false,
                   onSelected: (_) => toggle(w),
-                  selectedColor: l.accent.withValues(alpha: 0.16),
-                  side: BorderSide(color: on.contains(w) ? l.accent : l.c.edge),
+                  selectedColor: l.c.accentSoft,
+                  side: BorderSide(color: on.contains(w) ? l.c.accentFill : l.c.line),
                   backgroundColor: Colors.transparent,
                 ),
             ],

@@ -3,40 +3,45 @@ import 'package:orvyn/design/theme.dart';
 import 'package:orvyn/features/common.dart';
 
 void main() {
-  test('the light follows the same clock as the web (tokens.json phase starts)', () {
-    OrvPhase at(int h, [int m = 0]) => phaseAt(DateTime(2026, 11, 16, h, m));
+  test('"follow the clock" is light from 06:00 and dark from 19:00 (tokens.json phase starts, same as the web)', () {
+    bool at(int h, [int m = 0]) => darkAt(DateTime(2026, 11, 16, h, m));
     expect(
-      [at(4, 59), at(5), at(7, 59), at(8), at(16, 59), at(17), at(19, 59), at(20), at(0)],
-      [
-        OrvPhase.night,
-        OrvPhase.dawn,
-        OrvPhase.dawn,
-        OrvPhase.day,
-        OrvPhase.day,
-        OrvPhase.dusk,
-        OrvPhase.dusk,
-        OrvPhase.night,
-        OrvPhase.night,
-      ],
+      [at(5, 59), at(6), at(12), at(18, 59), at(19), at(23), at(0)],
+      [true, false, false, false, true, true, true],
     );
   });
 
-  test('a pinned light ignores the clock', () {
-    expect(resolvePhase(ThemePreference.night, DateTime(2026, 1, 1, 12)), OrvPhase.night);
-    expect(resolvePhase(ThemePreference.auto, DateTime(2026, 1, 1, 12)), OrvPhase.day);
+  test('light and dark ignore the clock; "phone" follows the phone', () {
+    final noon = DateTime(2026, 1, 1, 12);
+    expect(resolveDark(ThemePreference.dark, noon), isTrue);
+    expect(resolveDark(ThemePreference.light, DateTime(2026, 1, 1, 23)), isFalse);
+    expect(resolveDark(ThemePreference.clock, noon), isFalse);
+    expect(resolveDark(ThemePreference.system, noon, systemDark: true), isTrue);
+    expect(resolveDark(ThemePreference.system, noon), isFalse);
   });
 
-  test('greeting follows the clock, not the pinned light', () {
+  test('a stored Aurora preference still means the same thing', () {
+    expect(themePreferenceFrom('auto'), ThemePreference.clock);
+    expect(themePreferenceFrom('day'), ThemePreference.light);
+    expect(themePreferenceFrom('dawn'), ThemePreference.light);
+    expect(themePreferenceFrom('night'), ThemePreference.dark);
+    expect(themePreferenceFrom('dark'), ThemePreference.dark);
+    expect(themePreferenceFrom(null), ThemePreference.system);
+  });
+
+  test('greeting follows the clock, not the chosen look', () {
     expect(greetingAt(DateTime(2026, 1, 1, 14)), 'Good afternoon');
     expect(greetingAt(DateTime(2026, 1, 1, 6)), 'Good morning');
     expect(greetingAt(DateTime(2026, 1, 1, 23)), 'Good night');
   });
 
-  test('every module has an accent and dark phases use the dark accent', () {
-    const night = OrvLook(phase: OrvPhase.night, module: 'money');
-    const day = OrvLook(phase: OrvPhase.day, module: 'money');
+  test('every place has a colour; dark uses the brightened one; roles come from the mode', () {
+    const night = OrvLook(dark: true, module: 'money');
+    const day = OrvLook(dark: false, module: 'money');
     expect(night.accent, OrvTokens.modules['money']!.dark);
     expect(day.accent, OrvTokens.modules['money']!.light);
+    expect(night.c.bg, OrvTokens.dark.bg);
+    expect(day.c.accentFill, OrvTokens.light.accentFill);
     for (final k in ['today', 'drop', 'money', 'library', 'vault', 'assistant', 'chat', 'ipo', 'jobs']) {
       expect(OrvTokens.modules.containsKey(k), isTrue, reason: k);
     }
