@@ -216,15 +216,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ],
               const SizedBox(height: 12),
               if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    docs.isEmpty
-                        ? 'Your Library is empty. Photograph a document — an insurance policy, a PAN card, a rent agreement — or write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.'
-                        : 'Nothing matches. Try fewer words.',
-                    style: OrvText.muted(l),
-                  ),
-                ),
+                docs.isEmpty
+                    // a calm empty state: the place's icon tile, a line that says so, and what to do next
+                    ? Glass(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            IconTile(icon: LucideIcons.bookOpen, size: OrvTokens.sizeMd),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Your Library is empty',
+                                    style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Photograph a document — an insurance policy, a PAN card, a rent agreement — or '
+                                    'write a note. ORVYN reads it, titles and tags it, and reminds you before it expires.',
+                                    style: OrvText.small(l),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text('Nothing matches. Try fewer words.', style: OrvText.muted(l)),
+                      ),
               if (_search.text.isEmpty && _category.isEmpty && used.length > 1)
                 for (final c in used) ...[
                   Padding(

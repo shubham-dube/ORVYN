@@ -166,7 +166,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                           Text(
                             name.isEmpty ? 'How can I help?' : 'How can I help, $name?',
                             textAlign: TextAlign.center,
-                            style: OrvText.heading(l).copyWith(fontSize: 22),
+                            style: OrvText.title2(l),
                           ),
                           const SizedBox(height: 6),
                           Text(

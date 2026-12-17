@@ -680,7 +680,7 @@ class Segmented<T> extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: OrvTokens.durationFast,
                     height: expand ? 38 : 32,
-                    padding: EdgeInsets.symmetric(horizontal: icon != null && name.isEmpty ? 9 : 12),
+                    padding: EdgeInsets.symmetric(horizontal: icon != null && name.isEmpty ? 9 : (expand ? 6 : 12)),
                     alignment: Alignment.center,
                     decoration: ShapeDecoration(
                       color: value == v ? (l.dark ? c.raised : c.surface) : Colors.transparent,

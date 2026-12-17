@@ -221,11 +221,7 @@ class _Hero extends StatelessWidget {
                 children: [
                   Icon(skyIcon(w['code'] as num?), size: 30, color: l.c.warning),
                   const SizedBox(width: 10),
-                  Text(
-                    '${w['now'] ?? w['high']}°',
-                    style: OrvText.heading(l)
-                        .copyWith(fontSize: 24, fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
+                  Text('${w['now'] ?? w['high']}°', style: OrvText.title2(l)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -258,7 +254,7 @@ class _Hero extends StatelessWidget {
               ],
             ),
           ] else ...[
-            Text(b['headline'] as String, style: OrvText.heading(l).copyWith(fontSize: 18)),
+            Text(b['headline'] as String, style: OrvText.heading(l)),
             const SizedBox(height: 2),
             Text(b['line'] as String, style: OrvText.muted(l)),
           ],
@@ -445,10 +441,7 @@ class _Section extends ConsumerWidget {
         if (inHand != null) {
           rows.add(Text('IN YOUR HAND', style: OrvText.label(l).copyWith(fontSize: 10.5, color: l.c.text2)));
           rows.add(
-            Text(
-              formatMoney(inHand.toInt()),
-              style: OrvText.heading(l).copyWith(fontSize: 24, color: inHand < 0 ? l.c.danger : null),
-            ),
+            Text(formatMoney(inHand.toInt()), style: OrvText.title2(l).copyWith(color: inHand < 0 ? l.c.danger : null)),
           );
           rows.add(const SizedBox(height: 4));
         }

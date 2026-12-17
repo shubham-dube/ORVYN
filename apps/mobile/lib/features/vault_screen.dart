@@ -404,11 +404,12 @@ class _LockHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     return Center(
+      // a large icon tile in the Vault's colour (no glow: Ink & Paper marks places, it doesn't light them)
       child: Container(
-        width: 76,
-        height: 76,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: l.c.accentFill, boxShadow: OrvDepth.float(l)),
-        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 34, color: l.c.onAccent),
+        width: 64,
+        height: 64,
+        decoration: ShapeDecoration(color: l.accentTint, shape: smoothShape(OrvTokens.radiusLg)),
+        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 30, color: l.accent),
       ),
     );
   }
@@ -1142,7 +1143,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                     children: [
                       Text(
                         item.title.isEmpty ? kindLabel[item.kind]! : item.title,
-                        style: OrvText.heading(l).copyWith(fontSize: 19),
+                        style: OrvText.heading(l),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),

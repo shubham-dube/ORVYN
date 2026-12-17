@@ -233,13 +233,19 @@ ThemeData materialTheme(OrvLook l) {
       elevation: 8,
     ),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.transparent, elevation: 0),
+    // selected chips are accentSoft with accentInk words (spec 0025 rule 3), in every screen alike
     chipTheme: ChipThemeData(
       backgroundColor: c.surface,
-      selectedColor: c.inverse,
-      secondarySelectedColor: c.inverse,
-      labelStyle: OrvText.small(l).copyWith(color: c.text, fontWeight: FontWeight.w500),
-      secondaryLabelStyle: OrvText.small(l).copyWith(color: c.onInverse, fontWeight: FontWeight.w600),
-      side: BorderSide(color: c.line),
+      selectedColor: c.accentSoft,
+      secondarySelectedColor: c.accentSoft,
+      labelStyle: OrvText.small(l).copyWith(
+        color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? c.accentInk : c.text),
+        fontWeight: FontWeight.w500,
+      ),
+      secondaryLabelStyle: OrvText.small(l).copyWith(color: c.accentInk, fontWeight: FontWeight.w600),
+      side: WidgetStateBorderSide.resolveWith(
+        (s) => BorderSide(color: s.contains(WidgetState.selected) ? c.accentSoft : c.line),
+      ),
       shape: smoothShape(OrvTokens.radiusSm),
       showCheckmark: false,
       padding: const EdgeInsets.symmetric(horizontal: 4),

@@ -46,25 +46,21 @@ class _HandCardState extends ConsumerState<HandCard> {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: l.accentTint, shape: BoxShape.circle),
-              child: Icon(LucideIcons.wallet, size: 19, color: l.accent),
-            ),
+            IconTile(icon: LucideIcons.wallet, size: OrvTokens.sizeMd),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('What’s really in your hand?', style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700)),
+                  Text('What’s really in your hand?', style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600)),
                   Text(
                     'Tell ORVYN your balances and card dues once; payments keep them current.',
-                    style: OrvText.muted(l).copyWith(fontSize: 12),
+                    style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 10),
             OrvButton(
               key: const Key('hand-setup'),
               label: accounts.isEmpty ? 'Start' : 'Set',
@@ -141,7 +137,7 @@ class _HandCardState extends ConsumerState<HandCard> {
                   excludeSemantics: true,
                   child: Text(
                     '${neg ? '−' : ''}${formatMoney(h.inHandMinor.abs())}',
-                    style: OrvText.display(l).copyWith(fontSize: 36, color: neg ? l.c.danger : l.c.text),
+                    style: OrvText.display(l).copyWith(color: neg ? l.c.danger : l.c.text),
                   ),
                 ),
                 Row(
@@ -467,12 +463,12 @@ class PeopleCard extends ConsumerWidget {
             Row(
               children: [
                 if (toMe > 0) ...[
-                  Text(formatMoney(toMe), style: OrvText.heading(l).copyWith(color: l.c.success, fontSize: 18)),
+                  Text(formatMoney(toMe), style: OrvText.heading(l).copyWith(color: l.c.success)),
                   Text(' owed to you', style: OrvText.muted(l).copyWith(fontSize: 12.5)),
                   const SizedBox(width: 14),
                 ],
                 if (iOwe > 0) ...[
-                  Text(formatMoney(iOwe), style: OrvText.heading(l).copyWith(color: l.c.danger, fontSize: 18)),
+                  Text(formatMoney(iOwe), style: OrvText.heading(l).copyWith(color: l.c.danger)),
                   Text(' you owe', style: OrvText.muted(l).copyWith(fontSize: 12.5)),
                 ],
               ],

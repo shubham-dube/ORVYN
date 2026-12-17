@@ -123,7 +123,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Expanded(child: PageTitle('Money', overline: loc.formatMonthYear(DateTime.parse('$_month-01')))),
+                    const Expanded(child: PageTitle('Money')),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: MonthSwitcher(
@@ -467,7 +467,7 @@ class _Hero extends StatelessWidget {
           Semantics(
             label: 'Spent this month: ${formatMoney(spent)}',
             excludeSemantics: true,
-            child: Text(formatMoney(spent), style: OrvText.display(l).copyWith(fontSize: 38)),
+            child: Text(formatMoney(spent), style: OrvText.display(l)),
           ),
           const SizedBox(height: 4),
           Wrap(

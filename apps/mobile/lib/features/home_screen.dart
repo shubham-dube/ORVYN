@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/notifications.dart';
@@ -13,6 +14,7 @@ import '../design/theme.dart';
 import 'common.dart';
 import 'dashboard_widgets.dart';
 import 'home_cards.dart';
+import 'launcher.dart' show launcherModules;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -88,6 +90,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           'money': '/money',
                           'library': '/library',
                           'vault': '/vault',
+                          'assistant': '/assistant',
+                          'chat': '/chat',
+                          'ipo': '/ipo',
                         };
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -97,13 +102,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: ml.accentTint,
-                                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
-                                  ),
+                                IconTile(
+                                  icon:
+                                      launcherModules.where((m) => m.key == k).firstOrNull?.icon ??
+                                      (k == 'jobs' ? LucideIcons.briefcase : LucideIcons.layoutGrid),
+                                  colour: ml.accent,
+                                  size: OrvTokens.sizeSm,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -112,12 +116,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     children: [
                                       Row(
                                         children: [
-                                          Text(name, style: OrvText.body(ml).copyWith(fontWeight: FontWeight.w600)),
+                                          Text(name, style: OrvText.callout(ml).copyWith(fontWeight: FontWeight.w600)),
                                           const SizedBox(width: 8),
                                           if (routes[k] == null) const OrvBadge('soon'),
                                         ],
                                       ),
-                                      Text(line, style: OrvText.muted(ml)),
+                                      Text(line, style: OrvText.small(ml)),
                                     ],
                                   ),
                                 ),

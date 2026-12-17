@@ -323,14 +323,16 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
                           Container(
                             height: 30,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
-                            alignment: Alignment.center,
                             decoration: ShapeDecoration(
                               color: c.bg,
                               shape: smoothShape(OrvTokens.radiusSm, side: BorderSide(color: c.line)),
                             ),
-                            child: Text(
-                              ch,
-                              style: OrvText.small(l).copyWith(color: c.text, fontWeight: FontWeight.w500),
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(
+                                ch,
+                                style: OrvText.small(l).copyWith(color: c.text, fontWeight: FontWeight.w500),
+                              ),
                             ),
                           ),
                       ],
@@ -446,14 +448,17 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
                             Navigator.of(context).pop();
                             router.go('/assistant?q=${Uri.encodeComponent(a)}');
                           },
+                          // a pill as wide as its words (alignment on the box would stretch it across the Wrap)
                           child: Container(
                             height: 34,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            alignment: Alignment.center,
                             decoration: ShapeDecoration(color: c.accentSoft, shape: const StadiumBorder()),
-                            child: Text(
-                              a,
-                              style: OrvText.small(l).copyWith(color: c.accentInk, fontWeight: FontWeight.w500),
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(
+                                a,
+                                style: OrvText.small(l).copyWith(color: c.accentInk, fontWeight: FontWeight.w500),
+                              ),
                             ),
                           ),
                         ),

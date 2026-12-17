@@ -957,7 +957,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               children: [
-                Text(t['name'] as String? ?? '', style: OrvText.title(l).copyWith(fontSize: 22)),
+                Text(t['name'] as String? ?? '', style: OrvText.title2(l)),
                 const SizedBox(height: 12),
                 // ------------------------------------------ status and facts
                 Wrap(

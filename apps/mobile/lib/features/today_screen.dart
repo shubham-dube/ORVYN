@@ -204,32 +204,38 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 ),
                 // quick add, pinned just above the dock; it rises with the keyboard (spec 0026 §5). While selecting,
                 // the floating action bar takes its place.
+                // the band behind it is paper down to the screen's edge, so the list ends cleanly above it (and
+                // nothing shows between it and the dock)
                 Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: bottom + 8,
-                  child: AnimatedSwitcher(
-                    duration: context.reduceMotion ? Duration.zero : OrvTokens.durationBase,
-                    switchInCurve: springSmooth,
-                    transitionBuilder: (c, a) => SlideTransition(
-                      position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
-                      child: FadeTransition(opacity: a, child: c),
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    color: l.c.bg,
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 8),
+                    child: AnimatedSwitcher(
+                      duration: context.reduceMotion ? Duration.zero : OrvTokens.durationBase,
+                      switchInCurve: springSmooth,
+                      transitionBuilder: (c, a) => SlideTransition(
+                        position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
+                        child: FadeTransition(opacity: a, child: c),
+                      ),
+                      child: _selecting
+                          ? _SelectBar(
+                              key: const ValueKey('select'),
+                              picked: [
+                                for (final t in all)
+                                  if (_picked.contains(t.id)) t,
+                              ],
+                              onDone: () => _setSelecting(false),
+                            )
+                          : QuickAdd(
+                              key: _quick,
+                              // "+" on the home-screen widget opens Today ready to type
+                              focus: GoRouterState.of(context).uri.queryParameters['add'] == '1',
+                              day: isToday ? null : day,
+                            ),
                     ),
-                    child: _selecting
-                        ? _SelectBar(
-                            key: const ValueKey('select'),
-                            picked: [
-                              for (final t in all)
-                                if (_picked.contains(t.id)) t,
-                            ],
-                            onDone: () => _setSelecting(false),
-                          )
-                        : QuickAdd(
-                            key: _quick,
-                            // "+" on the home-screen widget opens Today ready to type
-                            focus: GoRouterState.of(context).uri.queryParameters['add'] == '1',
-                            day: isToday ? null : day,
-                          ),
                   ),
                 ),
               ],
@@ -379,7 +385,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 if (!past && !_selecting)
                   Flexible(
                     child: Text(
-                      'Hold and drag onto a free time',
+                      'Hold, then drag to a time',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: OrvText.caption(l).copyWith(color: l.c.text3),
@@ -648,7 +654,13 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(loc.formatFullDate(d), style: OrvText.small(l).copyWith(fontWeight: FontWeight.w500)),
+                    Text(
+                      // the year only when it isn't this one (spec 0026 §1: `Thursday, 18 December`)
+                      d.year == now.year
+                          ? loc.formatFullDate(d).replaceFirst(RegExp(r',? \d{4}$'), '')
+                          : loc.formatFullDate(d),
+                      style: OrvText.small(l).copyWith(fontWeight: FontWeight.w500),
+                    ),
                     const SizedBox(height: 2),
                     Semantics(header: true, child: Text(title, style: OrvText.title(l))),
                   ],
@@ -1005,6 +1017,7 @@ class _NowLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     final t = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    // the dot sits on the marker column (the event bars and checkboxes), the time in the time column
     return Semantics(
       label: 'Now, $t',
       excludeSemantics: true,
@@ -1012,17 +1025,19 @@ class _NowLine extends StatelessWidget {
         height: 22,
         child: Row(
           children: [
+            const SizedBox(width: 2),
             SizedBox(
-              width: 56,
+              width: timeColumn,
               child: Padding(
                 padding: const EdgeInsets.only(left: 4),
                 child: Text(
-                  t,
+                  shortClock(context, at),
                   maxLines: 1,
-                  style: OrvText.caption(l).copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: l.c.accentInk),
+                  style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w600, color: l.c.accentInk),
                 ),
               ),
             ),
+            const SizedBox(width: (OrvTokens.sizeTouch - 8) / 2),
             Container(
               width: 8,
               height: 8,
@@ -1068,13 +1083,19 @@ class _GapRow extends StatelessWidget {
               height: OrvTokens.sizeTouch,
               child: Row(
                 children: [
+                  const SizedBox(width: 2),
                   SizedBox(
-                    width: 56,
+                    width: timeColumn,
                     child: Padding(
                       padding: const EdgeInsets.only(left: 4),
-                      child: Text(t, maxLines: 1, style: OrvText.caption(l).copyWith(color: c.text3)),
+                      child: Text(
+                        shortClock(context, start),
+                        maxLines: 1,
+                        style: OrvText.caption(l).copyWith(color: c.text3, fontWeight: FontWeight.w400),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: CustomPaint(
                       painter: _Dashed(color: hover ? c.accentFill : c.lineStrong, radius: OrvTokens.radiusSm),
@@ -1696,26 +1717,30 @@ class _TaskRow extends ConsumerWidget {
     Widget? leading;
     if (lead == _Lead.time) {
       leading = SizedBox(
-        width: 52,
+        width: timeColumn,
         child: Padding(
-          padding: const EdgeInsets.only(left: 2),
+          padding: const EdgeInsets.only(left: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (moment != null)
                 Text(
-                  loc.formatTimeOfDay(TimeOfDay.fromDateTime(moment)),
+                  shortClock(context, moment),
                   maxLines: 1,
                   style: OrvText.caption(l).copyWith(color: late ? c.danger : c.text2),
                 ),
-              if (t.durationMin != null) Text(hm(t.durationMin!), style: OrvText.caption(l).copyWith(color: c.text3)),
+              if (t.durationMin != null)
+                Text(
+                  hm(t.durationMin!),
+                  style: OrvText.caption(l).copyWith(color: c.text3, fontWeight: FontWeight.w400),
+                ),
             ],
           ),
         ),
       );
     } else if (lead == _Lead.indent) {
-      leading = const SizedBox(width: 52);
+      leading = const SizedBox(width: timeColumn);
     }
 
     final row = AnimatedContainer(

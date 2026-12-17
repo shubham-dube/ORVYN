@@ -190,16 +190,13 @@ class _ScheduleGroupState extends ConsumerState<ScheduleGroup> with Ticking {
 }
 
 class MeetingRow extends ConsumerWidget {
-  const MeetingRow({super.key, required this.meeting, required this.now, this.timeColumn = 52});
+  const MeetingRow({super.key, required this.meeting, required this.now});
   final Meeting meeting;
   final DateTime now;
 
-  /// the width of the time column (52 on the Day timeline, spec 0026 §3)
-  final double timeColumn;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
-    final loc = MaterialLocalizations.of(context);
     final m = meeting;
     final st = m.stateAt(now);
     final c = labelColour(l, m.colour);
@@ -220,7 +217,7 @@ class MeetingRow extends ConsumerWidget {
         duration: OrvTokens.durationBase,
         constraints: const BoxConstraints(minHeight: OrvTokens.sizeRow),
         margin: const EdgeInsets.symmetric(vertical: 1),
-        padding: const EdgeInsets.fromLTRB(4, 6, 0, 6),
+        padding: const EdgeInsets.fromLTRB(2, 6, 0, 6),
         decoration: ShapeDecoration(
           color: st == MeetingState.now ? l.tint(c) : Colors.transparent,
           shape: smoothShape(
@@ -234,20 +231,36 @@ class MeetingRow extends ConsumerWidget {
             children: [
               SizedBox(
                 width: timeColumn,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(loc.formatTimeOfDay(TimeOfDay.fromDateTime(m.start)), style: OrvText.caption(l)),
-                    Text(hm(m.minutes), style: OrvText.caption(l).copyWith(color: l.c.text3)),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        shortClock(context, m.start),
+                        maxLines: 1,
+                        style: OrvText.caption(l).copyWith(color: l.c.text2),
+                      ),
+                      Text(
+                        hm(m.minutes),
+                        style: OrvText.caption(l).copyWith(color: l.c.text3, fontWeight: FontWeight.w400),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Container(
-                width: 4,
-                height: 30,
-                margin: const EdgeInsets.only(left: 8, right: 12),
-                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
+              // the marker column is as wide as a task's checkbox target, so titles line up on the timeline
+              SizedBox(
+                width: OrvTokens.sizeTouch,
+                child: Center(
+                  child: Container(
+                    width: 4,
+                    height: 30,
+                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
+                  ),
+                ),
               ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,11 +276,15 @@ class MeetingRow extends ConsumerWidget {
                       Row(
                         children: [
                           if (st == MeetingState.now) ...[_Live(colour: c), const SizedBox(width: 6)],
-                          Text(
-                            status,
-                            style: OrvText.caption(l).copyWith(
-                              fontWeight: st == MeetingState.ended ? null : FontWeight.w600,
-                              color: st == MeetingState.ended ? null : l.c.text,
+                          Flexible(
+                            child: Text(
+                              status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: OrvText.caption(l).copyWith(
+                                fontWeight: st == MeetingState.ended ? null : FontWeight.w600,
+                                color: st == MeetingState.ended ? null : l.c.text,
+                              ),
                             ),
                           ),
                         ],

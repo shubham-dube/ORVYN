@@ -58,44 +58,28 @@ class HomeHero extends ConsumerWidget {
     final home = ref.watch(homeProvider).value;
     final brief = home?['brief'] as Map?;
     final w = brief?['weather'] as Map?;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OrvTokens.radiusXl),
-        color: l.dark ? l.c.surface : l.c.surface,
-        border: Border.all(color: l.c.line),
-        boxShadow: OrvDepth.card(l),
-      ),
+    // a plain header on the paper (no card): the date over the greeting, as every place's title
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  loc.formatFullDate(now),
-                  style: OrvText.muted(l).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-              ),
-              Text(
-                _hm(now),
-                style: OrvText.heading(l).copyWith(fontSize: 19, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-            ],
+          Text(
+            loc.formatFullDate(now).replaceFirst(RegExp(r',? \d{4}$'), ''),
+            style: OrvText.small(l).copyWith(fontWeight: FontWeight.w500),
           ),
-          const SizedBox(height: 4),
-          Text(first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first', style: OrvText.title(l)),
+          const SizedBox(height: 2),
+          Semantics(
+            header: true,
+            child: Text(first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first', style: OrvText.title(l)),
+          ),
           if (w != null) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(skyIcon(w['code'] as num?), size: 17, color: l.c.warning),
+                Icon(skyIcon(w['code'] as num?), size: 16, color: l.c.warning),
                 const SizedBox(width: 6),
-                Text(
-                  '${w['now'] ?? w['high']}° · ${w['sky']} · ${w['place']}',
-                  style: OrvText.body(l).copyWith(fontSize: 13),
-                ),
+                Text('${w['now'] ?? w['high']}° · ${w['sky']} · ${w['place']}', style: OrvText.small(l)),
               ],
             ),
           ],
@@ -111,9 +95,7 @@ class HomeHero extends ConsumerWidget {
                     child: Icon(LucideIcons.sparkles, size: 14, color: l.accent),
                   ),
                   const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(brief!['line'] as String, style: OrvText.body(l).copyWith(fontSize: 14.5, height: 1.4)),
-                  ),
+                  Expanded(child: Text(brief!['line'] as String, style: OrvText.callout(l))),
                 ],
               ),
             ),
@@ -159,48 +141,55 @@ class NowNext extends ConsumerWidget {
               ..sort((a, b) => a.at.compareTo(b.at)))
             .firstOrNull;
     if (current == null && next == null && task == null) return const SizedBox.shrink();
-    Widget tile(String label, String title, String sub, int tone, String? link) => Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: tone == 0 ? l.c.success.withValues(alpha: 0.12) : l.c.line,
-        borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
-      ),
+    final today = l.place('today');
+    Widget tile(String label, String title, String sub, int tone, String? link) => Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: l.tint(tone == 0 ? l.c.success : (tone == 2 ? l.c.text2 : l.accent)),
-              borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+            width: OrvTokens.sizeSm,
+            height: OrvTokens.sizeSm,
+            decoration: ShapeDecoration(
+              color: l.tint(tone == 2 ? l.c.text2 : today),
+              shape: smoothShape(OrvTokens.radiusSm),
             ),
             child: Icon(
               tone == 2 ? LucideIcons.listTodo : LucideIcons.calendarClock,
               size: 18,
-              color: tone == 0 ? l.c.success : (tone == 2 ? l.c.text2 : l.accent),
+              color: tone == 2 ? l.c.text2 : today,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label.toUpperCase(),
-                  style: OrvText.label(l).copyWith(fontSize: 10, color: tone == 0 ? l.c.success : l.c.text2),
+                Row(
+                  children: [
+                    if (tone == 0) ...[
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: l.c.success, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(label.toUpperCase(), style: OrvText.label(l).copyWith(color: tone == 0 ? l.c.success : null)),
+                  ],
                 ),
+                const SizedBox(height: 2),
                 Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700),
+                  style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600),
                 ),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.muted(l).copyWith(fontSize: 12)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.caption(l)),
               ],
             ),
           ),
-          if (link != null)
+          if (link != null) ...[
+            const SizedBox(width: 8),
             OrvButton(
               label: 'Join',
               small: true,
@@ -208,32 +197,42 @@ class NowNext extends ConsumerWidget {
               variant: ButtonVariant.primary,
               onPressed: () => ref.read(urlOpenerProvider)(Uri.parse(link)),
             ),
+          ],
         ],
       ),
     );
+    final rows = [
+      if (current != null)
+        tile(
+          'Now',
+          current.title,
+          'ends in ${_mins(current.end!.difference(now))}${loc(current).isEmpty || joinUrl(loc(current)) != null ? '' : ' · ${loc(current)}'}',
+          0,
+          joinUrl(loc(current)),
+        ),
+      if (next != null)
+        tile(
+          next.start!.difference(now).inMinutes < 15 ? 'Starting soon' : 'Next',
+          next.title,
+          '${_hm(next.start!.toLocal())} · in ${_mins(next.start!.difference(now))}',
+          1,
+          next.start!.difference(now).inMinutes < 30 ? joinUrl(loc(next)) : null,
+        ),
+      if (current == null && task != null)
+        tile('Next task', task.t.title, '${_hm(task.at)} · in ${_mins(task.at.difference(now))}', 2, null),
+    ];
+    // one card, a hairline between now and next (never tinted fills: place colours only mark)
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Column(
-        children: [
-          if (current != null)
-            tile(
-              'Now',
-              current.title,
-              'ends in ${_mins(current.end!.difference(now))}${loc(current).isEmpty ? '' : ' · ${loc(current)}'}',
-              0,
-              joinUrl(loc(current)),
-            ),
-          if (next != null)
-            tile(
-              next.start!.difference(now).inMinutes < 15 ? 'Starting soon' : 'Next',
-              next.title,
-              '${_hm(next.start!.toLocal())} · in ${_mins(next.start!.difference(now))}',
-              1,
-              next.start!.difference(now).inMinutes < 30 ? joinUrl(loc(next)) : null,
-            ),
-          if (current == null && task != null)
-            tile('Next task', task.t.title, '${_hm(task.at)} · in ${_mins(task.at.difference(now))}', 2, null),
-        ],
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Glass(
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 60, color: l.c.line),
+              rows[i],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -277,133 +276,150 @@ class NeedsYouCard extends ConsumerWidget {
       ref.invalidate(homeProvider);
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Glass(
-        level: GlassLevel.float,
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    Color tone(J i) => i['urgency'] == 0 ? l.c.danger : (i['urgency'] == 1 ? l.c.warning : l.accent);
+    Widget row(J i) => InkWell(
+      onTap: () {
+        final url = i['url'] as String?;
+        if (url != null) {
+          unawaited(ref.read(urlOpenerProvider)(Uri.parse(url)));
+        } else {
+          final href = i['href'] as String;
+          href == '/mail' || href.startsWith('/ipo/') || href == '/prs' ? context.push(href) : context.go(href);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Icon(LucideIcons.hand, size: 17, color: l.accent),
-                const SizedBox(width: 8),
-                Expanded(child: Text('Needs you', style: OrvText.heading(l).copyWith(fontSize: 16))),
-                if (items.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: OrvBadge(
-                      urgent > 0 ? '$urgent today' : '${items.length} waiting',
-                      tone: urgent > 0 ? l.c.danger : l.accent,
-                    ),
+            IconTile(icon: _kindIcon[i['kind']] ?? LucideIcons.dot, colour: tone(i), size: OrvTokens.sizeSm),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    i['title'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600),
                   ),
-              ],
+                  Text(
+                    i['line'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: OrvText.caption(l)
+                        .copyWith(color: i['urgency'] == 0 ? l.c.danger : null, fontWeight: FontWeight.w400),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 6),
-            if (home.isLoading && items.isEmpty) const LinearProgressIndicator(minHeight: 2),
-            if (!home.isLoading && items.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: l.c.success.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                ),
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.checkCheck, color: l.c.success),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Nothing is waiting on you. Enjoy the quiet.',
-                        style: OrvText.body(l).copyWith(fontSize: 14),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            for (final i in items)
-              InkWell(
-                borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                onTap: () {
-                  final url = i['url'] as String?;
-                  if (url != null) {
-                    unawaited(ref.read(urlOpenerProvider)(Uri.parse(url)));
-                  } else {
-                    final href = i['href'] as String;
-                    href == '/mail' || href.startsWith('/ipo/') || href == '/prs'
-                        ? context.push(href)
-                        : context.go(href);
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: i['urgency'] == 0 ? l.c.danger : (i['urgency'] == 1 ? l.c.warning : l.c.line),
-                          borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: i['urgency'] == 0 ? l.c.danger.withValues(alpha: 0.12) : l.c.line,
-                          borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
-                        ),
-                        child: Icon(
-                          _kindIcon[i['kind']] ?? LucideIcons.dot,
-                          size: 16,
-                          color: i['urgency'] == 0 ? l.c.danger : l.c.text2,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              i['title'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700, fontSize: 14),
-                            ),
-                            Text(
-                              i['line'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: OrvText.muted(l).copyWith(fontSize: 12.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (i['act'] != null && (i['act'] as Map)['kind'] != 'open')
-                        TextButton(
-                          key: Key('needs-${i['id']}'),
-                          onPressed: () => act(i),
-                          child: Text((i['act'] as Map)['label'] as String),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Icon(LucideIcons.chevronRight, size: 17, color: l.c.text3),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            if (more > 0)
-              Padding(
-                padding: const EdgeInsets.only(left: 4, top: 2),
-                child: Text('and $more more', style: OrvText.muted(l).copyWith(fontSize: 12)),
-              ),
+            const SizedBox(width: 8),
+            if (i['act'] != null && (i['act'] as Map)['kind'] != 'open')
+              OrvButton(
+                key: Key('needs-${i['id']}'),
+                label: (i['act'] as Map)['label'] as String,
+                small: true,
+                variant: ButtonVariant.ink,
+                onPressed: () => act(i),
+              )
+            else
+              Icon(LucideIcons.chevronRight, size: 18, color: l.c.text3),
           ],
         ),
+      ),
+    );
+
+    // the header sits on the paper; the rows share one card with hairlines between them (as the mockup)
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Row(
+              children: [
+                Semantics(header: true, child: Text('Needs you', style: OrvText.heading(l))),
+                const SizedBox(width: 8),
+                if (items.isNotEmpty)
+                  OrvBadge(
+                    urgent > 0 ? '$urgent today' : '${items.length + more}',
+                    tone: urgent > 0 ? l.c.danger : l.c.accentFill,
+                  ),
+                const Spacer(),
+                if (more > 0) Text('and $more more', style: OrvText.small(l)),
+              ],
+            ),
+          ),
+          Glass(
+            child: home.isLoading && items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        for (var k = 0; k < 2; k++)
+                          Padding(
+                            padding: EdgeInsets.only(top: k == 0 ? 0 : 14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: OrvTokens.sizeSm,
+                                  height: OrvTokens.sizeSm,
+                                  decoration: ShapeDecoration(
+                                    color: l.c.sunken,
+                                    shape: smoothShape(OrvTokens.radiusSm),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      FractionallySizedBox(
+                                        widthFactor: k == 0 ? 0.7 : 0.5,
+                                        child: Container(
+                                          height: 11,
+                                          decoration: ShapeDecoration(color: l.c.sunken, shape: const StadiumBorder()),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 7),
+                                      FractionallySizedBox(
+                                        widthFactor: 0.4,
+                                        child: Container(
+                                          height: 9,
+                                          decoration: ShapeDecoration(color: l.c.sunken, shape: const StadiumBorder()),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    child: Row(
+                      children: [
+                        IconTile(icon: LucideIcons.checkCheck, colour: l.c.success, size: OrvTokens.sizeSm),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text('Nothing is waiting on you. Enjoy the quiet.', style: OrvText.callout(l))),
+                      ],
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var k = 0; k < items.length; k++) ...[
+                        if (k > 0) Divider(height: 1, indent: 60, color: l.c.line),
+                        row(items[k]),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }

@@ -248,7 +248,10 @@ class _Card extends ConsumerWidget {
       children: [
         Icon(i, size: 11, color: c ?? l.c.text3),
         const SizedBox(width: 3),
-        Text(s, style: OrvText.muted(l).copyWith(fontSize: 11.5, color: c)),
+        Text(
+          s,
+          style: OrvText.caption(l).copyWith(color: c, fontWeight: FontWeight.w400),
+        ),
       ],
     );
     return Container(
@@ -256,18 +259,24 @@ class _Card extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
         color: lifted ? l.c.surface : l.c.raised,
-        borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
-        border: Border(
-          left: BorderSide(color: p == null ? l.c.line : labelColour(l, p.colour), width: 3),
-          top: BorderSide(color: l.c.line),
-          right: BorderSide(color: l.c.line),
-          bottom: BorderSide(color: l.c.line),
-        ),
+        borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
+        // one colour all round (a rounded border can't mix colours); the project shows as a mark by the title
+        border: Border.all(color: l.c.line),
         boxShadow: lifted ? OrvDepth.float(l) : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (p != null)
+            Container(
+              width: 3,
+              height: 16,
+              margin: const EdgeInsets.only(top: 2, right: 8),
+              decoration: BoxDecoration(
+                color: labelColour(l, p.colour),
+                borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+              ),
+            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,9 +285,8 @@ class _Card extends ConsumerWidget {
                   task.title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: OrvText.body(l).copyWith(
+                  style: OrvText.callout(l).copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
                     color: task.done ? l.c.text2 : null,
                     decoration: task.done ? TextDecoration.lineThrough : null,
                   ),

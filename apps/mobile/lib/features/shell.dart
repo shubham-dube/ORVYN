@@ -29,6 +29,10 @@ class Shell extends ConsumerStatefulWidget {
 class _ShellState extends ConsumerState<Shell> {
   StreamSubscription<Uri?>? _widget;
   StreamSubscription<void>? _shares;
+  bool _scrolled = false;
+
+  /// every screen's scroll view starts 56 down, clear of this band
+  static const _topBand = 56.0;
 
   @override
   void initState() {
@@ -76,9 +80,36 @@ class _ShellState extends ConsumerState<Shell> {
         bottom: false,
         child: Stack(
           children: [
-            Positioned.fill(child: widget.child),
+            Positioned.fill(
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) {
+                  if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+                    final under = n.metrics.pixels > 8;
+                    if (under != _scrolled) setState(() => _scrolled = under);
+                  }
+                  return false;
+                },
+                child: widget.child,
+              ),
+            ),
+            // the top band: paper behind the bell and the avatar, so scrolled content passes under it cleanly
             Positioned(
-              top: 6,
+              top: 0,
+              left: 0,
+              right: 0,
+              height: _topBand,
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  duration: context.reduceMotion ? Duration.zero : OrvTokens.durationFast,
+                  decoration: BoxDecoration(
+                    color: context.orv.c.bg,
+                    border: Border(bottom: BorderSide(color: _scrolled ? context.orv.c.line : Colors.transparent)),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: (_topBand - OrvTokens.sizeTouch) / 2,
               right: 10,
               child: Row(
                 children: [

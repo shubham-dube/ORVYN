@@ -6,6 +6,18 @@ import '../design/glass.dart';
 import '../design/theme.dart';
 import 'sheets.dart';
 
+/// The width of the time column on the Day timeline and the Schedule (spec 0026 §3; 60 so `10:30 am` fits).
+const timeColumn = 60.0;
+
+/// A time for a narrow column: `13:00` when the phone uses 24 hours, else `1:00 pm` (lower case, as Home writes it).
+String shortClock(BuildContext context, DateTime d) {
+  if (MediaQuery.alwaysUse24HourFormatOf(context)) {
+    return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'am' : 'pm'}';
+}
+
 /// Small shared pieces for Today, the task sheet and the ClickUp screens (spec 0012).
 
 /// ClickUp's "#a875ff" as a colour; a soft grey when missing or odd.

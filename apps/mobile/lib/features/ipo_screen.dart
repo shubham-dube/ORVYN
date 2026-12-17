@@ -799,15 +799,7 @@ class _Sparkline extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.28), color.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
-    );
+    canvas.drawPath(area, Paint()..color = color.withValues(alpha: 0.10));
     canvas.drawPath(
       line,
       Paint()
@@ -899,7 +891,7 @@ class IpoDetailScreen extends ConsumerWidget {
                                   children: [
                                     _MomentPill(i: d),
                                     const SizedBox(height: 6),
-                                    Text(d['name'] as String, style: OrvText.heading(l).copyWith(fontSize: 21)),
+                                    Text(d['name'] as String, style: OrvText.title2(l)),
                                     Text(
                                       [
                                         d['type'] == 'sme' ? 'SME' : 'Mainboard',
@@ -1091,8 +1083,7 @@ class _GmpCard extends StatelessWidget {
             children: [
               Text(
                 gmp == null ? '—' : '${up ? '+' : '−'}₹${gmp.abs()}',
-                style: OrvText.heading(l)
-                    .copyWith(fontSize: 28, color: gmp == null ? null : (up ? l.c.success : l.c.danger)),
+                style: OrvText.title(l).copyWith(color: gmp == null ? null : (up ? l.c.success : l.c.danger)),
               ),
               const SizedBox(width: 10),
               Padding(
@@ -1327,7 +1318,7 @@ class _Odds extends StatelessWidget {
                         o['category'] == 'retail' ? 'Retail' : 'Small HNI',
                         style: OrvText.muted(l).copyWith(fontSize: 12),
                       ),
-                      Text(_chance(o['chance'] as num?), style: OrvText.heading(l).copyWith(fontSize: 24)),
+                      Text(_chance(o['chance'] as num?), style: OrvText.title2(l)),
                       Text(
                         '${o['minLots']} lot${o['minLots'] == 1 ? '' : 's'} · ${_rs(o['minAmount'] as num)}',
                         style: OrvText.muted(l).copyWith(fontSize: 12),
@@ -1768,7 +1759,7 @@ class _PoolBody extends ConsumerWidget {
           children: [
             Text(k.toUpperCase(), style: OrvText.label(l).copyWith(fontSize: 10.5)),
             const SizedBox(height: 2),
-            Text(v, style: OrvText.heading(l).copyWith(fontSize: 18, color: tone)),
+            Text(v, style: OrvText.heading(l).copyWith(color: tone)),
           ],
         ),
       ),

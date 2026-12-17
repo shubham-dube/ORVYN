@@ -76,11 +76,7 @@ class _RecordSheetState extends ConsumerState<_RecordSheet> {
                 duration: const Duration(milliseconds: 140),
                 width: 96 + 24 * _level,
                 height: 96 + 24 * _level,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _since == null ? l.c.accentFill : l.c.danger,
-                  boxShadow: OrvDepth.float(l),
-                ),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: _since == null ? l.c.accentFill : l.c.danger),
                 child: Icon(_since == null ? LucideIcons.mic : LucideIcons.square, color: l.c.onAccent, size: 34),
               ),
             ),

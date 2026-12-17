@@ -183,8 +183,7 @@ class _AmountHeroState extends State<AmountHero> {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final style = OrvText.display(l)
-        .copyWith(fontSize: 44, color: widget.tone, fontFeatures: const [FontFeature.tabularFigures()]);
+    final style = OrvText.display(l).copyWith(color: widget.tone);
     final text = widget.controller.text.isEmpty ? '0' : widget.controller.text;
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
@@ -198,7 +197,7 @@ class _AmountHeroState extends State<AmountHero> {
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('₹', style: OrvText.title(l).copyWith(fontSize: 30, color: widget.tone.withValues(alpha: 0.7))),
+            Text('₹', style: OrvText.title(l).copyWith(color: widget.tone.withValues(alpha: 0.7))),
             const SizedBox(width: 4),
             SizedBox(
               width: width,
