@@ -45,8 +45,7 @@ import {
   Undo2,
   Utensils,
 } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Badge, Glass, Label, Segmented, Sheet, SkeletonRows, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -54,8 +53,6 @@ import { AddTransactionSheet, ManageSheet, transactionsCsv } from '@/components/
 import { InsightsPanel, MerchantSheet } from '@/components/money-brain';
 import { HandCard, PeopleCard } from '@/components/money-hand';
 import { cn } from '@/lib/cn';
-import { FloodBar, FloodButton, FloodFact, FloodPage, Section } from '@/components/flood';
-import { useFab } from '@/lib/fab';
 import { useMoney } from '@/lib/money';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -88,9 +85,9 @@ const monthName = (m: string) =>
 
 export default function MoneyPage() {
   return (
-    <Suspense>
+    <div data-module="money">
       <MoneyView />
-    </Suspense>
+    </div>
   );
 }
 
@@ -135,195 +132,161 @@ function MoneyView() {
     return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
   };
 
-  const { budgets } = useMoney();
-  const overall = budgets.find((b) => !b.archived && !b.categoryId && b.from <= month);
-  const daysLeft = (() => {
-    if (month !== thisMonth) return 0;
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
-  })();
-  const params = useSearchParams();
-  const router = useRouter();
-  // "Spend" and "Scan a bill" from Home's menu land here
-  useEffect(() => {
-    const add = params.get('add');
-    if (add === 'spend' || add === 'scan') {
-      setAdding(true);
-      router.replace('/money');
-    }
-  }, [params, router]);
-  useFab({ label: 'Spend', icon: Plus, run: () => setAdding(true) });
-
   return (
-    <FloodPage
-      kicker={monthName(month)}
-      title="Money"
-      actions={
-        <div role="group" aria-label="Month" className="flex items-center gap-1">
-          <FloodButton label="Previous month" onClick={() => setMonth(prevMonth(month))}>
-            <ChevronLeft size={16} />
-          </FloodButton>
-          {month !== thisMonth ? (
-            <FloodButton onClick={() => setMonth(thisMonth)} label="Back to this month">
-              Now
-            </FloodButton>
-          ) : null}
-          <FloodButton label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(next(month))}>
-            <ChevronRight size={16} />
-          </FloodButton>
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
+        <div>
+          <span className="text-small text-orv-muted">{monthName(month)}</span>
+          <h1 className="text-title font-semibold">Money</h1>
         </div>
-      }
-      hero={<span aria-label="Spent this month">{formatMoney(s.spentMinor)}</span>}
-      heroLabel={
-        story.deltaMinor === 0
-          ? `spent · same as ${monthName(prevMonth(month)).split(' ')[0]}`
-          : `spent · ${formatMoney(Math.abs(story.deltaMinor))} ${story.deltaMinor > 0 ? 'more' : 'less'} than ${monthName(prevMonth(month)).split(' ')[0]}`
-      }
-      facts={
-        <>
-          {overall ? (
-            <FloodBar
-              value={s.spentMinor}
-              max={overall.amountMinor}
-              label={
-                s.spentMinor > overall.amountMinor
-                  ? `${formatMoney(s.spentMinor - overall.amountMinor)} over the ${formatMoney(overall.amountMinor)} budget`
-                  : `${formatMoney(overall.amountMinor - s.spentMinor)} left of ${formatMoney(overall.amountMinor)}${daysLeft ? ` · ${daysLeft} days to go` : ''}`
-              }
-            />
-          ) : null}
-          <FloodFact
-            label="Came in"
-            hint="Transfers and paybacks aren’t counted"
-            value={formatMoney(s.earnedMinor)}
-          />
-          {fresh.length ? (
-            <FloodFact
-              label="New to check"
-              hint="Read from your bank and UPI messages"
-              value={fresh.length}
-              onClick={() => document.getElementById('money-new')?.scrollIntoView({ behavior: 'smooth' })}
-            />
-          ) : null}
-          {s.byCategory.slice(0, 4).map((b) => (
-            <FloodFact
-              key={b.categoryId ?? 'none'}
-              label={cat(b.categoryId)?.name ?? 'Uncategorised'}
-              hint={`${b.count} ${b.count === 1 ? 'payment' : 'payments'}`}
-              value={formatMoney(b.spentMinor)}
-              onClick={() => setF({ ...NO_FILTERS, category: b.categoryId ?? '' })}
-            />
-          ))}
-        </>
-      }
-      footer={
-        <p className="text-[12.5px] opacity-75">
-          Type “₹450 zomato yesterday” anywhere with ⌘K, or press C here.
-        </p>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-          <div className="min-w-0 flex-1">
-            <QuickEntry onDetails={() => setAdding(true)} />
-          </div>
-          <div className="order-first flex shrink-0 items-center justify-end gap-0.5 sm:order-none sm:pt-1">
-            <ImportStatement />
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Export to a spreadsheet"
-              onClick={() => exportCsv(inMonth, f.all ? 'all' : month)}
-            >
-              <Download size={16} />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Manage accounts, categories and repeating entries"
-              onClick={() => setManaging(true)}
-            >
-              <Settings2 size={16} />
-            </Button>
-          </div>
-        </div>
-
-        {fresh.length ? (
-          <Section
-            title={`New · ${fresh.length}`}
-            action={
-              <Button size="sm" variant="ghost" onClick={() => void markAll(fresh)}>
-                <Check size={14} /> All fine
-              </Button>
-            }
+        <div className="flex items-center gap-1">
+          <div
+            className="glass-pane mr-1 flex h-9 items-center !rounded-full p-0.5"
+            role="group"
+            aria-label="Month"
           >
-            <div id="money-new" aria-label="New">
-              <TxList items={fresh.slice(0, 8)} cat={cat} onOpen={setEditing} fresh />
-            </div>
-          </Section>
-        ) : null}
+            <button
+              aria-label="Previous month"
+              onClick={() => setMonth(prevMonth(month))}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              onClick={() => setMonth(thisMonth)}
+              title={month === thisMonth ? undefined : 'Back to this month'}
+              className={cn(
+                'h-8 min-w-28 rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors',
+                month === thisMonth ? 'text-orv-text' : 'text-orv-accent hover:bg-orv-track',
+              )}
+            >
+              {month === thisMonth ? 'This month' : monthName(month)}
+            </button>
+            <button
+              aria-label="Next month"
+              disabled={month >= thisMonth}
+              onClick={() => setMonth(next(month))}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text disabled:opacity-30 disabled:hover:bg-transparent"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          <ImportStatement />
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Export to a spreadsheet"
+            onClick={() => exportCsv(inMonth, f.all ? 'all' : month)}
+          >
+            <Download size={16} />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Manage accounts, categories and repeating entries"
+            onClick={() => setManaging(true)}
+          >
+            <Settings2 size={16} />
+          </Button>
+          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+            <Plus size={14} /> Add
+          </Button>
+        </div>
+      </header>
 
-        <InsightsPanel
-          month={month}
-          onOpenTx={(id) => setEditing(transactions.find((t) => t.id === id) ?? null)}
-          onTrack={(x) => {
-            setTrackSeed({
-              amount: String(x.amountMinor / 100),
-              merchant: x.merchant,
-              categoryId: x.categoryId ?? '',
-              rrule: `FREQ=MONTHLY;BYMONTHDAY=${x.day}`,
-            });
-            setAdding(true);
-          }}
-        />
+      <QuickEntry onDetails={() => setAdding(true)} />
 
-        <Section
-          title={f.all ? 'All time' : monthName(month)}
-          action={
-            filtering ? (
-              <span className="num text-[12px] text-orv-muted" aria-live="polite">
+      {fresh.length ? (
+        <Glass className="flex flex-col gap-2 p-4" aria-label="New">
+          <div className="flex items-center justify-between">
+            <Label>New · {fresh.length}</Label>
+            <Button size="sm" variant="ghost" onClick={() => void markAll(fresh)}>
+              <Check size={14} /> All fine
+            </Button>
+          </div>
+          <TxList items={fresh.slice(0, 8)} cat={cat} onOpen={setEditing} fresh />
+        </Glass>
+      ) : null}
+
+      <InsightsPanel
+        month={month}
+        onOpenTx={(id) => setEditing(transactions.find((t) => t.id === id) ?? null)}
+        onTrack={(x) => {
+          setTrackSeed({
+            amount: String(x.amountMinor / 100),
+            merchant: x.merchant,
+            categoryId: x.categoryId ?? '',
+            rrule: `FREQ=MONTHLY;BYMONTHDAY=${x.day}`,
+          });
+          setAdding(true);
+        }}
+      />
+
+      <div className="grid gap-3 md:grid-cols-3">
+        <Glass className="p-5">
+          <Label>Spent</Label>
+          <p className="text-display font-semibold tabular-nums" aria-label="Spent this month">
+            {formatMoney(s.spentMinor)}
+          </p>
+          <p className="text-small text-orv-muted">
+            {story.deltaMinor === 0
+              ? 'Same as last month'
+              : `${formatMoney(Math.abs(story.deltaMinor))} ${story.deltaMinor > 0 ? 'more' : 'less'} than ${monthName(prevMonth(month)).split(' ')[0]}`}
+          </p>
+        </Glass>
+        <Glass className="p-5">
+          <Label>Came in</Label>
+          <p className="text-display font-semibold tabular-nums">{formatMoney(s.earnedMinor)}</p>
+          <p className="text-small text-orv-muted">Transfers and money paid back aren’t counted</p>
+        </Glass>
+        <HandCard />
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
+        <Glass className="flex flex-col gap-3 p-4" aria-label="Transactions">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label>{f.all ? 'All time' : monthName(month)}</Label>
+            {filtering ? (
+              <span className="text-[12px] text-orv-muted tabular-nums" aria-live="polite">
                 {inMonth.length} found · {formatMoney(totals.out)} spent
                 {totals.inn ? ` · ${formatMoney(totals.inn)} came in` : ''}
               </span>
-            ) : null
-          }
-        >
-          <div className="flex flex-col gap-3" aria-label="Transactions">
-            <FilterBar f={f} setF={setF} categories={categories} accounts={accounts} />
-            {!ready ? (
-              <SkeletonRows rows={5} label="Loading transactions" />
-            ) : inMonth.length ? (
-              <TxList items={inMonth} cat={cat} onOpen={setEditing} />
-            ) : filtering ? (
-              <p className="text-small text-orv-muted">Nothing matches. Clear a filter to see more.</p>
-            ) : (
-              <p className="text-small text-orv-muted">
-                Nothing yet. Type above (“spent 240 on lunch”), drop a receipt, import a statement — or let
-                your phone read bank and UPI messages.
-              </p>
-            )}
+            ) : null}
           </div>
-        </Section>
+          <FilterBar f={f} setF={setF} categories={categories} accounts={accounts} />
+          {!ready ? (
+            <SkeletonRows rows={5} label="Loading transactions" />
+          ) : inMonth.length ? (
+            <TxList items={inMonth} cat={cat} onOpen={setEditing} />
+          ) : filtering ? (
+            <p className="text-small text-orv-muted">Nothing matches. Clear a filter to see more.</p>
+          ) : (
+            <p className="text-small text-orv-muted">
+              Nothing yet. Type above (“spent 240 on lunch”), drop a receipt, import a statement — or let your
+              phone read bank and UPI messages.
+            </p>
+          )}
+        </Glass>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <HandCard />
+        <div className="flex flex-col gap-3">
           <PeopleCard />
-          {s.byCategory.length > 4 ? (
-            <Glass className="flex flex-col gap-2 p-4" aria-label="By category">
-              <Label>By category</Label>
-              {s.byCategory.map((b) => {
-                const c = cat(b.categoryId);
-                const Icon = ICONS[c?.icon ?? 'circle'] ?? Circle;
-                return (
-                  <div key={b.categoryId ?? 'none'} className="flex items-center gap-2 text-[13px]">
-                    <Icon size={14} style={{ color: label(c) }} aria-hidden />
-                    <span className="flex-1 truncate">{c?.name ?? 'Uncategorised'}</span>
-                    <span className="num text-orv-muted">{formatMoney(b.spentMinor)}</span>
-                  </div>
-                );
-              })}
-            </Glass>
-          ) : null}
+          <Glass className="flex flex-col gap-2 p-4" aria-label="By category">
+            <Label>By category</Label>
+            {s.byCategory.map((b) => {
+              const c = cat(b.categoryId);
+              const Icon = ICONS[c?.icon ?? 'circle'] ?? Circle;
+              return (
+                <div key={b.categoryId ?? 'none'} className="flex items-center gap-2 text-[13px]">
+                  <Icon size={14} style={{ color: label(c) }} aria-hidden />
+                  <span className="flex-1 truncate">{c?.name ?? 'Uncategorised'}</span>
+                  <span className="tabular-nums text-orv-muted">{formatMoney(b.spentMinor)}</span>
+                </div>
+              );
+            })}
+            {!s.byCategory.length ? (
+              <p className="text-small text-orv-muted">No spending this month.</p>
+            ) : null}
+          </Glass>
           {story.moves.length ? (
             <Glass className="flex flex-col gap-1 p-4" aria-label="What changed">
               <Label>What changed</Label>
@@ -345,7 +308,7 @@ function MoneyView() {
               {subs.map((x) => (
                 <div key={x.merchant} className="flex justify-between text-[13px]">
                   <span>{x.merchant}</span>
-                  <span className="num text-orv-muted">{formatMoney(x.amountMinor)}</span>
+                  <span className="tabular-nums text-orv-muted">{formatMoney(x.amountMinor)}</span>
                 </div>
               ))}
             </Glass>
@@ -364,7 +327,7 @@ function MoneyView() {
         }}
       />
       <ManageSheet open={managing} onClose={() => setManaging(false)} />
-    </FloodPage>
+    </div>
   );
 
   function exportCsv(list: Transaction[], name: string) {
@@ -414,20 +377,18 @@ function TxList({
         return (
           <li key={t.id}>
             {header ? (
-              <p className="mb-0.5 mt-3 px-1 text-[11.5px] font-semibold text-orv-faint first:mt-0">
-                {header}
-              </p>
+              <p className="mt-2 px-1 text-[11px] font-semibold uppercase text-orv-faint">{header}</p>
             ) : null}
-            <div className="flex min-h-[44px] items-center gap-3 rounded-orv-sm px-1 py-1 hover:bg-orv-chip">
+            <div className="flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-track">
               <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-orv-sm"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                 style={{ background: `color-mix(in srgb, ${label(c)} 16%, transparent)` }}
                 aria-hidden
               >
                 <Icon size={15} style={{ color: label(c) }} />
               </span>
               <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(t)}>
-                <span className="block truncate text-[14px] font-semibold leading-tight">
+                <span className="block truncate text-[14px] font-medium">
                   {t.title || t.merchant || c?.name || 'Transaction'}
                 </span>
                 <span className="block truncate text-[12px] text-orv-muted">
@@ -451,7 +412,10 @@ function TxList({
                 </span>
               </button>
               <span
-                className={cn('num shrink-0 text-[15px]', t.direction === 'credit' && 'text-orv-success')}
+                className={cn(
+                  'shrink-0 text-[14px] font-semibold tabular-nums',
+                  t.direction === 'credit' && 'text-orv-success',
+                )}
               >
                 {t.direction === 'credit' ? '+' : ''}
                 {formatMoney(t.amountMinor, t.currency)}
@@ -511,9 +475,9 @@ function QuickEntry({ onDetails }: { onDetails(): void }) {
     return when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: tz });
   })();
   return (
-    <Glass className="py-1 pl-3 pr-1.5">
+    <Glass level="float" className="p-3">
       <form
-        className="flex flex-wrap items-center gap-x-2"
+        className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!p || !when) return;
@@ -534,14 +498,14 @@ function QuickEntry({ onDetails }: { onDetails(): void }) {
           });
         }}
       >
-        <Plus size={17} className="shrink-0 text-orv-muted" aria-hidden />
+        <Plus size={18} className="ml-1 shrink-0 text-orv-accent" aria-hidden />
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="“₹450 zomato yesterday”, “uber 180”, “salary 85000”"
+          placeholder="Add… “spent 240 on lunch yesterday”, “uber 180”, “12 nov 640 dinner”"
           aria-label="New transaction"
           maxLength={200}
-          className="h-10 min-w-0 flex-1 basis-40 bg-transparent text-[16px] outline-none placeholder:text-orv-faint sm:text-[14px]"
+          className="h-11 min-w-48 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
         />
         {p ? (
           <Badge tone={p.direction === 'credit' ? 'success' : 'accent'}>

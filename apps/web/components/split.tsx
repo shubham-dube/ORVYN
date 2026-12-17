@@ -29,8 +29,6 @@ import { Badge, Glass, Label, Sheet, SkeletonRows, Switch, useToast } from '@/co
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { api, ApiError } from '@/lib/api';
-import { FloodFact, FloodPage } from '@/components/flood';
-import { useFab } from '@/lib/fab';
 import { cn } from '@/lib/cn';
 import { realtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
@@ -158,105 +156,93 @@ export function SplitHome() {
   };
   const owe = page?.oweMinor ?? 0;
   const get = page?.getMinor ?? 0;
-  useFab({ label: 'Group', icon: Plus, run: () => setCreating(true) });
-  const net = get - owe;
   return (
-    <FloodPage
-      kicker="Trips, parties, home — who paid, who owes"
-      title="Split"
-      hero={page ? m(Math.abs(net)) : '–'}
-      heroLabel={
-        page
-          ? net > 0
-            ? 'you get back, all told'
-            : net < 0
-              ? 'you owe, all told'
-              : 'all square'
-          : 'adding up'
-      }
-      facts={
-        page ? (
-          <>
-            <FloodFact label="You get back" value={m(get)} />
-            <FloodFact label="You owe" value={m(owe)} />
-            <FloodFact label="Groups" value={groups?.length ?? 0} />
-          </>
-        ) : null
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex justify-end">
-          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-            <Plus size={15} /> New group
-          </Button>
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
+        <div>
+          <span className="text-small text-orv-muted">Trips, parties, home — who paid, who owes</span>
+          <h1 className="text-title font-semibold">Split</h1>
         </div>
-        {groups === null && failed ? (
-          <Glass level="pane" className="p-6 text-center">
-            <p className="text-[15px] font-semibold">Couldn’t load your groups</p>
-            <Button className="mt-3" size="sm" onClick={() => void load()}>
-              Try again
-            </Button>
-          </Glass>
-        ) : groups === null ? (
-          <SkeletonRows rows={3} label="Loading groups" />
-        ) : !groups.length ? (
-          <Glass level="pane" className="p-6 text-center">
-            <p className="text-[15px] font-semibold">No groups yet</p>
-            <p className="mt-1 text-small text-orv-muted">
-              Make one for a trip or a party — add friends on ORVYN, or anyone as a guest with just a name.
-            </p>
-          </Glass>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {groups.map((g) => (
-              <Link key={g.id} href={`/split/${g.id}`}>
-                <Glass
-                  level="pane"
-                  className={cn(
-                    'flex items-center gap-3 p-3 transition-colors hover:bg-orv-chip',
-                    g.archived && 'opacity-60',
-                  )}
-                >
-                  <span className="text-[26px]" aria-hidden>
-                    {KIND_EMOJI[g.kind] ?? '👥'}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold">{g.name}</p>
-                    <p className="text-[12.5px] text-orv-muted">
-                      {g.members} people · {m(g.totalMinor)} spent
-                    </p>
-                  </div>
-                  <Owe v={g.myBalance} />
-                  {g.admin ? (
-                    <button
-                      type="button"
-                      aria-label={`Delete ${g.name}`}
-                      title="Delete the group for everyone"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void remove(g);
-                      }}
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-orv-sm text-orv-muted hover:bg-orv-track hover:text-orv-danger"
-                    >
-                      <Trash2 size={15} aria-hidden />
-                    </button>
-                  ) : null}
-                </Glass>
-              </Link>
-            ))}
-          </div>
-        )}
-        {page?.next ? (
-          <Button className="self-center" size="sm" disabled={more} onClick={() => void loadMore()}>
-            {more ? 'Loading…' : 'Show more groups'}
-          </Button>
-        ) : null}
-        {creating ? (
-          <NewGroupSheet onClose={() => setCreating(false)} onMade={(id) => router.push(`/split/${id}`)} />
-        ) : null}
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          <Plus size={15} /> New group
+        </Button>
+      </header>
+      <div className="grid grid-cols-2 gap-3">
+        <Glass level="pane" className="p-4">
+          <p className="text-[11.5px] uppercase tracking-wide text-orv-muted">You get back</p>
+          <p className="text-[22px] font-semibold text-orv-success">{m(get)}</p>
+        </Glass>
+        <Glass level="pane" className="p-4">
+          <p className="text-[11.5px] uppercase tracking-wide text-orv-muted">You owe</p>
+          <p className="text-[22px] font-semibold text-orv-danger">{m(owe)}</p>
+        </Glass>
       </div>
-    </FloodPage>
+      {groups === null && failed ? (
+        <Glass level="pane" className="p-6 text-center">
+          <p className="text-[15px] font-semibold">Couldn’t load your groups</p>
+          <Button className="mt-3" size="sm" onClick={() => void load()}>
+            Try again
+          </Button>
+        </Glass>
+      ) : groups === null ? (
+        <SkeletonRows rows={3} label="Loading groups" />
+      ) : !groups.length ? (
+        <Glass level="pane" className="p-6 text-center">
+          <p className="text-[15px] font-semibold">No groups yet</p>
+          <p className="mt-1 text-small text-orv-muted">
+            Make one for a trip or a party — add friends on ORVYN, or anyone as a guest with just a name.
+          </p>
+        </Glass>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {groups.map((g) => (
+            <Link key={g.id} href={`/split/${g.id}`}>
+              <Glass
+                level="pane"
+                className={cn(
+                  'flex items-center gap-3 p-4 hover:-translate-y-0.5',
+                  g.archived && 'opacity-60',
+                )}
+              >
+                <span className="text-[26px]" aria-hidden>
+                  {KIND_EMOJI[g.kind] ?? '👥'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold">{g.name}</p>
+                  <p className="text-[12.5px] text-orv-muted">
+                    {g.members} people · {m(g.totalMinor)} spent
+                  </p>
+                </div>
+                <Owe v={g.myBalance} />
+                {g.admin ? (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${g.name}`}
+                    title="Delete the group for everyone"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void remove(g);
+                    }}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-orv-sm text-orv-muted hover:bg-orv-track hover:text-orv-danger"
+                  >
+                    <Trash2 size={15} aria-hidden />
+                  </button>
+                ) : null}
+              </Glass>
+            </Link>
+          ))}
+        </div>
+      )}
+      {page?.next ? (
+        <Button className="self-center" size="sm" disabled={more} onClick={() => void loadMore()}>
+          {more ? 'Loading…' : 'Show more groups'}
+        </Button>
+      ) : null}
+      {creating ? (
+        <NewGroupSheet onClose={() => setCreating(false)} onMade={(id) => router.push(`/split/${id}`)} />
+      ) : null}
+    </div>
   );
 }
 

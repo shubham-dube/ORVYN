@@ -9,11 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import '../app/state.dart';
 import '../app/task_query.dart';
 import '../app/today.dart';
-import '../design/flood.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import 'clickup.dart' show TimerPill;
+import 'common.dart';
 import 'connections.dart';
 import 'quick_add.dart';
 import 'schedule.dart';
@@ -82,22 +82,26 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     await ref.read(syncProvider).sync().catchError((Object _) {});
                   },
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 160),
+                    padding: const EdgeInsets.fromLTRB(16, 56, 16, 160),
                     children: [
-                      _TodayFlood(
-                        now: now,
-                        kicker: loc.formatFullDate(now),
-                        tasks: tasks.value,
-                        actions: [
-                          IconButton(
-                            tooltip: 'Schedule a meeting',
-                            icon: Icon(LucideIcons.video, color: l.onFlood.c.text),
-                            onPressed: () => openMeetingSheet(context),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(child: PageTitle('Today', overline: loc.formatFullDate(now))),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 18, right: 6),
+                            child: IconButton(
+                              tooltip: 'Schedule a meeting',
+                              icon: Icon(LucideIcons.video, color: l.c.muted),
+                              onPressed: () => openMeetingSheet(context),
+                            ),
                           ),
-                          _ViewSwitch(value: _view, onChanged: (v) => setState(() => _view = v)),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 18),
+                            child: _ViewSwitch(value: _view, onChanged: (v) => setState(() => _view = v)),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 12),
                       const Align(alignment: Alignment.centerLeft, child: TimerPill()),
                       const SizedBox(height: 8),
                       // "+" on the home-screen widget opens Today ready to type
@@ -304,7 +308,7 @@ class _ViewSwitch extends StatelessWidget {
                     gradient: value == v ? l.accentGradient : null,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: 17, color: value == v ? l.onAccent : l.c.muted),
+                  child: Icon(icon, size: 17, color: value == v ? Colors.white : l.c.muted),
                 ),
               ),
             ),
@@ -346,7 +350,12 @@ Widget _iconButton(OrvLook l, IconData i, String label, bool on, VoidCallback ta
               decoration: BoxDecoration(gradient: l.accentGradient, shape: BoxShape.circle),
               child: Text(
                 '$badge',
-                style: TextStyle(fontFamily: fontFamily, color: l.onAccent, fontSize: 9, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontFamily: fontFamily,
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -1014,51 +1023,16 @@ class _SelectBox extends StatelessWidget {
               borderRadius: BorderRadius.circular(7),
               gradient: on ? l.accentGradient : null,
               border: Border.all(color: on ? Colors.transparent : l.c.faint, width: 2),
+              boxShadow: on ? [BoxShadow(color: l.accentFrom.withValues(alpha: 0.4), blurRadius: 10)] : null,
             ),
             child: AnimatedScale(
               duration: OrvTokens.durationFast,
               scale: on ? 1 : 0,
-              child: Icon(Icons.check_rounded, size: 17, color: l.onAccent),
+              child: const Icon(Icons.check_rounded, size: 17, color: Colors.white),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Today's flood: how many are left, how far through the day's list you are, and what waits after it.
-class _TodayFlood extends StatelessWidget {
-  const _TodayFlood({required this.now, required this.kicker, required this.tasks, required this.actions});
-  final DateTime now;
-  final String kicker;
-  final List<TaskItem>? tasks;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final today = dayKey(now);
-    final all = tasks ?? const <TaskItem>[];
-    bool doneToday(TaskItem t) => t.completedAt != null && dayKey(t.completedAt!) == today;
-    final left = all.where((t) => t.completedAt == null && t.day != null && t.day!.compareTo(today) <= 0);
-    final done = all.where(doneToday).length;
-    final upcoming = all.where((t) => t.completedAt == null && t.day != null && t.day!.compareTo(today) > 0);
-    final inbox = all.where((t) => t.completedAt == null && t.day == null);
-    final total = left.length + done;
-    return FloodHeader(
-      kicker: kicker,
-      title: 'Today',
-      actions: actions,
-      hero: tasks == null ? null : '${left.length}',
-      heroLabel: left.isEmpty ? 'All clear' : (left.length == 1 ? 'thing left' : 'things left'),
-      bottom: total == 0 ? null : FloodBar(value: done / total, label: '$done of $total done'),
-      facts: tasks == null
-          ? const []
-          : [
-              FloodFact('Upcoming', '${upcoming.length}'),
-              FloodFact('Inbox', '${inbox.length}'),
-              FloodFact('Done today', '$done'),
-            ],
     );
   }
 }

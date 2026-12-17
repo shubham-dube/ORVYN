@@ -110,7 +110,7 @@ void main() {
     tester.view.physicalSize = const Size(1170, 4000);
     addTearDown(tester.view.reset);
     await settle(tester, 20);
-    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await tester.tap(find.bySemanticsLabel('More'));
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('Open Brief'));
     await settle(tester, 20);

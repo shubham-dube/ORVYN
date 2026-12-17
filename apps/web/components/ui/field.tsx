@@ -11,7 +11,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        'field-ring h-10 w-full rounded-orv-md px-3 text-[16px] sm:text-[14px] text-orv-text placeholder:text-orv-faint outline-none disabled:opacity-55',
+        'field-ring h-12 w-full rounded-orv-md px-4 text-[16px] text-orv-text placeholder:text-orv-faint outline-none disabled:opacity-55',
         className,
       )}
       {...rest}
@@ -26,7 +26,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
       <textarea
         ref={ref}
         className={cn(
-          'field-ring w-full rounded-orv-md px-3 py-2.5 text-[16px] sm:text-[14px] text-orv-text placeholder:text-orv-faint outline-none',
+          'field-ring w-full rounded-orv-md p-3 text-[15px] text-orv-text placeholder:text-orv-faint outline-none',
           className,
         )}
         {...rest}

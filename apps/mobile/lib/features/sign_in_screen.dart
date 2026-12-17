@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/state.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
-import '../design/mark.dart';
+import '../design/orb.dart';
 import '../design/theme.dart';
 import 'common.dart';
 
@@ -98,7 +98,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const NotchMark(size: 52, tile: true, label: 'ORVYN'),
+                    const Orb(size: 56, label: 'ORVYN'),
                     const SizedBox(height: 16),
                     Semantics(
                       header: true,
@@ -239,7 +239,11 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   Widget build(BuildContext context) {
     final p = _preview;
     if (p == null) {
-      return const Scaffold(body: Center(child: NotchLoader(size: 32)));
+      return const Scaffold(
+        body: Center(
+          child: Orb(size: 56, state: OrbState.thinking, label: 'Loading'),
+        ),
+      );
     }
     if (p['valid'] != true) {
       return Scaffold(

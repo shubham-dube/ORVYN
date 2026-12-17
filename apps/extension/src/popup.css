@@ -1,18 +1,19 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/mona-sans/standard.css';
 @import '@orvyn/design-tokens/tokens.css';
 @import '@orvyn/design-tokens/theme.css';
 
-/* Flood (ADR-0020), extension-sized: a flat page, solid cards, colour only where it means a place. */
+/* Aurora Glass, extension-sized: one blurred layer only (performance budget). */
 html,
 body {
   margin: 0;
   width: 360px;
   min-height: 480px;
   color: var(--orv-text);
-  font-family: var(--orv-font-sans);
-  background: var(--orv-bg);
-  -webkit-font-smoothing: antialiased;
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  background:
+    radial-gradient(60% 50% at 10% 0%, var(--orv-aurora-1), transparent 70%),
+    radial-gradient(60% 50% at 100% 30%, var(--orv-aurora-2), transparent 70%),
+    radial-gradient(70% 50% at 40% 110%, var(--orv-aurora-3), transparent 70%), var(--orv-base);
 }
 /* the side panel is as wide as the person makes it */
 html[data-surface='panel'],
@@ -20,33 +21,29 @@ html[data-surface='panel'] body {
   width: auto;
   min-height: 100vh;
 }
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: var(--orv-veil);
+  pointer-events: none;
+}
 @utility pane {
-  background: var(--orv-card);
+  background: var(--orv-glass);
   border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-radius-md);
+  border-radius: var(--orv-glass-pane-radius);
 }
-/* the name is from the glass era: a card that may float (menus, the popup's own sections) */
 @utility halo {
-  background: var(--orv-card);
+  background: var(--orv-glass-strong);
   border: 1px solid var(--orv-edge);
-  border-radius: var(--orv-radius-lg);
-}
-/* the place's colour, filled, with its own text colour */
-@utility flood {
-  background: var(--orv-flood);
-  color: var(--orv-on-flood);
-}
-/* numbers: narrow and heavy, like the web's .num */
-@utility num {
-  font-stretch: 88%;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  border-radius: var(--orv-glass-float-radius);
+  box-shadow: var(--orv-shadow);
+  backdrop-filter: blur(var(--orv-glass-float-blur)) saturate(var(--orv-glass-float-saturate));
 }
 button:focus-visible,
 textarea:focus-visible,
-input:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--orv-ink);
+  outline: 2px solid var(--orv-accent);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {

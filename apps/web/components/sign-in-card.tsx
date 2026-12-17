@@ -7,7 +7,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Glass, Label } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { CodeInput, Field, Input } from '@/components/ui/field';
-import { Logo } from '@/components/logo';
+import { Orb } from '@/components/ui/orb';
 import { ApiError } from '@/lib/api';
 import { spring } from '@/lib/motion';
 import { useSession } from '@/lib/session';
@@ -72,7 +72,7 @@ export function SignInCard({
   return (
     <Glass level="halo" className="w-full max-w-[420px] p-7 sm:p-8">
       <div className="mb-7 flex flex-col items-center gap-4 text-center">
-        <Logo size={44} title="ORVYN" />
+        <Orb size={56} label="ORVYN" />
         <div className="flex flex-col gap-1">
           <h1 className="text-title font-semibold">{heading}</h1>
           <p className="text-small text-orv-muted">{sub ?? 'Sign in to your ORVYN.'}</p>

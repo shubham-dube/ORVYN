@@ -29,17 +29,11 @@ Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext)
     barrierColor: look.c.scrim,
     builder: (ctx) => OrvTheme(
       look: look,
-      // Flood: a sheet is a solid card that rises from the bottom edge, rounded only on top
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: Container(
-          decoration: BoxDecoration(
-            color: look.c.card,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(OrvTokens.radiusXl)),
-            boxShadow: floatShadow(look),
-          ),
-          clipBehavior: Clip.antiAlias,
-          // list tiles and ripples paint on a transparent Material inside the card
+        padding: EdgeInsets.only(left: 8, right: 8, bottom: MediaQuery.viewInsetsOf(ctx).bottom + 8),
+        child: Glass(
+          level: GlassLevel.halo,
+          // list tiles and ripples paint on a transparent Material inside the glass
           child: Material(
             type: MaterialType.transparency,
             child: SafeArea(top: false, child: builder(ctx)),
@@ -242,9 +236,11 @@ class _CommandSheetState extends ConsumerState<CommandSheet> {
         LucideIcons.bell,
         () => ref.read(notificationsProvider.notifier).sendTest(),
       ),
-      _Command('Look: follow the clock', LucideIcons.sunMoon, () => theme.set(ThemePreference.auto), hint: 'Auto'),
-      _Command('Look: light', LucideIcons.sun, () => theme.set(ThemePreference.day)),
-      _Command('Look: dark', LucideIcons.moon, () => theme.set(ThemePreference.night)),
+      _Command('Light: follow the sun', LucideIcons.sparkles, () => theme.set(ThemePreference.auto), hint: 'Auto'),
+      _Command('Light: dawn', LucideIcons.sunrise, () => theme.set(ThemePreference.dawn)),
+      _Command('Light: day', LucideIcons.sun, () => theme.set(ThemePreference.day)),
+      _Command('Light: dusk', LucideIcons.sunset, () => theme.set(ThemePreference.dusk)),
+      _Command('Light: night', LucideIcons.moon, () => theme.set(ThemePreference.night)),
       _Command('Sign out', LucideIcons.logOut, () => ref.read(sessionProvider.notifier).signOut()),
     ];
     final q = _q.text.trim().toLowerCase();
@@ -313,25 +309,10 @@ class _CommandSheetState extends ConsumerState<CommandSheet> {
               hintText: 'Ask or do anything…',
               hintStyle: OrvText.body(l).copyWith(color: l.c.faint, fontSize: 17),
               border: InputBorder.none,
-              prefixIcon: Icon(LucideIcons.search, color: l.c.muted),
+              prefixIcon: Icon(LucideIcons.search, color: l.accent),
             ),
           ),
         ),
-        if (typed.isEmpty && session is SignedIn)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-            child: Row(
-              children: [
-                if (session.me.can('today'))
-                  _Quick('Task', LucideIcons.circlePlus, 'today', () => _go(router, '/today?add=1')),
-                if (session.me.can('money'))
-                  _Quick('Spend', LucideIcons.indianRupee, 'money', () => _go(router, '/money')),
-                if (session.me.can('drop')) _Quick('Note', LucideIcons.inbox, 'drop', () => _go(router, '/drop')),
-                if (session.me.can('assistant'))
-                  _Quick('Ask', LucideIcons.sparkles, 'assistant', () => _go(router, '/assistant')),
-              ],
-            ),
-          ),
         Divider(height: 1, color: l.c.hairline),
         ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
@@ -350,9 +331,7 @@ class _CommandSheetState extends ConsumerState<CommandSheet> {
                   children: [
                     for (final c in shown)
                       ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        leading: Icon(c.icon, color: l.c.text, size: 19),
+                        leading: Icon(c.icon, color: l.accent, size: 20),
                         title: Text(c.label, style: OrvText.body(l)),
                         trailing: c.hint == null ? null : Text(c.hint!, style: OrvText.muted(l)),
                         onTap: () => run(c),
@@ -361,54 +340,6 @@ class _CommandSheetState extends ConsumerState<CommandSheet> {
                 ),
         ),
       ],
-    );
-  }
-}
-
-extension on _CommandSheetState {
-  void _go(GoRouter router, String to) {
-    Navigator.of(context).pop();
-    router.go(to);
-  }
-}
-
-/// One of the quick starts in the command sheet: a square of the place's colour and a word.
-class _Quick extends StatelessWidget {
-  const _Quick(this.label, this.icon, this.module, this.onTap);
-  final String label;
-  final IconData icon;
-  final String module;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final l = context.orv.withModule(module);
-    return Expanded(
-      child: Semantics(
-        button: true,
-        label: 'New: $label',
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              children: [
-                Container(
-                  height: 44,
-                  decoration: BoxDecoration(color: l.fill, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
-                  child: Center(child: Icon(icon, size: 19, color: l.onFill)),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  label,
-                  style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600, color: l.c.text),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

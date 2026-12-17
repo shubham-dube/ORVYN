@@ -479,14 +479,15 @@ class _Light extends ConsumerWidget {
     final l = context.orv;
     final pref = ref.watch(themePreferenceProvider);
     const options = [
-      (ThemePreference.auto, 'Follow the clock', LucideIcons.sunMoon),
+      (ThemePreference.auto, 'Follow the sun', LucideIcons.sparkles),
+      (ThemePreference.dawn, 'Dawn', LucideIcons.sunrise),
       (ThemePreference.day, 'Day', LucideIcons.sun),
+      (ThemePreference.dusk, 'Dusk', LucideIcons.sunset),
       (ThemePreference.night, 'Night', LucideIcons.moon),
     ];
     return _Section(
       title: 'Light',
-      line:
-          'Light by day, dark from evening — or pin one. Right now: ${ref.watch(phaseProvider).index < 2 ? 'light' : 'dark'}.',
+      line: 'ORVYN’s light follows your day. Right now it is ${ref.watch(phaseProvider).name}.',
       children: [
         Wrap(
           spacing: 8,
@@ -506,14 +507,14 @@ class _Light extends ConsumerWidget {
                     width: 96,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: pref == value ? l.c.sel : l.c.card,
+                      color: pref == value ? l.accent.withValues(alpha: 0.12) : Colors.transparent,
                       borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                      border: Border.all(color: pref == value ? l.c.ink : l.c.edge, width: pref == value ? 2 : 1),
+                      border: Border.all(color: pref == value ? l.accent : l.c.edge, width: pref == value ? 2 : 1),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, size: 20, color: pref == value ? l.c.text : l.c.muted),
+                        Icon(icon, size: 20, color: pref == value ? l.accent : l.c.muted),
                         const SizedBox(height: 6),
                         Text(
                           label,

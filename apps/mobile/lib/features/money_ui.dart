@@ -598,7 +598,7 @@ class _MonthGridState extends State<_MonthGrid> {
                           loc.formatMonthYear(DateTime(_year, m)).substring(0, 3),
                           style: OrvText.body(l).copyWith(
                             fontWeight: FontWeight.w600,
-                            color: on ? l.onAccent : (future ? l.c.faint : l.c.text),
+                            color: on ? Colors.white : (future ? l.c.faint : l.c.text),
                           ),
                         ),
                       ),

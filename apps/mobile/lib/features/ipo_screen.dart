@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app/calendar.dart' show urlOpenerProvider;
 import '../app/state.dart';
 import '../core/api.dart' show ApiError;
-import '../design/flood.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
@@ -122,24 +121,23 @@ class _IpoScreenState extends ConsumerState<IpoScreen> {
               ref.invalidate(poolSourcesProvider);
             },
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
+              padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
               children: [
-                FloodHeader(
-                  title: 'IPO desk',
-                  kicker: 'GMP · demand · odds',
-                  actions: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Expanded(child: PageTitle('IPO desk', overline: 'GMP, demand, odds — and what you’ll do')),
                     if (!_pool)
                       Padding(
-                        padding: EdgeInsets.zero,
+                        padding: const EdgeInsets.only(bottom: 14),
                         child: IconButton(
                           tooltip: 'IPO desk & notifications',
-                          icon: Icon(LucideIcons.bellRing, color: l.onFlood.c.text),
+                          icon: Icon(LucideIcons.bellRing, color: l.c.muted),
                           onPressed: () => showGlassSheet<void>(context, (_) => const IpoSettingsSheet()),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
                 Wrap(
                   spacing: 6,
                   children: [
@@ -255,7 +253,12 @@ class IpoLogo extends StatelessWidget {
       decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(size * 0.3)),
       child: Text(
         (i['name'] as String? ?? '?').characters.first,
-        style: TextStyle(fontFamily: fontFamily, color: l.onAccent, fontSize: size * 0.42, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontFamily: fontFamily,
+          color: Colors.white,
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
     if (logo == null) return letter;

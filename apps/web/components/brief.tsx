@@ -39,6 +39,7 @@ import {
   Sparkles,
   Sun,
   Sunrise,
+  Sunset,
   Target,
   Wallet,
 } from 'lucide-react';
@@ -47,7 +48,6 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Badge, Glass, Label, Sheet, SkeletonRows, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
-import { FloodButton, FloodFact, FloodPage } from '@/components/flood';
 import { cn } from '@/lib/cn';
 
 const SECTION_NAME: Record<(typeof BRIEF_SECTIONS)[number], string> = {
@@ -176,7 +176,7 @@ function Focus({ s, onPlanned }: { s: BriefFocus; onPlanned(b: BriefView): void 
         <ol className="flex flex-col gap-2">
           {s.items.map((t, n) => (
             <li key={t.id} className="flex items-center gap-3 rounded-[14px] bg-orv-track/60 px-3 py-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full flood text-[13px] font-semibold ">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-[13px] font-semibold text-white">
                 {n + 1}
               </span>
               <span className="min-w-0 flex-1">
@@ -355,7 +355,7 @@ export function BriefSections({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] flood font-semibold ">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[image:var(--orv-accent-grad)] font-semibold text-white">
                     {i.name[0]}
                   </span>
                 )}
@@ -616,6 +616,101 @@ export function BriefSections({
 }
 
 /** The top of the Brief: the date, the greeting, the weather, and what the AI made of the day. */
+function Hero({
+  b,
+  onRefresh,
+  onSettings,
+  busy,
+}: {
+  b: BriefView;
+  onRefresh(): void;
+  onSettings(): void;
+  busy: boolean;
+}) {
+  const w = b.sections.find((s): s is BriefWeather => s.kind === 'weather');
+  return (
+    <Glass level="float" className="relative overflow-hidden p-6 sm:p-7">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[image:var(--orv-accent-grad)] opacity-25 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-orv-warning opacity-10 blur-3xl"
+      />
+      <div className="relative flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-orv-muted">
+            {new Date(`${b.day}T12:00:00`).toLocaleDateString(undefined, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            })}
+          </p>
+          <h1 className="mt-1 text-[30px] font-semibold leading-tight tracking-tight sm:text-[34px]">
+            {b.greeting ?? 'Your Brief'}
+          </h1>
+        </div>
+        {w ? (
+          <div className="flex items-center gap-3 rounded-[18px] bg-orv-track/70 px-4 py-2.5">
+            <SkyIcon code={w.code} size={30} className="text-orv-warning" />
+            <div>
+              <p className="text-[22px] font-semibold leading-none tabular-nums">{w.now ?? w.high}°</p>
+              <p className="mt-1 text-[12px] text-orv-muted">
+                {w.sky} · {w.high}°/{w.low}°{w.rain !== null && w.rain >= 20 ? ` · ${w.rain}% rain` : ''}
+              </p>
+              <p className="flex items-center gap-2 text-[11.5px] text-orv-faint">
+                <MapPin size={11} /> {w.place}
+                {w.sunset ? (
+                  <>
+                    <Sunset size={11} /> {w.sunset}
+                  </>
+                ) : null}
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      <div className="relative mt-4 max-w-3xl">
+        {b.story ? (
+          <>
+            <p className="text-[17px] leading-relaxed">{b.story}</p>
+            <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-orv-faint">
+              <Sparkles size={11} /> Written by AI from your day
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-[19px] font-semibold">{b.headline}</p>
+            <p className="mt-1 text-[14px] text-orv-muted">{b.line}</p>
+          </>
+        )}
+        {b.tip || w?.advice ? (
+          <div className="mt-3 flex flex-col gap-1.5">
+            {b.tip ? (
+              <p className="inline-flex items-start gap-2 rounded-[14px] bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)] px-3 py-2 text-[13.5px]">
+                <Lightbulb size={15} className="mt-0.5 shrink-0 text-orv-accent" /> {b.tip}
+              </p>
+            ) : null}
+            {w?.advice ? (
+              <p className="inline-flex items-start gap-2 text-[13px] text-orv-muted">
+                <CloudRain size={14} className="mt-0.5 shrink-0" /> {w.advice}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      <div className="relative mt-4 flex gap-2">
+        <Button variant="ghost" size="sm" loading={busy} onClick={onRefresh}>
+          <RefreshCw size={14} /> Refresh
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onSettings}>
+          <Settings2 size={14} /> Settings
+        </Button>
+      </div>
+    </Glass>
+  );
+}
 
 /** A place for the weather, found by name (Open-Meteo); nothing about this device's location is sent. */
 function PlacePicker({
@@ -872,115 +967,53 @@ export function BriefPageBody({ openSettings }: { openSettings: boolean }) {
   const { brief, settings, setSettings, setBrief, reload } = useBrief();
   const [sheet, setSheet] = useState(openSettings);
   const [busy, setBusy] = useState(false);
-  const refresh = async () => {
-    setBusy(true);
-    await reload(true).finally(() => setBusy(false));
-  };
-  const w = brief?.sections.find((x): x is BriefWeather => x.kind === 'weather');
   return (
-    <FloodPage
-      kicker={
-        brief
-          ? new Date(`${brief.day}T12:00:00`).toLocaleDateString(undefined, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-            })
-          : 'Your Brief'
-      }
-      title={brief?.greeting ?? 'Your Brief'}
-      phoneTitle
-      hero={w ? `${w.now ?? w.high}°` : undefined}
-      heroLabel={
-        w
-          ? `${w.sky} · ${w.high}° / ${w.low}°${w.rain !== null && w.rain >= 20 ? ` · ${w.rain}% rain` : ''}`
-          : undefined
-      }
-      actions={
-        <>
-          <FloodButton label="Refresh" onClick={() => void refresh()} disabled={busy}>
-            <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} />
-          </FloodButton>
-          <FloodButton label="Brief settings" onClick={() => setSheet(true)}>
-            <Settings2 size={15} />
-          </FloodButton>
-        </>
-      }
-      facts={
-        brief ? (
-          <>
-            <FloodFact label={brief.headline} hint={brief.line} value="" />
-            {w ? (
-              <FloodFact label={w.place} hint={w.sunset ? `Sunset ${w.sunset}` : undefined} value="" />
-            ) : null}
-          </>
-        ) : null
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {brief ? (
-          <Glass className="flex flex-col gap-3 p-5">
-            {brief.story ? (
-              <div>
-                <p className="text-[16px] leading-relaxed">{brief.story}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-orv-faint">
-                  <Sparkles size={11} /> Written by AI from your day
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-[17px] font-semibold">{brief.headline}</p>
-                <p className="mt-1 text-[14px] text-orv-muted">{brief.line}</p>
-              </div>
-            )}
-            {brief.tip ? (
-              <p className="flex items-start gap-2 rounded-orv-md bg-orv-chip px-3 py-2 text-[13.5px]">
-                <Lightbulb size={15} className="mt-0.5 shrink-0 text-orv-accent" /> {brief.tip}
-              </p>
-            ) : null}
-            {w?.advice ? (
-              <p className="flex items-start gap-2 text-[13px] text-orv-muted">
-                <CloudRain size={14} className="mt-0.5 shrink-0" /> {w.advice}
-              </p>
-            ) : null}
-          </Glass>
-        ) : (
-          <SkeletonRows rows={3} label="Building your Brief" />
-        )}
-        {settings && !settings.enabled ? (
-          <Glass level="pane" className="flex flex-wrap items-center gap-3 p-4">
-            <Sunrise size={18} className="text-orv-accent" aria-hidden />
-            <p className="flex-1 text-[14px]">
-              Get this every morning as one quiet notification, and only the nudges that matter during the
-              day.
-            </p>
-            <Button variant="primary" size="sm" onClick={() => setSheet(true)}>
-              Turn it on
-            </Button>
-          </Glass>
-        ) : null}
-        {settings && !settings.place && settings.sections.includes('weather') ? (
-          <button
-            type="button"
-            onClick={() => setSheet(true)}
-            className="flex items-center gap-2 px-1 text-left text-[13px] text-orv-accent hover:underline"
-          >
-            <CloudSun size={15} /> Add your city for the weather
-          </button>
-        ) : null}
-        {brief ? <BriefSections sections={brief.sections} onChange={setBrief} /> : null}
-        {settings ? (
-          <BriefSettingsSheet
-            open={sheet}
-            value={settings}
-            onClose={() => setSheet(false)}
-            onSaved={(x) => {
-              setSettings(x);
-              void reload(true);
-            }}
-          />
-        ) : null}
-      </div>
-    </FloodPage>
+    <div className="flex flex-col gap-5">
+      {brief ? (
+        <Hero
+          b={brief}
+          busy={busy}
+          onRefresh={async () => {
+            setBusy(true);
+            await reload(true).finally(() => setBusy(false));
+          }}
+          onSettings={() => setSheet(true)}
+        />
+      ) : (
+        <SkeletonRows rows={3} label="Building your Brief" />
+      )}
+      {settings && !settings.enabled ? (
+        <Glass level="pane" className="flex flex-wrap items-center gap-3 p-4">
+          <Sunrise size={18} className="text-orv-accent" aria-hidden />
+          <p className="flex-1 text-[14px]">
+            Get this every morning as one quiet notification, and only the nudges that matter during the day.
+          </p>
+          <Button variant="primary" size="sm" onClick={() => setSheet(true)}>
+            Turn it on
+          </Button>
+        </Glass>
+      ) : null}
+      {settings && !settings.place && settings.sections.includes('weather') ? (
+        <button
+          type="button"
+          onClick={() => setSheet(true)}
+          className="flex items-center gap-2 px-1 text-left text-[13px] text-orv-accent hover:underline"
+        >
+          <CloudSun size={15} /> Add your city for the weather
+        </button>
+      ) : null}
+      {brief ? <BriefSections sections={brief.sections} onChange={setBrief} /> : null}
+      {settings ? (
+        <BriefSettingsSheet
+          open={sheet}
+          value={settings}
+          onClose={() => setSheet(false)}
+          onSaved={(s) => {
+            setSettings(s);
+            void reload(true);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }

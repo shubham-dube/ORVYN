@@ -2,17 +2,6 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
-## Decided — 2026-12-14 (spec 0025, the new look — the founder's words)
-
-| #        | Topic     | Decision                                                                                         |
-| -------- | --------- | ------------------------------------------------------------------------------------------------ |
-| D-0025-1 | Design    | **Flood** replaces Aurora Glass on every app (ADR-0020). Replaces D7 and D10.                    |
-| D-0025-2 | Wide      | Web and Windows use the **side flood**: sidebar, flood panel on the left, dense list, inspector. |
-| D-0025-3 | Logo      | **Notch**, for now.                                                                              |
-| D-0025-4 | Font      | Mona Sans ("any font that looks clean").                                                         |
-| D-0025-5 | Themeable | Build so the theme can change later: every app reads token names only.                           |
-| D-0025-6 | Process   | Build without asking, module by module, every app; fix together afterwards.                      |
-
 ## Decided — 2026-11-25 (specs 0020 and 0021 — the founder's words)
 
 | #        | Topic      | Decision                                                                                                                                                 |

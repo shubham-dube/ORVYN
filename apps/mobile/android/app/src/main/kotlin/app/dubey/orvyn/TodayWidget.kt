@@ -13,7 +13,7 @@ import org.json.JSONObject
 /**
  * Today on the home screen (spec 0002 M5): what's still ahead today and what's waiting, written by the app
  * (lib/app/home_widget.dart) whenever tasks or events change. Tapping the list opens Today; "+" opens it ready
- * to type. It wears the Today flood (ADR-0020). Colours come from the design tokens (orvyn_colors.xml in values and values-night, generated).
+ * to type. Colours come from the design tokens (orvyn_colors.xml in values and values-night, generated).
  */
 class TodayWidget : HomeWidgetProvider() {
     private val rows = listOf(
@@ -47,7 +47,6 @@ class TodayWidget : HomeWidgetProvider() {
                 views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
                 rows.forEach { views.setViewVisibility(it.first, View.GONE) }
                 views.setViewVisibility(R.id.widget_more, View.GONE)
-                views.setTextViewText(R.id.widget_count, context.getString(R.string.widget_title))
                 appWidgetManager.updateAppWidget(id, views)
                 continue
             }
@@ -67,7 +66,7 @@ class TodayWidget : HomeWidgetProvider() {
                     views.setTextViewText(titleId, l.optString("title"))
                     views.setTextColor(
                         whenId,
-                        context.getColor(if (l.optBoolean("late")) R.color.orvyn_danger else R.color.orvyn_text),
+                        context.getColor(if (l.optBoolean("late")) R.color.orvyn_danger else R.color.orvyn_accent),
                     )
                 } else {
                     views.setViewVisibility(row, View.GONE)
@@ -78,13 +77,6 @@ class TodayWidget : HomeWidgetProvider() {
             views.setTextViewText(R.id.widget_more, context.getString(R.string.widget_more, more))
             views.setViewVisibility(R.id.widget_empty, if (count == 0) View.VISIBLE else View.GONE)
             views.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_clear))
-            // the band says how much is left, the way the app's Today flood does
-            val left = lines.size + snapshot.optInt("more", 0)
-            views.setTextViewText(
-                R.id.widget_count,
-                if (left == 0) context.getString(R.string.widget_all_clear)
-                else context.resources.getQuantityString(R.plurals.widget_left, left, left),
-            )
             appWidgetManager.updateAppWidget(id, views)
         }
     }

@@ -38,7 +38,6 @@ for (const [k, v] of Object.entries<Record<string, number>>(T.glass)) {
 }
 for (const [k, v] of Object.entries(T.motion.duration)) css.push(`  --orv-duration-${k}: ${v}ms;`);
 for (const [k, v] of Object.entries(T.motion.easing)) css.push(`  --orv-ease-${kebab(k)}: ${v};`);
-css.push(`  --orv-num-width: ${T.numberWidth};`);
 css.push('}');
 
 function phaseBlock(selector: string, phase: string): void {
@@ -57,62 +56,36 @@ function phaseBlock(selector: string, phase: string): void {
   css.push(
     ...Object.entries<Record<string, string>>(T.labels).map(([k, v]) => `  --orv-label-${k}: ${v[p.mode]};`),
     `  --orv-accent: ${core[p.mode]};`,
-    `  --orv-flood: ${core.fill[p.mode]};`,
-    `  --orv-on-flood: ${core.on[p.mode]};`,
-    `  --orv-accent-from: ${core.fill[p.mode]};`,
-    `  --orv-accent-to: ${core.fill[p.mode]};`,
+    `  --orv-accent-from: ${core.from};`,
+    `  --orv-accent-to: ${core.to};`,
   );
-  css.push('  --orv-accent-grad: linear-gradient(var(--orv-flood), var(--orv-flood));', '}');
+  css.push(
+    '  --orv-accent-grad: linear-gradient(135deg, var(--orv-accent-from), var(--orv-accent-to));',
+    '}',
+  );
 }
 phaseBlock(':root', 'day');
 for (const phase of Object.keys(T.phases)) phaseBlock(`[data-phase='${phase}']`, phase);
-type ModuleTok = { light: string; dark: string; fill: Record<Mode, string>; on: Record<Mode, string> };
-for (const [mod, a] of Object.entries<ModuleTok>(T.modules)) {
+for (const [mod, a] of Object.entries<Record<string, string>>(T.modules)) {
   for (const [phase, p] of Object.entries<{ mode: Mode }>(T.phases)) {
     css.push(
       `[data-phase='${phase}'] [data-module='${mod}'], [data-phase='${phase}'][data-module='${mod}'] {`,
     );
     css.push(
       `  --orv-accent: ${a[p.mode]};`,
-      `  --orv-flood: ${a.fill[p.mode]};`,
-      `  --orv-on-flood: ${a.on[p.mode]};`,
-      `  --orv-accent-from: ${a.fill[p.mode]};`,
-      `  --orv-accent-to: ${a.fill[p.mode]};`,
-      '  --orv-accent-grad: linear-gradient(var(--orv-flood), var(--orv-flood));',
+      `  --orv-accent-from: ${a.from};`,
+      `  --orv-accent-to: ${a.to};`,
+      '  --orv-accent-grad: linear-gradient(135deg, var(--orv-accent-from), var(--orv-accent-to));',
       '}',
     );
   }
-  // Every module's own colours, readable anywhere (sidebar swatches, notification squares).
-  for (const [phase, p] of Object.entries<{ mode: Mode }>(T.phases)) {
-    css.push(
-      `[data-phase='${phase}'] {`,
-      `  --orv-${mod}-fill: ${a.fill[p.mode]};`,
-      `  --orv-${mod}-on: ${a.on[p.mode]};`,
-      `  --orv-${mod}-accent: ${a[p.mode]};`,
-      '}',
-    );
-  }
-  css.push(
-    ':root {',
-    `  --orv-${mod}-fill: ${a.fill.light};`,
-    `  --orv-${mod}-on: ${a.on.light};`,
-    `  --orv-${mod}-accent: ${a.light};`,
-    '}',
-  );
 }
 css.push('@media (prefers-reduced-motion: reduce) {', '  :root { --orv-duration-theme: 0ms; }', '}');
 writeFileSync(join(out, 'tokens.css'), css.join('\n') + '\n');
 
 // ---------------------------------------------------------------- theme.css (Tailwind v4)
 const theme: string[] = [header, '@theme inline {'];
-for (const k of [
-  ...modeKeys.filter((k) => !k.startsWith('shadow')),
-  'base',
-  'veil',
-  'accent',
-  'flood',
-  'onFlood',
-]) {
+for (const k of [...modeKeys.filter((k) => !k.startsWith('shadow')), 'base', 'veil', 'accent']) {
   theme.push(`  --color-orv-${kebab(k)}: var(--orv-${kebab(k)});`);
 }
 for (const k of Object.keys(T.radius)) theme.push(`  --radius-orv-${k}: var(--orv-radius-${k});`);
@@ -127,10 +100,6 @@ for (const k of Object.keys(T.type)) {
     `  --text-${k}--letter-spacing: var(--orv-type-${k}-tracking);`,
     `  --text-${k}--font-weight: var(--orv-type-${k}-weight);`,
   );
-}
-for (const m of Object.keys(T.modules)) {
-  theme.push(`  --color-${m}: var(--orv-${m}-fill);`, `  --color-on-${m}: var(--orv-${m}-on);`);
-  theme.push(`  --color-${m}-accent: var(--orv-${m}-accent);`);
 }
 theme.push('}');
 writeFileSync(join(out, 'theme.css'), theme.join('\n') + '\n');
@@ -176,13 +145,12 @@ export interface Spring { stiffness: number; damping: number; mass: number }
 export declare const tokens: {
   modes: Record<Mode, Record<string, string>>;
   phases: Record<Phase, { mode: Mode; base: string; aurora: string[]; veil: string; starts: string }>;
-  modules: Record<ModuleKey, { light: string; dark: string; fill: Record<Mode, string>; on: Record<Mode, string>; from: string; to: string }>;
+  modules: Record<ModuleKey, { light: string; dark: string; from: string; to: string }>;
   labels: Record<LabelKey, { light: string; dark: string }>;
   glass: Record<'pane' | 'float' | 'halo', { blur: number; saturate: number; radius: number }>;
   radius: Record<string, number>;
   space: Record<string, number>;
   font: { sans: string; mono: string };
-  numberWidth: string;
   type: Record<string, { size: number; weight: number; tracking: number; line: number }>;
   motion: { springs: Record<'snappy' | 'smooth' | 'gentle', Spring>; duration: Record<string, number>; easing: Record<string, string> };
   haptics: Record<string, string>;
@@ -223,20 +191,11 @@ const dart: string[] = [
   '}',
   '',
   'class OrvAccent {',
-  '  const OrvAccent({required this.light, required this.dark, required this.from, required this.to, required this.fillLight, required this.fillDark, required this.onLight, required this.onDark});',
-  '  /// Readable as text on the page (light / dark mode).',
+  '  const OrvAccent({required this.light, required this.dark, required this.from, required this.to});',
   '  final Color light;',
   '  final Color dark;',
   '  final Color from;',
   '  final Color to;',
-  '  /// The flood: the module colour that fills headers, and the text colour on it.',
-  '  final Color fillLight;',
-  '  final Color fillDark;',
-  '  final Color onLight;',
-  '  final Color onDark;',
-  '  Color fill(bool dark) => dark ? fillDark : fillLight;',
-  '  Color on(bool dark) => dark ? onDark : onLight;',
-  '  Color text(bool dark) => dark ? this.dark : light;',
   '}',
   '',
   'class OrvLabel {',
@@ -275,9 +234,9 @@ for (const [name, p] of Object.entries<{ mode: Mode; base: string; aurora: strin
 }
 dart.push('  };');
 dart.push('  static const Map<String, OrvAccent> modules = {');
-for (const [k, a] of Object.entries<ModuleTok & { from: string; to: string }>(T.modules)) {
+for (const [k, a] of Object.entries<Record<string, string>>(T.modules)) {
   dart.push(
-    `    '${k}': OrvAccent(light: ${dc(a.light)}, dark: ${dc(a.dark)}, from: ${dc(a.from)}, to: ${dc(a.to)}, fillLight: ${dc(a.fill.light)}, fillDark: ${dc(a.fill.dark)}, onLight: ${dc(a.on.light)}, onDark: ${dc(a.on.dark)}),`,
+    `    '${k}': OrvAccent(light: ${dc(a.light!)}, dark: ${dc(a.dark!)}, from: ${dc(a.from!)}, to: ${dc(a.to!)}),`,
   );
 }
 dart.push('  };');
@@ -350,20 +309,15 @@ for (const [dir, phase] of !app('mobile')
     '<?xml version="1.0" encoding="utf-8"?>',
     '<!-- Generated from packages/design-tokens/tokens.json. Do not edit. -->',
     '<resources>',
-    `    <color name="orvyn_surface">${ax(m.bg)}</color>`,
-    `    <color name="orvyn_card">${ax(m.card)}</color>`,
-    `    <color name="orvyn_flood">${ax(a.fill[p.mode])}</color>`,
-    `    <color name="orvyn_on_flood">${ax(a.on[p.mode])}</color>`,
-    `    <color name="orvyn_money_flood">${ax(T.modules.money.fill[p.mode])}</color>`,
-    `    <color name="orvyn_money_on">${ax(T.modules.money.on[p.mode])}</color>`,
+    `    <color name="orvyn_surface">${ax(p.base)}</color>`,
     `    <color name="orvyn_edge">${ax(m.hairline)}</color>`,
     `    <color name="orvyn_text">${ax(m.text)}</color>`,
     `    <color name="orvyn_muted">${ax(m.muted)}</color>`,
     `    <color name="orvyn_faint">${ax(m.faint)}</color>`,
     `    <color name="orvyn_danger">${ax(m.danger)}</color>`,
     `    <color name="orvyn_accent">${ax(a[p.mode])}</color>`,
-    `    <color name="orvyn_accent_from">${ax(a.fill[p.mode])}</color>`,
-    `    <color name="orvyn_accent_to">${ax(a.fill[p.mode])}</color>`,
+    `    <color name="orvyn_accent_from">${ax(a.from)}</color>`,
+    `    <color name="orvyn_accent_to">${ax(a.to)}</color>`,
     `    <dimen name="orvyn_radius">${T.radius.lg}dp</dimen>`,
     '</resources>',
     '',

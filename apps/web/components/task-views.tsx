@@ -653,7 +653,7 @@ export function ChecklistEditor({
         <div className="flex items-center gap-2">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-orv-track">
             <div
-              className="h-full rounded-full flood transition-[width]"
+              className="h-full rounded-full [background:var(--orv-accent-grad)] transition-[width]"
               style={{ width: `${(done / value.length) * 100}%` }}
             />
           </div>

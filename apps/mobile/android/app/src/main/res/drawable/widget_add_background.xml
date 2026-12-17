@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "+" on the flood: a soft square in the flood's text colour. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/orvyn_on_flood"/>
-    <corners android:radius="9dp"/>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:angle="315" android:startColor="@color/orvyn_accent_from" android:endColor="@color/orvyn_accent_to"/>
 </shape>

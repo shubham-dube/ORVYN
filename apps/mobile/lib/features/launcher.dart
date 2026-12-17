@@ -125,15 +125,15 @@ class ModuleLauncher extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Semantics(header: true, child: Text('Spaces', style: OrvText.heading(l))),
+          Text('Everything', style: OrvText.heading(l)),
           const SizedBox(height: 12),
           GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 3,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.08,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.02,
             children: [
               for (final m in shown)
                 _Tile(
@@ -163,48 +163,43 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = context.orv;
-    // each place wears its own colour here, so the sheet doubles as the map of colours
-    final l = page.withModule(switch (module.key) {
-      'people' || 'settings' => 'core',
-      _ => module.key,
-    });
+    final l = context.orv;
     return Semantics(
       button: true,
       selected: active,
       label: 'Open ${module.name}',
       excludeSemantics: true,
       child: Material(
-        color: active ? l.c.sel : l.c.bg,
+        color: active ? l.accent.withValues(alpha: 0.14) : l.c.field,
         borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
         child: InkWell(
           borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              border: Border.all(color: active ? l.c.ink : l.c.edge, width: active ? 1.5 : 1),
+              border: Border.all(color: active ? l.accent.withValues(alpha: 0.5) : l.c.edge),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(color: l.fill, borderRadius: BorderRadius.circular(OrvTokens.radiusSm)),
-                  child: Icon(module.icon, size: 17, color: l.onFill),
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(11)),
+                  child: Icon(module.icon, size: 19, color: Colors.white),
                 ),
                 const Spacer(),
                 Text(
                   module.name,
-                  style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.2),
+                  style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700, fontSize: 14),
                   maxLines: 1,
                 ),
                 if (line != null)
                   Text(
                     line!,
-                    style: OrvText.muted(l).copyWith(fontSize: 11),
+                    style: OrvText.muted(l).copyWith(fontSize: 11.5),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

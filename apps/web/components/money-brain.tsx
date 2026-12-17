@@ -191,7 +191,7 @@ export function InsightsPanel({
               }}
             />
             <div
-              className="absolute inset-y-0 left-0 rounded-full flood"
+              className="absolute inset-y-0 left-0 rounded-full [background:var(--orv-accent-grad)]"
               style={{ width: pct(pace.spentMinor) }}
             />
             {pace.budgetMinor !== null ? (
@@ -203,7 +203,8 @@ export function InsightsPanel({
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-orv-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm flood" /> Spent {formatMoney(pace.spentMinor)}
+              <span className="size-2 rounded-sm [background:var(--orv-accent-grad)]" /> Spent{' '}
+              {formatMoney(pace.spentMinor)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-sm bg-[color-mix(in_srgb,var(--orv-success)_45%,transparent)]" />{' '}
@@ -384,7 +385,9 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
                   <div
                     className={cn(
                       'w-full rounded-md transition-[height] duration-500',
-                      i === 5 ? 'flood' : 'bg-[color-mix(in_srgb,var(--orv-accent)_35%,transparent)]',
+                      i === 5
+                        ? '[background:var(--orv-accent-grad)]'
+                        : 'bg-[color-mix(in_srgb,var(--orv-accent)_35%,transparent)]',
                     )}
                     style={{ height: `${Math.max(4, (per[i]! / top) * 64)}px` }}
                   />

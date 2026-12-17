@@ -622,7 +622,7 @@ class _ListBoard extends StatelessWidget {
                     gradient: board == v ? l.accentGradient : null,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: 17, color: board == v ? l.onAccent : l.c.muted),
+                  child: Icon(icon, size: 17, color: board == v ? Colors.white : l.c.muted),
                 ),
               ),
             ),
@@ -1284,7 +1284,7 @@ class _ClickUpTaskSheetState extends ConsumerState<ClickUpTaskSheet> {
                         child: Icon(
                           LucideIcons.arrowUp,
                           size: 18,
-                          color: _comment.text.trim().isEmpty ? l.c.faint : l.onAccent,
+                          color: _comment.text.trim().isEmpty ? l.c.faint : Colors.white,
                         ),
                       ),
                     ),
@@ -1334,6 +1334,13 @@ class _TimerButton extends StatelessWidget {
             shape: BoxShape.circle,
             gradient: running ? null : l.accentGradient,
             color: running ? l.c.danger : null,
+            boxShadow: [
+              BoxShadow(
+                color: (running ? l.c.danger : l.accentFrom).withValues(alpha: 0.4),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: busy
               ? const Padding(

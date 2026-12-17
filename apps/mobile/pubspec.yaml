@@ -53,21 +53,14 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: Mona Sans
+    - family: Geist
       fonts:
-        - asset: assets/fonts/MonaSans-Regular.ttf
-        - asset: assets/fonts/MonaSans-Medium.ttf
+        - asset: assets/fonts/Geist-Regular.ttf
+        - asset: assets/fonts/Geist-Medium.ttf
           weight: 500
-        - asset: assets/fonts/MonaSans-SemiBold.ttf
+        - asset: assets/fonts/Geist-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/MonaSans-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/MonaSans-ExtraBold.ttf
-          weight: 800
-    # numbers: Mona Sans narrowed to 88% width at weight 750 (the web's .num)
-    - family: Mona Sans Num
-      fonts:
-        - asset: assets/fonts/MonaSansNum-Bold.ttf
+        - asset: assets/fonts/Geist-Bold.ttf
           weight: 700
     - family: GeistMono
       fonts:

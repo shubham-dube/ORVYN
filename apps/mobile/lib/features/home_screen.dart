@@ -8,7 +8,6 @@ import '../app/notifications.dart';
 import '../app/state.dart';
 import '../core/models.dart';
 import '../design/controls.dart';
-import '../design/flood.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import 'common.dart';
@@ -57,11 +56,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         await ref.read(sessionProvider.notifier).refreshMe();
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
         children: [
           // mission control (spec 0017 A): hero → now & next → needs you → today → money → mail → live → week
           HomeHero(first: first),
-          const SizedBox(height: 14),
           if (me?.can('today') ?? false) const NowNext(),
           if (modesFor.isNotEmpty) QuickAddCard(key: ValueKey(modesFor.join()), modes: modesFor),
           const NeedsYouCard(),
@@ -103,8 +101,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(
-                                    color: ml.fill,
-                                    borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                                    gradient: ml.accentGradient,
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
                                 const SizedBox(width: 12),

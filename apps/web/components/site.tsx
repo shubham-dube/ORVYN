@@ -152,7 +152,9 @@ export function SiteButton({
 }) {
   const cls = cn(
     'inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-all',
-    primary ? ' flood hover:-translate-y-0.5 hover:' : 'glass-pane text-orv-text hover:-translate-y-0.5',
+    primary
+      ? 'text-white shadow-[0_10px_30px_-8px_var(--orv-accent-from)] [background:var(--orv-accent-grad)] hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-8px_var(--orv-accent-from)]'
+      : 'glass-pane text-orv-text hover:-translate-y-0.5',
   );
   return external || download ? (
     <a

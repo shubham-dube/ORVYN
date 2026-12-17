@@ -214,7 +214,9 @@ export function TaskSheet({
               onClick={() => set({ completedAt: done ? null : new Date().toISOString() })}
               className={cn(
                 'mt-2 grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors',
-                done ? 'border-transparent flood' : 'border-orv-faint hover:border-orv-accent',
+                done
+                  ? 'border-transparent text-white [background:var(--orv-accent-grad)]'
+                  : 'border-orv-faint hover:border-orv-accent',
               )}
             >
               {done ? <Check size={15} strokeWidth={3} /> : null}

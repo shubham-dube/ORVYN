@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_title">Today</string>
-    <string name="widget_kicker" translatable="false">TODAY</string>
-    <string name="widget_all_clear">All clear</string>
-    <plurals name="widget_left">
-        <item quantity="one">%1$d left</item>
-        <item quantity="other">%1$d left</item>
-    </plurals>
     <string name="widget_add">Add to Today</string>
     <string name="widget_description">What\'s next today, and quick add</string>
     <string name="widget_clear">Nothing left for today.</string>

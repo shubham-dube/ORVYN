@@ -95,7 +95,8 @@ export function QuickAdd({ onExpand }: { onExpand(t: NewTask): void }) {
       level="float"
       className={cn(
         'flex flex-col gap-2 p-2.5 transition-[box-shadow,border-color]',
-        focused && '!border-orv-accent',
+        focused &&
+          '!border-orv-accent shadow-[0_0_0_3.5px_color-mix(in_srgb,var(--orv-accent)_22%,transparent)]',
       )}
     >
       <form
@@ -152,7 +153,7 @@ export function QuickAdd({ onExpand }: { onExpand(t: NewTask): void }) {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.5, opacity: 0 }}
               transition={spring.snappy}
-              className="grid size-9 place-items-center rounded-full flood"
+              className="grid size-9 place-items-center rounded-full text-white shadow-[0_6px_16px_color-mix(in_srgb,var(--orv-accent-from)_40%,transparent)] [background:var(--orv-accent-grad)]"
             >
               <ArrowUp size={17} />
             </motion.button>

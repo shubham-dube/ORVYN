@@ -471,7 +471,7 @@ export function LeadTimes({
         {value.map((m) => (
           <span
             key={m}
-            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold flood"
+            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold text-white [background:var(--orv-accent-grad)]"
           >
             {leadLabel(m)}
             <button

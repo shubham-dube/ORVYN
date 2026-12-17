@@ -12,7 +12,6 @@
     "test": "vitest run test"
   },
   "dependencies": {
-    "@fontsource-variable/mona-sans": "^5.3.1",
     "@orvyn/activity": "workspace:*",
     "@orvyn/contracts": "workspace:*",
     "@orvyn/design-tokens": "workspace:*",

@@ -166,9 +166,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
               r.merchant !== undefined
                 ? { merchant: r.merchant, category: null }
                 : cleanMerchant(narrationPayee(r.description));
-            const named = r.category
-              ? categories.find((c) => lower(c.name) === lower(r.category))
-              : undefined;
+            const named = r.category ? categories.find((c) => lower(c.name) === lower(r.category)) : undefined;
             const fields = {
               amountMinor: r.amountMinor,
               direction: r.direction,
@@ -179,8 +177,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
                 named?.id ??
                 (r.direction === 'debit' || m.category === 'salary' ? bySlug(m.category)?.id : null) ??
                 null,
-              accountId:
-                (r.account && accounts.find((a) => lower(a.name) === lower(r.account))?.id) || accountId,
+              accountId: (r.account && accounts.find((a) => lower(a.name) === lower(r.account))?.id) || accountId,
               source: 'statement' as const,
               dedupeKey: key,
               refNo: r.refNo,

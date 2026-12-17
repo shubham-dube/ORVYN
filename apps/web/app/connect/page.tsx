@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Glass } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
-import { Loader } from '@/components/logo';
+import { Orb } from '@/components/ui/orb';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -47,7 +47,7 @@ function Connect() {
   }, [status, router, params]);
 
   if (status !== 'signedIn') {
-    return <Loader size={32} label="Loading" />;
+    return <Orb size={56} state="thinking" label="Loading" />;
   }
 
   const approve = async () => {
@@ -69,7 +69,7 @@ function Connect() {
 
   return (
     <Glass level="halo" className="flex w-full max-w-[420px] flex-col items-center gap-5 p-8 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-full flood">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full text-white [background:var(--orv-accent-grad)]">
         {kind === 'extension' ? <Puzzle size={26} aria-hidden /> : <Laptop size={26} aria-hidden />}
       </span>
       <div className="flex flex-col gap-1">

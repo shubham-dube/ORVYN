@@ -292,7 +292,7 @@ class MeetingRow extends ConsumerWidget {
                             Icon(
                               LucideIcons.video,
                               size: 14,
-                              color: st == MeetingState.upcoming ? l.accent : l.onAccent,
+                              color: st == MeetingState.upcoming ? l.accent : Colors.white,
                             ),
                             const SizedBox(width: 5),
                             Text(

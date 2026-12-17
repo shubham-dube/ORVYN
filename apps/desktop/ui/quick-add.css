@@ -1,5 +1,4 @@
-/* Quick add on Windows: one field under the Today flood (ADR-0020). Colours, radii and fonts come only from
-   tokens.css. */
+/* Quick add on Windows: one field on Aurora Glass. Colours, radii and fonts come only from tokens.css. */
 html,
 body {
   margin: 0;
@@ -15,13 +14,9 @@ body {
   flex-direction: column;
   gap: var(--orv-space-2);
   padding: var(--orv-space-4);
-  padding-top: calc(var(--orv-space-4) + 6px);
-  background: var(--orv-card);
+  background: var(--orv-base);
   border: 1px solid var(--orv-edge);
   border-radius: var(--orv-radius-lg);
-  /* the place's colour as a band along the top: you know where this goes before you type */
-  box-shadow: inset 0 6px 0 var(--orv-flood);
-  -webkit-font-smoothing: antialiased;
 }
 form {
   display: flex;
@@ -34,14 +29,14 @@ form {
   border-radius: var(--orv-radius-md);
 }
 form:focus-within {
-  border-color: var(--orv-ink);
-  outline: 1px solid var(--orv-ink);
+  outline: 2px solid var(--orv-accent);
 }
-.mark {
+.orb {
   width: 22px;
   height: 22px;
+  border-radius: var(--orv-radius-full);
+  background: var(--orv-accent-grad);
   flex: none;
-  color: var(--orv-flood);
 }
 input {
   flex: 1;
@@ -52,7 +47,6 @@ input {
   color: var(--orv-text);
   font: inherit;
   font-size: var(--orv-type-heading-size);
-  font-weight: 500;
 }
 input::placeholder {
   color: var(--orv-faint);

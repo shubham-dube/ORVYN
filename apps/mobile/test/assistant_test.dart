@@ -54,7 +54,7 @@ void main() {
       );
     });
     await h.pump(tester);
-    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await tester.tap(find.bySemanticsLabel('More'));
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('Open Assistant'));
     await settle(tester);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/home_widget.dart';
-import '../core/models.dart' show Me;
 import '../drop/drop.dart';
 import '../app/notifications.dart';
 import '../app/state.dart';
@@ -15,12 +15,10 @@ import '../design/orb.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import '../design/controls.dart';
-import '../design/flood.dart';
 import 'launcher.dart';
 import 'sheets.dart';
 
-/// The signed-in frame (ADR-0020): content under a status bar in the place's colour, a bar of four places,
-/// the round ink button in thumb reach, and the bell and you up top.
+/// The signed-in frame: content, a glass dock in thumb reach with the Orb in the middle, a bell up top.
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key, required this.child, required this.location});
   final Widget child;
@@ -68,180 +66,131 @@ class _ShellState extends ConsumerState<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final page = context.orv;
+    final l = context.orv;
     final unread = ref.watch(notificationsProvider).where((n) => n.readAt == null).length;
     final session = ref.watch(sessionProvider);
-    final me = session is SignedIn ? session.me : null;
-    final module = moduleAt(widget.location);
-    final l = page.withModule(module);
-    // the status bar takes the place's colour when the screen opens on its flood
-    final strip = floodRoutes.any((r) => r == '/' ? widget.location == '/' : widget.location.startsWith(r))
-        ? l.fill
-        : l.c.bg;
-    final top = MediaQuery.paddingOf(context).top;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: overlayFor(strip),
-      child: OrvTheme(
-        look: l,
-        child: Scaffold(
-          extendBody: true,
-          backgroundColor: Colors.transparent,
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: Column(
-                  children: [
-                    AnimatedContainer(duration: OrvTokens.durationBase, height: top, color: strip),
-                    Expanded(
-                      child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: top + 9,
-                right: 12,
-                child: Row(
-                  children: [
-                    _Bell(count: unread, onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet())),
-                    const SizedBox(width: 6),
-                    Semantics(
-                      container: true,
-                      button: true,
-                      label: 'Settings',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: () => context.go('/settings'),
-                        child: OrvAvatar(
-                          name: me == null ? '?' : (me.name.isEmpty ? me.email : me.name),
-                          size: 38,
-                          quiet: true,
-                        ),
+    final canToday = session is SignedIn && session.me.can('today');
+    final canMoney = session is SignedIn && session.me.can('money');
+    return Scaffold(
+      extendBody: true,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Positioned.fill(child: widget.child),
+            Positioned(
+              top: 8,
+              right: 12,
+              child: Row(
+                children: [
+                  _Bell(count: unread, onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet())),
+                  const SizedBox(width: 8),
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: 'Settings',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: () => context.go('/settings'),
+                      child: OrvAvatar(
+                        name: session is SignedIn
+                            ? (session.me.name.isEmpty ? session.me.email : session.me.name)
+                            : '?',
+                        size: 42,
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: SizedBox(
+          height: 84,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: OrvTokens.glassFloatBlur / 2, sigmaY: OrvTokens.glassFloatBlur / 2),
+                  child: Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: l.c.glassStrong,
+                      borderRadius: BorderRadius.circular(OrvTokens.radiusLg),
+                      border: Border.all(color: l.c.edge),
+                    ),
+                    child: Row(
+                      children: [
+                        _DockItem(
+                          icon: LucideIcons.house,
+                          label: 'Home',
+                          active: widget.location == '/',
+                          onTap: () => context.go('/'),
+                        ),
+                        if (canToday)
+                          _DockItem(
+                            icon: LucideIcons.circleCheck,
+                            label: 'Today',
+                            active: widget.location.startsWith('/today'),
+                            onTap: () => context.go('/today'),
+                          ),
+                        const Spacer(flex: 3),
+                        if (canMoney)
+                          _DockItem(
+                            icon: LucideIcons.wallet,
+                            label: 'Money',
+                            active: widget.location.startsWith('/money'),
+                            onTap: () => context.go('/money'),
+                          ),
+                        _DockItem(
+                          icon: _moreIcon(widget.location),
+                          label: 'More',
+                          active: moreRoutes.any(widget.location.startsWith),
+                          onTap: () => showGlassSheet<void>(context, (_) => ModuleLauncher(location: widget.location)),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               Positioned(
-                right: 16,
-                bottom: MediaQuery.paddingOf(context).bottom + _barHeight + 14,
-                child: Orb(onTap: () => showGlassSheet<void>(context, (_) => const CommandSheet())),
+                bottom: 18,
+                child: Orb(size: 64, onTap: () => showGlassSheet<void>(context, (_) => const CommandSheet())),
               ),
             ],
           ),
-          bottomNavigationBar: _BottomBar(location: widget.location, me: me),
         ),
       ),
     );
   }
 }
 
-const _barHeight = 62.0;
-
-/// Screens that open on their flood header (the status bar wears their colour).
-const floodRoutes = ['/', '/today', '/money', '/ipo', '/drop', '/library', '/vault', '/split', '/brief'];
-
-/// The place a route belongs to, for its colour.
-String moduleAt(String location) {
-  if (location == '/') return 'core';
+/// The More slot shows the module you are in, so you always know where you are.
+IconData _moreIcon(String location) {
   for (final m in launcherModules) {
-    if (location.startsWith(m.route)) {
-      return switch (m.key) {
-        'people' || 'settings' => 'core',
-        _ => m.key,
-      };
-    }
+    if (moreRoutes.contains(m.route) && location.startsWith(m.route)) return m.icon;
   }
-  return 'core';
+  return LucideIcons.layoutGrid;
 }
 
-/// Four places in thumb reach: Home, Today, Money and Spaces — which shows the place you are in when it is
-/// one of the others. The selected one sits in a pill of its own colour.
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.location, required this.me});
-  final String location;
-  final Me? me;
-
+class _DockItem extends StatelessWidget {
+  const _DockItem({required this.icon, required this.label, required this.active, required this.onTap});
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final current = launcherModules
-        .where((m) => moreRoutes.contains(m.route) && location.startsWith(m.route))
-        .firstOrNull;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: l.c.card,
-        border: Border(top: BorderSide(color: l.c.hairline)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: _barHeight,
-          child: Row(
-            children: [
-              _Place(
-                icon: LucideIcons.house,
-                label: 'Home',
-                module: 'core',
-                active: location == '/',
-                onTap: () => context.go('/'),
-              ),
-              if (me?.can('today') ?? false)
-                _Place(
-                  icon: LucideIcons.circleCheck,
-                  label: 'Today',
-                  module: 'today',
-                  active: location.startsWith('/today'),
-                  onTap: () => context.go('/today'),
-                ),
-              if (me?.can('money') ?? false)
-                _Place(
-                  icon: LucideIcons.wallet,
-                  label: 'Money',
-                  module: 'money',
-                  active: location.startsWith('/money'),
-                  onTap: () => context.go('/money'),
-                ),
-              _Place(
-                icon: current?.icon ?? LucideIcons.layoutGrid,
-                label: 'Spaces',
-                shown: current?.name,
-                module: current == null ? 'core' : moduleAt(current.route),
-                active: current != null,
-                onTap: () => showGlassSheet<void>(context, (_) => ModuleLauncher(location: location)),
-              ),
-              // room for the round button on the right
-              const SizedBox(width: 72),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Place extends StatelessWidget {
-  const _Place({
-    required this.icon,
-    required this.label,
-    required this.module,
-    required this.active,
-    required this.onTap,
-    this.shown,
-  });
-  final IconData icon;
-  final String label;
-
-  /// The words under the icon when they differ from the button's name (Spaces shows where you are).
-  final String? shown;
-  final String module;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.orv.withModule(module);
+    final c = active ? l.accent : l.c.muted;
     return Expanded(
+      flex: 2,
       child: Semantics(
         container: true,
         button: true,
@@ -257,28 +206,11 @@ class _Place extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AnimatedContainer(
-                duration: OrvTokens.durationBase,
-                curve: springSnappy,
-                width: active ? 52 : 40,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: active ? l.fill : Colors.transparent,
-                  borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
-                ),
-                child: Icon(icon, size: 19, color: active ? l.onFill : l.c.muted),
-              ),
-              const SizedBox(height: 3),
+              Icon(icon, color: c, size: 22),
+              const SizedBox(height: 2),
               Text(
-                shown ?? label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: fontFamily,
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                  color: active ? l.c.text : l.c.muted,
-                ),
+                label,
+                style: TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w600, color: c),
               ),
             ],
           ),
@@ -295,7 +227,6 @@ class _Bell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final alert = OrvTokens.modules['ipo']!;
     return Semantics(
       container: true,
       button: true,
@@ -307,19 +238,19 @@ class _Bell extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: l.c.card,
-                borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
+                shape: BoxShape.circle,
+                color: l.c.glassStrong,
                 border: Border.all(color: l.c.edge),
               ),
-              child: Icon(LucideIcons.bell, size: 18, color: l.c.text),
+              child: Icon(LucideIcons.bell, size: 19, color: l.c.text),
             ),
             if (count > 0)
               Positioned(
-                right: -4,
-                top: -4,
+                right: -2,
+                top: -2,
                 child: TweenAnimationBuilder<double>(
                   key: ValueKey(count),
                   tween: Tween(begin: 0.6, end: 1),
@@ -327,20 +258,17 @@ class _Bell extends StatelessWidget {
                   curve: springSnappy,
                   builder: (_, s, child) => Transform.scale(scale: s, child: child),
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: 17),
+                    constraints: const BoxConstraints(minWidth: 18),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    height: 17,
+                    height: 18,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: alert.fill(l.dark),
-                      borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
-                    ),
+                    decoration: BoxDecoration(gradient: l.accentGradient, borderRadius: BorderRadius.circular(9)),
                     child: Text(
                       count > 9 ? '9+' : '$count',
-                      style: TextStyle(
-                        fontFamily: numFamily,
-                        color: alert.on(l.dark),
-                        fontSize: 10.5,
+                      style: const TextStyle(
+                        fontFamily: fontFamily,
+                        color: Colors.white,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

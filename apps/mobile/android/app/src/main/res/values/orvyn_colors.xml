@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from packages/design-tokens/tokens.json. Do not edit. -->
 <resources>
-    <color name="orvyn_surface">#FFF4F4F1</color>
-    <color name="orvyn_card">#FFFFFFFF</color>
-    <color name="orvyn_flood">#FF2E5BFF</color>
-    <color name="orvyn_on_flood">#FFFFFFFF</color>
-    <color name="orvyn_money_flood">#FFC3F53C</color>
-    <color name="orvyn_money_on">#FF121212</color>
-    <color name="orvyn_edge">#FFE7E6E1</color>
-    <color name="orvyn_text">#FF121212</color>
-    <color name="orvyn_muted">#FF5E5D58</color>
-    <color name="orvyn_faint">#FF7A7974</color>
-    <color name="orvyn_danger">#FFC2321A</color>
-    <color name="orvyn_accent">#FF2448E0</color>
-    <color name="orvyn_accent_from">#FF2E5BFF</color>
-    <color name="orvyn_accent_to">#FF2E5BFF</color>
-    <dimen name="orvyn_radius">14dp</dimen>
+    <color name="orvyn_surface">#FFEAF3FB</color>
+    <color name="orvyn_edge">#1A0F1B2A</color>
+    <color name="orvyn_text">#FF0F1B2A</color>
+    <color name="orvyn_muted">#FF475569</color>
+    <color name="orvyn_faint">#FF64748B</color>
+    <color name="orvyn_danger">#FFB91C1C</color>
+    <color name="orvyn_accent">#FF1A56C4</color>
+    <color name="orvyn_accent_from">#FF3B82F6</color>
+    <color name="orvyn_accent_to">#FF06B6D4</color>
+    <dimen name="orvyn_radius">20dp</dimen>
 </resources>

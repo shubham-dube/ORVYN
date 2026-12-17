@@ -1,11 +1,11 @@
 import { GeistMono } from 'geist/font/mono';
+import { GeistSans } from 'geist/font/sans';
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
-import { tokens } from '@orvyn/design-tokens';
 import type { ReactNode } from 'react';
+import { Aurora } from '@/components/ui/aurora';
 import { themeBootScript } from '@/lib/theme';
 import { Providers } from './providers';
-import '@fontsource-variable/mona-sans/standard.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -32,21 +32,24 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: tokens.modes.light.bg },
-    { media: '(prefers-color-scheme: dark)', color: tokens.modes.dark.bg },
-  ],
+  themeColor: '#eaf3fb',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en" className={GeistMono.variable} data-phase="day" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      data-phase="day"
+      suppressHydrationWarning
+    >
       <head>
         {/* set the light before first paint, so the page never flashes the wrong phase */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
-      <body>
+      <body style={{ fontFamily: 'var(--font-geist-sans), var(--orv-font-sans)' }}>
+        <Aurora />
         <Providers>{children}</Providers>
       </body>
     </html>

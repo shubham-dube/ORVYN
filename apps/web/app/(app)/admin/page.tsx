@@ -414,7 +414,7 @@ function ModuleTiles({
             className={cn(
               'relative flex flex-col items-center gap-1 rounded-orv-md border px-1 py-2.5 text-[12px] font-medium transition-all disabled:cursor-not-allowed',
               on
-                ? 'border-transparent flood'
+                ? 'border-transparent text-white shadow-[0_6px_16px_-6px_var(--orv-accent)] [background:var(--orv-accent-grad)]'
                 : 'border-orv-hairline text-orv-muted hover:border-orv-edge hover:bg-orv-track hover:text-orv-text',
             )}
           >
@@ -510,7 +510,7 @@ function InviteSheet({
       {link ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col items-center gap-3 rounded-orv-lg bg-orv-track p-6 text-center">
-            <span className="grid h-12 w-12 place-items-center rounded-full flood">
+            <span className="grid h-12 w-12 place-items-center rounded-full text-white [background:var(--orv-accent-grad)]">
               <Check aria-hidden />
             </span>
             <code

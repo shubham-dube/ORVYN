@@ -148,7 +148,7 @@ function Face({ c, size = 40 }: { c: ConversationView; size?: number }) {
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <span
-        className="grid h-full w-full place-items-center rounded-full flood font-semibold "
+        className="grid h-full w-full place-items-center rounded-full bg-[image:var(--orv-accent-grad)] font-semibold text-white"
         style={{ fontSize: size * 0.38 }}
       >
         {c.kind === 'group' ? <Users size={size * 0.42} /> : c.title.slice(0, 1).toUpperCase()}
@@ -266,7 +266,7 @@ export function ChatList({ active }: { active?: string }) {
         <SkeletonRows rows={5} label="Loading chats" />
       ) : !list.length ? (
         <div className="m-auto flex max-w-[16rem] flex-col items-center gap-3 py-10 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-full flood ">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-white">
             <MessageCircle size={24} />
           </span>
           <p className="text-small text-orv-muted">No chats yet. Start one with someone on ORVYN.</p>
@@ -1266,7 +1266,8 @@ export function Thread({ id }: { id: string }) {
                     className={cn(
                       'relative max-w-[min(78%,34rem)] text-[14.5px] leading-snug transition-shadow',
                       onlyEmoji ? 'px-1 text-[34px] leading-tight' : 'rounded-[20px] px-3 py-2',
-                      !onlyEmoji && (mine ? 'flood shadow-sm' : 'bg-orv-track'),
+                      !onlyEmoji &&
+                        (mine ? 'bg-[image:var(--orv-accent-grad)] text-white shadow-sm' : 'bg-orv-track'),
                       !onlyEmoji && mine && joinPrev && 'rounded-tr-[6px]',
                       !onlyEmoji && mine && joinNext && 'rounded-br-[6px]',
                       !onlyEmoji && !mine && joinPrev && 'rounded-tl-[6px]',
@@ -1742,7 +1743,7 @@ export function Thread({ id }: { id: string }) {
             aria-label={editing ? 'Save edit' : 'Send'}
             whileTap={{ scale: 0.9 }}
             disabled={!text.trim() && !files.length}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full flood shadow-sm transition-opacity disabled:opacity-40"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-white shadow-sm transition-opacity disabled:opacity-40"
           >
             {editing ? <Check size={18} /> : <ArrowUp size={18} />}
           </motion.button>

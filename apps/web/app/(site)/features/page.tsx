@@ -74,7 +74,7 @@ export default function Features() {
           <ul className="glass-pane flex flex-col gap-3 p-6">
             {p.points.map((t) => (
               <li key={t} className="flex gap-3 text-[15px] leading-relaxed">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full flood" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full [background:var(--orv-accent-grad)]" />
                 {t}
               </li>
             ))}

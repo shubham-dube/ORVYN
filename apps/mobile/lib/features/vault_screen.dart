@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/lock.dart' show authenticatorProvider;
-import '../design/flood.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
@@ -14,6 +13,7 @@ import '../design/toast.dart';
 import '../vault/smart.dart';
 import '../vault/vault.dart';
 import '../vault/vault_crypto.dart' show WrongPassphrase, WrongRecoveryKey, generatePassword;
+import 'common.dart';
 import 'money_ui.dart' show Segment, SheetCard, SheetRule;
 import 'sheets.dart';
 import 'today_calendar.dart' show labelColour;
@@ -52,25 +52,30 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => ref.read(vaultProvider.notifier).touch(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
+            padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
             children: [
-              FloodHeader(
-                title: 'Vault',
-                kicker: v.status == VaultStatus.unlocked
-                    ? '${v.items.length} ${v.items.length == 1 ? 'item' : 'items'} · open on this phone'
-                    : 'Only your devices can open it',
-                actions: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: PageTitle(
+                      'Vault',
+                      overline: v.status == VaultStatus.unlocked
+                          ? '${v.items.length} ${v.items.length == 1 ? 'item' : 'items'} · open on this phone'
+                          : 'Only your devices can open it',
+                    ),
+                  ),
                   if (v.status == VaultStatus.unlocked && _recovery == null) ...[
                     Padding(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 16),
                       child: IconButton(
                         tooltip: 'Vault settings',
-                        icon: Icon(LucideIcons.settings2, size: 19, color: context.orv.onFlood.c.text),
+                        icon: Icon(LucideIcons.settings2, size: 19, color: context.orv.c.muted),
                         onPressed: () => showGlassSheet<void>(context, (_) => const _VaultSettings()),
                       ),
                     ),
                     Padding(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 18),
                       child: OrvButton(
                         label: 'Lock now',
                         small: true,
@@ -84,7 +89,6 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   ],
                 ],
               ),
-              const SizedBox(height: 14),
               if (v.status == VaultStatus.loading) const SizedBox(height: 120),
               if (v.status == VaultStatus.none || _recovery != null)
                 _Setup(recovery: _recovery, onRecovery: (k) => setState(() => _recovery = k)),
@@ -413,7 +417,7 @@ class _LockHero extends StatelessWidget {
           gradient: l.accentGradient,
           boxShadow: [BoxShadow(color: l.accent.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 10))],
         ),
-        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 34, color: l.onAccent),
+        child: Icon(open ? LucideIcons.lockOpen : LucideIcons.lockKeyhole, size: 34, color: Colors.white),
       ),
     );
   }

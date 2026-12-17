@@ -88,7 +88,7 @@ function Btn({
       aria-busy={busy || undefined}
       aria-label={label}
       className={`flex min-h-9 items-center justify-center gap-1.5 rounded-orv-md px-2.5 text-[12px] font-semibold disabled:opacity-50 ${
-        main ? 'flood' : 'border border-orv-edge hover:bg-orv-chip'
+        main ? 'text-white [background:var(--orv-accent-grad)]' : 'border border-orv-edge hover:bg-orv-track'
       }`}
     >
       {busy ? '…' : children}
@@ -978,9 +978,9 @@ export function DayTab() {
         {d.byCategory.slice(0, 5).map((c) => (
           <li key={c.category} className="flex items-center gap-2 py-0.5 text-[12px]">
             <span className="w-16 capitalize text-orv-muted">{c.category}</span>
-            <span className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-orv-track">
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-orv-track">
               <span
-                className="block h-full rounded-[2px] flood"
+                className="block h-full rounded-full [background:var(--orv-accent-grad)]"
                 style={{ width: `${(c.ms / top) * 100}%` }}
               />
             </span>

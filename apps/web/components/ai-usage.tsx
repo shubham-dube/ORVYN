@@ -82,7 +82,7 @@ export function AiUsage() {
             <div
               key={d.day}
               title={`${d.day}: ${usd(d.costUsd)}, ${d.calls} calls`}
-              className="flex-1 rounded-t flood"
+              className="flex-1 rounded-t [background:var(--orv-accent-grad)]"
               style={{ height: `${Math.max(4, (d.costUsd / max) * 100)}%` }}
             />
           ))}

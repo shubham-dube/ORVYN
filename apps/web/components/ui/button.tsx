@@ -9,15 +9,16 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
-  primary: 'flood hover:opacity-90',
-  secondary: 'border border-orv-edge bg-orv-card text-orv-text hover:bg-orv-chip',
-  ghost: 'bg-transparent text-orv-text hover:bg-orv-chip',
-  danger: 'bg-transparent text-orv-danger border border-current/30 hover:bg-orv-chip',
+  primary:
+    'text-white shadow-[0_10px_26px_color-mix(in_srgb,var(--orv-accent-from)_35%,transparent)] [background:var(--orv-accent-grad)]',
+  secondary: 'glass-pane text-orv-text',
+  ghost: 'bg-transparent text-orv-text hover:bg-orv-track',
+  danger: 'bg-transparent text-orv-danger border border-current/30 hover:bg-orv-track',
 };
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-2.5 text-[13px] rounded-orv-sm gap-1.5',
-  md: 'h-9 px-3.5 text-[14px] rounded-orv-md gap-2',
-  lg: 'h-11 px-4 text-[15px] rounded-orv-md gap-2',
+  sm: 'h-9 px-3 text-sm rounded-orv-sm gap-1.5',
+  md: 'h-11 px-4 text-[15px] rounded-orv-md gap-2',
+  lg: 'h-12 px-5 text-base rounded-orv-md gap-2',
 };
 
 export interface ButtonProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
@@ -39,7 +40,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex select-none items-center justify-center whitespace-nowrap font-semibold transition-[background,opacity,box-shadow] disabled:cursor-not-allowed disabled:opacity-55',
+        'inline-flex select-none items-center justify-center font-medium transition-[background,opacity,box-shadow] disabled:cursor-not-allowed disabled:opacity-55',
         variants[variant],
         sizes[size],
         className,

@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/calendar.dart' show urlOpenerProvider;
 import '../app/state.dart';
-import '../design/flood.dart';
 import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
@@ -142,14 +141,14 @@ class _SplitListScreenState extends ConsumerState<SplitListScreen> {
             color: l.accent,
             onRefresh: () async => ref.invalidate(splitGroupsProvider),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, shellTopInset, 16, 140),
+              padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
               children: [
-                FloodHeader(
-                  title: 'Split',
-                  kicker: 'Who paid, who owes',
-                  actions: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Expanded(child: PageTitle('Split', overline: 'Who paid, who owes')),
                     Padding(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 16),
                       child: OrvButton(
                         label: 'New group',
                         small: true,
@@ -160,7 +159,6 @@ class _SplitListScreenState extends ConsumerState<SplitListScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
