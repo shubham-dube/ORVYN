@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from '@/components/logo';
 import { Badge, SkeletonRows, useToast } from '@/components/ui/bits';
-import { Orb } from '@/components/ui/orb';
+import { LoadingMark } from '@/components/ui/capture';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
@@ -156,17 +156,17 @@ function Assistant() {
       <aside
         className={cn(
           'glass-pane flex w-64 shrink-0 flex-col gap-1 p-2',
-          showList ? 'fixed inset-y-3 left-3 z-40 shadow-[var(--orv-shadow-big)]' : 'hidden xl:flex',
+          showList ? 'fixed inset-y-3 left-3 z-40 shadow-orv-big' : 'hidden xl:flex',
         )}
         aria-label="Conversations"
       >
         <button
           onClick={() => void open(null)}
-          className="flex items-center gap-2 rounded-orv-md px-3 py-2 text-[14px] font-semibold hover:bg-orv-track"
+          className="flex items-center gap-2 rounded-orv-md px-3 py-2 text-[14px] font-semibold hover:bg-orv-fill"
         >
           <Plus size={16} aria-hidden /> New conversation
         </button>
-        <div className="my-1 h-px bg-orv-hairline" />
+        <div className="my-1 h-px bg-orv-line" />
         <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
           {threads === null ? <SkeletonRows rows={3} icon={false} /> : null}
           {threads?.map((t) => (
@@ -175,7 +175,7 @@ function Assistant() {
                 onClick={() => void open(t.id)}
                 className={cn(
                   'min-w-0 flex-1 truncate rounded-orv-md px-3 py-2 text-left text-[13px]',
-                  t.id === threadId ? 'bg-orv-track font-semibold' : 'text-orv-muted hover:bg-orv-track',
+                  t.id === threadId ? 'bg-orv-fill font-semibold' : 'text-orv-text2 hover:bg-orv-fill',
                 )}
               >
                 {t.title}
@@ -187,7 +187,7 @@ function Assistant() {
                   if (t.id === threadId) void open(null);
                   void loadThreads();
                 }}
-                className="hidden h-7 w-7 place-items-center rounded-full text-orv-muted hover:text-orv-danger group-hover:grid"
+                className="hidden h-7 w-7 place-items-center rounded-full text-orv-text2 hover:text-orv-danger group-hover:grid"
               >
                 <Trash2 size={13} />
               </button>
@@ -200,7 +200,7 @@ function Assistant() {
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Assistant">
         <header className="flex items-center gap-2 px-1 pb-3">
           <button
-            className="grid h-9 w-9 place-items-center rounded-full hover:bg-orv-track xl:hidden"
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-orv-fill xl:hidden"
             aria-label="Conversations"
             onClick={() => setShowList((v) => !v)}
           >
@@ -210,7 +210,7 @@ function Assistant() {
           {threadId ? (
             <button
               onClick={() => void open(null)}
-              className="flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] text-orv-muted hover:bg-orv-track"
+              className="flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] text-orv-text2 hover:bg-orv-fill"
             >
               <Plus size={14} /> New
             </button>
@@ -225,7 +225,7 @@ function Assistant() {
                 <h2 className="text-[26px] font-semibold tracking-tight">
                   {firstName ? `How can I help, ${firstName}?` : 'How can I help?'}
                 </h2>
-                <p className="mt-1 text-small text-orv-muted">
+                <p className="mt-1 text-small text-orv-text2">
                   I answer from your own Today, Money, Library and Drop. Anything I’d change waits for your
                   tap.
                 </p>
@@ -261,8 +261,8 @@ function Assistant() {
                       className={cn(
                         'whitespace-pre-wrap px-4 py-2.5 text-[15px] leading-relaxed',
                         m.role === 'user'
-                          ? 'rounded-[20px] rounded-br-md text-white [background:var(--orv-accent-grad)]'
-                          : 'glass-pane rounded-[20px] !rounded-tl-md',
+                          ? 'rounded-orv-lg rounded-br-md bg-orv-accent-fill text-orv-on-accent'
+                          : 'glass-pane rounded-orv-lg !rounded-tl-md',
                         m.paused && 'border-orv-warning/50',
                       )}
                     >
@@ -276,7 +276,7 @@ function Assistant() {
                         {m.sources.map((s) => (
                           <span
                             key={s}
-                            className="rounded-full bg-orv-track px-2 py-0.5 text-[11px] text-orv-muted"
+                            className="rounded-full bg-orv-fill px-2 py-0.5 text-[11px] text-orv-text2"
                           >
                             {s}
                           </span>
@@ -294,12 +294,12 @@ function Assistant() {
                   className="flex flex-col gap-4"
                 >
                   <div className="flex justify-end">
-                    <div className="max-w-[85%] rounded-[20px] rounded-br-md px-4 py-2.5 text-[15px] text-white opacity-80 [background:var(--orv-accent-grad)]">
+                    <div className="max-w-[85%] rounded-orv-lg rounded-br-md px-4 py-2.5 text-[15px] text-orv-on-accent opacity-80 bg-orv-accent-fill">
                       {thinking}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 text-small text-orv-muted">
-                    <Orb size={28} state="thinking" label="Thinking" /> Looking through your things…
+                  <div className="flex items-center gap-3 text-small text-orv-text2">
+                    <LoadingMark size={22} label="Thinking" /> Looking through your things…
                   </div>
                 </motion.li>
               ) : null}
@@ -329,7 +329,7 @@ function Assistant() {
             maxLength={2000}
             aria-label="Ask the Assistant"
             placeholder="Ask anything about your day, money or papers…"
-            className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-[16px] outline-none placeholder:text-orv-faint"
+            className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-[16px] outline-none placeholder:text-orv-text3"
           />
           {voice.supported ? (
             <button
@@ -338,7 +338,7 @@ function Assistant() {
               onClick={() => void (voice.listening ? voice.stop() : voice.start(text))}
               className={cn(
                 'grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors',
-                voice.listening ? 'bg-orv-danger/15 text-orv-danger' : 'text-orv-muted hover:bg-orv-track',
+                voice.listening ? 'bg-orv-danger/15 text-orv-danger' : 'text-orv-text2 hover:bg-orv-fill',
               )}
             >
               {voice.listening ? <Square size={16} /> : <Mic size={18} />}
@@ -348,7 +348,7 @@ function Assistant() {
             type="submit"
             aria-label="Send"
             disabled={!text.trim() || !!thinking}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white transition-opacity disabled:opacity-40 [background:var(--orv-accent-grad)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-orv-accent-fill text-orv-on-accent transition-opacity disabled:opacity-40"
           >
             <ArrowUp size={18} />
           </button>
@@ -377,7 +377,7 @@ function ProposalCard({ p, onDecide }: { p: AssistantProposalView; onDecide(conf
       )}
       data-testid="proposal"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white [background:var(--orv-accent-grad)]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-orv-sm bg-orv-tile text-orv-accent">
         <Icon size={17} aria-hidden />
       </span>
       <p className="min-w-0 flex-1 text-[14px] font-medium">{p.summary}</p>
@@ -387,14 +387,14 @@ function ProposalCard({ p, onDecide }: { p: AssistantProposalView; onDecide(conf
             aria-label={`Not now: ${p.summary}`}
             disabled={busy}
             onClick={() => void run(false)}
-            className="grid h-9 w-9 place-items-center rounded-full text-orv-muted hover:bg-orv-track"
+            className="grid h-9 w-9 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill"
           >
             <X size={16} />
           </button>
           <button
             disabled={busy}
             onClick={() => void run(true)}
-            className="flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold text-white [background:var(--orv-accent-grad)] disabled:opacity-60"
+            className="flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold bg-orv-accent-fill text-orv-on-accent disabled:opacity-60"
           >
             <Check size={14} /> Confirm
           </button>

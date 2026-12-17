@@ -101,7 +101,7 @@ export function MyPc() {
         >
           <Monitor size={20} aria-hidden className="text-orv-accent" />
           <span className="flex-1 font-semibold">{p.name}</span>
-          <span className="text-small text-orv-muted">Open</span>
+          <span className="text-small text-orv-text2">Open</span>
         </button>
       ))}
       <Glass className="p-4">
@@ -244,8 +244,8 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
               <span
                 key={t.id}
                 className={cn(
-                  'flex shrink-0 items-center rounded-orv-md border border-orv-edge',
-                  t.id === shown ? 'bg-orv-track' : '',
+                  'flex shrink-0 items-center rounded-orv-md border border-orv-line',
+                  t.id === shown ? 'bg-orv-fill' : '',
                 )}
               >
                 <button
@@ -259,7 +259,7 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
                 </button>
                 <button
                   aria-label={`Close terminal ${i + 1}`}
-                  className="grid h-9 w-8 place-items-center text-orv-muted hover:text-orv-text"
+                  className="grid h-9 w-8 place-items-center text-orv-text2 hover:text-orv-text"
                   onClick={() => {
                     if (t.exit !== null || window.confirm('Close this terminal? What runs in it stops.'))
                       l?.close(t.id);
@@ -298,7 +298,7 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
               </Button>
             </SayIt>
           ) : null}
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-orv-md border border-orv-edge bg-orv-base">
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-orv-md border border-orv-line bg-orv-bg">
             {terms.map((t) => (
               <TermScreen
                 key={t.id}
@@ -310,7 +310,7 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
                 onCtrl={setCtrl}
               />
             ))}
-            {terms.length === 0 ? <p className="p-4 text-small text-orv-muted">Open a shell above.</p> : null}
+            {terms.length === 0 ? <p className="p-4 text-small text-orv-text2">Open a shell above.</p> : null}
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Keys">
             <Key label="Ctrl" pressed={ctrlOn} onPress={() => setCtrl(!ctrl.current)} />
@@ -446,7 +446,7 @@ function SayIt({
                   onChange={(e) => setGot({ ...got, command: e.target.value })}
                   spellCheck={false}
                 />
-                <p className="text-small text-orv-muted">
+                <p className="text-small text-orv-text2">
                   {got.why} {got.careful ? <Badge tone="warning">Changes things: read it first</Badge> : null}
                 </p>
                 <Button type="submit" variant="primary" disabled={!got.command.trim()} className="self-start">
@@ -454,7 +454,7 @@ function SayIt({
                 </Button>
               </form>
             ) : (
-              <p role="status" className="text-small text-orv-muted">
+              <p role="status" className="text-small text-orv-text2">
                 {got.why || 'No single command does that.'}
               </p>
             )
@@ -491,8 +491,8 @@ function Key({ label, onPress, pressed }: { label: string; onPress(): void; pres
       onPointerDown={(e) => e.preventDefault()}
       onClick={onPress}
       className={cn(
-        'h-10 min-w-11 shrink-0 rounded-orv-sm border border-orv-edge px-3 font-mono text-[13px]',
-        pressed ? 'bg-orv-accent text-white' : 'bg-orv-track',
+        'h-10 min-w-11 shrink-0 rounded-orv-sm border border-orv-line px-3 font-mono text-[13px]',
+        pressed ? 'bg-orv-accent-fill text-orv-on-accent' : 'bg-orv-fill',
       )}
     >
       {label}
@@ -541,10 +541,10 @@ function TermScreen({
         scrollback: 5000,
         minimumContrastRatio: 4.5,
         theme: {
-          background: v('--orv-base'),
+          background: v('--orv-bg'),
           foreground: v('--orv-text'),
           cursor: v('--orv-accent'),
-          selectionBackground: v('--orv-track'),
+          selectionBackground: v('--orv-fill'),
         },
       });
       const fit = new FitAddon();

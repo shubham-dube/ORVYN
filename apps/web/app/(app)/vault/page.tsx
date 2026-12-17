@@ -117,8 +117,8 @@ function TotpCode({ secret, compact }: { secret: string; compact?: boolean }) {
       className={cn(
         'inline-flex items-center gap-2 rounded-full font-mono tabular-nums',
         compact
-          ? 'bg-orv-track px-2 py-0.5 text-[12.5px]'
-          : 'bg-orv-track px-3 py-1.5 text-[20px] font-semibold tracking-wider',
+          ? 'bg-orv-fill px-2 py-0.5 text-[12.5px]'
+          : 'bg-orv-fill px-3 py-1.5 text-[20px] font-semibold tracking-wider',
         left <= 5 && 'text-orv-danger',
       )}
     >
@@ -154,7 +154,7 @@ function VaultView() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
         <div>
-          <span className="text-small text-orv-muted">Only your devices can open it</span>
+          <span className="text-small text-orv-text2">Only your devices can open it</span>
           <h1 className="text-title font-semibold">Vault</h1>
         </div>
         {v.status === 'unlocked' ? (
@@ -191,9 +191,9 @@ function Setup({ recovery, setRecovery }: { recovery: string | null; setRecovery
   const st = strength(pass);
   if (recovery)
     return (
-      <Glass level="float" className="flex flex-col gap-4 p-6" aria-label="Recovery key">
+      <Glass className="flex flex-col gap-4 p-6" aria-label="Recovery key">
         <h2 className="text-heading font-semibold">Save your recovery key</h2>
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           If you forget your passphrase, this key is the only way back in. ORVYN cannot recover it for you —
           nobody can. It is shown once. Print it or write it down and keep it somewhere safe.
         </p>
@@ -226,9 +226,9 @@ function Setup({ recovery, setRecovery }: { recovery: string | null; setRecovery
       </Glass>
     );
   return (
-    <Glass level="float" className="flex flex-col gap-4 p-6">
+    <Glass className="flex flex-col gap-4 p-6">
       <h2 className="text-heading font-semibold">Set up your Vault</h2>
-      <p className="text-small text-orv-muted">
+      <p className="text-small text-orv-text2">
         Passwords, cards, IDs, API keys and recovery codes — locked on your device with a passphrase only you
         know. The server, the AI and backups only ever hold scrambled data they cannot read.
       </p>
@@ -277,7 +277,7 @@ function Setup({ recovery, setRecovery }: { recovery: string | null; setRecovery
           {busy ? 'Creating…' : 'Create my Vault'}
         </Button>
       </form>
-      <p className="text-[12px] text-orv-faint">
+      <p className="text-[12px] text-orv-text3">
         Your passphrase never leaves this device. If you lose it and the recovery key, the contents are gone
         for good.
       </p>
@@ -302,14 +302,14 @@ function Locked() {
   const [busy, setBusy] = useState(false);
   const [recover, setRecover] = useState(false);
   return (
-    <Glass level="float" className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
+    <Glass className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
       <div className="flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-full text-white [background:var(--orv-accent-grad)]">
+        <span className="grid size-11 place-items-center rounded-full bg-orv-tile text-orv-accent">
           <Lock size={20} aria-hidden />
         </span>
         <div>
           <h2 className="text-heading font-semibold">Vault is locked</h2>
-          <p className="text-small text-orv-muted">Enter your passphrase to open it.</p>
+          <p className="text-small text-orv-text2">Enter your passphrase to open it.</p>
         </div>
       </div>
       <form
@@ -461,8 +461,8 @@ function Open() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Glass level="float" className="flex min-w-48 flex-1 items-center gap-2 p-2">
-          <Search size={16} className="ml-1 text-orv-faint" aria-hidden />
+        <Glass className="flex min-w-48 flex-1 items-center gap-2 p-2">
+          <Search size={16} className="ml-1 text-orv-text3" aria-hidden />
           <input
             aria-label="Search the Vault"
             value={q}
@@ -475,7 +475,7 @@ function Open() {
             }}
             autoFocus
             placeholder="Search — Enter copies the first password"
-            className="h-9 flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-faint"
+            className="h-9 flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-text3"
           />
         </Glass>
         <Button variant="primary" onClick={() => setEditing({ id: null, payload: blank('login') })}>
@@ -493,7 +493,7 @@ function Open() {
             onClick={() => setKind(k)}
             className={cn(
               'rounded-full border px-3 py-1 text-[13px]',
-              kind === k ? 'border-orv-accent bg-orv-track' : 'border-orv-edge text-orv-muted',
+              kind === k ? 'border-orv-accent bg-orv-fill' : 'border-orv-line text-orv-text2',
             )}
           >
             {k ? KIND_LABEL[k] : 'All'}
@@ -524,7 +524,7 @@ function Open() {
                 >
                   <span
                     aria-hidden
-                    className="grid size-10 shrink-0 place-items-center rounded-[12px] text-[15px] font-semibold text-white [background:var(--orv-accent-grad)]"
+                    className="grid size-10 shrink-0 place-items-center rounded-orv-sm text-[15px] font-semibold bg-orv-tile text-orv-accent"
                   >
                     {i.payload.kind === 'login' && i.payload.title
                       ? i.payload.title.slice(0, 1).toUpperCase()
@@ -534,7 +534,7 @@ function Open() {
                     <span className="block truncate text-[15px] font-semibold">
                       {i.payload.title || KIND_LABEL[i.payload.kind]}
                     </span>
-                    <span className="block truncate text-[12px] text-orv-muted">
+                    <span className="block truncate text-[12px] text-orv-text2">
                       {KIND_LABEL[i.payload.kind]}
                       {subtitle(i.payload) ? ` · ${subtitle(i.payload)}` : ''}
                     </span>
@@ -573,7 +573,7 @@ function Open() {
           <p className="text-[15px] font-medium">
             {v.items.length ? 'Nothing matches.' : 'Your Vault is open and empty.'}
           </p>
-          <p className="mx-auto mt-1 max-w-md text-small text-orv-muted">
+          <p className="mx-auto mt-1 max-w-md text-small text-orv-text2">
             {v.items.length
               ? 'Try fewer words.'
               : 'Add a login, a card, an ID, an API key, recovery codes or a secure note. Bring your passwords from Chrome or Bitwarden in Settings.'}
@@ -604,9 +604,9 @@ function SecretRow({ label, value, secret }: { label: string; value: string; sec
   const [shown, setShown] = useState(false);
   if (!value) return null;
   return (
-    <div className="flex items-center justify-between gap-2 rounded-orv-md bg-orv-track px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-orv-md bg-orv-fill px-3 py-2">
       <div className="min-w-0">
-        <p className="text-[11px] uppercase text-orv-muted">{label}</p>
+        <p className="text-[11px] uppercase text-orv-text2">{label}</p>
         <p className="truncate font-mono text-[14px]" data-testid={`secret-${label}`}>
           {secret && !shown ? '••••••••••' : value}
         </p>
@@ -705,10 +705,10 @@ function ItemSheet({
     >
       {!editing && state.id ? (
         <div className="flex flex-col gap-2">
-          <p className="text-small text-orv-muted">{KIND_LABEL[d.kind]}</p>
+          <p className="text-small text-orv-text2">{KIND_LABEL[d.kind]}</p>
           {d.fields.totp && parseTotp(d.fields.totp) ? (
-            <div className="flex items-center justify-between rounded-orv-md bg-orv-track px-3 py-2">
-              <span className="flex items-center gap-2 text-[12px] uppercase text-orv-muted">
+            <div className="flex items-center justify-between rounded-orv-md bg-orv-fill px-3 py-2">
+              <span className="flex items-center gap-2 text-[12px] uppercase text-orv-text2">
                 <Timer size={14} /> One-time code
               </span>
               <TotpCode secret={d.fields.totp} />
@@ -718,7 +718,7 @@ function ItemSheet({
             <SecretRow key={f.key} label={f.label} value={d.fields[f.key] ?? ''} secret={f.secret} />
           ))}
           {d.updatedAt ? (
-            <p className="pt-1 text-[11.5px] text-orv-faint">
+            <p className="pt-1 text-[11.5px] text-orv-text3">
               Last changed{' '}
               {new Date(d.updatedAt).toLocaleDateString(undefined, {
                 day: 'numeric',
@@ -731,7 +731,7 @@ function ItemSheet({
           {(d.attachments ?? []).map((a) => (
             <a
               key={a.name}
-              className="flex items-center gap-2 rounded-orv-md bg-orv-track px-3 py-2 text-[14px] text-orv-accent"
+              className="flex items-center gap-2 rounded-orv-md bg-orv-fill px-3 py-2 text-[14px] text-orv-accent"
               href={`data:${a.mime || 'application/octet-stream'};base64,${a.data}`}
               download={a.name}
             >
@@ -779,8 +779,8 @@ function ItemSheet({
                   className={cn(
                     'flex flex-col items-center gap-1 rounded-orv-md border px-2 py-2.5 text-[12.5px] transition-colors',
                     d.kind === k
-                      ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] text-orv-accent'
-                      : 'border-orv-edge text-orv-muted hover:bg-orv-track',
+                      ? 'border-orv-accent bg-orv-tile text-orv-accent'
+                      : 'border-orv-line text-orv-text2 hover:bg-orv-fill',
                   )}
                 >
                   {ICON[k]}
@@ -861,7 +861,7 @@ function ItemSheet({
             {(d.attachments ?? []).map((a) => (
               <span
                 key={a.name}
-                className="inline-flex items-center gap-1 rounded-full bg-orv-track px-2 py-0.5 text-[12px]"
+                className="inline-flex items-center gap-1 rounded-full bg-orv-fill px-2 py-0.5 text-[12px]"
               >
                 {a.name}
                 <button
@@ -896,12 +896,12 @@ function StrengthMeter({ value }: { value: string }) {
                   : s.score === 2
                     ? 'bg-orv-warning'
                     : 'bg-orv-success'
-                : 'bg-orv-track',
+                : 'bg-orv-fill',
             )}
           />
         ))}
       </div>
-      <span className="text-[12px] text-orv-muted">{s.label}</span>
+      <span className="text-[12px] text-orv-text2">{s.label}</span>
     </div>
   );
 }
@@ -911,7 +911,7 @@ function PasteAnything({ onGuess }: { onGuess(g: NonNullable<ReturnType<typeof g
   const [text, setText] = useState('');
   const g = text.trim() ? guess(text) : null;
   return (
-    <div className="rounded-orv-md border border-dashed border-orv-accent/50 bg-[color-mix(in_srgb,var(--orv-accent)_5%,transparent)] p-2.5">
+    <div className="rounded-orv-md border border-dashed border-orv-accent/50 bg-orv-selected p-2.5">
       <label className="flex items-center gap-1.5 text-[12.5px] font-semibold text-orv-accent">
         <Sparkles size={13} /> Paste anything
       </label>
@@ -921,11 +921,11 @@ function PasteAnything({ onGuess }: { onGuess(g: NonNullable<ReturnType<typeof g
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="A card, netflix me@mail.com p4ss, an API key, backup codes, an otpauth:// link"
-        className="mt-1 w-full resize-none bg-transparent font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-orv-faint"
+        className="mt-1 w-full resize-none bg-transparent font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-orv-text3"
       />
       {g ? (
         <div className="flex items-center gap-2">
-          <span className="flex-1 truncate text-[12.5px] text-orv-muted">Looks like: {g.found}</span>
+          <span className="flex-1 truncate text-[12.5px] text-orv-text2">Looks like: {g.found}</span>
           <Button
             type="button"
             size="sm"
@@ -939,7 +939,7 @@ function PasteAnything({ onGuess }: { onGuess(g: NonNullable<ReturnType<typeof g
           </Button>
         </div>
       ) : null}
-      <p className="mt-1 text-[11px] text-orv-faint">
+      <p className="mt-1 text-[11px] text-orv-text3">
         Understood on this device. Never sent anywhere, never to the AI.
       </p>
     </div>
@@ -971,7 +971,7 @@ function VaultSettings({ open, onClose, onImport }: { open: boolean; onClose(): 
               ]}
             />
           </div>
-          <p className="mt-1 text-[12px] text-orv-faint">
+          <p className="mt-1 text-[12px] text-orv-text3">
             After this long without use, the Vault locks and the key leaves memory.
           </p>
         </div>
@@ -1028,7 +1028,7 @@ function VaultSettings({ open, onClose, onImport }: { open: boolean; onClose(): 
         </form>
         <div>
           <Label>Import</Label>
-          <p className="mb-2 mt-1 text-small text-orv-muted">
+          <p className="mb-2 mt-1 text-small text-orv-text2">
             Logins from a Chrome, Edge or Bitwarden CSV export. The file holds passwords in the clear: delete
             it afterwards.
           </p>

@@ -81,7 +81,7 @@ export function WaysPicker({
   const unavailable = on.has('whatsapp') && ch && !ch.whatsapp.available;
   return (
     <div className="flex flex-col gap-2" role="group" aria-label={label}>
-      <span className="text-[12px] font-semibold uppercase tracking-wide text-orv-faint">{label}</span>
+      <span className="text-[12px] font-semibold uppercase tracking-wide text-orv-text3">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {REMINDER_WAYS.map((w) => {
           const I = WAY_INFO[w].icon;
@@ -97,8 +97,8 @@ export function WaysPicker({
               className={cn(
                 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors',
                 active
-                  ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent'
-                  : 'border-orv-edge text-orv-muted hover:text-orv-text',
+                  ? 'border-orv-accent bg-orv-tile text-orv-accent'
+                  : 'border-orv-line text-orv-text2 hover:text-orv-text',
               )}
             >
               <I size={14} aria-hidden />
@@ -107,7 +107,7 @@ export function WaysPicker({
           );
         })}
       </div>
-      <p className="text-[12px] text-orv-muted">
+      <p className="text-[12px] text-orv-text2">
         {[...on].map((w) => WAY_INFO[w].help).join(' ')}
         {needsNumber && !unavailable ? (
           <>

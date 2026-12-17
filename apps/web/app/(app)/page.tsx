@@ -1,6 +1,6 @@
 'use client';
 
-import { HomeHero, InboxPreview, LiveCard, NeedsYou, NowNext, useHome } from '@/components/home';
+import { DayRibbon, HomeHero, InboxPreview, LiveCard, NeedsYou, NowNext, useHome } from '@/components/home';
 
 import { MODULE_KEYS } from '@orvyn/contracts';
 import { useTodayMaybe } from '@/lib/today';
@@ -100,18 +100,19 @@ export default function Home() {
   const hasToday = !!useTodayMaybe();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5 md:gap-6">
       <HomeHero now={now} first={first} home={home} />
+      {hasToday ? <DayRibbon now={now} /> : null}
       {hasToday ? <NowNext now={now} /> : null}
       <QuickAddCard />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
           <NeedsYou home={home} reload={() => void reload()} />
           {hasToday ? <TodayCard now={now} /> : null}
           <InboxPreview home={home} reload={() => void reload()} />
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-5">
           <MoneyCard now={now} />
           <LiveCard home={home} />
           {hasToday ? <WeekCard now={now} /> : null}
@@ -131,12 +132,12 @@ export default function Home() {
                   href={info.href}
                   title={info.line}
                   className={cn(
-                    'glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-transform hover:-translate-y-0.5',
+                    'glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-colors hover:border-orv-line-strong',
                   )}
                 >
                   <span
                     aria-hidden
-                    className="grid h-11 w-11 place-items-center rounded-[14px] text-white [background:var(--orv-accent-grad)]"
+                    className="grid h-11 w-11 place-items-center rounded-orv-md bg-orv-tile text-orv-accent"
                   >
                     <Icon size={20} />
                   </span>
@@ -146,14 +147,14 @@ export default function Home() {
             );
           })}
           {mine.includes('today') ? (
-            <li>
+            <li data-module="mail">
               <Link
                 href="/mail"
-                className="glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-transform hover:-translate-y-0.5"
+                className="glass-pane flex flex-col items-center gap-2 px-2 py-4 text-center transition-colors hover:border-orv-line-strong"
               >
                 <span
                   aria-hidden
-                  className="grid h-11 w-11 place-items-center rounded-[14px] text-white [background:var(--orv-accent-grad)]"
+                  className="grid h-11 w-11 place-items-center rounded-orv-md bg-orv-tile text-orv-accent"
                 >
                   <Mail size={20} />
                 </span>

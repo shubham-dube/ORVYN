@@ -44,11 +44,11 @@ export function StorageHealth() {
         ) : null}
       </div>
       {h && !h.ok ? (
-        <div className="rounded-orv-md bg-orv-track p-3 text-[13px]">
+        <div className="rounded-orv-md bg-orv-fill p-3 text-[13px]">
           <p className="font-medium">What the storage said</p>
           <p className="mt-1 break-words font-mono text-[12px]">{h.error}</p>
           {h.bucket ? (
-            <p className="mt-2 text-orv-muted">
+            <p className="mt-2 text-orv-text2">
               Bucket <code>{h.bucket}</code> at <code>{h.endpoint}</code>. Check S3_ENDPOINT is
               https://&lt;account-id&gt;.r2.cloudflarestorage.com (no bucket in it), S3_BUCKET is the bucket’s
               name, and the R2 API token has Object Read &amp; Write on that bucket.

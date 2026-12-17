@@ -82,22 +82,24 @@ const CAP: Record<string, { label: string; icon: ReactNode }> = {
 };
 
 export function ProviderMark({ id, size = 36 }: { id: string; size?: number }) {
-  const look: Record<string, { bg: string; ch: string }> = {
-    google: { bg: 'linear-gradient(135deg,#4285F4,#34A853 55%,#FBBC05 80%,#EA4335)', ch: 'G' },
-    clickup: { bg: 'linear-gradient(135deg,#7B68EE,#FD71AF 60%,#49CCF9)', ch: 'C' },
-    outlook: { bg: 'linear-gradient(135deg,#0078D4,#28A8EA)', ch: 'O' },
-    notion: { bg: 'linear-gradient(135deg,#111,#555)', ch: 'N' },
-    github: { bg: 'linear-gradient(135deg,#24292f,#57606a)', ch: 'GH' },
-    slack: { bg: 'linear-gradient(135deg,#4A154B,#E01E5A)', ch: 'S' },
-    mail: { bg: 'linear-gradient(135deg,#E42527,#F7A21B)', ch: '@' },
-    zoho: { bg: 'linear-gradient(135deg,#E42527,#F7A21B)', ch: 'Z' },
+  // a quiet tile in a label colour per provider (Ink & Paper: no brand gradients)
+  const look: Record<string, { hue: string; ch: string }> = {
+    google: { hue: 'sky', ch: 'G' },
+    clickup: { hue: 'violet', ch: 'C' },
+    outlook: { hue: 'cyan', ch: 'O' },
+    notion: { hue: 'slate', ch: 'N' },
+    github: { hue: 'slate', ch: 'GH' },
+    slack: { hue: 'coral', ch: 'S' },
+    mail: { hue: 'amber', ch: '@' },
+    zoho: { hue: 'amber', ch: 'Z' },
   };
-  const l = look[id] ?? { bg: 'var(--orv-accent-grad)', ch: id[0]?.toUpperCase() ?? '?' };
+  const l = look[id] ?? { hue: 'sky', ch: id[0]?.toUpperCase() ?? '?' };
+  const c = `var(--orv-label-${l.hue})`;
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size, background: l.bg }}
-      className="grid shrink-0 place-items-center rounded-[11px] text-[13px] font-bold text-white shadow-sm"
+      style={{ width: size, height: size, color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` }}
+      className="grid shrink-0 place-items-center rounded-orv-sm text-[13px] font-semibold"
     >
       {l.ch}
     </span>
@@ -154,7 +156,7 @@ export function ConnectionsSection() {
     <Glass level="pane" as="section" className="flex flex-col gap-5 p-5">
       <header id="connections" className="scroll-mt-6">
         <h2 className="text-heading font-semibold">Connections</h2>
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Connect as many accounts as you use — several of each. Keys stay on the server, sealed; ORVYN only
           reads and does what you ask.
         </p>
@@ -173,7 +175,7 @@ export function ConnectionsSection() {
                   {c.capabilities.map((k) => (
                     <span
                       key={k}
-                      className="inline-flex items-center gap-1 rounded-full bg-orv-track px-2 py-0.5 text-[11px] text-orv-muted"
+                      className="inline-flex items-center gap-1 rounded-full bg-orv-fill px-2 py-0.5 text-[11px] text-orv-text2"
                     >
                       {CAP[k]?.icon} {CAP[k]?.label ?? k}
                     </span>
@@ -226,7 +228,7 @@ export function ConnectionsSection() {
           ))}
         </ul>
       ) : (
-        <p className="text-small text-orv-muted">Nothing connected yet.</p>
+        <p className="text-small text-orv-text2">Nothing connected yet.</p>
       )}
 
       <div>
@@ -242,7 +244,7 @@ export function ConnectionsSection() {
                 'glass-pane flex items-start gap-3 p-3 text-left transition-all',
                 p.how === 'soon' || !p.available
                   ? 'cursor-not-allowed opacity-55'
-                  : 'hover:-translate-y-0.5 hover:shadow-[var(--orv-shadow)]',
+                  : 'hover:border-orv-line-strong',
               )}
             >
               <ProviderMark id={p.id} size={32} />
@@ -251,7 +253,7 @@ export function ConnectionsSection() {
                   {p.name}
                   {p.how === 'soon' ? <Badge>soon</Badge> : !p.available ? <Badge>not set up</Badge> : null}
                 </span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-orv-muted">
+                <span className="mt-0.5 block text-[12px] leading-snug text-orv-text2">
                   {p.gives.join(' · ')}
                 </span>
               </span>
@@ -362,7 +364,7 @@ export function TokenSheet({
             />
           )}
         </Field>
-        <p className="text-[12px] text-orv-faint">
+        <p className="text-[12px] text-orv-text3">
           Sealed on the server and used only for what this connection lists. Add another account the same way;
           remove it any time.
         </p>
@@ -461,7 +463,7 @@ export function MeetingSheet({ open, onClose }: { open: boolean; onClose(): void
   if (list !== null && !accounts.length)
     return (
       <Sheet open={open} onClose={close} title="Schedule a meeting">
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Connect a Google account first — then ORVYN can make the Meet link and Google sends the invitations.
         </p>
         <Link href="/settings#connections" onClick={close} className="mt-3 inline-block text-orv-accent">
@@ -501,13 +503,13 @@ export function MeetingSheet({ open, onClose }: { open: boolean; onClose(): void
       }
     >
       {done ? (
-        <div className="flex flex-col items-center gap-3 rounded-orv-lg bg-orv-track p-6 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full text-white [background:var(--orv-accent-grad)]">
+        <div className="flex flex-col items-center gap-3 rounded-orv-lg bg-orv-fill p-6 text-center">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-orv-accent-fill text-orv-on-accent">
             <Check aria-hidden />
           </span>
           {done.meetUrl ? (
             <>
-              <code className="w-full break-all rounded-orv-md bg-orv-field px-3 py-2 font-mono text-[13px]">
+              <code className="w-full break-all rounded-orv-md bg-orv-raised px-3 py-2 font-mono text-[13px]">
                 {done.meetUrl}
               </code>
               <div className="flex flex-wrap justify-center gap-2">
@@ -582,14 +584,14 @@ export function MeetingSheet({ open, onClose }: { open: boolean; onClose(): void
                 {people.map((p) => (
                   <span
                     key={p}
-                    className="inline-flex items-center gap-1 rounded-full bg-orv-track py-0.5 pl-2.5 pr-1 text-[13px]"
+                    className="inline-flex items-center gap-1 rounded-full bg-orv-fill py-0.5 pl-2.5 pr-1 text-[13px]"
                   >
                     {p}
                     <button
                       type="button"
                       aria-label={`Remove ${p}`}
                       onClick={() => setPeople((xs) => xs.filter((x) => x !== p))}
-                      className="grid h-5 w-5 place-items-center rounded-full hover:bg-orv-hairline"
+                      className="grid h-5 w-5 place-items-center rounded-full hover:bg-orv-line"
                     >
                       <X size={12} />
                     </button>
@@ -615,13 +617,13 @@ export function MeetingSheet({ open, onClose }: { open: boolean; onClose(): void
                     addPeople(e.clipboardData.getData('text'));
                   }}
                   placeholder={people.length ? '' : 'raj@example.com'}
-                  className="h-8 min-w-40 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-orv-faint"
+                  className="h-8 min-w-40 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-orv-text3"
                 />
               </div>
             )}
           </Field>
-          <details className="group rounded-orv-md border border-orv-hairline px-3 py-2">
-            <summary className="cursor-pointer text-[14px] text-orv-muted">More options</summary>
+          <details className="group rounded-orv-md border border-orv-line px-3 py-2">
+            <summary className="cursor-pointer text-[14px] text-orv-text2">More options</summary>
             <div className="mt-3 flex flex-col gap-3">
               {accounts.length > 1 ? (
                 <Field label="From account">
@@ -659,7 +661,7 @@ export function MeetingSheet({ open, onClose }: { open: boolean; onClose(): void
             </div>
           </details>
           {accounts.length === 1 ? (
-            <p className="text-[12px] text-orv-faint">From {accounts[0]!.account}</p>
+            <p className="text-[12px] text-orv-text3">From {accounts[0]!.account}</p>
           ) : null}
         </form>
       )}

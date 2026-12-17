@@ -28,25 +28,25 @@ export default function GuestSplitPage({ params }: { params: Promise<{ token: st
     <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-4 p-4">
       <div className="flex items-center gap-2 pt-2">
         <Logo size={24} />
-        <span className="text-[13px] text-orv-muted">Split</span>
+        <span className="text-[13px] text-orv-text2">Split</span>
       </div>
       {p === null ? (
-        <div className="skeleton h-64 w-full !rounded-[24px]" />
+        <div className="skeleton h-64 w-full !rounded-orv-xl" />
       ) : p === 'gone' ? (
         <Glass level="halo" className="p-6 text-center">
           <h1 className="text-title font-semibold">This link is off</h1>
-          <p className="mt-2 text-small text-orv-muted">It expired or was turned off. Ask for a new one.</p>
+          <p className="mt-2 text-small text-orv-text2">It expired or was turned off. Ask for a new one.</p>
         </Glass>
       ) : (
         <>
           <header>
             <h1 className="text-title font-semibold">{p.group}</h1>
-            <p className="text-small text-orv-muted">
+            <p className="text-small text-orv-text2">
               Hi {p.you.name} · {m(p.totalMinor)} spent together
             </p>
           </header>
           <Glass level="pane" className="p-5 text-center">
-            <p className="text-[12px] uppercase tracking-wide text-orv-muted">You</p>
+            <p className="text-[12px] uppercase tracking-wide text-orv-text2">You</p>
             <p
               className={`text-[28px] font-semibold ${p.you.balance < 0 ? 'text-orv-danger' : 'text-orv-success'}`}
             >
@@ -56,7 +56,7 @@ export default function GuestSplitPage({ params }: { params: Promise<{ token: st
                   ? `You owe ${m(-p.you.balance)}`
                   : `You get ${m(p.you.balance)}`}
             </p>
-            <p className="text-[12.5px] text-orv-muted">
+            <p className="text-[12.5px] text-orv-text2">
               you paid {m(p.you.paid)} · your share {m(p.you.consumed)}
             </p>
           </Glass>
@@ -85,22 +85,22 @@ export default function GuestSplitPage({ params }: { params: Promise<{ token: st
             {p.expenses.map((e, i) => (
               <div
                 key={i}
-                className="flex items-center gap-2 border-b border-orv-edge py-2 text-[13.5px] last:border-0"
+                className="flex items-center gap-2 border-b border-orv-line py-2 text-[13.5px] last:border-0"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{e.title}</span>
-                  <span className="text-[12px] text-orv-muted">paid by {e.paidBy}</span>
+                  <span className="text-[12px] text-orv-text2">paid by {e.paidBy}</span>
                 </span>
                 <span className="text-right">
                   <span className="block tabular-nums">{m(e.amount)}</span>
                   {e.yourShare ? (
-                    <span className="text-[12px] text-orv-muted">you {m(e.yourShare)}</span>
+                    <span className="text-[12px] text-orv-text2">you {m(e.yourShare)}</span>
                   ) : null}
                 </span>
               </div>
             ))}
           </Glass>
-          <p className="pb-6 text-center text-[11.5px] text-orv-faint">
+          <p className="pb-6 text-center text-[11.5px] text-orv-text3">
             Read-only, only for you. Works until {new Date(p.expiresAt).toLocaleDateString()}.
           </p>
         </>

@@ -32,3 +32,19 @@ export function Wordmark({ size = 30 }: { size?: number }) {
     </span>
   );
 }
+
+/** The Ink & Paper mark: an ink tile with a paper ring (spec 0025). Drawn from tokens, so it flips with the theme. */
+export function InkMark({ size = 32, className }: { size?: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn('grid shrink-0 place-items-center bg-orv-inverse', className)}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.31) }}
+    >
+      <span
+        className="rounded-full border-orv-on-inverse"
+        style={{ width: size * 0.375, height: size * 0.375, borderWidth: Math.max(2, Math.round(size * 0.094)) }}
+      />
+    </span>
+  );
+}

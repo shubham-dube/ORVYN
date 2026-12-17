@@ -28,7 +28,7 @@ const FULL: Record<Weekday, string> = {
 };
 const UNITS = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' } as const;
 const select =
-  'h-11 w-full rounded-orv-md border border-orv-edge bg-orv-glass px-3 text-[14px] text-orv-text';
+  'h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px] text-orv-text';
 
 const shortDate = (d: string, tz: string) => {
   const [y, m, day] = d.split('-').map(Number) as [number, number, number];
@@ -109,7 +109,7 @@ export function RepeatBuilder({
                 />
               )}
             </Field>
-            <span className="pb-3 text-[14px] text-orv-muted">
+            <span className="pb-3 text-[14px] text-orv-text2">
               {UNITS[spec.freq]}
               {spec.interval > 1 ? 's' : ''}
             </span>
@@ -132,8 +132,8 @@ export function RepeatBuilder({
                     className={cn(
                       'grid size-10 place-items-center rounded-full border text-[13px] font-medium transition-colors',
                       on
-                        ? 'border-transparent bg-orv-accent text-white'
-                        : 'border-orv-edge text-orv-muted hover:bg-orv-track',
+                        ? 'border-transparent bg-orv-accent-fill text-orv-on-accent'
+                        : 'border-orv-line text-orv-text2 hover:bg-orv-fill',
                     )}
                   >
                     {DAY[d]}
@@ -295,12 +295,12 @@ export function RepeatBuilder({
       ) : null}
 
       {value ? (
-        <div className="rounded-orv-md bg-orv-track px-3 py-2 text-[13px]" aria-live="polite">
+        <div className="rounded-orv-md bg-orv-fill px-3 py-2 text-[13px]" aria-live="polite">
           <p className="font-medium">{spec ? describeSpec(spec) : 'Custom repeat (set elsewhere)'}</p>
           {preview.length ? (
-            <p className="text-orv-muted">Next: {preview.map((d) => shortDate(d, timeZone)).join(' · ')}</p>
+            <p className="text-orv-text2">Next: {preview.map((d) => shortDate(d, timeZone)).join(' · ')}</p>
           ) : (
-            <p className="text-orv-muted">No dates yet from {startDate}.</p>
+            <p className="text-orv-text2">No dates yet from {startDate}.</p>
           )}
         </div>
       ) : null}

@@ -44,8 +44,8 @@ export function PickSheet<T>({
                 onClose();
               }}
               className={cn(
-                'flex w-full items-center gap-3 rounded-orv-md px-3 py-2.5 text-left transition-colors hover:bg-orv-track',
-                o.selected && 'bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)]',
+                'flex w-full items-center gap-3 rounded-orv-md px-3 py-2.5 text-left transition-colors hover:bg-orv-fill',
+                o.selected && 'bg-orv-selected',
               )}
             >
               {o.colour ? (
@@ -53,18 +53,18 @@ export function PickSheet<T>({
               ) : o.icon ? (
                 <span
                   aria-hidden
-                  className={cn('shrink-0', o.selected ? 'text-orv-accent' : 'text-orv-muted')}
+                  className={cn('shrink-0', o.selected ? 'text-orv-accent-ink' : 'text-orv-text2')}
                 >
                   {o.icon}
                 </span>
               ) : null}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn('text-[15px]', o.selected ? 'font-semibold' : 'font-medium')}>
+                <span className={cn('text-[15px] md:text-[14px]', o.selected ? 'font-semibold' : 'font-medium')}>
                   {o.label}
                 </span>
-                {o.sub ? <span className="text-[12px] text-orv-muted">{o.sub}</span> : null}
+                {o.sub ? <span className="text-callout text-orv-text2">{o.sub}</span> : null}
               </span>
-              {o.selected ? <Check size={16} className="text-orv-accent" aria-hidden /> : null}
+              {o.selected ? <Check size={16} className="text-orv-accent-ink" aria-hidden /> : null}
             </button>
           </li>
         ))}
@@ -125,18 +125,22 @@ export function FactPill({
   onClear?(): void;
   ariaLabel?: string;
 }) {
-  const c = tone ?? 'var(--orv-accent)';
+  const c = tone ?? null;
   return (
     <span
       className={cn(
-        'inline-flex h-8 items-center rounded-full border text-[13px] font-semibold transition-colors',
-        set ? '' : 'border-orv-edge text-orv-muted hover:border-orv-accent hover:text-orv-text',
+        'inline-flex h-8 items-center rounded-orv-sm border text-[13px] font-medium transition-colors',
+        set
+          ? c
+            ? ''
+            : 'border-transparent bg-orv-accent-soft text-orv-accent-ink'
+          : 'border-dashed border-orv-line-strong text-orv-text2 hover:border-orv-text3 hover:text-orv-text',
       )}
       style={
-        set
+        set && c
           ? {
-              borderColor: `color-mix(in srgb, ${c} 45%, transparent)`,
-              background: `color-mix(in srgb, ${c} 12%, transparent)`,
+              borderColor: 'transparent',
+              background: `color-mix(in srgb, ${c} var(--orv-tile-mix), transparent)`,
               color: c,
             }
           : undefined
@@ -146,7 +150,7 @@ export function FactPill({
         type="button"
         onClick={onClick}
         aria-label={ariaLabel ?? label}
-        className="inline-flex h-full items-center gap-1.5 rounded-full pl-2.5 pr-3"
+        className="tabular inline-flex h-full items-center gap-1.5 rounded-orv-sm pl-2.5 pr-3"
       >
         <span aria-hidden className="inline-flex">
           {icon}
@@ -158,7 +162,7 @@ export function FactPill({
           type="button"
           onClick={onClear}
           aria-label={`Clear ${label}`}
-          className="-ml-1.5 mr-1 grid size-5 place-items-center rounded-full opacity-70 hover:bg-orv-track hover:opacity-100"
+          className="-ml-1.5 mr-1 grid size-6 place-items-center rounded-orv-xs opacity-70 hover:bg-orv-fill hover:opacity-100"
         >
           ×
         </button>

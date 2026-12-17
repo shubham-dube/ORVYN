@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Search,
   ArrowDownToLine,
   Bell,
   BookOpen,
@@ -14,8 +15,8 @@ import {
   Shield,
   Sparkles,
   Sun,
-  Sunrise,
-  Sunset,
+  Monitor,
+  Clock3,
   Wallet,
   Plug,
   Video,
@@ -32,7 +33,6 @@ import { useSession } from '@/lib/session';
 import { chipLabel, smartParse, taskFields } from '@/lib/smart-task';
 import { useDropMaybe } from '@/lib/drop';
 import { localDay, useTodayMaybe } from '@/lib/today';
-import { Logo } from '@/components/logo';
 import { useVaultMaybe } from '@/lib/vault';
 import { subtitle } from '@/lib/vault-items';
 import { primary } from '@/lib/vault-smart';
@@ -49,7 +49,7 @@ interface Command {
 }
 
 /**
- * Ctrl/⌘-K or the Orb. Today it navigates and controls ORVYN; with Drop and the Assistant it becomes the place
+ * Ctrl/⌘-K, the sidebar's Search, or Capture. Today it navigates and controls ORVYN; with Drop and the Assistant it becomes the place
  * where you type or say anything.
  */
 export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }) {
@@ -113,17 +113,20 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
           await api('/notifications/test', { method: 'POST' });
         },
       },
+      { id: 'light', label: 'Appearance: light', icon: <Sun size={16} />, run: () => setPreference('light') },
+      { id: 'dark', label: 'Appearance: dark', icon: <Moon size={16} />, run: () => setPreference('dark') },
       {
-        id: 'auto',
-        label: 'Light: follow the sun',
-        hint: 'Auto',
-        icon: <Sparkles size={16} />,
-        run: () => setPreference('auto'),
+        id: 'system',
+        label: 'Appearance: follow the system',
+        icon: <Monitor size={16} />,
+        run: () => setPreference('system'),
       },
-      { id: 'dawn', label: 'Light: dawn', icon: <Sunrise size={16} />, run: () => setPreference('dawn') },
-      { id: 'day', label: 'Light: day', icon: <Sun size={16} />, run: () => setPreference('day') },
-      { id: 'dusk', label: 'Light: dusk', icon: <Sunset size={16} />, run: () => setPreference('dusk') },
-      { id: 'night', label: 'Light: night', icon: <Moon size={16} />, run: () => setPreference('night') },
+      {
+        id: 'clock',
+        label: 'Appearance: follow the clock',
+        icon: <Clock3 size={16} />,
+        run: () => setPreference('clock'),
+      },
       { id: 'signout', label: 'Sign out', icon: <LogOut size={16} />, run: signOut },
     ];
     if (me?.role === 'owner')
@@ -288,21 +291,21 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
         >
           <button
             aria-label="Close"
-            className="absolute inset-0 bg-orv-scrim backdrop-blur-[4px]"
+            className="absolute inset-0 bg-orv-scrim"
             onClick={onClose}
           />
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Ask or do anything"
+            aria-label="Search or ask"
             initial={{ y: -12, scale: 0.98, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: -8, opacity: 0 }}
             transition={spring.smooth}
-            className="glass-halo edge-light relative w-full max-w-xl overflow-hidden"
+            className="glass-halo relative w-full max-w-xl overflow-hidden !rounded-orv-lg"
           >
-            <div className="flex items-center gap-3 border-b border-orv-hairline px-4">
-              <Logo size={20} glyph />
+            <div className="flex items-center gap-3 border-b border-orv-line px-4">
+              <Search size={18} className="text-orv-text2" aria-hidden />
               <input
                 ref={input}
                 value={q}
@@ -316,17 +319,15 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                   if (e.key === 'Enter') void exec(filtered[active]);
                   if (e.key === 'Escape') onClose();
                 }}
-                placeholder="Ask or do anything…"
+                placeholder="Search, ask, or add “dentist fri 11”…"
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="orv-commands"
                 aria-activedescendant={filtered[active] ? `orv-cmd-${filtered[active].id}` : undefined}
                 aria-label="Command"
-                className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-faint"
+                className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-text3"
               />
-              <kbd className="rounded-md border border-orv-edge px-1.5 font-mono text-[11px] text-orv-muted">
-                Esc
-              </kbd>
+              <kbd className="orv-kbd">Esc</kbd>
             </div>
             {unlocking && vault ? (
               <form
@@ -348,7 +349,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                 }}
               >
                 <label className="flex items-center gap-2 text-[13px] font-medium">
-                  <LockKeyhole size={15} className="text-orv-accent" /> Vault passphrase
+                  <LockKeyhole size={15} className="text-orv-text2" /> Vault passphrase
                 </label>
                 <input
                   autoFocus
@@ -360,13 +361,13 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                   className="h-11 rounded-orv-md field-ring px-3 text-[15px] outline-none"
                 />
                 {passError ? <p className="text-[12.5px] text-orv-danger">{passError}</p> : null}
-                <p className="text-[11.5px] text-orv-faint">
+                <p className="text-[11.5px] text-orv-text3">
                   Opened on this device only; the Vault locks itself again after a while.
                 </p>
                 <button
                   type="submit"
                   disabled={!pass || opening}
-                  className="h-10 rounded-orv-md bg-[image:var(--orv-accent-grad)] text-[14px] font-semibold text-white disabled:opacity-50"
+                  className="h-10 rounded-orv-md bg-orv-accent-fill text-[14px] font-semibold text-orv-on-accent disabled:opacity-50"
                 >
                   {opening ? 'Opening…' : 'Unlock and search'}
                 </button>
@@ -386,17 +387,17 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose(): void }
                     onClick={() => void exec(c)}
                     className={cn(
                       'flex h-11 w-full items-center gap-3 rounded-orv-sm px-3 text-left text-[14px]',
-                      i === active ? 'bg-orv-track' : '',
+                      i === active ? 'bg-orv-selected text-orv-text ring-1 ring-inset ring-orv-line' : '',
                     )}
                   >
-                    <span className="text-orv-accent">{c.icon}</span>
+                    <span className={i === active ? 'text-orv-accent-ink' : 'text-orv-text2'}>{c.icon}</span>
                     <span className="flex-1">{c.label}</span>
-                    {c.hint ? <span className="text-[12px] text-orv-muted">{c.hint}</span> : null}
+                    {c.hint ? <span className="text-[12px] text-orv-text2">{c.hint}</span> : null}
                   </button>
                 </li>
               ))}
               {!filtered.length ? (
-                <li className="px-3 py-6 text-center text-small text-orv-muted">
+                <li className="px-3 py-6 text-center text-small text-orv-text2">
                   Nothing matches yet. Drop and the Assistant will understand anything you type here.
                 </li>
               ) : null}

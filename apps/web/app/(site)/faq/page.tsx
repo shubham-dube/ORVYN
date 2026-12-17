@@ -52,11 +52,11 @@ export default function Faq() {
           <details key={q} className="glass-pane group p-5 [&_summary::-webkit-details-marker]:hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold">
               {q}
-              <span className="text-orv-muted transition-transform group-open:rotate-45" aria-hidden>
+              <span className="text-orv-text2 transition-transform group-open:rotate-45" aria-hidden>
                 +
               </span>
             </summary>
-            <p className="mt-3 text-[15px] leading-relaxed text-orv-muted">{a}</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-orv-text2">{a}</p>
           </details>
         ))}
       </div>

@@ -109,18 +109,18 @@ export default function Welcome() {
       {/* hero */}
       <section className="relative mx-auto grid max-w-6xl items-center gap-12 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
         <div className="flex flex-col gap-6">
-          <span className="glass-pane inline-flex w-fit items-center gap-2 !rounded-full px-3 py-1 text-[13px] text-orv-muted">
+          <span className="glass-pane inline-flex w-fit items-center gap-2 !rounded-full px-3 py-1 text-[13px] text-orv-text2">
             <span className="h-2 w-2 rounded-full bg-orv-success" aria-hidden /> Invite-only, and private by
             design
           </span>
           <h1 className="text-balance text-[44px] font-semibold leading-[1.04] tracking-tight sm:text-[64px]">
             Your whole life,
             <br />
-            <span className="bg-clip-text text-transparent [background-image:var(--orv-accent-grad)]">
+            <span className="text-orv-accent-ink">
               in one calm orbit.
             </span>
           </h1>
-          <p className="max-w-xl text-pretty text-[18px] leading-relaxed text-orv-muted">
+          <p className="max-w-xl text-pretty text-[18px] leading-relaxed text-orv-text2">
             Tasks, calendar, money, documents and secrets — understood the way you say them, on every device
             you use. ORVYN proposes; you decide. Nothing about you is ever someone else’s.
           </p>
@@ -130,7 +130,7 @@ export default function Welcome() {
             </SiteButton>
             <SiteButton href="/download">Get the apps</SiteButton>
           </div>
-          <p className="text-[13px] text-orv-faint">Android · Windows · Chrome · any browser</p>
+          <p className="text-[13px] text-orv-text3">Android · Windows · Chrome · any browser</p>
         </div>
         <HeroPreview />
       </section>
@@ -147,11 +147,11 @@ export default function Welcome() {
               key={m.name}
               className="glass-pane group flex flex-col gap-3 p-6 transition-transform duration-300 hover:-translate-y-1"
             >
-              <span className="grid h-11 w-11 place-items-center rounded-[14px] text-white shadow-[0_8px_20px_-8px_var(--orv-accent-from)] [background:var(--orv-accent-grad)]">
+              <span className="grid h-11 w-11 place-items-center rounded-orv-md bg-orv-tile text-orv-accent">
                 <m.icon size={20} aria-hidden />
               </span>
               <h3 className="text-[19px] font-semibold">{m.name}</h3>
-              <p className="text-[15px] leading-relaxed text-orv-muted">{m.line}</p>
+              <p className="text-[15px] leading-relaxed text-orv-text2">{m.line}</p>
             </li>
           ))}
         </ul>
@@ -168,7 +168,7 @@ export default function Welcome() {
             <li key={s.title} className="glass-pane flex flex-col gap-2 p-5">
               <s.icon size={20} className="text-orv-accent" aria-hidden />
               <h3 className="text-[16px] font-semibold">{s.title}</h3>
-              <p className="text-[14px] leading-relaxed text-orv-muted">{s.line}</p>
+              <p className="text-[14px] leading-relaxed text-orv-text2">{s.line}</p>
             </li>
           ))}
         </ul>
@@ -176,11 +176,7 @@ export default function Welcome() {
 
       {/* privacy */}
       <section className="mx-auto w-full max-w-6xl">
-        <div className="glass-halo edge-light relative grid gap-10 overflow-hidden p-8 sm:p-12 lg:grid-cols-2 lg:items-center">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-30 blur-3xl [background:var(--orv-accent-grad)]"
-          />
+        <div className="glass-halo relative grid gap-10 overflow-hidden p-8 sm:p-12 lg:grid-cols-2 lg:items-center">
           <SiteHeading eyebrow="Private by design" title="Your data is yours. Not ours, not an ad network’s.">
             Your Vault is encrypted on your device with a key that never leaves it — we couldn’t read it if we
             wanted to. Everything else is yours alone, encrypted at rest, never sold, never used to train
@@ -217,7 +213,7 @@ export default function Welcome() {
             <li key={d.name} className="glass-pane flex flex-col gap-2 p-5">
               <d.icon size={22} className="text-orv-accent" aria-hidden />
               <h3 className="text-[16px] font-semibold">{d.name}</h3>
-              <p className="text-[14px] leading-relaxed text-orv-muted">{d.line}</p>
+              <p className="text-[14px] leading-relaxed text-orv-text2">{d.line}</p>
             </li>
           ))}
         </ul>
@@ -234,7 +230,7 @@ export default function Welcome() {
         <h2 className="text-balance text-[36px] font-semibold leading-tight tracking-tight sm:text-[48px]">
           One calm place for everything.
         </h2>
-        <p className="text-[17px] text-orv-muted">
+        <p className="text-[17px] text-orv-text2">
           ORVYN is invite-only while it grows. Got an invite? You’re one email away.
         </p>
         <SiteButton href="/sign-in" primary>
@@ -249,11 +245,10 @@ export default function Welcome() {
 function HeroPreview() {
   return (
     <div className="relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden>
-      <div className="absolute inset-8 -z-10 rounded-full opacity-40 blur-3xl [background:var(--orv-accent-grad)]" />
-      <div className="glass-halo edge-light flex flex-col gap-4 p-5 sm:p-6">
+      <div className="glass-halo flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex items-center gap-4">
           <svg width="74" height="74" viewBox="0 0 74 74" className="shrink-0">
-            <circle cx="37" cy="37" r="31" fill="none" stroke="var(--orv-track)" strokeWidth="8" />
+            <circle cx="37" cy="37" r="31" fill="none" stroke="var(--orv-fill)" strokeWidth="8" />
             <circle
               cx="37"
               cy="37"
@@ -267,8 +262,8 @@ function HeroPreview() {
             />
             <defs>
               <linearGradient id="heroring" x1="0" x2="1">
-                <stop offset="0" stopColor="var(--orv-accent-from)" />
-                <stop offset="1" stopColor="var(--orv-accent-to)" />
+                <stop offset="0" stopColor="var(--orv-accent-fill)" />
+                <stop offset="1" stopColor="var(--orv-accent-fill)" />
               </linearGradient>
             </defs>
             <text x="37" y="42" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">
@@ -276,12 +271,12 @@ function HeroPreview() {
             </text>
           </svg>
           <div>
-            <p className="text-[13px] text-orv-muted">Thursday, 19 November</p>
+            <p className="text-[13px] text-orv-text2">Thursday, 19 November</p>
             <p className="text-[22px] font-semibold">Good morning</p>
-            <p className="text-[13px] text-orv-muted">Next: Design review · 11:00 · Meet</p>
+            <p className="text-[13px] text-orv-text2">Next: Design review · 11:00 · Meet</p>
           </div>
         </div>
-        <ul className="flex flex-col gap-1 rounded-orv-lg bg-orv-track p-2">
+        <ul className="flex flex-col gap-1 rounded-orv-lg bg-orv-fill p-2">
           {[
             ['Call the bank about the card', '3:00 PM', false],
             ['Renew passport', 'Fri', false],
@@ -291,33 +286,33 @@ function HeroPreview() {
               <span
                 className={
                   done
-                    ? 'grid h-5 w-5 place-items-center rounded-full text-[11px] text-white [background:var(--orv-accent-grad)]'
-                    : 'h-5 w-5 rounded-full border-2 border-orv-edge'
+                    ? 'grid h-5 w-5 place-items-center rounded-full text-[11px] bg-orv-accent-fill text-orv-on-accent'
+                    : 'h-5 w-5 rounded-full border-2 border-orv-line'
                 }
               >
                 {done ? '✓' : ''}
               </span>
               <span
-                className={done ? 'flex-1 text-[14px] text-orv-faint line-through' : 'flex-1 text-[14px]'}
+                className={done ? 'flex-1 text-[14px] text-orv-text3 line-through' : 'flex-1 text-[14px]'}
               >
                 {t}
               </span>
-              <span className="text-[12px] text-orv-muted">{w}</span>
+              <span className="text-[12px] text-orv-text2">{w}</span>
             </li>
           ))}
         </ul>
         <div className="glass-float flex flex-col gap-2 p-4">
-          <div className="flex items-center gap-2 text-[12px] text-orv-muted">
+          <div className="flex items-center gap-2 text-[12px] text-orv-text2">
             <Logo size={16} glyph /> ORVYN · now
           </div>
           <p className="text-[15px] font-semibold">₹240 at Swiggy</p>
-          <p className="text-[13px] text-orv-muted">What was it? Tap “Food & dining” or reply.</p>
+          <p className="text-[13px] text-orv-text2">What was it? Tap “Food & dining” or reply.</p>
           <div className="flex flex-wrap gap-2 pt-1">
-            <span className="rounded-full px-3 py-1 text-[12px] font-semibold text-white [background:var(--orv-accent-grad)]">
+            <span className="rounded-full px-3 py-1 text-[12px] font-semibold bg-orv-accent-fill text-orv-on-accent">
               Food &amp; dining
             </span>
-            <span className="rounded-full bg-orv-track px-3 py-1 text-[12px]">Reply</span>
-            <span className="rounded-full bg-orv-track px-3 py-1 text-[12px]">Not mine</span>
+            <span className="rounded-full bg-orv-fill px-3 py-1 text-[12px]">Reply</span>
+            <span className="rounded-full bg-orv-fill px-3 py-1 text-[12px]">Not mine</span>
           </div>
         </div>
       </div>

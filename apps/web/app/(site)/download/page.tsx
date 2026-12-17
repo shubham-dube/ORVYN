@@ -25,16 +25,16 @@ function Card({
   return (
     <li className="glass-pane flex flex-col gap-4 p-6">
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-[15px] text-white [background:var(--orv-accent-grad)]">
+        <span className="grid h-12 w-12 place-items-center rounded-orv-md bg-orv-tile text-orv-accent">
           {icon}
         </span>
         <div>
           <h2 className="text-[20px] font-semibold">{name}</h2>
-          <p className="text-[14px] text-orv-muted">{line}</p>
+          <p className="text-[14px] text-orv-text2">{line}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">{children}</div>
-      <ol className="flex list-decimal flex-col gap-1 pl-5 text-[14px] text-orv-muted">
+      <ol className="flex list-decimal flex-col gap-1 pl-5 text-[14px] text-orv-text2">
         {steps.map((s) => (
           <li key={s}>{s}</li>
         ))}
@@ -117,7 +117,7 @@ export default function DownloadPage() {
           </SiteButton>
         </Card>
       </ul>
-      <p className="text-[14px] text-orv-muted">
+      <p className="text-[14px] text-orv-text2">
         Every build, with its notes:{' '}
         <a href={DOWNLOADS.releases} className="text-orv-accent underline" target="_blank" rel="noreferrer">
           all releases

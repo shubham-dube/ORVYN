@@ -49,11 +49,11 @@ const CAT: Record<InboxCategory, { label: string; icon: ReactNode; tone: string 
   travel: { label: 'Travel', icon: <Plane size={12} />, tone: 'var(--orv-accent)' },
   delivery: { label: 'Delivery', icon: <Truck size={12} />, tone: 'var(--orv-success)' },
   event: { label: 'Invite', icon: <CalendarDays size={12} />, tone: 'var(--orv-accent)' },
-  work: { label: 'Work', icon: <Briefcase size={12} />, tone: 'var(--orv-muted)' },
-  update: { label: 'Update', icon: <Info size={12} />, tone: 'var(--orv-muted)' },
-  newsletter: { label: 'Newsletter', icon: <Newspaper size={12} />, tone: 'var(--orv-faint)' },
-  promotion: { label: 'Promotion', icon: <Megaphone size={12} />, tone: 'var(--orv-faint)' },
-  social: { label: 'Social', icon: <Users size={12} />, tone: 'var(--orv-faint)' },
+  work: { label: 'Work', icon: <Briefcase size={12} />, tone: 'var(--orv-text2)' },
+  update: { label: 'Update', icon: <Info size={12} />, tone: 'var(--orv-text2)' },
+  newsletter: { label: 'Newsletter', icon: <Newspaper size={12} />, tone: 'var(--orv-text3)' },
+  promotion: { label: 'Promotion', icon: <Megaphone size={12} />, tone: 'var(--orv-text3)' },
+  social: { label: 'Social', icon: <Users size={12} />, tone: 'var(--orv-text3)' },
 };
 const TONES = ['var(--orv-accent)', 'var(--orv-success)', 'var(--orv-warning)', 'var(--orv-danger)'];
 /** Each mailbox keeps its own colour. */
@@ -163,14 +163,14 @@ export function MailRow({
       exit={{ opacity: 0, x: 40 }}
       transition={spring.snappy}
       className={cn(
-        'group relative flex gap-3 rounded-[16px] px-3 py-3 hover:bg-orv-track/60',
-        m.pinned && 'bg-[color-mix(in_srgb,var(--orv-accent)_6%,transparent)]',
+        'group relative flex gap-3 rounded-orv-lg px-3 py-3 hover:bg-orv-fill/60',
+        m.pinned && 'bg-orv-selected',
       )}
     >
       <span
         aria-hidden
-        className="relative mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-[14px] font-semibold text-white"
-        style={{ background: `linear-gradient(135deg, ${tone}, color-mix(in srgb, ${tone} 60%, black))` }}
+        className="relative mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-[14px] font-semibold"
+        style={{ color: tone, background: `color-mix(in srgb, ${tone} 14%, transparent)` }}
       >
         {(m.fromName || m.fromEmail).slice(0, 1).toUpperCase()}
         {m.sender === 'vip' ? (
@@ -182,16 +182,16 @@ export function MailRow({
           <span className="truncate text-[14px] font-semibold">{m.fromName || m.fromEmail}</span>
           {accounts.length > 1 ? (
             <span
-              className="truncate rounded-full px-1.5 text-[10.5px] font-medium"
+              className="truncate rounded-full px-1.5 text-[11px] font-medium"
               style={{ color: tone, background: `color-mix(in srgb, ${tone} 12%, transparent)` }}
             >
               {m.account.split('@')[0]}
             </span>
           ) : null}
-          <span className="ml-auto shrink-0 text-[11.5px] text-orv-faint">{ago(m.at)}</span>
+          <span className="ml-auto shrink-0 text-[11.5px] text-orv-text3">{ago(m.at)}</span>
         </div>
         <p className="mt-0.5 text-[14px] leading-snug">{m.summary}</p>
-        {!compact ? <p className="truncate text-[12.5px] text-orv-muted">{m.subject}</p> : null}
+        {!compact ? <p className="truncate text-[12.5px] text-orv-text2">{m.subject}</p> : null}
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -200,7 +200,7 @@ export function MailRow({
             {c.icon} {c.label}
           </span>
           {m.amountMinor ? (
-            <span className="rounded-full bg-orv-track px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+            <span className="rounded-full bg-orv-fill px-2 py-0.5 text-[11px] font-semibold tabular-nums">
               {formatMoney(m.amountMinor)}
             </span>
           ) : null}
@@ -209,8 +209,8 @@ export function MailRow({
               className={cn(
                 'rounded-full px-2 py-0.5 text-[11px] font-semibold',
                 dueWords(m.dueDate).startsWith('due to') || dueWords(m.dueDate) === 'overdue'
-                  ? 'bg-[color-mix(in_srgb,var(--orv-danger)_13%,transparent)] text-orv-danger'
-                  : 'bg-orv-track',
+                  ? 'bg-orv-danger-soft text-orv-danger'
+                  : 'bg-orv-fill',
               )}
             >
               {dueWords(m.dueDate)}
@@ -229,7 +229,7 @@ export function MailRow({
             target="_blank"
             rel="noreferrer"
             aria-label={`Open ${m.subject}`}
-            className="grid h-8 w-8 place-items-center rounded-full text-orv-muted hover:bg-orv-track"
+            className="grid h-8 w-8 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill"
           >
             <ExternalLink size={15} />
           </a>
@@ -239,7 +239,7 @@ export function MailRow({
             type="button"
             aria-label={`Make a task: ${m.subject}`}
             onClick={() => setTask(true)}
-            className="grid h-8 w-8 place-items-center rounded-full text-orv-muted hover:bg-orv-track"
+            className="grid h-8 w-8 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill"
           >
             <SquareCheck size={15} />
           </button>
@@ -248,7 +248,7 @@ export function MailRow({
           type="button"
           aria-label={`Done: ${m.subject}`}
           onClick={() => void act('done')}
-          className="grid h-8 w-8 place-items-center rounded-full text-orv-muted hover:bg-orv-track hover:text-orv-success"
+          className="grid h-8 w-8 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill hover:text-orv-success"
         >
           <Check size={16} />
         </button>
@@ -256,7 +256,7 @@ export function MailRow({
           type="button"
           aria-label="More"
           onClick={() => setMenu((x) => !x)}
-          className="grid h-8 w-8 place-items-center rounded-full text-orv-muted hover:bg-orv-track"
+          className="grid h-8 w-8 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill"
         >
           <MoreHorizontal size={15} />
         </button>
@@ -267,7 +267,7 @@ export function MailRow({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={spring.snappy}
-              className="glass-float edge-light absolute right-0 top-9 z-30 w-56 rounded-[14px] p-1.5 shadow-lg"
+              className="glass-float absolute right-0 top-9 z-30 w-56 rounded-orv-md p-1.5"
             >
               <Item
                 icon={<AlarmClock size={14} />}
@@ -279,7 +279,7 @@ export function MailRow({
                 label={m.pinned ? 'Unpin' : 'Pin'}
                 onClick={() => void act(m.pinned ? 'unpin' : 'pin')}
               />
-              <div className="my-1 h-px bg-orv-edge" />
+              <div className="my-1 h-px bg-orv-line" />
               {m.sender !== 'vip' ? (
                 <Item
                   icon={<Star size={14} />}
@@ -301,7 +301,7 @@ export function MailRow({
                   onClick={() => void sender(null)}
                 />
               ) : null}
-              <p className="px-2.5 pb-1 pt-1.5 text-[11px] text-orv-faint">{m.fromEmail}</p>
+              <p className="px-2.5 pb-1 pt-1.5 text-[11px] text-orv-text3">{m.fromEmail}</p>
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -327,7 +327,7 @@ function Item({ icon, label, onClick }: { icon: ReactNode; label: string; onClic
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[13.5px] hover:bg-orv-track"
+      className="flex w-full items-center gap-2.5 rounded-orv-sm px-2.5 py-1.5 text-left text-[13.5px] hover:bg-orv-fill"
     >
       {icon} {label}
     </button>
@@ -359,13 +359,13 @@ function Group({
         className="flex items-center gap-2 px-3 py-2 text-left"
       >
         <h2 className="text-[14px] font-semibold">{title}</h2>
-        <span className="rounded-full bg-orv-track px-2 text-[12px] font-semibold tabular-nums">
+        <span className="rounded-full bg-orv-fill px-2 text-[12px] font-semibold tabular-nums">
           {items.length}
         </span>
-        {hint ? <span className="text-[12px] text-orv-muted">{hint}</span> : null}
+        {hint ? <span className="text-[12px] text-orv-text2">{hint}</span> : null}
         <ChevronDown
           size={15}
-          className={cn('ml-auto text-orv-muted transition-transform', open && 'rotate-180')}
+          className={cn('ml-auto text-orv-text2 transition-transform', open && 'rotate-180')}
         />
       </button>
       <AnimatePresence initial={false}>
@@ -394,11 +394,11 @@ function BoxCount({ b }: { b?: { unread: number; important?: number } }) {
   return (
     <span className="inline-flex items-center gap-1 tabular-nums">
       {b.important ? (
-        <span className="grid h-4 min-w-4 place-items-center rounded-full bg-orv-accent px-1 text-[10.5px] font-semibold text-white">
+        <span className="grid h-4 min-w-4 place-items-center rounded-full bg-orv-accent-fill px-1 text-[11px] font-semibold text-orv-on-accent">
           {b.important}
         </span>
       ) : null}
-      <span className="text-[11.5px] text-orv-muted">{b.unread}</span>
+      <span className="text-[11.5px] text-orv-text2">{b.unread}</span>
     </span>
   );
 }
@@ -416,7 +416,7 @@ export function SmartInbox() {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
         <div>
-          <span className="text-small text-orv-muted">
+          <span className="text-small text-orv-text2">
             {v
               ? v.important.length
                 ? `${v.important.length} need you · ${total} unread`
@@ -449,8 +449,8 @@ export function SmartInbox() {
               className={cn(
                 'h-8 rounded-full border px-3 text-[13px]',
                 box === a
-                  ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] font-medium text-orv-accent'
-                  : 'border-orv-edge text-orv-muted hover:bg-orv-track',
+                  ? 'border-orv-accent bg-orv-tile font-medium text-orv-accent'
+                  : 'border-orv-line text-orv-text2 hover:bg-orv-fill',
               )}
             >
               {a ? (
@@ -479,7 +479,7 @@ export function SmartInbox() {
         <Glass level="pane" className="flex flex-col items-center gap-3 p-8 text-center">
           <Mail size={28} className="text-orv-accent" />
           <p className="text-[15px] font-semibold">Connect your mailboxes</p>
-          <p className="max-w-md text-small text-orv-muted">
+          <p className="max-w-md text-small text-orv-text2">
             Add Gmail to a Google account, or any mailbox with an app password, in Settings → Connections.
             ORVYN reads unread mail (never changes it) and puts what matters first.
           </p>
@@ -487,11 +487,7 @@ export function SmartInbox() {
       ) : (
         <>
           {v.catchUp && !box ? (
-            <Glass level="float" className="relative overflow-hidden p-5">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[image:var(--orv-accent-grad)] opacity-20 blur-3xl"
-              />
+            <Glass className="relative overflow-hidden p-5">
               <p className="relative flex items-center gap-1.5 text-[12px] font-semibold text-orv-accent">
                 <Sparkles size={13} /> Catch up
               </p>
@@ -521,9 +517,9 @@ export function SmartInbox() {
             hint="newsletters, promotions, social"
           />
           {!total ? (
-            <p className="px-1 text-small text-orv-muted">Inbox zero across every mailbox. Lovely.</p>
+            <p className="px-1 text-small text-orv-text2">Inbox zero across every mailbox. Lovely.</p>
           ) : null}
-          <p className="px-1 text-[11.5px] text-orv-faint">
+          <p className="px-1 text-[11.5px] text-orv-text3">
             Read-only: nothing is marked or moved in your mailboxes. Sorted by AI from unread mail of the last
             week.
           </p>

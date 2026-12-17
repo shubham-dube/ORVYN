@@ -49,7 +49,7 @@ const joinUrl = (s: string) =>
   /https:\/\/(meet\.google\.com|[\w.-]*zoom\.us|teams\.microsoft\.com|teams\.live\.com)\/\S+/i.exec(s)?.[0] ??
   null;
 
-/** The top: the date, the greeting, the weather, the clock and the Brief's one line. */
+/** The top (WebHome board): the date and time, the greeting, one line built from what is known, the weather. */
 export function HomeHero({ now, first, home }: { now: Date; first: string; home: HomeView | null }) {
   const h = now.getHours();
   const hello =
@@ -63,49 +63,179 @@ export function HomeHero({ now, first, home }: { now: Date; first: string; home:
             ? 'Good evening'
             : 'Good night';
   const w = home?.brief?.weather;
+  const today = useTodayMaybe();
+  const summary = useMemo(() => {
+    const parts: ReactNode[] = [];
+    const needs = home?.needsYou.length ?? 0;
+    if (needs)
+      parts.push(
+        <span key="n" className="font-medium text-orv-text">
+          {needs === 1 ? '1 thing needs you' : `${needs} things need you`}
+        </span>,
+      );
+    if (today?.ready) {
+      const day = new Date(now);
+      day.setHours(0, 0, 0, 0);
+      const end = day.getTime() + 86_400_000;
+      const left = today.tasks.filter((t) => {
+        if (t.completedAt) return false;
+        const at = t.scheduledStart ?? t.dueAt;
+        const d = at ? Date.parse(at) : t.dueDate ? Date.parse(`${t.dueDate}T12:00:00`) : null;
+        return d !== null && d < end;
+      }).length;
+      parts.push(<span key="t">{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left today` : 'no tasks left today'}</span>);
+      const hidden = new Set(today.calendars.filter((c) => !c.visible).map((c) => c.id));
+      const next = expandEvents(today.events, now, new Date(end), hidden).find(
+        (e) => !e.allDay && e.start && Date.parse(e.start) > now.getTime(),
+      );
+      if (next?.start)
+        parts.push(
+          <span key="e">
+            next: <span className="font-medium text-orv-text">{next.title}</span> in{' '}
+            {mins(Date.parse(next.start) - now.getTime())}
+          </span>,
+        );
+    }
+    return parts;
+  }, [home, today, now]);
   return (
-    <Glass level="float" className="relative overflow-hidden p-6 sm:p-7">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-[image:var(--orv-accent-grad)] opacity-25 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 left-10 h-56 w-56 rounded-full bg-orv-success opacity-10 blur-3xl"
-      />
-      <div className="relative flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-orv-muted">
-            {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-          </p>
-          <h1 className="mt-1 text-[32px] font-semibold leading-tight tracking-tight sm:text-[38px]">
-            {hello}
-            {first ? `, ${first}` : ''}
-          </h1>
-          {home?.brief?.line ? (
-            <Link
-              href="/brief"
-              className="mt-2 flex max-w-2xl items-start gap-2 text-[15.5px] leading-relaxed text-orv-text/90 hover:text-orv-text"
-            >
-              <Sparkles size={15} className="mt-1 shrink-0 text-orv-accent" />
-              <span>{home.brief.line}</span>
-            </Link>
-          ) : null}
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <p className="text-[34px] font-semibold leading-none tabular-nums tracking-tight">{hm(now)}</p>
-          {w ? (
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-orv-track/70 px-3 py-1 text-[13px]">
-              <SkyIcon code={w.code} size={16} className="text-orv-warning" />
-              <span className="font-semibold tabular-nums">{w.now ?? w.high}°</span>
-              <span className="text-orv-muted">
-                {w.sky} · {w.place}
+    <header className="flex flex-wrap items-end justify-between gap-5 pt-1">
+      <div className="flex min-w-0 max-w-3xl flex-col gap-2">
+        <p className="text-[14px] font-medium text-orv-text2">
+          {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+          <span className="tabular">{hm(now)}</span>
+        </p>
+        <h1 className="text-[34px] font-semibold leading-[1.1] tracking-[-0.03em] md:text-display">
+          {hello}
+          {first ? `, ${first}` : ''}
+        </h1>
+        {summary.length ? (
+          <p className="text-[16px] leading-relaxed text-orv-text2 md:text-[17px]">
+            {summary.map((x, i) => (
+              <span key={i}>
+                {i ? (i === summary.length - 1 ? ', and ' : ', ') : ''}
+                {x}
               </span>
-            </p>
-          ) : null}
-        </div>
+            ))}
+            .
+          </p>
+        ) : null}
+        {home?.brief?.line ? (
+          <Link
+            href="/brief"
+            className="flex max-w-2xl items-start gap-2 text-[14px] leading-relaxed text-orv-text2 hover:text-orv-text"
+          >
+            <Sparkles size={15} className="mt-0.5 shrink-0 text-orv-accent-fill" aria-hidden />
+            <span>{home.brief.line}</span>
+          </Link>
+        ) : null}
       </div>
-    </Glass>
+      <div className="flex flex-wrap items-center gap-2">
+        {w ? (
+          <span className="inline-flex h-10 items-center gap-1.5 rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[13px] shadow-orv-sm">
+            <SkyIcon code={w.code} size={16} className="text-orv-warning" />
+            <span className="tabular font-semibold">{w.now ?? w.high}°</span>
+            <span className="text-orv-text2">
+              {w.sky} · {w.place}
+            </span>
+          </span>
+        ) : null}
+        <Link
+          href="/brief"
+          className="inline-flex h-10 items-center gap-2 rounded-orv-md border border-orv-line bg-orv-surface px-3.5 text-[14px] font-medium shadow-orv-sm transition-colors hover:border-orv-line-strong"
+        >
+          <Sparkles size={16} className="text-orv-accent-fill" aria-hidden /> Read my brief
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+/** "Your day" (WebHome board): today's events on a 6 am – midnight ribbon, the past dimmed, a now line. */
+export function DayRibbon({ now }: { now: Date }) {
+  const today = useTodayMaybe();
+  const v = useMemo(() => {
+    if (!today?.ready) return null;
+    const d0 = new Date(now);
+    d0.setHours(0, 0, 0, 0);
+    const d1 = new Date(d0.getTime() + 86_400_000);
+    const hidden = new Set(today.calendars.filter((c) => !c.visible).map((c) => c.id));
+    const colour = new Map(today.calendars.map((c) => [c.id, c.colour]));
+    const ev = expandEvents(today.events, d0, d1, hidden)
+      .filter((e) => !e.allDay && e.start && e.end)
+      .map((e) => ({
+        key: `${e.eventId}-${e.occurrence}`,
+        title: e.title,
+        s: Date.parse(e.start!),
+        e: Date.parse(e.end!),
+        hue: `var(--orv-label-${colour.get(e.calendarId ?? '') ?? 'sky'})`,
+      }))
+      .sort((a, b) => a.s - b.s);
+    return { ev, d0: d0.getTime() };
+  }, [today, now]);
+  if (!v || !v.ev.length) return null;
+  const FROM = 6;
+  const SPAN = 18; // 6 am → midnight
+  const pos = (t: number) => Math.min(100, Math.max(0, (((t - v.d0) / 3_600_000 - FROM) / SPAN) * 100));
+  const nowPct = pos(now.getTime());
+  const booked = v.ev.reduce((m, x) => m + (x.e - x.s), 0) / 60_000;
+  const next = v.ev.find((x) => x.s > now.getTime());
+  return (
+    <section aria-label="Your day" className="card flex flex-col gap-3 px-5 pb-3.5 pt-4">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-[15px] font-semibold">Your day</h2>
+        <span className="tabular text-callout text-orv-text2">
+          {v.ev.length} {v.ev.length === 1 ? 'event' : 'events'} · {mins(booked * 60_000)} booked
+          {next ? (
+            <>
+              {' '}
+              · next: <span className="font-medium text-orv-text">{next.title}</span> in{' '}
+              {mins(next.s - now.getTime())}
+            </>
+          ) : null}
+        </span>
+      </div>
+      <div className="relative h-16 overflow-hidden rounded-orv-sm bg-orv-sunken">
+        <div aria-hidden className="absolute inset-y-0 left-0 bg-orv-fill" style={{ width: `${nowPct}%` }} />
+        {v.ev.map((x) => (
+          <div
+            key={x.key}
+            title={x.title}
+            className="absolute bottom-2 top-2 flex flex-col gap-px overflow-hidden rounded-orv-sm px-2 py-1.5"
+            style={{
+              left: `${pos(x.s)}%`,
+              width: `max(6px, ${pos(x.e) - pos(x.s)}%)`,
+              background: `color-mix(in srgb, ${x.hue} var(--orv-tile-mix), var(--orv-surface))`,
+              borderLeft: `3px solid ${x.hue}`,
+              opacity: x.e < now.getTime() ? 0.6 : 1,
+            }}
+          >
+            <span className="truncate text-caption font-semibold">{x.title}</span>
+            <span className="tabular truncate text-[11px] text-orv-text2">{hm(new Date(x.s))}</span>
+          </div>
+        ))}
+        {nowPct > 0 && nowPct < 100 ? (
+          <>
+            <div aria-hidden className="absolute inset-y-0 w-0.5 bg-orv-accent-fill" style={{ left: `${nowPct}%` }} />
+            <span
+              className="tabular absolute top-1 ml-1.5 text-[11px] font-semibold text-orv-accent-ink"
+              style={{ left: `${nowPct}%` }}
+            >
+              now
+            </span>
+          </>
+        ) : null}
+      </div>
+      <div aria-hidden className="tabular flex justify-between text-[11px] text-orv-text2">
+        <span>6 am</span>
+        <span>9</span>
+        <span>12 pm</span>
+        <span>3</span>
+        <span>6 pm</span>
+        <span>9</span>
+        <span>12 am</span>
+      </div>
+    </section>
   );
 }
 
@@ -139,18 +269,18 @@ export function NowNext({ now }: { now: Date }) {
   ) => (
     <div
       className={cn(
-        'relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-[18px] px-4 py-3',
-        tone === 'live' ? 'bg-[color-mix(in_srgb,var(--orv-success)_12%,transparent)]' : 'bg-orv-track/70',
+        'relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-orv-lg px-4 py-3',
+        tone === 'live' ? 'border border-orv-line bg-orv-surface shadow-orv' : 'border border-orv-line bg-orv-surface shadow-orv',
       )}
     >
       <span
         className={cn(
-          'grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white',
+          'grid h-10 w-10 shrink-0 place-items-center rounded-orv-sm',
           tone === 'live'
-            ? 'bg-orv-success'
+            ? 'bg-orv-success-soft text-orv-success'
             : tone === 'next'
-              ? 'bg-[image:var(--orv-accent-grad)]'
-              : 'bg-orv-muted',
+              ? 'bg-orv-accent-soft text-orv-accent-ink'
+              : 'bg-orv-sunken text-orv-text2',
         )}
       >
         {tone === 'task' ? <ListTodo size={18} /> : <CalendarClock size={18} />}
@@ -158,8 +288,8 @@ export function NowNext({ now }: { now: Date }) {
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            'flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide',
-            tone === 'live' ? 'text-orv-success' : 'text-orv-muted',
+            'flex items-center gap-1.5 text-label uppercase',
+            tone === 'live' ? 'text-orv-success' : 'text-orv-text2',
           )}
         >
           {tone === 'live' ? (
@@ -168,7 +298,7 @@ export function NowNext({ now }: { now: Date }) {
           {label}
         </span>
         <span className="block truncate text-[15px] font-semibold">{title}</span>
-        <span className="block truncate text-[12.5px] text-orv-muted">{sub}</span>
+        <span className="block truncate text-[12.5px] text-orv-text2">{sub}</span>
       </span>
       {link ? (
         <a href={link} target="_blank" rel="noreferrer">
@@ -245,12 +375,14 @@ export function NeedsYou({ home, reload }: { home: HomeView | null; reload(): vo
     }
   };
   return (
-    <Glass level="pane" as="section" aria-label="Needs you" className="flex flex-col gap-1 p-4">
+    <Glass level="pane" as="section" aria-label="Needs you" className="flex flex-col gap-1 p-5">
       <div className="flex items-center gap-2 px-1 pb-1">
-        <Hand size={16} className="text-orv-accent" />
+        <span className="grid size-[26px] shrink-0 place-items-center rounded-orv-sm bg-orv-accent-soft text-orv-accent-ink">
+          <Hand size={15} aria-hidden />
+        </span>
         <h2 className="flex-1 text-[15px] font-semibold">Needs you</h2>
         {items.length ? (
-          <span className="text-[12px] text-orv-muted">
+          <span className="tabular text-caption text-orv-text2">
             {items.filter((i) => i.urgency === 0).length
               ? `${items.filter((i) => i.urgency === 0).length} today`
               : `${items.length} waiting`}
@@ -258,7 +390,7 @@ export function NeedsYou({ home, reload }: { home: HomeView | null; reload(): vo
         ) : null}
       </div>
       {!items.length ? (
-        <div className="flex items-center gap-3 rounded-[14px] bg-[color-mix(in_srgb,var(--orv-success)_10%,transparent)] px-4 py-4">
+        <div className="flex items-center gap-3 rounded-orv-md bg-orv-success-soft px-4 py-4">
           <CheckCheck size={20} className="text-orv-success" />
           <p className="text-[14px]">Nothing is waiting on you. Enjoy the quiet.</p>
         </div>
@@ -271,29 +403,31 @@ export function NeedsYou({ home, reload }: { home: HomeView | null; reload(): vo
                   aria-hidden
                   className={cn(
                     'absolute bottom-2.5 left-0 top-2.5 w-1 rounded-full',
-                    i.urgency === 0 ? 'bg-orv-danger' : i.urgency === 1 ? 'bg-orv-warning' : 'bg-orv-edge',
+                    i.urgency === 0 ? 'bg-orv-danger' : i.urgency === 1 ? 'bg-orv-warning' : 'bg-orv-line',
                   )}
                 />
                 <span
                   className={cn(
-                    'grid h-9 w-9 shrink-0 place-items-center rounded-[11px]',
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-orv-sm',
                     i.urgency === 0
-                      ? 'bg-[color-mix(in_srgb,var(--orv-danger)_12%,transparent)] text-orv-danger'
-                      : 'bg-orv-track text-orv-muted',
+                      ? 'bg-orv-danger-soft text-orv-danger'
+                      : i.urgency === 1
+                        ? 'bg-orv-warning-soft text-orv-warning'
+                        : 'bg-orv-sunken text-orv-text2',
                   )}
                 >
                   {KIND_ICON[i.kind]}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold">{i.title}</span>
-                  <span className="block truncate text-[12.5px] text-orv-muted">{i.line}</span>
+                  <span className="block truncate text-[12.5px] text-orv-text2">{i.line}</span>
                 </span>
               </>
             );
             return (
               <li
                 key={i.id}
-                className="group relative flex items-center gap-3 rounded-[14px] py-2 pl-3 pr-1 hover:bg-orv-track/60"
+                className="group relative flex items-center gap-3 rounded-orv-md py-2.5 pl-3 pr-1 hover:bg-orv-fill"
               >
                 {i.url ? (
                   <a
@@ -322,7 +456,7 @@ export function NeedsYou({ home, reload }: { home: HomeView | null; reload(): vo
                   <Link
                     href={i.href}
                     aria-label={`Open ${i.title}`}
-                    className="grid h-8 w-8 place-items-center rounded-full text-orv-faint group-hover:text-orv-accent"
+                    className="grid size-8 place-items-center rounded-orv-sm text-orv-text3 group-hover:text-orv-text"
                   >
                     <ArrowRight size={15} />
                   </Link>
@@ -332,7 +466,7 @@ export function NeedsYou({ home, reload }: { home: HomeView | null; reload(): vo
           })}
         </ul>
       )}
-      {home.more ? <p className="px-2 pt-1 text-[12px] text-orv-muted">and {home.more} more</p> : null}
+      {home.more ? <p className="px-2 pt-1 text-[12px] text-orv-text2">and {home.more} more</p> : null}
     </Glass>
   );
 }
@@ -344,15 +478,17 @@ export function InboxPreview({ home, reload }: { home: HomeView | null; reload()
   return (
     <Glass level="pane" as="section" aria-label="Mail" className="flex flex-col gap-1 p-4">
       <div className="flex items-center gap-2 px-1">
-        <Mail size={16} className="text-orv-accent" />
+        <span data-module="mail" className="tile size-[26px] !rounded-orv-sm">
+          <Mail size={15} aria-hidden />
+        </span>
         <h2 className="flex-1 text-[15px] font-semibold">Mail that matters</h2>
-        <Link href="/mail" className="text-[12px] text-orv-accent hover:underline">
+        <Link href="/mail" className="text-callout text-orv-text2 hover:text-orv-text">
           {ib.important} important →
         </Link>
       </div>
       {ib.catchUp ? (
-        <p className="mx-1 mt-1 flex items-start gap-1.5 rounded-[12px] bg-[color-mix(in_srgb,var(--orv-accent)_8%,transparent)] px-3 py-2 text-[13.5px] leading-relaxed">
-          <Sparkles size={13} className="mt-1 shrink-0 text-orv-accent" /> {ib.catchUp}
+        <p className="mx-1 mt-1 flex items-start gap-1.5 rounded-orv-sm bg-orv-tile px-3 py-2 text-[13.5px] leading-relaxed">
+          <Sparkles size={13} className="mt-1 shrink-0 text-orv-accent-fill" /> {ib.catchUp}
         </p>
       ) : null}
       <div className="flex flex-col">
@@ -377,17 +513,19 @@ export function LiveCard({ home }: { home: HomeView | null }) {
   return (
     <Glass level="pane" as="section" aria-label="Live" className="flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2 px-1">
-        <Rocket size={16} className="text-orv-accent" />
+        <span data-module="ipo" className="tile size-[26px] !rounded-orv-sm">
+          <Rocket size={15} aria-hidden />
+        </span>
         <h2 className="flex-1 text-[15px] font-semibold">Live</h2>
-        <Link href="/ipo" className="text-[12px] text-orv-accent hover:underline">
+        <Link href="/ipo" className="text-callout text-orv-text2 hover:text-orv-text">
           IPO desk →
         </Link>
       </div>
       {home.markets.length ? (
         <div className="grid grid-cols-2 gap-2">
           {home.markets.map((m) => (
-            <div key={m.name} className="rounded-[14px] bg-orv-track/60 px-3 py-2">
-              <p className="text-[11.5px] text-orv-muted">{m.name}</p>
+            <div key={m.name} className="rounded-orv-md bg-orv-fill/60 px-3 py-2">
+              <p className="text-[11.5px] text-orv-text2">{m.name}</p>
               <p className="text-[15px] font-semibold tabular-nums">{m.last.toLocaleString('en-IN')}</p>
               <p
                 className={cn(
@@ -405,23 +543,23 @@ export function LiveCard({ home }: { home: HomeView | null }) {
         <Link
           key={i.id}
           href={`/ipo/${i.id}`}
-          className="flex items-center gap-3 rounded-[14px] px-1 py-1 hover:bg-orv-track/60"
+          className="flex items-center gap-3 rounded-orv-md px-1 py-1 hover:bg-orv-fill/60"
         >
           {i.logo ? (
             <img
               src={i.logo}
               alt=""
               referrerPolicy="no-referrer"
-              className="h-9 w-9 shrink-0 rounded-[10px] border border-orv-edge bg-white object-contain p-0.5"
+              className="h-9 w-9 shrink-0 rounded-orv-sm border border-orv-line bg-orv-surface object-contain p-0.5"
             />
           ) : (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[image:var(--orv-accent-grad)] font-semibold text-white">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-orv-sm bg-orv-accent-soft font-semibold text-orv-accent-ink">
               {i.name[0]}
             </span>
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-medium">{i.name}</span>
-            <span className="block text-[12px] text-orv-muted">
+            <span className="block text-[12px] text-orv-text2">
               {i.closeDate === today
                 ? 'Last day · 5 pm'
                 : i.closeDate

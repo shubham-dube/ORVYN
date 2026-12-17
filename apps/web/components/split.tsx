@@ -95,7 +95,7 @@ function Owe({ v, big }: { v: number; big?: boolean }) {
       className={cn(
         'font-semibold tabular-nums',
         big && 'text-[22px]',
-        v > 0 ? 'text-orv-success' : v < 0 ? 'text-orv-danger' : 'text-orv-muted',
+        v > 0 ? 'text-orv-success' : v < 0 ? 'text-orv-danger' : 'text-orv-text2',
       )}
     >
       {v === 0 ? 'settled' : v > 0 ? `gets ${m(v)}` : `owes ${m(-v)}`}
@@ -160,7 +160,7 @@ export function SplitHome() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
         <div>
-          <span className="text-small text-orv-muted">Trips, parties, home — who paid, who owes</span>
+          <span className="text-small text-orv-text2">Trips, parties, home — who paid, who owes</span>
           <h1 className="text-title font-semibold">Split</h1>
         </div>
         <Button variant="primary" onClick={() => setCreating(true)}>
@@ -169,11 +169,11 @@ export function SplitHome() {
       </header>
       <div className="grid grid-cols-2 gap-3">
         <Glass level="pane" className="p-4">
-          <p className="text-[11.5px] uppercase tracking-wide text-orv-muted">You get back</p>
+          <p className="text-[11.5px] uppercase tracking-wide text-orv-text2">You get back</p>
           <p className="text-[22px] font-semibold text-orv-success">{m(get)}</p>
         </Glass>
         <Glass level="pane" className="p-4">
-          <p className="text-[11.5px] uppercase tracking-wide text-orv-muted">You owe</p>
+          <p className="text-[11.5px] uppercase tracking-wide text-orv-text2">You owe</p>
           <p className="text-[22px] font-semibold text-orv-danger">{m(owe)}</p>
         </Glass>
       </div>
@@ -189,7 +189,7 @@ export function SplitHome() {
       ) : !groups.length ? (
         <Glass level="pane" className="p-6 text-center">
           <p className="text-[15px] font-semibold">No groups yet</p>
-          <p className="mt-1 text-small text-orv-muted">
+          <p className="mt-1 text-small text-orv-text2">
             Make one for a trip or a party — add friends on ORVYN, or anyone as a guest with just a name.
           </p>
         </Glass>
@@ -209,7 +209,7 @@ export function SplitHome() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-semibold">{g.name}</p>
-                  <p className="text-[12.5px] text-orv-muted">
+                  <p className="text-[12.5px] text-orv-text2">
                     {g.members} people · {m(g.totalMinor)} spent
                   </p>
                 </div>
@@ -224,7 +224,7 @@ export function SplitHome() {
                       e.stopPropagation();
                       void remove(g);
                     }}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-orv-sm text-orv-muted hover:bg-orv-track hover:text-orv-danger"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-orv-sm text-orv-text2 hover:bg-orv-fill hover:text-orv-danger"
                   >
                     <Trash2 size={15} aria-hidden />
                   </button>
@@ -318,7 +318,7 @@ function NewGroupSheet({ onClose, onMade }: { onClose(): void; onMade(id: string
               onClick={() => setKind(k)}
               className={cn(
                 'h-9 rounded-full border px-3 text-[13px] capitalize',
-                kind === k ? 'border-orv-accent text-orv-accent' : 'border-orv-edge text-orv-muted',
+                kind === k ? 'border-orv-accent text-orv-accent' : 'border-orv-line text-orv-text2',
               )}
             >
               {e} {k}
@@ -350,7 +350,7 @@ function NewGroupSheet({ onClose, onMade }: { onClose(): void; onMade(id: string
           {guests.map((g, i) => (
             <div key={i} className="flex items-center gap-2 py-1 text-[14px]">
               <span className="flex-1">{g.name}</span>
-              <span className="text-orv-muted">{g.phone}</span>
+              <span className="text-orv-text2">{g.phone}</span>
               <button
                 type="button"
                 aria-label={`Remove ${g.name}`}
@@ -460,7 +460,7 @@ export function GroupView({ id }: { id: string }) {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-end gap-3 px-1 pt-2">
         <div className="min-w-0 flex-1">
-          <span className="text-small text-orv-muted">
+          <span className="text-small text-orv-text2">
             {KIND_EMOJI[g.kind]} {g.members.length} people · {m(g.totalMinor)} spent
           </span>
           <h1 className="text-title font-semibold">{g.name}</h1>
@@ -496,9 +496,9 @@ export function GroupView({ id }: { id: string }) {
       {mine ? (
         <Glass level="pane" as="section" className="flex items-center gap-3 p-5" aria-label="Your balance">
           <div className="flex-1">
-            <p className="text-[11.5px] uppercase tracking-wide text-orv-muted">You</p>
+            <p className="text-[11.5px] uppercase tracking-wide text-orv-text2">You</p>
             <Owe v={mine.balance} big />
-            <p className="text-[12.5px] text-orv-muted">
+            <p className="text-[12.5px] text-orv-text2">
               paid {m(mine.paid)} · your share {m(mine.consumed)}
             </p>
           </div>
@@ -508,16 +508,16 @@ export function GroupView({ id }: { id: string }) {
       <Glass level="pane" as="section" aria-label="Settle up" className="flex flex-col gap-2 p-5">
         <h2 className="text-[14px] font-semibold">Settle up</h2>
         {!g.plan.length ? (
-          <p className="text-small text-orv-muted">Everyone is square. 🎉</p>
+          <p className="text-small text-orv-text2">Everyone is square. 🎉</p>
         ) : (
           g.plan.map((t, i) => (
             <div
               key={i}
-              className="flex flex-wrap items-center gap-2 border-b border-orv-edge py-2 last:border-0"
+              className="flex flex-wrap items-center gap-2 border-b border-orv-line py-2 last:border-0"
             >
               <span className="min-w-0 flex-1 text-[14px]">
                 <strong>{t.fromName}</strong> → <strong>{t.toName}</strong>
-                {t.toUpi ? <span className="text-[12px] text-orv-muted"> · UPI {t.toUpi}</span> : null}
+                {t.toUpi ? <span className="text-[12px] text-orv-text2"> · UPI {t.toUpi}</span> : null}
               </span>
               <span className="text-[15px] font-semibold tabular-nums">{m(t.amount)}</span>
               {t.toUpi && mine?.id === t.from ? (
@@ -554,21 +554,21 @@ export function GroupView({ id }: { id: string }) {
         <Glass level="pane" as="section" aria-label="Expenses" className="flex flex-col gap-1 p-5">
           <h2 className="mb-1 text-[14px] font-semibold">Expenses</h2>
           {!g.expenses.length ? (
-            <p className="text-small text-orv-muted">Nothing yet — add the first bill.</p>
+            <p className="text-small text-orv-text2">Nothing yet — add the first bill.</p>
           ) : null}
           {g.expenses.map((e) => {
             const myShare = e.shares.find((s) => s.memberId === mine?.id)?.amount ?? 0;
             return (
               <div
                 key={e.id}
-                className="flex items-center gap-3 border-b border-orv-edge py-2.5 last:border-0"
+                className="flex items-center gap-3 border-b border-orv-line py-2.5 last:border-0"
               >
                 <span className="text-[20px]" aria-hidden>
                   {CAT_EMOJI[e.category] ?? '🧾'}
                 </span>
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setExpense(e)}>
                   <p className="truncate text-[14px] font-medium">{e.title}</p>
-                  <p className="truncate text-[12px] text-orv-muted">
+                  <p className="truncate text-[12px] text-orv-text2">
                     {new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, {
                       day: 'numeric',
                       month: 'short',
@@ -578,14 +578,14 @@ export function GroupView({ id }: { id: string }) {
                 </button>
                 <div className="text-right">
                   <p className="text-[14px] font-semibold tabular-nums">{m(e.amount)}</p>
-                  {myShare ? <p className="text-[12px] text-orv-muted">you {m(myShare)}</p> : null}
+                  {myShare ? <p className="text-[12px] text-orv-text2">you {m(myShare)}</p> : null}
                 </div>
                 {myShare ? (
                   <button
                     type="button"
                     title="Add my share to Money"
                     aria-label={`Add my share of ${e.title} to Money`}
-                    className="text-orv-faint hover:text-orv-accent"
+                    className="text-orv-text3 hover:text-orv-accent"
                     onClick={() => void addToMoney(e)}
                   >
                     <Wallet size={15} />
@@ -596,7 +596,7 @@ export function GroupView({ id }: { id: string }) {
           })}
           {g.settlements.length ? (
             <>
-              <h3 className="mt-3 text-[13px] font-semibold text-orv-muted">Payments back</h3>
+              <h3 className="mt-3 text-[13px] font-semibold text-orv-text2">Payments back</h3>
               {g.settlements.map((s) => (
                 <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">
                   <span className="flex-1">
@@ -606,7 +606,7 @@ export function GroupView({ id }: { id: string }) {
                   <button
                     type="button"
                     aria-label="Remove this payment"
-                    className="text-orv-faint hover:text-orv-danger"
+                    className="text-orv-text3 hover:text-orv-danger"
                     onClick={async () => {
                       if (!window.confirm('Remove this payment?')) return;
                       setG(await api<Group>(`/split/groups/${id}/settlements/${s.id}`, { method: 'DELETE' }));
@@ -639,7 +639,7 @@ export function GroupView({ id }: { id: string }) {
                     type="button"
                     title="Their private link"
                     aria-label={`Link for ${x.name}`}
-                    className="text-orv-faint hover:text-orv-accent"
+                    className="text-orv-text3 hover:text-orv-accent"
                     onClick={async () => {
                       const l = await api<{ url: string }>(`/split/groups/${id}/members/${x.id}/link`, {
                         method: 'POST',
@@ -673,7 +673,7 @@ export function GroupView({ id }: { id: string }) {
           <Glass level="pane" as="section" aria-label="Activity" className="flex flex-col gap-1 p-5">
             <h2 className="text-[14px] font-semibold">Activity</h2>
             {g.activity.slice(0, 12).map((a, i) => (
-              <p key={i} className="text-[12.5px] text-orv-muted">
+              <p key={i} className="text-[12.5px] text-orv-text2">
                 {a.text}
               </p>
             ))}
@@ -877,7 +877,7 @@ function ExpenseSheet({
                 onClick={() => setCategory(c)}
                 className={cn(
                   'h-8 rounded-full border px-2.5 text-[12.5px] capitalize',
-                  category === c ? 'border-orv-accent text-orv-accent' : 'border-orv-edge text-orv-muted',
+                  category === c ? 'border-orv-accent text-orv-accent' : 'border-orv-line text-orv-text2',
                 )}
               >
                 {CAT_EMOJI[c]} {c}
@@ -887,7 +887,7 @@ function ExpenseSheet({
           <div>
             <div className="mb-1 flex items-center gap-2">
               <Label className="flex-1">Who paid</Label>
-              <span className="text-[12.5px] text-orv-muted">Several people</span>
+              <span className="text-[12.5px] text-orv-text2">Several people</span>
               <Switch label="Several people paid" checked={many} onChange={setMany} />
             </div>
             {!many ? (
@@ -952,7 +952,7 @@ function ExpenseSheet({
                 }}
                 className={cn(
                   'h-8 rounded-full border px-3 text-[13px]',
-                  method === k ? 'border-orv-accent text-orv-accent' : 'border-orv-edge text-orv-muted',
+                  method === k ? 'border-orv-accent text-orv-accent' : 'border-orv-line text-orv-text2',
                 )}
               >
                 {METHOD_LABEL[k]}
@@ -978,7 +978,7 @@ function ExpenseSheet({
                   onChange={(e) => setAmong({ ...among, [p.id]: e.target.value })}
                 />
               ),
-              <span className="w-24 text-right text-[13px] tabular-nums text-orv-muted">
+              <span className="w-24 text-right text-[13px] tabular-nums text-orv-text2">
                 {preview && typeof preview !== 'string' && preview.has(p.id) ? m(preview.get(p.id)!) : '—'}
               </span>,
             ),

@@ -118,7 +118,7 @@ function Linked({ text, mine }: { text: string; mine: boolean }) {
             href={p}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn('underline underline-offset-2', mine ? 'text-white' : 'text-orv-accent')}
+            className={cn('underline underline-offset-2', mine ? 'text-orv-on-accent' : 'text-orv-accent')}
           >
             {p}
           </a>
@@ -148,7 +148,7 @@ function Face({ c, size = 40 }: { c: ConversationView; size?: number }) {
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <span
-        className="grid h-full w-full place-items-center rounded-full bg-[image:var(--orv-accent-grad)] font-semibold text-white"
+        className="grid h-full w-full place-items-center rounded-full bg-orv-accent-soft font-semibold text-orv-accent-ink"
         style={{ fontSize: size * 0.38 }}
       >
         {c.kind === 'group' ? <Users size={size * 0.42} /> : c.title.slice(0, 1).toUpperCase()}
@@ -156,7 +156,7 @@ function Face({ c, size = 40 }: { c: ConversationView; size?: number }) {
       {other?.online ? (
         <span
           aria-label="online"
-          className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--orv-base)] bg-orv-success"
+          className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--orv-bg)] bg-orv-success"
         />
       ) : null}
     </span>
@@ -244,7 +244,7 @@ export function ChatList({ active }: { active?: string }) {
       <div className="flex items-center gap-2 px-1 pb-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] font-semibold tracking-tight">Chats</h2>
-          <p className="text-[11.5px] text-orv-muted">
+          <p className="text-[11.5px] text-orv-text2">
             {unread ? `${unread} with new messages` : 'On every device you sign in to'}
           </p>
         </div>
@@ -253,23 +253,23 @@ export function ChatList({ active }: { active?: string }) {
         </Button>
       </div>
       <label className="mx-1 mb-2 flex items-center gap-2 rounded-full field-ring px-3 py-1.5 focus-within:border-orv-accent">
-        <Search size={14} className="text-orv-faint" />
+        <Search size={14} className="text-orv-text3" />
         <input
           aria-label="Search chats"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search"
-          className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-orv-faint"
+          className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-orv-text3"
         />
       </label>
       {list === null ? (
         <SkeletonRows rows={5} label="Loading chats" />
       ) : !list.length ? (
         <div className="m-auto flex max-w-[16rem] flex-col items-center gap-3 py-10 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-white">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-orv-tile text-orv-accent">
             <MessageCircle size={24} />
           </span>
-          <p className="text-small text-orv-muted">No chats yet. Start one with someone on ORVYN.</p>
+          <p className="text-small text-orv-text2">No chats yet. Start one with someone on ORVYN.</p>
           <Button size="sm" variant="primary" onClick={() => setCreating(true)}>
             Start a chat
           </Button>
@@ -292,8 +292,8 @@ export function ChatList({ active }: { active?: string }) {
                 <Link
                   href={`/chat/${c.id}`}
                   className={cn(
-                    'flex items-center gap-3 rounded-orv-md px-2 py-2.5 transition-colors hover:bg-orv-track',
-                    active === c.id && 'bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)]',
+                    'flex items-center gap-3 rounded-orv-md px-2 py-2.5 transition-colors hover:bg-orv-fill',
+                    active === c.id && 'bg-orv-tile',
                   )}
                 >
                   <Face c={c} size={44} />
@@ -305,12 +305,12 @@ export function ChatList({ active }: { active?: string }) {
                         {c.title}
                       </span>
                       {c.muted ? (
-                        <BellOff size={12} className="shrink-0 text-orv-faint" aria-label="muted" />
+                        <BellOff size={12} className="shrink-0 text-orv-text3" aria-label="muted" />
                       ) : null}
                       <span
                         className={cn(
                           'ml-auto shrink-0 text-[11.5px]',
-                          c.unread && !c.muted ? 'font-semibold text-orv-accent' : 'text-orv-faint',
+                          c.unread && !c.muted ? 'font-semibold text-orv-accent' : 'text-orv-text3',
                         )}
                       >
                         {last ? when(last.at) : c.lastAt ? when(c.lastAt) : ''}
@@ -320,7 +320,7 @@ export function ChatList({ active }: { active?: string }) {
                       <span
                         className={cn(
                           'min-w-0 flex-1 truncate text-[12.5px]',
-                          who ? 'text-orv-accent' : c.unread ? 'text-orv-text' : 'text-orv-muted',
+                          who ? 'text-orv-accent' : c.unread ? 'text-orv-text' : 'text-orv-text2',
                         )}
                       >
                         {who
@@ -334,13 +334,13 @@ export function ChatList({ active }: { active?: string }) {
                               : `${prefix}${[last.attachment, last.text].filter(Boolean).join(' ')}`}
                       </span>
                       {c.pinned ? (
-                        <Pin size={12} className="shrink-0 text-orv-faint" aria-label="pinned" />
+                        <Pin size={12} className="shrink-0 text-orv-text3" aria-label="pinned" />
                       ) : null}
                       {c.unread ? (
                         <span
                           className={cn(
-                            'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold text-white',
-                            c.muted ? 'bg-orv-faint' : 'bg-orv-accent',
+                            'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold text-orv-on-accent',
+                            c.muted ? 'bg-orv-text3' : 'bg-orv-accent-fill',
                           )}
                         >
                           {c.unread > 99 ? '99+' : c.unread}
@@ -353,7 +353,7 @@ export function ChatList({ active }: { active?: string }) {
             );
           })}
           {!shown.length ? (
-            <p className="px-2 py-4 text-small text-orv-muted">No chat matches “{q}”.</p>
+            <p className="px-2 py-4 text-small text-orv-text2">No chat matches “{q}”.</p>
           ) : null}
         </ul>
       )}
@@ -409,7 +409,7 @@ function NewChatSheet({ onClose, onMade }: { onClose(): void; onMade(id: string)
       {people === null ? (
         <SkeletonRows rows={3} label="Loading people" />
       ) : !people.length ? (
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Nobody else has Chat yet. The owner can give it in People.
         </p>
       ) : (
@@ -443,7 +443,7 @@ function NewChatSheet({ onClose, onMade }: { onClose(): void; onMade(id: string)
                     key={p.id}
                     type="button"
                     onClick={() => setChosen((s) => new Set([...s].filter((x) => x !== p.id)))}
-                    className="flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] px-2.5 py-1 text-[12.5px] text-orv-accent"
+                    className="flex items-center gap-1 rounded-full bg-orv-tile px-2.5 py-1 text-[12.5px] text-orv-accent"
                   >
                     {display(p)} <X size={12} />
                   </button>
@@ -473,24 +473,24 @@ function NewChatSheet({ onClose, onMade }: { onClose(): void; onMade(id: string)
                       })
                     }
                     className={cn(
-                      'flex w-full items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-track',
-                      on && 'bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)]',
+                      'flex w-full items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-fill',
+                      on && 'bg-orv-tile',
                     )}
                   >
-                    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-orv-track text-[14px] font-semibold">
+                    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-orv-fill text-[14px] font-semibold">
                       {display(p).slice(0, 1).toUpperCase()}
                       {p.online ? (
-                        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--orv-base)] bg-orv-success" />
+                        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--orv-bg)] bg-orv-success" />
                       ) : null}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-medium">{display(p)}</span>
-                      <span className="block truncate text-[12px] text-orv-muted">{p.email}</span>
+                      <span className="block truncate text-[12px] text-orv-text2">{p.email}</span>
                     </span>
                     <span
                       className={cn(
                         'grid h-5 w-5 place-items-center rounded-full border',
-                        on ? 'border-orv-accent bg-orv-accent text-white' : 'border-orv-edge',
+                        on ? 'border-orv-accent bg-orv-accent-fill text-orv-on-accent' : 'border-orv-line',
                       )}
                     >
                       {on ? <Check size={12} /> : null}
@@ -528,7 +528,7 @@ function Photo({ conversationId, a, local }: { conversationId: string; a: ChatAt
         type="button"
         aria-label={`Open ${a.name}`}
         onClick={() => url && setOpen(true)}
-        className="block w-full overflow-hidden rounded-[14px] bg-orv-track"
+        className="block w-full overflow-hidden rounded-orv-md bg-orv-fill"
         style={{ aspectRatio: ratio, maxHeight: 320 }}
       >
         {url ? (
@@ -540,7 +540,7 @@ function Photo({ conversationId, a, local }: { conversationId: string; a: ChatAt
       <AnimatePresence>
         {open && url ? (
           <motion.div
-            className="fixed inset-0 z-[70] grid place-items-center bg-black/85 p-4"
+            className="fixed inset-0 z-[70] grid place-items-center bg-orv-scrim p-4 shadow-[inset_0_0_0_100vmax_var(--orv-scrim)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -558,7 +558,7 @@ function Photo({ conversationId, a, local }: { conversationId: string; a: ChatAt
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-white"
+                className="text-orv-on-accent"
                 onClick={(e) => {
                   e.stopPropagation();
                   void downloadAttachment(conversationId, a);
@@ -566,7 +566,7 @@ function Photo({ conversationId, a, local }: { conversationId: string; a: ChatAt
               >
                 Save
               </Button>
-              <Button size="sm" variant="ghost" className="text-white" aria-label="Close">
+              <Button size="sm" variant="ghost" className="text-orv-on-accent" aria-label="Close">
                 <X size={16} />
               </Button>
             </div>
@@ -584,14 +584,14 @@ function FileCard({ conversationId, a, mine }: { conversationId: string; a: Chat
       type="button"
       onClick={() => void downloadAttachment(conversationId, a)}
       className={cn(
-        'flex w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left',
-        mine ? 'bg-white/15 hover:bg-white/20' : 'bg-orv-base/60 hover:bg-orv-base',
+        'flex w-full items-center gap-3 rounded-orv-md px-3 py-2 text-left',
+        mine ? 'bg-orv-on-accent/15 hover:bg-orv-on-accent/20' : 'bg-orv-bg/60 hover:bg-orv-bg',
       )}
     >
       <span
         className={cn(
-          'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-[10px] font-bold',
-          mine ? 'bg-white/25' : 'bg-[color-mix(in_srgb,var(--orv-accent)_15%,transparent)] text-orv-accent',
+          'grid h-10 w-10 shrink-0 place-items-center rounded-orv-sm text-[11px] font-semibold',
+          mine ? 'bg-orv-on-accent/25' : 'bg-orv-tile text-orv-accent',
         )}
       >
         {a.mime.startsWith('audio/')
@@ -602,7 +602,7 @@ function FileCard({ conversationId, a, mine }: { conversationId: string; a: Chat
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-medium">{a.name}</span>
-        <span className={cn('block text-[11.5px]', mine ? 'text-white/75' : 'text-orv-muted')}>
+        <span className={cn('block text-[11.5px]', mine ? 'text-orv-on-accent/75' : 'text-orv-text2')}>
           {bytes(a.size)} · tap to save
         </span>
       </span>
@@ -616,21 +616,21 @@ function Share({ s, mine }: { s: ChatShareRef; mine: boolean }) {
     <Link
       href={href}
       className={cn(
-        'block rounded-[14px] px-3 py-2',
-        mine ? 'bg-white/15 hover:bg-white/20' : 'bg-orv-base/60 hover:bg-orv-base',
+        'block rounded-orv-md px-3 py-2',
+        mine ? 'bg-orv-on-accent/15 hover:bg-orv-on-accent/20' : 'bg-orv-bg/60 hover:bg-orv-bg',
       )}
     >
       <span
         className={cn(
-          'text-[10.5px] font-semibold uppercase tracking-wide',
-          mine ? 'text-white/80' : 'text-orv-accent',
+          'text-[11px] font-semibold uppercase tracking-wide',
+          mine ? 'text-orv-on-accent/80' : 'text-orv-accent',
         )}
       >
         {{ task: 'Task', ipo: 'IPO', doc: 'Document', split: 'Split' }[s.kind]}
       </span>
       <span className="block text-[14px] font-semibold">{s.title}</span>
       {s.line ? (
-        <span className={cn('block text-[12.5px]', mine ? 'text-white/80' : 'text-orv-muted')}>{s.line}</span>
+        <span className={cn('block text-[12.5px]', mine ? 'text-orv-on-accent/80' : 'text-orv-text2')}>{s.line}</span>
       ) : null}
     </Link>
   );
@@ -646,7 +646,7 @@ function Ticks({ state }: { state: 'sending' | 'failed' | 'sent' | 'delivered' |
       size={13}
       strokeWidth={state === 'read' ? 3 : 2}
       aria-label={state === 'read' ? 'Read' : 'Delivered'}
-      className={state === 'read' ? 'text-white' : undefined}
+      className={state === 'read' ? 'text-orv-on-accent' : undefined}
     />
   );
 }
@@ -678,7 +678,7 @@ function Popover({
       initial={{ opacity: 0, scale: 0.92, y: 4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={spring.snappy}
-      className={cn('glass-float edge-light absolute z-30 rounded-[16px] p-1.5 shadow-lg', className)}
+      className={cn('glass-float absolute z-30 rounded-orv-lg p-1.5', className)}
     >
       {children}
     </motion.div>
@@ -701,7 +701,7 @@ function MenuItem({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[13.5px] hover:bg-orv-track',
+        'flex w-full items-center gap-2.5 rounded-orv-sm px-2.5 py-1.5 text-left text-[13.5px] hover:bg-orv-fill',
         danger && 'text-orv-danger',
       )}
     >
@@ -1063,7 +1063,7 @@ export function Thread({ id }: { id: string }) {
         addFiles(e.dataTransfer.files);
       }}
     >
-      <header className="flex items-center gap-3 border-b border-orv-edge px-4 py-2.5">
+      <header className="flex items-center gap-3 border-b border-orv-line px-4 py-2.5">
         <button
           type="button"
           onClick={() => setInfo(true)}
@@ -1075,7 +1075,7 @@ export function Thread({ id }: { id: string }) {
             <p
               className={cn(
                 'truncate text-[12px]',
-                typing.length || other?.online ? 'text-orv-accent' : 'text-orv-muted',
+                typing.length || other?.online ? 'text-orv-accent' : 'text-orv-text2',
               )}
             >
               {status}
@@ -1106,10 +1106,10 @@ export function Thread({ id }: { id: string }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="relative z-20 border-b border-orv-edge px-4 py-2"
+            className="relative z-20 border-b border-orv-line px-4 py-2"
           >
             <label className="flex items-center gap-2 rounded-full field-ring px-3 py-1.5 focus-within:border-orv-accent">
-              <Search size={14} className="text-orv-faint" />
+              <Search size={14} className="text-orv-text3" />
               <input
                 autoFocus
                 aria-label="Search messages"
@@ -1123,9 +1123,9 @@ export function Thread({ id }: { id: string }) {
               </button>
             </label>
             {hits ? (
-              <ul className="glass-float edge-light absolute inset-x-4 top-full mt-1 max-h-72 overflow-y-auto rounded-[14px] p-1 shadow-lg">
+              <ul className="glass-float absolute inset-x-4 top-full mt-1 max-h-72 overflow-y-auto rounded-orv-md p-1">
                 {!hits.length ? (
-                  <li className="px-3 py-2 text-[13px] text-orv-muted">Nothing found.</li>
+                  <li className="px-3 py-2 text-[13px] text-orv-text2">Nothing found.</li>
                 ) : null}
                 {hits.map((h) => (
                   <li key={h.id}>
@@ -1136,9 +1136,9 @@ export function Thread({ id }: { id: string }) {
                         setQ('');
                         void jump(h.id);
                       }}
-                      className="w-full rounded-[10px] px-3 py-2 text-left hover:bg-orv-track"
+                      className="w-full rounded-orv-sm px-3 py-2 text-left hover:bg-orv-fill"
                     >
-                      <span className="flex text-[11.5px] text-orv-muted">
+                      <span className="flex text-[11.5px] text-orv-text2">
                         <span className="flex-1">{name(h.senderId)}</span>
                         {when(h.createdAt)}
                       </span>
@@ -1158,7 +1158,7 @@ export function Thread({ id }: { id: string }) {
         <button
           type="button"
           onClick={() => void jump(conv.pinnedMessage!.id)}
-          className="flex items-center gap-2.5 border-b border-orv-edge bg-[color-mix(in_srgb,var(--orv-accent)_6%,transparent)] px-4 py-2 text-left"
+          className="flex items-center gap-2.5 border-b border-orv-line bg-orv-selected px-4 py-2 text-left"
         >
           <Pin size={14} className="shrink-0 text-orv-accent" />
           <span className="min-w-0 flex-1">
@@ -1184,12 +1184,12 @@ export function Thread({ id }: { id: string }) {
         className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-5"
       >
         {more ? (
-          <p className="py-2 text-center text-[11.5px] text-orv-faint">Scroll up for earlier messages</p>
+          <p className="py-2 text-center text-[11.5px] text-orv-text3">Scroll up for earlier messages</p>
         ) : null}
         {!msgs.length ? (
           <div className="m-auto flex flex-col items-center gap-2 text-center">
             <span className="text-[34px]">👋</span>
-            <p className="text-small text-orv-muted">Say hello to {conv.title}.</p>
+            <p className="text-small text-orv-text2">Say hello to {conv.title}.</p>
           </div>
         ) : null}
         {msgs.map((m, i) => {
@@ -1220,7 +1220,7 @@ export function Thread({ id }: { id: string }) {
             <Fragment key={m.id}>
               {sep ? (
                 <div className="sticky top-0 z-10 my-2 flex justify-center">
-                  <span className="glass-float rounded-full px-3 py-0.5 text-[11.5px] text-orv-muted">
+                  <span className="glass-float rounded-full px-3 py-0.5 text-[11.5px] text-orv-text2">
                     {sep}
                   </span>
                 </div>
@@ -1234,7 +1234,7 @@ export function Thread({ id }: { id: string }) {
               {m.kind === 'system' ? (
                 <p
                   id={`m-${m.id}`}
-                  className="my-1.5 self-center rounded-full bg-orv-track px-3 py-1 text-center text-[12px] text-orv-muted"
+                  className="my-1.5 self-center rounded-full bg-orv-fill px-3 py-1 text-center text-[12px] text-orv-text2"
                 >
                   {m.text}
                 </p>
@@ -1254,7 +1254,7 @@ export function Thread({ id }: { id: string }) {
                   {conv.kind === 'group' && !mine ? (
                     <span className="w-7 shrink-0">
                       {!joinNext ? (
-                        <span className="grid h-7 w-7 place-items-center rounded-full bg-orv-track text-[11px] font-semibold">
+                        <span className="grid h-7 w-7 place-items-center rounded-full bg-orv-fill text-[11px] font-semibold">
                           {name(m.senderId).slice(0, 1).toUpperCase()}
                         </span>
                       ) : null}
@@ -1265,13 +1265,13 @@ export function Thread({ id }: { id: string }) {
                     onDoubleClick={() => !gone && !sealed && void react(m, '❤️')}
                     className={cn(
                       'relative max-w-[min(78%,34rem)] text-[14.5px] leading-snug transition-shadow',
-                      onlyEmoji ? 'px-1 text-[34px] leading-tight' : 'rounded-[20px] px-3 py-2',
+                      onlyEmoji ? 'px-1 text-[34px] leading-tight' : 'rounded-orv-lg px-3 py-2',
                       !onlyEmoji &&
-                        (mine ? 'bg-[image:var(--orv-accent-grad)] text-white shadow-sm' : 'bg-orv-track'),
-                      !onlyEmoji && mine && joinPrev && 'rounded-tr-[6px]',
-                      !onlyEmoji && mine && joinNext && 'rounded-br-[6px]',
-                      !onlyEmoji && !mine && joinPrev && 'rounded-tl-[6px]',
-                      !onlyEmoji && !mine && joinNext && 'rounded-bl-[6px]',
+                        (mine ? 'bg-orv-accent-fill text-orv-on-accent shadow-sm' : 'bg-orv-fill'),
+                      !onlyEmoji && mine && joinPrev && 'rounded-tr-orv-xs',
+                      !onlyEmoji && mine && joinNext && 'rounded-br-orv-xs',
+                      !onlyEmoji && !mine && joinPrev && 'rounded-tl-orv-xs',
+                      !onlyEmoji && !mine && joinNext && 'rounded-bl-orv-xs',
                       photos.length > 0 && !m.text && !onlyEmoji && 'p-1',
                       flash === m.id && 'ring-2 ring-orv-accent ring-offset-2 ring-offset-transparent',
                       m.reactions.length > 0 && 'mb-3',
@@ -1291,7 +1291,7 @@ export function Thread({ id }: { id: string }) {
                       <p
                         className={cn(
                           'mb-0.5 flex items-center gap-1 text-[11.5px] italic',
-                          mine ? 'text-white/75' : 'text-orv-muted',
+                          mine ? 'text-orv-on-accent/75' : 'text-orv-text2',
                         )}
                       >
                         <Forward size={11} /> Forwarded
@@ -1302,14 +1302,14 @@ export function Thread({ id }: { id: string }) {
                         type="button"
                         onClick={() => void jump(m.replyTo!.id)}
                         className={cn(
-                          'mb-1 block w-full rounded-[10px] border-l-[3px] px-2 py-1 text-left text-[12.5px]',
-                          mine ? 'border-white/70 bg-white/15' : 'border-orv-accent bg-orv-base/60',
+                          'mb-1 block w-full rounded-orv-sm border-l-[3px] px-2 py-1 text-left text-[12.5px]',
+                          mine ? 'border-orv-on-accent/70 bg-orv-on-accent/15' : 'border-orv-accent bg-orv-bg/60',
                         )}
                       >
-                        <span className={cn('block font-semibold', mine ? 'text-white' : 'text-orv-accent')}>
+                        <span className={cn('block font-semibold', mine ? 'text-orv-on-accent' : 'text-orv-accent')}>
                           {name(m.replyTo.senderId)}
                         </span>
-                        <span className={cn('line-clamp-2', mine ? 'text-white/85' : 'text-orv-muted')}>
+                        <span className={cn('line-clamp-2', mine ? 'text-orv-on-accent/85' : 'text-orv-text2')}>
                           {m.replyTo.deleted
                             ? 'Deleted message'
                             : [m.replyTo.attachment, m.replyTo.text].filter(Boolean).join(' ')}
@@ -1320,13 +1320,13 @@ export function Thread({ id }: { id: string }) {
                       <span
                         className={cn(
                           'flex items-center gap-1.5 italic',
-                          mine ? 'text-white/80' : 'text-orv-muted',
+                          mine ? 'text-orv-on-accent/80' : 'text-orv-text2',
                         )}
                       >
                         <Trash2 size={13} /> {mine ? 'You deleted this message' : 'This message was deleted'}
                       </span>
                     ) : sealed ? (
-                      <span className={cn('italic', mine ? 'text-white/80' : 'text-orv-muted')}>
+                      <span className={cn('italic', mine ? 'text-orv-on-accent/80' : 'text-orv-text2')}>
                         An older private message. Open this chat once on the device it was sent to and it
                         comes over.
                       </span>
@@ -1338,7 +1338,7 @@ export function Thread({ id }: { id: string }) {
                               <div key={a.fileId} className="relative">
                                 <Photo conversationId={id} a={a} local={localUrls.current.get(a.fileId)} />
                                 {k === 3 && photos.length > 4 ? (
-                                  <span className="absolute inset-0 grid place-items-center rounded-[14px] bg-black/50 text-[20px] font-semibold text-white">
+                                  <span className="absolute inset-0 grid place-items-center rounded-orv-md bg-orv-scrim text-[20px] font-semibold text-orv-on-accent">
                                     +{photos.length - 4}
                                   </span>
                                 ) : null}
@@ -1364,8 +1364,8 @@ export function Thread({ id }: { id: string }) {
                     )}
                     <span
                       className={cn(
-                        'mt-0.5 flex items-center justify-end gap-1 text-[10.5px]',
-                        onlyEmoji ? 'text-orv-faint' : mine ? 'text-white/75' : 'text-orv-faint',
+                        'mt-0.5 flex items-center justify-end gap-1 text-[11px]',
+                        onlyEmoji ? 'text-orv-text3' : mine ? 'text-orv-on-accent/75' : 'text-orv-text3',
                         photos.length > 0 && !m.text && 'px-2 pb-1',
                       )}
                     >
@@ -1388,7 +1388,7 @@ export function Thread({ id }: { id: string }) {
                           >
                             {r.emoji}
                             {r.by.length > 1 ? (
-                              <span className="text-[10.5px] text-orv-muted">{r.by.length}</span>
+                              <span className="text-[11px] text-orv-text2">{r.by.length}</span>
                             ) : null}
                           </button>
                         ))}
@@ -1399,7 +1399,7 @@ export function Thread({ id }: { id: string }) {
                     <button
                       type="button"
                       onClick={() => void deliver(m.id)}
-                      className="flex items-center gap-1 self-center rounded-full bg-[color-mix(in_srgb,var(--orv-danger)_12%,transparent)] px-2 py-1 text-[12px] text-orv-danger"
+                      className="flex items-center gap-1 self-center rounded-full bg-orv-danger-soft px-2 py-1 text-[12px] text-orv-danger"
                     >
                       <RotateCw size={12} /> Retry
                     </button>
@@ -1413,7 +1413,7 @@ export function Thread({ id }: { id: string }) {
                       <button
                         type="button"
                         aria-label="React"
-                        className="rounded-full p-1.5 text-orv-muted hover:bg-orv-track"
+                        className="rounded-full p-1.5 text-orv-text2 hover:bg-orv-fill"
                         onClick={() => setMenu({ id: m.id, kind: 'react' })}
                       >
                         <SmilePlus size={15} />
@@ -1421,7 +1421,7 @@ export function Thread({ id }: { id: string }) {
                       <button
                         type="button"
                         aria-label="Reply"
-                        className="rounded-full p-1.5 text-orv-muted hover:bg-orv-track"
+                        className="rounded-full p-1.5 text-orv-text2 hover:bg-orv-fill"
                         onClick={() => {
                           setReply(m);
                           setEditing(null);
@@ -1433,7 +1433,7 @@ export function Thread({ id }: { id: string }) {
                       <button
                         type="button"
                         aria-label="More"
-                        className="rounded-full p-1.5 text-orv-muted hover:bg-orv-track"
+                        className="rounded-full p-1.5 text-orv-text2 hover:bg-orv-fill"
                         onClick={() => setMenu({ id: m.id, kind: 'more' })}
                       >
                         <MoreHorizontal size={15} />
@@ -1457,14 +1457,14 @@ export function Thread({ id }: { id: string }) {
                                 </button>
                               ))}
                             </div>
-                            <div className="mt-1 grid grid-cols-9 border-t border-orv-edge pt-1">
+                            <div className="mt-1 grid grid-cols-9 border-t border-orv-line pt-1">
                               {MORE.map((e) => (
                                 <button
                                   key={e}
                                   type="button"
                                   aria-label={`React ${e}`}
                                   onClick={() => void react(m, e)}
-                                  className="rounded-md p-0.5 text-[17px] hover:bg-orv-track"
+                                  className="rounded-md p-0.5 text-[17px] hover:bg-orv-fill"
                                 >
                                   {e}
                                 </button>
@@ -1564,13 +1564,13 @@ export function Thread({ id }: { id: string }) {
         })}
         {typing.length ? (
           <div
-            className="mt-2 flex items-center gap-1 self-start rounded-[20px] bg-orv-track px-3.5 py-2.5"
+            className="mt-2 flex items-center gap-1 self-start rounded-orv-lg bg-orv-fill px-3.5 py-2.5"
             aria-label="typing"
           >
             {[0, 1, 2].map((k) => (
               <motion.span
                 key={k}
-                className="h-1.5 w-1.5 rounded-full bg-orv-muted"
+                className="h-1.5 w-1.5 rounded-full bg-orv-text2"
                 animate={{ y: [0, -3, 0], opacity: [0.5, 1, 0.5] }}
                 transition={{ repeat: Infinity, duration: 0.9, delay: k * 0.15 }}
               />
@@ -1590,11 +1590,11 @@ export function Thread({ id }: { id: string }) {
             onClick={() =>
               scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
             }
-            className="glass-float edge-light absolute bottom-24 right-5 z-20 grid h-10 w-10 place-items-center rounded-full shadow-lg"
+            className="glass-float absolute bottom-24 right-5 z-20 grid h-10 w-10 place-items-center rounded-full"
           >
             <ArrowDown size={17} />
             {below ? (
-              <span className="absolute -top-1.5 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-orv-accent px-1 text-[10.5px] font-semibold text-white">
+              <span className="absolute -top-1.5 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-orv-accent-fill px-1 text-[11px] font-semibold text-orv-on-accent">
                 {below}
               </span>
             ) : null}
@@ -1602,14 +1602,14 @@ export function Thread({ id }: { id: string }) {
         ) : null}
       </AnimatePresence>
 
-      <footer className="border-t border-orv-edge p-2.5 sm:p-3">
+      <footer className="border-t border-orv-line p-2.5 sm:p-3">
         <AnimatePresence initial={false}>
           {reply || editing ? (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="mb-2 flex items-center gap-2 rounded-[14px] border-l-[3px] border-orv-accent bg-orv-track px-3 py-1.5"
+              className="mb-2 flex items-center gap-2 rounded-orv-md border-l-[3px] border-orv-accent bg-orv-fill px-3 py-1.5"
             >
               {editing ? (
                 <Pencil size={14} className="text-orv-accent" />
@@ -1620,7 +1620,7 @@ export function Thread({ id }: { id: string }) {
                 <span className="block text-[12px] font-semibold text-orv-accent">
                   {editing ? 'Editing your message' : `Replying to ${name(reply!.senderId)}`}
                 </span>
-                <span className="block truncate text-[12.5px] text-orv-muted">
+                <span className="block truncate text-[12.5px] text-orv-text2">
                   {[attachmentLabel((editing ?? reply)!.attachments), (editing ?? reply)!.text]
                     .filter(Boolean)
                     .join(' ')}
@@ -1648,12 +1648,12 @@ export function Thread({ id }: { id: string }) {
                   <img
                     src={URL.createObjectURL(f)}
                     alt={f.name}
-                    className="h-16 w-16 rounded-[12px] object-cover"
+                    className="h-16 w-16 rounded-orv-sm object-cover"
                   />
                 ) : (
-                  <span className="flex h-16 w-28 flex-col justify-center rounded-[12px] bg-orv-track px-2 text-[11.5px]">
+                  <span className="flex h-16 w-28 flex-col justify-center rounded-orv-sm bg-orv-fill px-2 text-[11.5px]">
                     <span className="truncate font-medium">{f.name}</span>
-                    <span className="text-orv-muted">{bytes(f.size)}</span>
+                    <span className="text-orv-text2">{bytes(f.size)}</span>
                   </span>
                 )}
                 <button
@@ -1736,14 +1736,14 @@ export function Thread({ id }: { id: string }) {
                 }
               }
             }}
-            className="max-h-40 min-h-10 flex-1 resize-none rounded-[22px] field-ring px-4 py-2.5 text-[14.5px] outline-none focus:border-orv-accent"
+            className="max-h-40 min-h-10 flex-1 resize-none rounded-orv-lg field-ring px-4 py-2.5 text-[14.5px] outline-none focus:border-orv-accent"
           />
           <motion.button
             type="submit"
             aria-label={editing ? 'Save edit' : 'Send'}
             whileTap={{ scale: 0.9 }}
             disabled={!text.trim() && !files.length}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[image:var(--orv-accent-grad)] text-white shadow-sm transition-opacity disabled:opacity-40"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orv-accent-fill text-orv-on-accent shadow-sm transition-opacity disabled:opacity-40"
           >
             {editing ? <Check size={18} /> : <ArrowUp size={18} />}
           </motion.button>
@@ -1751,7 +1751,7 @@ export function Thread({ id }: { id: string }) {
       </footer>
 
       {dragging ? (
-        <div className="pointer-events-none absolute inset-2 z-40 grid place-items-center rounded-[20px] border-2 border-dashed border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)] text-[15px] font-semibold text-orv-accent">
+        <div className="pointer-events-none absolute inset-2 z-40 grid place-items-center rounded-orv-lg border-2 border-dashed border-orv-accent bg-orv-tile text-[15px] font-semibold text-orv-accent">
           Drop to send in {conv.title}
         </div>
       ) : null}
@@ -1825,14 +1825,14 @@ function ForwardSheet({ message, onClose }: { message: Message; onClose(): void 
                       return n;
                     })
                   }
-                  className="flex w-full items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-track"
+                  className="flex w-full items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-fill"
                 >
                   <Face c={c} size={36} />
                   <span className="flex-1 truncate text-[14px] font-medium">{c.title}</span>
                   <span
                     className={cn(
                       'grid h-5 w-5 place-items-center rounded-full border',
-                      on ? 'border-orv-accent bg-orv-accent text-white' : 'border-orv-edge',
+                      on ? 'border-orv-accent bg-orv-accent-fill text-orv-on-accent' : 'border-orv-line',
                     )}
                   >
                     {on ? <Check size={12} /> : null}
@@ -1905,9 +1905,9 @@ function InfoSheet({
             </Button>
           </div>
         ) : null}
-        <div className="glass-pane divide-y divide-orv-edge rounded-orv-md">
+        <div className="glass-pane divide-y divide-orv-line rounded-orv-md">
           <div className="flex items-center gap-3 px-3 py-2.5">
-            <BellOff size={16} className="text-orv-muted" />
+            <BellOff size={16} className="text-orv-text2" />
             <span className="flex-1 text-[14px]">Mute notifications</span>
             <Switch
               label="Mute"
@@ -1919,7 +1919,7 @@ function InfoSheet({
             />
           </div>
           <div className="flex items-center gap-3 px-3 py-2.5">
-            <Pin size={16} className="text-orv-muted" />
+            <Pin size={16} className="text-orv-text2" />
             <span className="flex-1 text-[14px]">Pin to the top of Chats</span>
             <Switch
               label="Pin chat"
@@ -1948,10 +1948,10 @@ function InfoSheet({
               const read = lastMine && m.id !== me?.id && m.lastReadAt && m.lastReadAt >= lastMine.createdAt;
               return (
                 <li key={m.id} className="flex items-center gap-3 rounded-orv-md px-1 py-1.5">
-                  <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-orv-track text-[13px] font-semibold">
+                  <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-orv-fill text-[13px] font-semibold">
                     {display(m).slice(0, 1).toUpperCase()}
                     {m.online && m.id !== me?.id ? (
-                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--orv-base)] bg-orv-success" />
+                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--orv-bg)] bg-orv-success" />
                     ) : null}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -1959,7 +1959,7 @@ function InfoSheet({
                       {m.id === me?.id ? 'You' : display(m)}
                       {m.id === conv.adminId ? <Badge>admin</Badge> : null}
                     </span>
-                    <span className="block text-[12px] text-orv-muted">
+                    <span className="block text-[12px] text-orv-text2">
                       {m.id === me?.id ? m.email : m.online ? 'online' : lastSeen(m.lastSeenAt)}
                       {read ? ' · read your last message' : ''}
                     </span>
@@ -2005,7 +2005,7 @@ function InfoSheet({
             </div>
           </div>
         ) : null}
-        <p className="text-[12px] text-orv-faint">
+        <p className="text-[12px] text-orv-text3">
           Kept on ORVYN’s server, encrypted at rest, so it’s on every device you sign in to.
         </p>
         {conv.kind === 'group' ? (
@@ -2040,7 +2040,7 @@ export function ShareToChat({ item, onClose }: { item: ChatShareRef; onClose(): 
             <li key={c.id}>
               <button
                 type="button"
-                className="flex w-full items-center gap-3 rounded-orv-md px-2 py-2 text-left text-[14px] hover:bg-orv-track"
+                className="flex w-full items-center gap-3 rounded-orv-md px-2 py-2 text-left text-[14px] hover:bg-orv-fill"
                 onClick={async () => {
                   await sendMessage(c.id, crypto.randomUUID(), { text: '', share: item });
                   toast({ title: `Shared in ${c.title}`, tone: 'success' });

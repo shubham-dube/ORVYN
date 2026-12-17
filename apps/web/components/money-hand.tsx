@@ -81,7 +81,7 @@ export function HandCard() {
               {neg ? '−' : ''}
               {formatMoney(Math.abs(h.inHandMinor))}
             </p>
-            <p className="flex items-center gap-1 text-small text-orv-muted">
+            <p className="flex items-center gap-1 text-small text-orv-text2">
               {h.owedToMeSureMinor > 0
                 ? `${formatMoney(h.inHandTodayMinor)} without what’s still to come`
                 : neg
@@ -109,14 +109,14 @@ export function HandCard() {
                 <Line label="Card limit left (not yours)" minor={h.cardAvailableMinor} muted />
               ) : null}
               {h.unknown.length ? (
-                <p className="text-[12px] text-orv-faint">No balance yet: {h.unknown.join(', ')}</p>
+                <p className="text-[12px] text-orv-text3">No balance yet: {h.unknown.join(', ')}</p>
               ) : null}
             </div>
           ) : null}
         </>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             Tell ORVYN your balances and card dues once; payments keep them current.
           </p>
           <Button size="sm" variant="primary" className="self-start" onClick={() => setBalances(true)}>
@@ -141,7 +141,7 @@ function Line({
   muted?: boolean;
 }) {
   return (
-    <div className={cn('flex justify-between', muted && 'text-orv-faint')}>
+    <div className={cn('flex justify-between', muted && 'text-orv-text3')}>
       <span>{label}</span>
       <span className={cn('tabular-nums font-medium', tone)}>
         {minor < 0 ? '−' : ''}
@@ -185,7 +185,7 @@ function BalancesSheet({
       ) : (
         <div className="flex flex-col gap-4">
           {!accountsNow.length ? (
-            <p className="text-small text-orv-muted">Add your bank accounts, cards, cash and loans.</p>
+            <p className="text-small text-orv-text2">Add your bank accounts, cards, cash and loans.</p>
           ) : null}
           {[false, true].map((owed) =>
             accountsNow.some((a) => a.owed === owed) ? (
@@ -198,13 +198,13 @@ function BalancesSheet({
                     return (
                       <button
                         key={a.id}
-                        className="flex items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-track"
+                        className="flex items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-fill"
                         onClick={() => setEditing(accounts.find((x) => x.id === a.id) ?? null)}
                       >
-                        <Icon size={16} className="text-orv-muted" aria-hidden />
+                        <Icon size={16} className="text-orv-text2" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[14px] font-medium">{a.name}</span>
-                          <span className="block text-[12px] text-orv-muted">
+                          <span className="block text-[12px] text-orv-text2">
                             {a.nowMinor === null
                               ? 'Tap to set'
                               : [
@@ -220,7 +220,7 @@ function BalancesSheet({
                         <span
                           className={cn(
                             'font-semibold tabular-nums',
-                            a.nowMinor === null ? 'text-orv-faint' : owed && 'text-orv-danger',
+                            a.nowMinor === null ? 'text-orv-text3' : owed && 'text-orv-danger',
                           )}
                         >
                           {a.nowMinor === null ? '—' : formatMoney(a.nowMinor)}
@@ -291,8 +291,8 @@ function AccountForm({
               className={cn(
                 'flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]',
                 kind === k.value
-                  ? 'border-orv-accent bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] font-semibold text-orv-accent'
-                  : 'border-orv-edge',
+                  ? 'border-orv-accent bg-orv-tile font-semibold text-orv-accent'
+                  : 'border-orv-line',
               )}
             >
               <Icon size={13} aria-hidden /> {k.label}
@@ -354,7 +354,7 @@ export function PeopleCard() {
       </div>
       {people.length ? (
         <>
-          <p className="text-[12px] text-orv-muted">
+          <p className="text-[12px] text-orv-text2">
             {toMe ? <span className="text-orv-success">{formatMoney(toMe)} coming to you</span> : null}
             {toMe && iOwe ? ' · ' : null}
             {iOwe ? <span className="text-orv-danger">you owe {formatMoney(iOwe)}</span> : null}
@@ -362,7 +362,7 @@ export function PeopleCard() {
           {people.slice(0, 6).map((p) => (
             <button
               key={p.person}
-              className="flex items-center gap-3 rounded-orv-md px-1 py-1.5 text-left hover:bg-orv-track"
+              className="flex items-center gap-3 rounded-orv-md px-1 py-1.5 text-left hover:bg-orv-fill"
               onClick={() => setPerson(p.person)}
             >
               <span
@@ -376,7 +376,7 @@ export function PeopleCard() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-medium">{p.person}</span>
-                <span className="block text-[12px] text-orv-muted">
+                <span className="block text-[12px] text-orv-text2">
                   {p.netMinor >= 0 ? 'owes you' : 'you owe'}
                   {p.nextDue
                     ? ` · by ${new Date(`${p.nextDue}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
@@ -395,7 +395,7 @@ export function PeopleCard() {
           ))}
         </>
       ) : (
-        <p className="text-small text-orv-muted">
+        <p className="text-small text-orv-text2">
           Lent someone cash, or holding money for someone? Note it here — it counts in what’s in your hand.
         </p>
       )}
@@ -496,7 +496,7 @@ export function DebtSheet({ open, onClose }: { open: boolean; onClose(): void })
           ]}
         />
         <div className="flex items-baseline justify-center gap-1">
-          <span className="text-[28px] text-orv-muted">₹</span>
+          <span className="text-[28px] text-orv-text2">₹</span>
           <input
             aria-label="Amount"
             inputMode="decimal"
@@ -533,7 +533,7 @@ export function DebtSheet({ open, onClose }: { open: boolean; onClose(): void })
           <div className="flex items-center justify-between gap-3">
             <span className="text-[14px]">
               Sure to come back
-              <span className="block text-[12px] text-orv-muted">Only sure money counts in your hand</span>
+              <span className="block text-[12px] text-orv-text2">Only sure money counts in your hand</span>
             </span>
             <Switch checked={sure} onChange={setSure} label="Sure to come back" />
           </div>
@@ -600,12 +600,12 @@ function PersonSheet({ person, onClose }: { person: string | null; onClose(): vo
               <span className="flex-1 text-[14px] font-medium">
                 {d.direction === 'owed_to_me' ? 'Owes you' : 'You owe'} {formatMoney(left(d))}
                 {d.paidMinor ? (
-                  <span className="text-orv-muted"> of {formatMoney(d.amountMinor)}</span>
+                  <span className="text-orv-text2"> of {formatMoney(d.amountMinor)}</span>
                 ) : null}
               </span>
-              {!d.sure ? <span className="text-[11px] text-orv-faint">not sure</span> : null}
+              {!d.sure ? <span className="text-[11px] text-orv-text3">not sure</span> : null}
             </div>
-            {d.note ? <p className="text-[12px] text-orv-muted">{d.note}</p> : null}
+            {d.note ? <p className="text-[12px] text-orv-text2">{d.note}</p> : null}
             {paying?.id === d.id ? (
               <form
                 className="flex gap-2"
@@ -650,7 +650,7 @@ function PersonSheet({ person, onClose }: { person: string | null; onClose(): vo
           <div className="flex flex-col gap-1">
             <Label>Settled</Label>
             {done.map((d) => (
-              <p key={d.id} className="flex justify-between text-[13px] text-orv-muted">
+              <p key={d.id} className="flex justify-between text-[13px] text-orv-text2">
                 <span>
                   {d.direction === 'owed_to_me' ? 'Paid you back' : 'You paid back'}
                   {d.note ? ` · ${d.note}` : ''}

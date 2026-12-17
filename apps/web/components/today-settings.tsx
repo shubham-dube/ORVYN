@@ -73,12 +73,12 @@ export function TodaySettings() {
     <Glass as="section" className="flex flex-col gap-5 p-5" data-module="today">
       <header id="today">
         <h2 className="text-heading font-semibold">Today</h2>
-        <p className="text-small text-orv-muted">
+        <p className="text-callout text-orv-text2">
           Your working hours and reminders. Change them whenever your days change — a new pattern can start on
           any date.
         </p>
         {!settings ? (
-          <p className="mt-2 rounded-orv-md border border-orv-edge px-3 py-2 text-small">
+          <p className="mt-2 rounded-orv-md border border-orv-line px-3 py-2 text-callout">
             <strong>Not set up yet.</strong> These are suggestions only; nothing is used until you save.
           </p>
         ) : null}
@@ -220,7 +220,7 @@ export function TodaySettings() {
 
       <div className="flex items-center justify-end gap-3">
         {error ? (
-          <p role="alert" className="mr-auto text-small text-orv-danger">
+          <p role="alert" className="mr-auto text-callout text-orv-danger">
             {error}
           </p>
         ) : null}
@@ -261,9 +261,9 @@ function Ranges({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
-      {value.length === 0 ? <span className="text-small text-orv-muted">Off</span> : null}
+      {value.length === 0 ? <span className="text-callout text-orv-text2">Off</span> : null}
       {value.map((r, i) => (
-        <span key={i} className="flex items-center gap-1 rounded-orv-sm border border-orv-edge px-1.5 py-0.5">
+        <span key={i} className="flex items-center gap-1 rounded-orv-sm border border-orv-line px-1.5 py-0.5">
           <input
             aria-label={`${label} start ${i + 1}`}
             type="time"
@@ -282,7 +282,7 @@ function Ranges({
           <button
             aria-label={`Remove ${label} range ${i + 1}`}
             onClick={() => onChange(value.filter((_, j) => j !== i))}
-            className="rounded-full p-0.5 text-orv-muted hover:bg-orv-track"
+            className="grid size-6 place-items-center rounded-orv-xs text-orv-text2 hover:bg-orv-fill"
           >
             <X size={12} />
           </button>
@@ -299,7 +299,7 @@ function Ranges({
             { start, end: `${String(h).padStart(2, '0')}:${h === 23 ? '59' : start.slice(3)}` },
           ]);
         }}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-orv-accent hover:bg-orv-track"
+        className="flex size-7 items-center justify-center rounded-orv-xs text-orv-accent-ink hover:bg-orv-fill"
       >
         <Plus size={14} />
       </button>
@@ -323,11 +323,11 @@ function PatternEditor({
   const setDay = (d: keyof WeekPattern, ranges: TimeRange[]) =>
     onChange({ ...pattern, week: { ...pattern.week, [d]: ranges } });
   return (
-    <div className="glass-pane flex flex-col gap-2 p-3" aria-label={`Working pattern ${badge}`} role="group">
+    <div className="flex flex-col gap-2 rounded-orv-md border border-orv-line bg-orv-raised p-3" aria-label={`Working pattern ${badge}`} role="group">
       <div className="flex items-center gap-2">
         <Badge tone={badge === 'Now' ? 'accent' : 'neutral'}>{badge}</Badge>
         {pattern.validFrom > '2000-01-01' ? (
-          <span className="text-[12px] text-orv-muted">starts {fmtDate(pattern.validFrom)}</span>
+          <span className="text-[12px] text-orv-text2">starts {fmtDate(pattern.validFrom)}</span>
         ) : null}
         {canRemove ? (
           <Button size="sm" variant="ghost" className="ml-auto" onClick={onRemove}>
@@ -379,7 +379,7 @@ function NewPattern({
         <CalendarClock size={14} /> Add a new pattern
       </Button>
       {taken ? (
-        <span className="pb-3 text-small text-orv-muted">A pattern already starts that day.</span>
+        <span className="pb-3 text-callout text-orv-text2">A pattern already starts that day.</span>
       ) : null}
     </div>
   );
@@ -399,7 +399,7 @@ function DayOverrides({
     <div className="flex flex-col gap-2">
       <Label>Days that are different</Label>
       {upcoming.map((d) => (
-        <div key={d.date} className="glass-pane flex flex-wrap items-center gap-3 p-2.5">
+        <div key={d.date} className="flex flex-wrap items-center gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-2.5">
           <span className="w-32 text-[13px] font-medium">{fmtDate(d.date)}</span>
           <Ranges
             label={fmtDate(d.date)}
@@ -409,7 +409,7 @@ function DayOverrides({
           <button
             aria-label={`Remove ${fmtDate(d.date)}`}
             onClick={() => onChange(value.filter((x) => x.date !== d.date))}
-            className="ml-auto rounded-full p-1 text-orv-muted hover:bg-orv-track"
+            className="ml-auto grid size-7 place-items-center rounded-orv-xs text-orv-text2 hover:bg-orv-fill"
           >
             <X size={14} />
           </button>
@@ -465,13 +465,13 @@ export function LeadTimes({
     !value.includes(m) && value.length < 5 && onChange([...value, m].sort((a, b) => b - a));
   return (
     <div className="flex flex-col gap-2" role="group" aria-label={label}>
-      <span className="text-small font-medium text-orv-muted">{label}</span>
+      <span className="text-callout font-medium text-orv-text2">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
-        {value.length === 0 ? <span className="text-small text-orv-muted">No reminder</span> : null}
+        {value.length === 0 ? <span className="text-callout text-orv-text2">No reminder</span> : null}
         {value.map((m) => (
           <span
             key={m}
-            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold text-white [background:var(--orv-accent-grad)]"
+            className="flex h-7 items-center gap-1 rounded-orv-sm bg-orv-accent-soft px-2.5 text-caption font-semibold text-orv-accent-ink"
           >
             {leadLabel(m)}
             <button
@@ -486,7 +486,7 @@ export function LeadTimes({
           aria-label={`Add a reminder (${label})`}
           value=""
           onChange={(e) => e.target.value && add(Number(e.target.value))}
-          className="h-8 rounded-full field-ring px-2 text-[12px]"
+          className="h-8 rounded-orv-sm field-ring px-2 text-caption"
         >
           <option value="">+ add</option>
           {[0, ...LEAD_CHOICES]
@@ -509,7 +509,7 @@ export function LeadTimes({
               setCustom('');
             }
           }}
-          className="h-8 w-16 rounded-full field-ring px-2 text-[12px]"
+          className="h-8 w-16 rounded-orv-sm field-ring px-2 text-caption"
         />
       </div>
     </div>

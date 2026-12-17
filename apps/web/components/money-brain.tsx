@@ -174,12 +174,12 @@ export function InsightsPanel({
               <Gauge size={17} className="mt-0.5 text-orv-success" aria-hidden />
             )}
             <div>
-              <p className="text-[15px] font-bold">{head?.title ?? 'This month'}</p>
-              {head?.body ? <p className="text-[12.5px] text-orv-muted">{head.body}</p> : null}
+              <p className="text-[15px] font-semibold">{head?.title ?? 'This month'}</p>
+              {head?.body ? <p className="text-[12.5px] text-orv-text2">{head.body}</p> : null}
             </div>
           </div>
           <div
-            className="relative h-3 rounded-full bg-orv-track"
+            className="relative h-3 rounded-full bg-orv-fill"
             role="img"
             aria-label={`Spent ${formatMoney(pace.spentMinor)}, heading for ${formatMoney(pace.projectedMinor)}`}
           >
@@ -191,7 +191,7 @@ export function InsightsPanel({
               }}
             />
             <div
-              className="absolute inset-y-0 left-0 rounded-full [background:var(--orv-accent-grad)]"
+              className="absolute inset-y-0 left-0 rounded-full bg-orv-accent-fill"
               style={{ width: pct(pace.spentMinor) }}
             />
             {pace.budgetMinor !== null ? (
@@ -201,9 +201,9 @@ export function InsightsPanel({
               />
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-orv-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-orv-text2">
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm [background:var(--orv-accent-grad)]" /> Spent{' '}
+              <span className="size-2 rounded-sm bg-orv-accent-fill" /> Spent{' '}
               {formatMoney(pace.spentMinor)}
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -219,8 +219,8 @@ export function InsightsPanel({
               className={cn(
                 'flex items-center gap-2 rounded-orv-md px-3 py-2 text-[13.5px] font-semibold',
                 pace.safePerDayMinor === 0
-                  ? 'bg-[color-mix(in_srgb,var(--orv-danger)_10%,transparent)]'
-                  : 'bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)]',
+                  ? 'bg-orv-danger-soft'
+                  : 'bg-orv-tile',
               )}
             >
               <ShieldCheck
@@ -259,10 +259,10 @@ export function InsightsPanel({
                   {ICON[c.kind] ?? <Sparkles size={16} />}
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[14px] font-bold leading-snug">{c.title}</span>
-                  <span className="text-[12px] text-orv-muted">{c.body}</span>
+                  <span className="text-[14px] font-semibold leading-snug">{c.title}</span>
+                  <span className="text-[12px] text-orv-text2">{c.body}</span>
                   {c.action ? (
-                    <span className="mt-1 text-[12px] font-bold" style={{ color: TONE[c.tone] }}>
+                    <span className="mt-1 text-[12px] font-semibold" style={{ color: TONE[c.tone] }}>
                       {CTA[c.action.kind]}
                     </span>
                   ) : null}
@@ -359,7 +359,7 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
       }
     >
       {!p ? (
-        <p className="text-small text-orv-muted">No payments here yet.</p>
+        <p className="text-small text-orv-text2">No payments here yet.</p>
       ) : (
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-3 gap-3">
@@ -370,7 +370,7 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
             ].map(([v, k]) => (
               <div key={k}>
                 <p className="tabular text-heading font-semibold">{v}</p>
-                <p className="text-[11.5px] text-orv-muted">{k}</p>
+                <p className="text-[11.5px] text-orv-text2">{k}</p>
               </div>
             ))}
           </div>
@@ -379,19 +379,19 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
             <div className="mt-2 flex h-28 items-end gap-2">
               {months.map((m, i) => (
                 <div key={m} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="tabular text-[10px] text-orv-muted">
+                  <span className="tabular text-[11px] text-orv-text2">
                     {per[i] ? formatMoney(per[i]!) : ''}
                   </span>
                   <div
                     className={cn(
                       'w-full rounded-md transition-[height] duration-500',
                       i === 5
-                        ? '[background:var(--orv-accent-grad)]'
-                        : 'bg-[color-mix(in_srgb,var(--orv-accent)_35%,transparent)]',
+                        ? 'bg-orv-accent-fill'
+                        : 'bg-orv-tile',
                     )}
                     style={{ height: `${Math.max(4, (per[i]! / top) * 64)}px` }}
                   />
-                  <span className="text-[10.5px] text-orv-muted">
+                  <span className="text-[11px] text-orv-text2">
                     {new Date(`${m}-01T12:00`).toLocaleDateString(undefined, { month: 'short' })}
                   </span>
                 </div>
@@ -403,7 +403,7 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
             <ul className="mt-1 flex flex-col">
               {txs.slice(0, 8).map((t) => (
                 <li key={t.id} className="flex justify-between py-1.5 text-[13px]">
-                  <span className="text-orv-muted">
+                  <span className="text-orv-text2">
                     {new Date(t.occurredAt).toLocaleDateString(undefined, {
                       day: 'numeric',
                       month: 'short',
@@ -501,7 +501,7 @@ export function QuickFileSheet({ open, onClose }: { open: boolean; onClose(): vo
       subtitle="Tap a category — the same merchant is filed along with it."
       footer={
         <>
-          <span className="mr-auto text-small text-orv-muted">{done ? `Filed ${done} so far.` : ''}</span>
+          <span className="mr-auto text-small text-orv-text2">{done ? `Filed ${done} so far.` : ''}</span>
           <Button variant="primary" onClick={onClose}>
             Done
           </Button>
@@ -520,7 +520,7 @@ export function QuickFileSheet({ open, onClose }: { open: boolean; onClose(): vo
                 <span className="font-semibold">{t.merchant || 'Payment'}</span>
                 <span className="tabular font-semibold">{formatMoney(t.amountMinor)}</span>
               </div>
-              <span className="-mt-1.5 text-[12px] text-orv-muted">
+              <span className="-mt-1.5 text-[12px] text-orv-text2">
                 {new Date(t.occurredAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -529,7 +529,7 @@ export function QuickFileSheet({ open, onClose }: { open: boolean; onClose(): vo
                     key={c.id}
                     type="button"
                     onClick={() => void file(t, c.id)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-orv-edge px-3 text-[13px] hover:border-orv-accent"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-orv-line px-3 text-[13px] hover:border-orv-accent"
                   >
                     <span className="size-2 rounded-full" style={{ background: colour(c) }} /> {c.name}
                   </button>
@@ -570,7 +570,7 @@ export function DuplicatesSheet({ ids, onClose }: { ids: string[] | null; onClos
               <span className="font-semibold">
                 {formatMoney(t.amountMinor)} · {t.merchant}
               </span>
-              <span className="text-[12px] text-orv-muted">
+              <span className="text-[12px] text-orv-text2">
                 {new Date(t.occurredAt).toLocaleString(undefined, {
                   dateStyle: 'medium',
                   timeStyle: 'short',
@@ -634,7 +634,7 @@ export function SmartFill({
     <div className="flex flex-col gap-1.5">
       {people.length ? (
         <>
-          <span className="text-[11.5px] font-semibold text-orv-muted">
+          <span className="text-[11.5px] font-semibold text-orv-text2">
             {!typed && amountMinor
               ? `You paid ${formatMoney(amountMinor)} to`
               : !typed
@@ -647,10 +647,10 @@ export function SmartFill({
                 key={p.key}
                 type="button"
                 onClick={() => onPick(p)}
-                className="flex shrink-0 flex-col items-start rounded-orv-md border border-[color-mix(in_srgb,var(--orv-accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--orv-accent)_8%,transparent)] px-2.5 py-1.5 text-left hover:border-orv-accent"
+                className="flex shrink-0 flex-col items-start rounded-orv-md border border-[color-mix(in_srgb,var(--orv-accent)_30%,transparent)] bg-orv-tile px-2.5 py-1.5 text-left hover:border-orv-accent"
               >
-                <span className="text-[13px] font-bold">{p.merchant}</span>
-                <span className="text-[11px] text-orv-muted">
+                <span className="text-[13px] font-semibold">{p.merchant}</span>
+                <span className="text-[11px] text-orv-text2">
                   {[
                     `~${formatMoney(p.medianMinor)}`,
                     categories.find((c) => c.id === p.categoryId)?.name,
@@ -671,7 +671,7 @@ export function SmartFill({
               key={a}
               type="button"
               onClick={() => onAmount(a)}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-orv-edge px-2.5 text-[12.5px] hover:border-orv-accent"
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-orv-line px-2.5 text-[12.5px] hover:border-orv-accent"
             >
               <History size={12} className="text-orv-accent" aria-hidden /> {formatMoney(a)}
             </button>

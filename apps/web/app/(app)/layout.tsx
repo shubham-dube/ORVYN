@@ -1,34 +1,39 @@
 'use client';
 
+import type { ModuleKey } from '@orvyn/design-tokens';
 import {
   Activity,
   ArrowDownToLine,
   Bell,
   BookOpen,
-  CheckCircle2,
-  Mail,
+  CalendarCheck2,
   Home,
   KeyRound,
+  LayoutGrid,
+  Mail,
+  MessagesSquare,
+  Plus,
+  Receipt,
+  Search,
   Settings,
   Shield,
-  Wallet,
   Sparkles,
   SquareTerminal,
-  MessagesSquare,
-  Receipt,
   Sunrise,
   TrendingUp,
+  Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { CommandBar } from '@/components/command-bar';
 import { MeetingHost } from '@/components/connections';
-import { Wordmark } from '@/components/logo';
+import { InkMark } from '@/components/logo';
 import { NotificationCenter } from '@/components/notification-center';
-import { Avatar } from '@/components/ui/bits';
+import { Avatar, Sheet } from '@/components/ui/bits';
+import { CaptureButton, LoadingMark } from '@/components/ui/capture';
 import { api } from '@/lib/api';
-import { Orb } from '@/components/ui/orb';
 import { cn } from '@/lib/cn';
 import { NotificationsProvider, useNotifications } from '@/lib/notifications';
 import { useSession } from '@/lib/session';
@@ -36,8 +41,8 @@ import { DropProvider } from '@/lib/drop';
 import { LibraryProvider } from '@/lib/library';
 import { VaultProvider } from '@/lib/vault';
 import { MoneyProvider } from '@/lib/money';
-import { SyncProvider } from '@/lib/sync';
-import { TodayProvider } from '@/lib/today';
+import { SyncProvider, useSync } from '@/lib/sync';
+import { groupTasks, TodayProvider, useTodayMaybe } from '@/lib/today';
 import { useChatDelivery } from '@/lib/chat';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -115,170 +120,226 @@ function MaybeVault({ children }: { children: ReactNode }) {
 function Splash() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
-      <Orb size={56} state="thinking" label="Loading" />
+      <LoadingMark size={40} />
     </div>
   );
 }
 
+type Group = 'Daily' | 'Money' | 'Keep' | 'Devices' | 'You';
+interface Place {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  module: ModuleKey;
+  group: Group;
+  /** the entitlement that switches it on; none = everyone */
+  needs?: string;
+  owner?: boolean;
+}
+
+/** Every place, grouped as in spec 0025 "Navigation". Entitlements decide what a person sees (the server enforces). */
+const PLACES: Place[] = [
+  { href: '/', label: 'Home', icon: Home, module: 'core', group: 'Daily' },
+  { href: '/today', label: 'Today', icon: CalendarCheck2, module: 'today', group: 'Daily', needs: 'today' },
+  { href: '/drop', label: 'Drop', icon: ArrowDownToLine, module: 'drop', group: 'Daily', needs: 'drop' },
+  { href: '/mail', label: 'Mail', icon: Mail, module: 'mail', group: 'Daily', needs: 'today' },
+  { href: '/chat', label: 'Chat', icon: MessagesSquare, module: 'chat', group: 'Daily', needs: 'chat' },
+  { href: '/assistant', label: 'Assistant', icon: Sparkles, module: 'assistant', group: 'Daily', needs: 'assistant' },
+  { href: '/money', label: 'Money', icon: Wallet, module: 'money', group: 'Money', needs: 'money' },
+  { href: '/split', label: 'Split', icon: Receipt, module: 'split', group: 'Money', needs: 'split' },
+  { href: '/ipo', label: 'IPO desk', icon: TrendingUp, module: 'ipo', group: 'Money', needs: 'ipo' },
+  { href: '/brief', label: 'Brief', icon: Sunrise, module: 'brief', group: 'Money', needs: 'brief' },
+  { href: '/library', label: 'Library', icon: BookOpen, module: 'library', group: 'Keep', needs: 'library' },
+  { href: '/vault', label: 'Vault', icon: KeyRound, module: 'vault', group: 'Keep', needs: 'vault' },
+  { href: '/day', label: 'My Day', icon: Activity, module: 'devices', group: 'Devices', needs: 'activity' },
+  { href: '/pc', label: 'My PC', icon: SquareTerminal, module: 'devices', group: 'Devices', needs: 'pc' },
+  { href: '/settings', label: 'Settings', icon: Settings, module: 'devices', group: 'You' },
+  { href: '/admin', label: 'People', icon: Shield, module: 'devices', group: 'You', owner: true },
+];
+const GROUPS: Group[] = ['Daily', 'Money', 'Keep', 'Devices'];
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
 function Shell({ children }: { children: ReactNode }) {
-  const { me: who } = useSession();
   const { me } = useSession();
   // a message from someone else counts as delivered while ORVYN is open anywhere (spec 0015)
-  useChatDelivery(me?.id, !!(who?.role === 'owner' || who?.entitlements.includes('chat')));
+  useChatDelivery(me?.id, !!(me?.role === 'owner' || me?.entitlements.includes('chat')));
   const pathname = usePathname();
   const n = useNotifications();
   const [command, setCommand] = useState(false);
   const [bell, setBell] = useState(false);
+  const [spaces, setSpaces] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommand((v) => !v);
+        return;
+      }
+      // C = Capture, unless typing or a page took the key first (Today uses C for a new task)
+      if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented) {
+        if (isTyping(e.target) || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        e.preventDefault();
+        setCommand(true);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  useEffect(() => setSpaces(false), [pathname]);
 
-  const nav = [
-    { href: '/', label: 'Home', icon: Home },
-    ...(me?.role === 'owner' || me?.entitlements.includes('assistant')
-      ? [{ href: '/assistant', label: 'Assistant', icon: Sparkles }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('brief')
-      ? [{ href: '/brief', label: 'Brief', icon: Sunrise }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('today')
-      ? [
-          { href: '/today', label: 'Today', icon: CheckCircle2 },
-          { href: '/mail', label: 'Mail', icon: Mail },
-        ]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('activity')
-      ? [{ href: '/day', label: 'My Day', icon: Activity }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('pc')
-      ? [{ href: '/pc', label: 'My PC', icon: SquareTerminal }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('drop')
-      ? [{ href: '/drop', label: 'Drop', icon: ArrowDownToLine }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('money')
-      ? [{ href: '/money', label: 'Money', icon: Wallet }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('library')
-      ? [{ href: '/library', label: 'Library', icon: BookOpen }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('chat')
-      ? [{ href: '/chat', label: 'Chat', icon: MessagesSquare }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('split')
-      ? [{ href: '/split', label: 'Split', icon: Receipt }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('ipo')
-      ? [{ href: '/ipo', label: 'IPO desk', icon: TrendingUp }]
-      : []),
-    ...(me?.role === 'owner' || me?.entitlements.includes('vault')
-      ? [{ href: '/vault', label: 'Vault', icon: KeyRound }]
-      : []),
-    { href: '/settings', label: 'Settings', icon: Settings },
-    ...(me?.role === 'owner' ? [{ href: '/admin', label: 'People', icon: Shield }] : []),
-  ];
-
-  const mailCount = useMailCount(nav.some((x) => x.href === '/mail'));
+  const places = PLACES.filter(
+    (p) => (p.owner ? me?.role === 'owner' : !p.needs || me?.role === 'owner' || me?.entitlements.includes(p.needs)),
+  );
+  const has = (href: string) => places.some((p) => p.href === href);
+  const mailCount = useMailCount(has('/mail'));
+  const today = useTodayMaybe();
+  const todayCount = useMemo(() => {
+    if (!today?.ready) return 0;
+    const g = groupTasks(today.tasks, new Date());
+    return g.overdue.length + g.today.length;
+  }, [today?.ready, today?.tasks]);
+  const counts: Record<string, number> = { '/today': todayCount, '/mail': mailCount };
+  const active = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1440px] gap-4 p-3 pb-28 sm:p-5 lg:pb-5">
-      <aside className="glass-pane sticky top-5 hidden h-[calc(100dvh-40px)] w-60 shrink-0 flex-col p-3 lg:flex">
-        <div className="mb-4 flex shrink-0 items-center gap-2.5 px-2 pt-2">
-          <Wordmark />
+    <div className="flex min-h-dvh">
+      {/* ≥ 1024: the 280 px sidebar */}
+      <aside
+        aria-label="Sidebar"
+        className="sticky top-0 hidden h-dvh w-orv-sidebar shrink-0 flex-col gap-4 border-r border-orv-line bg-orv-bg px-4 py-5 lg:flex"
+      >
+        <div className="flex shrink-0 items-center gap-2.5 px-2">
+          <InkMark size={30} />
+          <span className="flex-1 text-[16px] font-semibold tracking-[0.06em]">ORVYN</span>
+          <BellButton count={n.unread} onClick={() => setBell(true)} />
         </div>
-        {/* the list scrolls on short screens; you and the bell stay pinned at the bottom */}
-        <nav aria-label="Main" className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
-          {nav.map((i) => (
-            <Link
-              key={i.href}
-              href={i.href}
-              aria-current={pathname === i.href ? 'page' : undefined}
-              className={cn(
-                'flex h-10 shrink-0 items-center gap-3 rounded-orv-md px-3 text-[14px] font-medium transition-colors',
-                pathname === i.href
-                  ? 'bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-text'
-                  : 'text-orv-muted hover:bg-orv-track hover:text-orv-text',
-              )}
-            >
-              <i.icon size={18} aria-hidden className={pathname === i.href ? 'text-orv-accent' : ''} />
-              {i.label}
-              {i.href === '/mail' && mailCount ? (
-                <span
-                  className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-orv-accent px-1.5 text-[11px] font-semibold text-white"
-                  aria-label={`${mailCount} important`}
-                >
-                  {mailCount > 99 ? '99+' : mailCount}
-                </span>
-              ) : null}
-            </Link>
-          ))}
-        </nav>
-        <button
-          onClick={() => setCommand(true)}
-          className="mt-3 flex h-10 shrink-0 items-center gap-2 rounded-orv-md border border-orv-edge px-3 text-[13px] text-orv-muted hover:text-orv-text"
-        >
-          Ask or do anything
-          <kbd className="ml-auto rounded border border-orv-edge px-1 font-mono text-[10px]">Ctrl K</kbd>
-        </button>
-        <div className="mt-2 flex shrink-0 items-center gap-3 rounded-orv-md p-2">
-          <Avatar name={me?.name || me?.email || '?'} src={me?.avatarUrl} size={34} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold">{me?.name || 'You'}</p>
-            <p className="truncate text-[11px] text-orv-muted">{me?.email}</p>
+        <div className="flex shrink-0 flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setCommand(true)}
+            className="flex h-10 items-center gap-2.5 rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px] text-orv-text2 shadow-orv-sm transition-colors hover:border-orv-line-strong hover:text-orv-text"
+          >
+            <Search size={16} aria-hidden />
+            <span className="flex-1 text-left">Search or ask</span>
+            <kbd className="orv-kbd">⌘K</kbd>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCommand(true)}
+            className="flex h-10 items-center gap-2.5 rounded-orv-md bg-orv-accent-fill px-3 text-[14px] font-semibold text-orv-on-accent shadow-orv-sm transition-[filter] hover:brightness-110"
+          >
+            <Plus size={17} strokeWidth={2.2} aria-hidden />
+            <span className="flex-1 text-left">Capture</span>
+            <kbd className="orv-kbd !border-[color-mix(in_srgb,var(--orv-on-accent)_45%,transparent)] !bg-transparent !text-orv-on-accent">
+              C
+            </kbd>
+          </button>
+        </div>
+        <nav aria-label="Main" className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-2">
+          {GROUPS.map((g) => {
+            const items = places.filter((p) => p.group === g);
+            if (!items.length) return null;
+            return (
+              <div key={g} className="flex flex-col gap-0.5">
+                {g !== 'Daily' ? (
+                  <span className="px-3 pb-1.5 pt-4 text-label uppercase text-orv-text2">{g}</span>
+                ) : null}
+                {items.map((p) => (
+                  <SideLink key={p.href} place={p} active={active(p.href)} count={counts[p.href]} />
+                ))}
+              </div>
+            );
+          })}
+          <div className="mt-auto flex flex-col gap-0.5 pt-4">
+            {places
+              .filter((p) => p.group === 'You')
+              .map((p) => (
+                <SideLink key={p.href} place={p} active={active(p.href)} quiet />
+              ))}
           </div>
+        </nav>
+        <Account />
+      </aside>
+
+      {/* 768–1023: a 72 px icon rail */}
+      <aside
+        aria-label="Rail"
+        className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col items-center gap-2 border-r border-orv-line bg-orv-bg py-4 md:flex lg:hidden"
+      >
+        <InkMark size={30} className="mb-1" />
+        <button
+          type="button"
+          aria-label="Search or ask"
+          onClick={() => setCommand(true)}
+          className="grid size-10 place-items-center rounded-orv-md border border-orv-line bg-orv-surface text-orv-text2 hover:text-orv-text"
+        >
+          <Search size={18} />
+        </button>
+        <CaptureButton size={40} onClick={() => setCommand(true)} className="!shadow-orv-sm" />
+        <nav aria-label="Main" className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto">
+          {places
+            .filter((p) => p.group !== 'You')
+            .map((p) => (
+              <RailLink key={p.href} place={p} active={active(p.href)} count={counts[p.href]} />
+            ))}
+        </nav>
+        <div className="flex flex-col items-center gap-1">
+          {places
+            .filter((p) => p.group === 'You')
+            .map((p) => (
+              <RailLink key={p.href} place={p} active={active(p.href)} />
+            ))}
           <BellButton count={n.unread} onClick={() => setBell(true)} />
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1">
-        <div className="mb-3 flex justify-end lg:hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* < 768: a slim top row (mark and bell); places live in the dock */}
+        <div className="flex items-center gap-2.5 px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
+          <InkMark size={28} />
+          <span className="flex-1 text-[15px] font-semibold tracking-[0.06em]">ORVYN</span>
           <BellButton count={n.unread} onClick={() => setBell(true)} />
         </div>
-        {children}
-      </main>
+        <main className="mx-auto w-full min-w-0 max-w-[1320px] flex-1 px-4 pb-32 pt-3 md:px-8 md:pb-10 md:pt-8 xl:px-10">
+          {children}
+        </main>
+      </div>
       <MeetingHost />
 
-      {/* phone dock: one-hand reach, the Orb in the middle */}
+      {/* < 768: the floating dock, Capture in the thumb's reach */}
       <nav
-        aria-label="Main"
-        className="glass-float fixed inset-x-3 bottom-3 z-40 grid h-16 grid-cols-5 items-center lg:hidden"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        aria-label="Dock"
+        className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-around rounded-orv-xl bg-orv-inverse px-1.5 text-orv-on-inverse shadow-orv-float md:hidden dark:border dark:border-orv-line-strong dark:bg-orv-raised dark:text-orv-text"
       >
-        <DockLink href="/" label="Home" active={pathname === '/'} icon={<Home size={20} />} />
-        {nav.some((i) => i.href === '/today') ? (
-          <DockLink
-            href="/today"
-            label="Today"
-            active={pathname === '/today'}
-            icon={<CheckCircle2 size={20} />}
-          />
+        <DockLink href="/" label="Home" active={pathname === '/'} icon={Home} />
+        {has('/today') ? (
+          <DockLink href="/today" label="Today" active={active('/today')} icon={CalendarCheck2} />
         ) : (
-          <span />
+          <span className="w-14" aria-hidden />
         )}
-        <span aria-hidden />
-        {nav.some((i) => i.href === '/money') ? (
-          <DockLink href="/money" label="Money" active={pathname === '/money'} icon={<Wallet size={20} />} />
+        <CaptureButton label="Capture" onClick={() => setCommand(true)} className="!shadow-none" />
+        {has('/money') ? (
+          <DockLink href="/money" label="Money" active={active('/money')} icon={Wallet} />
         ) : (
-          <span aria-hidden />
+          <span className="w-14" aria-hidden />
         )}
-        <DockLink
-          href="/settings"
-          label="Settings"
-          active={pathname === '/settings'}
-          icon={<Settings size={20} />}
-        />
+        <button
+          type="button"
+          onClick={() => setSpaces(true)}
+          aria-haspopup="dialog"
+          className={cn(
+            'flex w-14 flex-col items-center gap-[3px] text-[11px] font-medium transition-opacity',
+            spaces ? 'opacity-100' : 'opacity-60 hover:opacity-100',
+          )}
+        >
+          <LayoutGrid size={22} strokeWidth={1.75} aria-hidden />
+          Spaces
+        </button>
       </nav>
-      <div className="fixed bottom-7 left-1/2 z-50 -translate-x-1/2 lg:hidden">
-        <Orb size={64} onClick={() => setCommand(true)} />
-      </div>
+      <SpacesSheet open={spaces} onClose={() => setSpaces(false)} places={places} counts={counts} />
 
       <CommandBar open={command} onClose={() => setCommand(false)} />
       <NotificationCenter open={bell} onClose={() => setBell(false)} />
@@ -286,16 +347,129 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+function SideLink({
+  place: p,
+  active,
+  count,
+  quiet,
+}: {
+  place: Place;
+  active: boolean;
+  count?: number;
+  quiet?: boolean;
+}) {
+  const Icon = p.icon;
+  return (
+    <Link
+      href={p.href}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex h-[38px] shrink-0 items-center gap-3 rounded-orv-sm px-2.5 text-[14px] transition-colors',
+        active
+          ? 'bg-orv-surface font-semibold text-orv-text shadow-orv-sm ring-1 ring-orv-line'
+          : 'font-medium text-orv-text hover:bg-orv-fill',
+      )}
+    >
+      {quiet ? (
+        <span className="grid size-[26px] shrink-0 place-items-center text-orv-text2">
+          <Icon size={16} strokeWidth={1.75} aria-hidden />
+        </span>
+      ) : (
+        <span
+          data-module={p.module}
+          className={cn('tile size-[26px] !rounded-[8px]', active && '!bg-orv-accent-soft !text-orv-accent-ink')}
+        >
+          <Icon size={15} strokeWidth={2} aria-hidden />
+        </span>
+      )}
+      <span className="flex-1 truncate">{p.label}</span>
+      {count ? (
+        <span
+          className="tabular min-w-[22px] rounded-full bg-orv-fill px-1.5 text-center text-caption font-semibold text-orv-text2"
+          aria-label={`${count} ${p.href === '/mail' ? 'important' : 'open'}`}
+        >
+          {count > 99 ? '99+' : count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function RailLink({ place: p, active, count }: { place: Place; active: boolean; count?: number }) {
+  const Icon = p.icon;
+  return (
+    <Link
+      href={p.href}
+      aria-current={active ? 'page' : undefined}
+      aria-label={count ? `${p.label}, ${count}` : p.label}
+      title={p.label}
+      className={cn(
+        'relative grid size-11 shrink-0 place-items-center rounded-orv-md transition-colors',
+        active ? 'bg-orv-surface shadow-orv-sm ring-1 ring-orv-line' : 'hover:bg-orv-fill',
+      )}
+    >
+      <span data-module={p.module} className={cn('tile size-[30px]', active && '!bg-orv-accent-soft !text-orv-accent-ink')}>
+        <Icon size={16} strokeWidth={2} aria-hidden />
+      </span>
+      {count ? (
+        <span className="tabular absolute right-0 top-0 min-w-[18px] rounded-full bg-orv-accent-fill px-1 text-center text-[11px] font-semibold leading-[18px] text-orv-on-accent">
+          {count > 9 ? '9+' : count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** You, and whether everything has reached the server. */
+function Account() {
+  const { me } = useSession();
+  const { pending } = useSync();
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    on();
+    window.addEventListener('online', on);
+    window.addEventListener('offline', on);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', on);
+    };
+  }, []);
+  const state = !online ? 'Offline' : pending ? `${pending} waiting to sync` : 'Synced';
+  return (
+    <Link
+      href="/settings"
+      className="flex shrink-0 items-center gap-2.5 rounded-orv-md border border-orv-line bg-orv-surface p-2.5 transition-colors hover:border-orv-line-strong"
+    >
+      <Avatar name={me?.name || me?.email || '?'} src={me?.avatarUrl} size={34} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[13px] font-semibold">{me?.name || 'You'}</span>
+        <span className="flex items-center gap-1.5 text-caption text-orv-text2" aria-live="polite">
+          <span
+            aria-hidden
+            className={cn(
+              'size-1.5 rounded-full',
+              !online ? 'bg-orv-warning' : pending ? 'bg-orv-accent-fill' : 'bg-orv-success',
+            )}
+          />
+          {state}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 function BellButton({ count, onClick }: { count: number; onClick(): void }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
-      className="glass-pane relative flex h-10 w-10 items-center justify-center !rounded-full"
+      className="relative grid size-[34px] shrink-0 place-items-center rounded-orv-sm border border-orv-line bg-orv-surface text-orv-text transition-colors hover:border-orv-line-strong"
     >
-      <Bell size={18} aria-hidden />
+      <Bell size={16} strokeWidth={1.9} aria-hidden />
       {count ? (
-        <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px] text-white [background:var(--orv-accent-grad)]">
+        <span className="tabular absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-orv-accent-fill px-1 text-center text-[11px] font-semibold leading-[18px] text-orv-on-accent">
           {count > 9 ? '9+' : count}
         </span>
       ) : null}
@@ -306,12 +480,12 @@ function BellButton({ count, onClick }: { count: number; onClick(): void }) {
 function DockLink({
   href,
   label,
-  icon,
+  icon: Icon,
   active,
 }: {
   href: string;
   label: string;
-  icon: ReactNode;
+  icon: LucideIcon;
   active: boolean;
 }) {
   return (
@@ -319,13 +493,72 @@ function DockLink({
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-16 flex-col items-center justify-center gap-0.5 text-[10px] font-medium',
-        active ? 'text-orv-accent' : 'text-orv-muted',
+        'flex w-14 flex-col items-center gap-[3px] text-[11px] transition-opacity',
+        active ? 'font-semibold opacity-100' : 'font-medium opacity-60 hover:opacity-100',
       )}
     >
-      {icon}
+      <Icon size={22} strokeWidth={1.75} aria-hidden />
       {label}
     </Link>
+  );
+}
+
+/** Spaces (phone): every other place, searchable, as a grid of tiles. */
+function SpacesSheet({
+  open,
+  onClose,
+  places,
+  counts,
+}: {
+  open: boolean;
+  onClose(): void;
+  places: Place[];
+  counts: Record<string, number>;
+}) {
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    if (open) setQ('');
+  }, [open]);
+  const shown = places.filter((p) => p.label.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <Sheet open={open} onClose={onClose} title="Spaces">
+      <div className="flex flex-col gap-4">
+        <label className="field-ring flex h-11 items-center gap-2 rounded-orv-md px-3">
+          <Search size={16} className="text-orv-text2" aria-hidden />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Find a place"
+            aria-label="Find a place"
+            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-text3"
+          />
+        </label>
+        <ul className="grid grid-cols-3 gap-2" aria-label="Places">
+          {shown.map((p) => {
+            const Icon = p.icon;
+            return (
+              <li key={p.href}>
+                <Link
+                  href={p.href}
+                  onClick={onClose}
+                  className="relative flex h-24 flex-col items-center justify-center gap-2 rounded-orv-md border border-orv-line bg-orv-raised text-[13px] font-medium transition-colors hover:border-orv-line-strong"
+                >
+                  <span data-module={p.module} className="tile size-10 !rounded-[12px]">
+                    <Icon size={20} strokeWidth={1.9} aria-hidden />
+                  </span>
+                  {p.label}
+                  {counts[p.href] ? (
+                    <span className="tabular absolute right-2 top-2 rounded-full bg-orv-fill px-1.5 text-caption font-semibold text-orv-text2">
+                      {counts[p.href]}
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </Sheet>
   );
 }
 

@@ -7,7 +7,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Glass, Label } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { CodeInput, Field, Input } from '@/components/ui/field';
-import { Orb } from '@/components/ui/orb';
+import { InkMark } from '@/components/logo';
 import { ApiError } from '@/lib/api';
 import { spring } from '@/lib/motion';
 import { useSession } from '@/lib/session';
@@ -72,10 +72,10 @@ export function SignInCard({
   return (
     <Glass level="halo" className="w-full max-w-[420px] p-7 sm:p-8">
       <div className="mb-7 flex flex-col items-center gap-4 text-center">
-        <Orb size={56} label="ORVYN" />
+        <InkMark size={52} />
         <div className="flex flex-col gap-1">
           <h1 className="text-title font-semibold">{heading}</h1>
-          <p className="text-small text-orv-muted">{sub ?? 'Sign in to your ORVYN.'}</p>
+          <p className="text-small text-orv-text2">{sub ?? 'Sign in to your ORVYN.'}</p>
         </div>
       </div>
 
@@ -107,10 +107,10 @@ export function SignInCard({
                 <GoogleMark /> Continue with Google
               </a>
             ) : null}
-            <div className="flex items-center gap-3 text-[12px] text-orv-faint">
-              <span className="h-px flex-1 bg-orv-hairline" />
+            <div className="flex items-center gap-3 text-[12px] text-orv-text3">
+              <span className="h-px flex-1 bg-orv-line" />
               or with email
-              <span className="h-px flex-1 bg-orv-hairline" />
+              <span className="h-px flex-1 bg-orv-line" />
             </div>
             <form onSubmit={submitEmail} className="flex flex-col gap-3">
               <Field label="Email" error={error}>
@@ -147,7 +147,7 @@ export function SignInCard({
           >
             <div className="flex flex-col gap-1 text-center">
               <Label>Check your inbox</Label>
-              <p className="text-small text-orv-muted">
+              <p className="text-small text-orv-text2">
                 If <span className="font-medium text-orv-text">{email}</span> can sign in, a 6-digit code is
                 on its way.
               </p>

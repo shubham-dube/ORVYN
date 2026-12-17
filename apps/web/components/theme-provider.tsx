@@ -1,37 +1,42 @@
 'use client';
 
-import { type Phase } from '@orvyn/design-tokens';
+import { type Mode } from '@orvyn/design-tokens';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
-import { applyPhase, readPreference, resolvePhase, savePreference, type ThemePreference } from '@/lib/theme';
+import { applyMode, readPreference, resolveMode, savePreference, type ThemePreference } from '@/lib/theme';
 
 const Ctx = createContext<{
   preference: ThemePreference;
-  phase: Phase;
+  mode: Mode;
   setPreference(p: ThemePreference): void;
 } | null>(null);
 
-/** Follows the day (re-evaluated every minute) unless a phase is pinned. */
+/** Light, dark, the system's choice, or the clock (re-checked every minute). */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPref] = useState<ThemePreference>('auto');
-  const [phase, setPhase] = useState<Phase>('day');
+  const [preference, setPref] = useState<ThemePreference>('system');
+  const [mode, setMode] = useState<Mode>('light');
 
   useEffect(() => setPref(readPreference()), []);
   useEffect(() => {
     const tick = () => {
-      const p = resolvePhase(preference);
-      setPhase(p);
-      applyPhase(p);
+      const m = resolveMode(preference);
+      setMode(m);
+      applyMode(m);
     };
     tick();
     const t = setInterval(tick, 60_000);
-    return () => clearInterval(t);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', tick);
+    return () => {
+      clearInterval(t);
+      mq.removeEventListener('change', tick);
+    };
   }, [preference]);
 
   const setPreference = (p: ThemePreference) => {
     savePreference(p);
     setPref(p);
   };
-  return <Ctx.Provider value={{ preference, phase, setPreference }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ preference, mode, setPreference }}>{children}</Ctx.Provider>;
 }
 
 export function useTheme() {

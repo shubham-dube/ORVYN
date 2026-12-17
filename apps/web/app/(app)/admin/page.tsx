@@ -141,7 +141,7 @@ export default function AdminPage() {
         <div>
           <h1 className="text-title font-semibold">People</h1>
           {users ? (
-            <p className="text-small text-orv-muted">
+            <p className="text-small text-orv-text2">
               {users.length} {users.length === 1 ? 'person' : 'people'} · {activeWeek} active this week ·{' '}
               {openInvites.length} open {openInvites.length === 1 ? 'invite' : 'invites'}
             </p>
@@ -226,13 +226,13 @@ function People({
     <div className="flex flex-col gap-3">
       {users.length > 6 ? (
         <label className="field-ring flex items-center gap-2 rounded-orv-md px-3">
-          <Search size={16} className="text-orv-muted" aria-hidden />
+          <Search size={16} className="text-orv-text2" aria-hidden />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Find someone"
             aria-label="Find someone"
-            className="h-10 flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-faint"
+            className="h-10 flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-text3"
           />
         </label>
       ) : null}
@@ -255,10 +255,10 @@ function People({
           />
         ))}
         {users.length <= 1 ? (
-          <li className="flex flex-col items-center justify-center gap-2 rounded-[var(--orv-glass-pane-radius)] border border-dashed border-orv-hairline p-6 text-center">
+          <li className="flex flex-col items-center justify-center gap-2 rounded-[var(--orv-radius-lg)] border border-dashed border-orv-line p-6 text-center">
             <UserPlus className="text-orv-accent" aria-hidden />
             <p className="text-[15px] font-semibold">Just you so far</p>
-            <p className="max-w-xs text-small text-orv-muted">
+            <p className="max-w-xs text-small text-orv-text2">
               Invite family or friends and choose exactly which parts of ORVYN they get. Their data stays
               theirs — you never see it.
             </p>
@@ -294,8 +294,8 @@ function PersonCard({
           <span
             aria-hidden
             className={cn(
-              'absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--orv-base)]',
-              p === 'live' ? 'bg-orv-success' : p === 'recent' ? 'bg-orv-accent' : 'bg-orv-track',
+              'absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--orv-bg)]',
+              p === 'live' ? 'bg-orv-success' : p === 'recent' ? 'bg-orv-accent' : 'bg-orv-fill',
             )}
           />
         </span>
@@ -309,18 +309,18 @@ function PersonCard({
             ) : null}
             {u.disabled ? <Badge tone="danger">paused</Badge> : null}
           </p>
-          <p className="truncate text-small text-orv-muted">{u.email}</p>
+          <p className="truncate text-small text-orv-text2">{u.email}</p>
         </div>
         <div className="hidden text-right sm:block">
           <p className="text-[13px] font-medium">{ago(u.lastSeenAt)}</p>
-          <p className="tabular text-[12px] text-orv-muted">
+          <p className="tabular text-[12px] text-orv-text2">
             {cost ? `AI today $${cost.costUsd.toFixed(3)}` : 'no AI today'}
           </p>
         </div>
       </div>
 
       {owner ? (
-        <p className="rounded-orv-md bg-orv-track px-3 py-2 text-small text-orv-muted">
+        <p className="rounded-orv-md bg-orv-fill px-3 py-2 text-small text-orv-text2">
           You have every module. Nobody — including you — can read another person’s data.
         </p>
       ) : (
@@ -333,7 +333,7 @@ function PersonCard({
                   key={pr.label}
                   type="button"
                   onClick={() => onAccess(pr.keys)}
-                  className="rounded-full px-2 py-0.5 text-[12px] text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text"
+                  className="rounded-full px-2 py-0.5 text-[12px] text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
                 >
                   {pr.label}
                 </button>
@@ -345,9 +345,9 @@ function PersonCard({
       )}
 
       {!owner ? (
-        <div className="flex items-center justify-between gap-2 border-t border-orv-hairline pt-3">
-          <p className="text-[12px] text-orv-muted sm:hidden">{ago(u.lastSeenAt)}</p>
-          <p className="hidden text-[12px] text-orv-muted sm:block">
+        <div className="flex items-center justify-between gap-2 border-t border-orv-line pt-3">
+          <p className="text-[12px] text-orv-text2 sm:hidden">{ago(u.lastSeenAt)}</p>
+          <p className="hidden text-[12px] text-orv-text2 sm:block">
             Joined{' '}
             {new Date(u.createdAt).toLocaleDateString(undefined, {
               day: 'numeric',
@@ -414,8 +414,8 @@ function ModuleTiles({
             className={cn(
               'relative flex flex-col items-center gap-1 rounded-orv-md border px-1 py-2.5 text-[12px] font-medium transition-all disabled:cursor-not-allowed',
               on
-                ? 'border-transparent text-white shadow-[0_6px_16px_-6px_var(--orv-accent)] [background:var(--orv-accent-grad)]'
-                : 'border-orv-hairline text-orv-muted hover:border-orv-edge hover:bg-orv-track hover:text-orv-text',
+                ? 'border-transparent bg-orv-accent-fill text-orv-on-accent'
+                : 'border-orv-line text-orv-text2 hover:border-orv-line hover:bg-orv-fill hover:text-orv-text',
             )}
           >
             <Icon size={18} aria-hidden />
@@ -509,12 +509,12 @@ function InviteSheet({
     >
       {link ? (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col items-center gap-3 rounded-orv-lg bg-orv-track p-6 text-center">
-            <span className="grid h-12 w-12 place-items-center rounded-full text-white [background:var(--orv-accent-grad)]">
+          <div className="flex flex-col items-center gap-3 rounded-orv-lg bg-orv-fill p-6 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-orv-tile text-orv-accent">
               <Check aria-hidden />
             </span>
             <code
-              className="w-full break-all rounded-orv-md bg-orv-field px-3 py-2 font-mono text-[13px]"
+              className="w-full break-all rounded-orv-md bg-orv-raised px-3 py-2 font-mono text-[13px]"
               data-testid="invite-link"
             >
               {link}
@@ -536,7 +536,7 @@ function InviteSheet({
               ) : null}
             </div>
           </div>
-          <p className="text-small text-orv-muted">
+          <p className="text-small text-orv-text2">
             {email ? `Only ${email} can use it.` : 'Anyone with the link can use it, once.'} It expires in{' '}
             {days} {days === 1 ? 'day' : 'days'}.
           </p>
@@ -583,7 +583,7 @@ function InviteSheet({
                     key={pr.label}
                     type="button"
                     onClick={() => setMods(pr.keys)}
-                    className="rounded-full px-2 py-0.5 text-[12px] text-orv-muted transition-colors hover:bg-orv-track hover:text-orv-text"
+                    className="rounded-full px-2 py-0.5 text-[12px] text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
                   >
                     {pr.label}
                   </button>
@@ -651,7 +651,7 @@ function Invites({
             <span
               className={cn(
                 'grid h-9 w-9 shrink-0 place-items-center rounded-full',
-                status === 'joined' ? 'bg-orv-success/15 text-orv-success' : 'bg-orv-track text-orv-muted',
+                status === 'joined' ? 'bg-orv-success/15 text-orv-success' : 'bg-orv-fill text-orv-text2',
               )}
             >
               {status === 'joined' ? <Check size={16} aria-hidden /> : <Link2 size={16} aria-hidden />}
@@ -659,13 +659,13 @@ function Invites({
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-semibold">{i.email ?? 'Anyone with the link'}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1">
-                {i.note ? <span className="mr-1 text-small text-orv-muted">{i.note} ·</span> : null}
+                {i.note ? <span className="mr-1 text-small text-orv-text2">{i.note} ·</span> : null}
                 {i.entitlements.map((k) => {
                   const Icon = mod(k).icon;
                   return (
                     <span
                       key={k}
-                      className="inline-flex items-center gap-1 rounded-full bg-orv-track px-2 py-0.5 text-[11px] text-orv-muted"
+                      className="inline-flex items-center gap-1 rounded-full bg-orv-fill px-2 py-0.5 text-[11px] text-orv-text2"
                     >
                       <Icon size={11} aria-hidden /> {mod(k).name}
                     </span>
@@ -688,7 +688,7 @@ function Invites({
               {!i.usedAt ? (
                 <button
                   type="button"
-                  className="text-[12px] text-orv-muted hover:text-orv-danger"
+                  className="text-[12px] text-orv-text2 hover:text-orv-danger"
                   onClick={async () => {
                     await api(`/admin/invites/${i.id}`, { method: 'DELETE' });
                     await reload();
@@ -756,19 +756,19 @@ function Activity({ users }: { users: AdminUserView[] }) {
   return (
     <div className="flex flex-col gap-4">
       <label className="field-ring flex items-center gap-2 rounded-orv-md px-3">
-        <Search size={16} className="text-orv-muted" aria-hidden />
+        <Search size={16} className="text-orv-text2" aria-hidden />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Filter by person, action or IP"
           aria-label="Filter activity"
-          className="h-10 flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-faint"
+          className="h-10 flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-text3"
         />
       </label>
-      {!groups.length ? <p className="px-1 text-small text-orv-muted">Nothing here.</p> : null}
+      {!groups.length ? <p className="px-1 text-small text-orv-text2">Nothing here.</p> : null}
       {groups.map(([day, list]) => (
         <section key={day} className="flex flex-col gap-1">
-          <h3 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-orv-muted">{day}</h3>
+          <h3 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-orv-text2">{day}</h3>
           <Glass level="pane" className="p-1">
             <ol>
               {list.map((r) => {
@@ -776,16 +776,16 @@ function Activity({ users }: { users: AdminUserView[] }) {
                 return (
                   <li
                     key={r.id}
-                    className="flex items-center gap-3 rounded-orv-md px-3 py-2 hover:bg-orv-track"
+                    className="flex items-center gap-3 rounded-orv-md px-3 py-2 hover:bg-orv-fill"
                   >
                     <Avatar name={name} size={26} />
                     <p className="min-w-0 flex-1 truncate text-[14px]">
                       <strong className="font-semibold">{name}</strong> {say(r.action)}
                     </p>
-                    <span className="hidden font-mono text-[12px] text-orv-faint sm:inline">
+                    <span className="hidden font-mono text-[12px] text-orv-text3 sm:inline">
                       {r.ip || ''}
                     </span>
-                    <time className="tabular text-[12px] text-orv-muted" dateTime={r.createdAt}>
+                    <time className="tabular text-[12px] text-orv-text2" dateTime={r.createdAt}>
                       {new Date(r.createdAt).toLocaleTimeString(undefined, {
                         hour: '2-digit',
                         minute: '2-digit',

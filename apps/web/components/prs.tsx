@@ -50,11 +50,11 @@ export function PrRow({
   const state = pr.state ?? 'open';
   const [Icon, tone] =
     state === 'merged'
-      ? [GitMerge, '#8b5cf6']
+      ? [GitMerge, 'var(--orv-label-violet)']
       : state === 'closed'
-        ? [GitPullRequestClosed, 'var(--orv-faint)']
+        ? [GitPullRequestClosed, 'var(--orv-text3)']
         : pr.draft
-          ? [GitPullRequestDraft, 'var(--orv-faint)']
+          ? [GitPullRequestDraft, 'var(--orv-text3)']
           : [GitPullRequest, 'var(--orv-success)'];
   const when = state === 'open' ? pr.updatedAt : (pr.closedAt ?? pr.updatedAt);
   return (
@@ -63,17 +63,17 @@ export function PrRow({
         href={pr.url}
         target="_blank"
         rel="noreferrer"
-        className="flex items-start gap-3 rounded-orv-md px-1.5 py-2.5 hover:bg-orv-track"
+        className="flex items-start gap-3 rounded-orv-md px-1.5 py-2.5 hover:bg-orv-fill"
       >
         <Icon size={18} className="mt-0.5 shrink-0" style={{ color: tone }} aria-hidden />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="line-clamp-2 text-[15px] font-medium">{pr.title}</span>
-          <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-orv-muted">
+          <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-orv-text2">
             <span className="font-mono">
               {pr.repo} #{pr.number}
             </span>
             {state === 'merged' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,#8b5cf6_14%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[#8b5cf6]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--orv-label-violet)_14%,transparent)] px-2 py-0.5 text-caption font-semibold text-[var(--orv-label-violet)]">
                 <GitMerge size={11} /> Merged
               </span>
             ) : null}
@@ -116,7 +116,7 @@ export function PrRow({
             ) : null}
           </span>
         </span>
-        {when ? <span className="text-[12px] text-orv-faint">{age(when)}</span> : null}
+        {when ? <span className="text-[12px] text-orv-text3">{age(when)}</span> : null}
       </a>
     </li>
   );
@@ -140,14 +140,14 @@ export function GitHubCard() {
       </div>
       <Link
         href="/today/prs"
-        className="flex items-center gap-3 rounded-orv-md px-1.5 py-2 hover:bg-orv-track"
+        className="flex items-center gap-3 rounded-orv-md px-1.5 py-2 hover:bg-orv-fill"
       >
         <GitPullRequest size={19} className="text-orv-success" aria-hidden />
         <span className="flex flex-1 flex-col">
           <span className="text-[15px] font-medium">My pull requests</span>
-          <span className="text-[12px] text-orv-muted">{prs.data ? prSummary(prs.data) : 'Looking…'}</span>
+          <span className="text-[12px] text-orv-text2">{prs.data ? prSummary(prs.data) : 'Looking…'}</span>
         </span>
-        <ChevronRight size={15} className="text-orv-muted" aria-hidden />
+        <ChevronRight size={15} className="text-orv-text2" aria-hidden />
       </Link>
       {mine.length ? (
         <ul className="flex flex-col" aria-label="My open pull requests">
@@ -155,7 +155,7 @@ export function GitHubCard() {
             <PrRow key={p.id} pr={p} />
           ))}
           {mine.length > 3 ? (
-            <li className="px-1.5 pb-1 text-[12px] text-orv-muted">
+            <li className="px-1.5 pb-1 text-[12px] text-orv-text2">
               +{mine.length - 3} more in My pull requests
             </li>
           ) : null}
@@ -172,7 +172,7 @@ export function GitHubCard() {
             <button
               type="button"
               aria-label={`Close issue: ${w.title}`}
-              className="grid size-8 place-items-center rounded-full text-orv-success hover:bg-orv-track"
+              className="grid size-8 place-items-center rounded-full text-orv-success hover:bg-orv-fill"
               onClick={async () => {
                 try {
                   await api('/connections/github/issues/close', {
@@ -190,7 +190,7 @@ export function GitHubCard() {
             </button>
             <a href={w.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 flex-col py-1.5">
               <span className="truncate text-[15px]">{w.title}</span>
-              <span className="text-[12px] text-orv-muted">
+              <span className="text-[12px] text-orv-text2">
                 Assigned issue · {w.repo} #{w.number}
               </span>
             </a>
@@ -210,7 +210,7 @@ export function PrsView() {
   const toast = useToast();
   if (known && !has)
     return (
-      <Glass className="p-6 text-center text-small text-orv-muted">
+      <Glass className="p-6 text-center text-small text-orv-text2">
         GitHub isn’t connected. Connect it in Settings → Connections.
       </Glass>
     );
@@ -226,7 +226,7 @@ export function PrsView() {
         <div className="flex items-center gap-3">
           <ProviderMark id="github" size={32} />
           <div>
-            <span className="text-small text-orv-muted">{prs.data ? prSummary(all) : 'GitHub'}</span>
+            <span className="text-small text-orv-text2">{prs.data ? prSummary(all) : 'GitHub'}</span>
             <h1 className="text-title font-semibold">Pull requests</h1>
           </div>
         </div>
@@ -270,34 +270,34 @@ export function PrsView() {
               open.length ? (
                 open.map((p) => <PrRow key={p.id} pr={p} />)
               ) : (
-                <li className="p-2 text-small text-orv-muted">No open pull requests. Nice and clear.</li>
+                <li className="p-2 text-small text-orv-text2">No open pull requests. Nice and clear.</li>
               )
             ) : tab === 'review' ? (
               reviews.length ? (
                 reviews.map((w) => <PrRow key={w.id} pr={{ ...w, state: 'open' }} review />)
               ) : (
-                <li className="p-2 text-small text-orv-muted">Nobody is waiting on your review.</li>
+                <li className="p-2 text-small text-orv-text2">Nobody is waiting on your review.</li>
               )
             ) : done.length ? (
               done.map((p) => <PrRow key={p.id} pr={p} />)
             ) : (
-              <li className="p-2 text-small text-orv-muted">Nothing merged or closed in the last 30 days.</li>
+              <li className="p-2 text-small text-orv-text2">Nothing merged or closed in the last 30 days.</li>
             )}
           </ul>
         </Glass>
       )}
       <button
-        className="glass-pane flex items-center gap-3 rounded-orv-md p-3 text-left hover:bg-orv-track"
+        className="glass-pane flex items-center gap-3 rounded-orv-md p-3 text-left hover:bg-orv-fill"
         onClick={() => setAddToken(true)}
       >
         <Building2 size={18} className="text-orv-accent" aria-hidden />
         <span className="flex-1">
           <span className="block text-[14px] font-semibold">Missing PRs from your company?</span>
-          <span className="block text-[12px] text-orv-muted">
+          <span className="block text-[12px] text-orv-text2">
             A GitHub token sees one owner. Add one for that organisation — PRs from your fork show up too.
           </span>
         </span>
-        <Plus size={16} className="text-orv-muted" aria-hidden />
+        <Plus size={16} className="text-orv-text2" aria-hidden />
       </button>
       <PrPingsSheet open={pings} onClose={() => setPings(false)} />
       <TokenSheet
@@ -372,10 +372,10 @@ export function PrPingsSheet({ open, onClose }: { open: boolean; onClose(): void
             />
           </div>
         ))}
-        <div className="flex items-center justify-between gap-3 border-t border-orv-hairline pt-3">
+        <div className="flex items-center justify-between gap-3 border-t border-orv-line pt-3">
           <span>
             <span className="block text-[15px] font-medium">Add review requests to my tasks</span>
-            <span className="block text-[12px] text-orv-muted">
+            <span className="block text-[12px] text-orv-text2">
               Dated the day the PR was opened; ticked off once you’ve reviewed
             </span>
           </span>

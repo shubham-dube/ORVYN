@@ -51,12 +51,12 @@ import { type Connection, ProviderMark } from './connections';
 import { FactPill, usePick } from './pick';
 
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
-const colour = (c: string | null | undefined) => c || 'var(--orv-faint)';
+const colour = (c: string | null | undefined) => c || 'var(--orv-text3)';
 const PRIO: Record<string, string> = {
   urgent: 'var(--orv-danger)',
   high: 'var(--orv-warning)',
   normal: 'var(--orv-accent)',
-  low: 'var(--orv-faint)',
+  low: 'var(--orv-text3)',
 };
 
 // ------------------------------------------------------------------ data hooks
@@ -116,7 +116,7 @@ export function ClickUpRow({
   const due = task.due ? new Date(task.due) : null;
   const late = !!due && localDay(due) < localDay(now);
   return (
-    <li className="group flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-track">
+    <li className="group flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-fill">
       <button
         type="button"
         aria-label={`Status ${task.status}. Change`}
@@ -132,10 +132,10 @@ export function ClickUpRow({
         className="flex min-w-0 flex-1 flex-col items-start text-left"
       >
         <span className="line-clamp-2 text-[15px] font-medium">{task.name}</span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-orv-muted">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-orv-text2">
           {showStatus ? (
             <span
-              className="rounded-full px-1.5 py-px text-[10px] font-extrabold uppercase tracking-wide"
+              className="rounded-full px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide"
               style={{
                 background: `color-mix(in srgb, ${colour(task.statusColor)} 16%, transparent)`,
                 color: colour(task.statusColor),
@@ -222,12 +222,12 @@ export function TimerPill() {
   useTick(!!t);
   if (!t) return null;
   return (
-    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--orv-danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--orv-danger)_12%,transparent)] pl-3 pr-1">
+    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--orv-danger)_35%,transparent)] bg-orv-danger-soft pl-3 pr-1">
       <span aria-hidden className="size-2 animate-pulse rounded-full bg-orv-danger" />
-      <span className="tabular font-mono text-[13px] font-bold">
+      <span className="tabular text-[13px] font-semibold">
         {clockOf(Date.now() - Date.parse(t.startedAt))}
       </span>
-      <span className="max-w-48 truncate text-[12.5px] text-orv-muted">{t.taskName}</span>
+      <span className="max-w-48 truncate text-[12.5px] text-orv-text2">{t.taskName}</span>
       <button
         type="button"
         aria-label="Stop the timer"
@@ -243,7 +243,7 @@ export function TimerPill() {
             toast({ title: 'Couldn’t stop it', tone: 'danger' });
           }
         }}
-        className="grid size-6 place-items-center rounded-full text-orv-danger hover:bg-orv-track"
+        className="grid size-6 place-items-center rounded-full text-orv-danger hover:bg-orv-fill"
       >
         <Square size={12} fill="currentColor" />
       </button>
@@ -267,25 +267,25 @@ export function WorkingOn() {
       <div className="mb-2 flex items-center gap-2 px-1">
         <Hammer size={14} className="text-orv-accent" aria-hidden />
         <Label>Working on</Label>
-        {working.length ? <span className="text-[12px] text-orv-muted">{working.length}</span> : null}
+        {working.length ? <span className="text-[12px] text-orv-text2">{working.length}</span> : null}
         <span className="flex-1" />
         {refreshing && data ? (
           <span
             aria-label="Refreshing"
-            className="size-3 animate-spin rounded-full border-2 border-orv-faint border-t-transparent"
+            className="size-3 animate-spin rounded-full border-2 border-orv-text3 border-t-transparent"
           />
         ) : null}
         <button
           type="button"
           aria-label="Which statuses show here"
           onClick={() => setSettings(true)}
-          className="grid size-7 place-items-center rounded-full text-orv-muted hover:bg-orv-track"
+          className="grid size-7 place-items-center rounded-full text-orv-text2 hover:bg-orv-fill"
         >
           <SlidersHorizontal size={14} />
         </button>
       </div>
       {data === undefined && error ? (
-        <div className="flex items-center gap-2 px-1 py-2 text-small text-orv-muted">
+        <div className="flex items-center gap-2 px-1 py-2 text-small text-orv-text2">
           ClickUp didn’t answer.
           <Button size="sm" variant="ghost" onClick={() => void reload()}>
             Retry
@@ -296,7 +296,7 @@ export function WorkingOn() {
       ) : (
         <ul className="flex flex-col">
           {working.length === 0 ? (
-            <li className="px-1 py-2 text-small text-orv-muted">
+            <li className="px-1 py-2 text-small text-orv-text2">
               {data.length
                 ? 'Nothing in design or development right now.'
                 : 'Nothing open is assigned to you in ClickUp.'}
@@ -315,7 +315,7 @@ export function WorkingOn() {
       )}
       <Link
         href="/today/clickup"
-        className="mt-1 flex items-center gap-2 rounded-orv-sm px-1 py-1.5 text-small font-semibold text-orv-accent hover:bg-orv-track"
+        className="mt-1 flex items-center gap-2 rounded-orv-sm px-1 py-1.5 text-small font-semibold text-orv-accent hover:bg-orv-fill"
       >
         <ProviderMark id="clickup" size={16} />
         <span className="flex-1">
@@ -369,7 +369,7 @@ export function ClickUpView() {
 
   if (known && !has)
     return (
-      <Glass className="p-6 text-center text-small text-orv-muted">
+      <Glass className="p-6 text-center text-small text-orv-text2">
         ClickUp isn’t connected. Connect it in Settings → Connections.
       </Glass>
     );
@@ -380,7 +380,7 @@ export function ClickUpView() {
         <div className="flex items-center gap-3">
           <ProviderMark id="clickup" size={32} />
           <div>
-            <span className="text-small text-orv-muted">
+            <span className="text-small text-orv-text2">
               {data ? `${all.filter((t) => isWorking(t)).length} working · ${all.length} open` : 'ClickUp'}
             </span>
             <h1 className="text-title font-semibold">ClickUp</h1>
@@ -401,13 +401,13 @@ export function ClickUpView() {
       </header>
       <div className="flex flex-wrap items-center gap-2">
         <label className="field-ring flex h-10 min-w-56 flex-1 items-center gap-2 rounded-full px-3">
-          <Search size={15} className="text-orv-faint" aria-hidden />
+          <Search size={15} className="text-orv-text3" aria-hidden />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search your ClickUp tasks"
             aria-label="Search ClickUp tasks"
-            className="h-full flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-faint"
+            className="h-full flex-1 bg-transparent text-[15px] outline-none placeholder:text-orv-text3"
           />
         </label>
         {lists.length > 1 ? (
@@ -435,7 +435,7 @@ export function ClickUpView() {
       ) : data === undefined || loading ? (
         <SkeletonRows rows={5} label="Loading ClickUp" />
       ) : all.length === 0 ? (
-        <Glass className="p-5 text-small text-orv-muted">Nothing open is assigned to you.</Glass>
+        <Glass className="p-5 text-small text-orv-text2">Nothing open is assigned to you.</Glass>
       ) : view === 'board' ? (
         <div className="flex snap-x gap-3 overflow-x-auto pb-3">
           {order.map((k) => {
@@ -453,7 +453,7 @@ export function ClickUpView() {
                     style={{ background: colour(items[0]!.statusColor) }}
                   />
                   <Label className="!text-orv-text">{k}</Label>
-                  <span className="text-[12px] text-orv-muted">{items.length}</span>
+                  <span className="text-[12px] text-orv-text2">{items.length}</span>
                 </div>
                 <ColumnDrop status={k} onDrop={(t) => void pickDrop(t, k)}>
                   {items.map((t) => (
@@ -495,15 +495,15 @@ export function ClickUpView() {
                     style={{ background: colour(items[0]!.statusColor) }}
                   />
                   <Label className="!text-orv-text">{k}</Label>
-                  <span className="text-[12px] text-orv-muted">{items.length}</span>
+                  <span className="text-[12px] text-orv-text2">{items.length}</span>
                   {isWorking(items[0]!) ? (
                     <span className="text-[11px] text-orv-accent">Shown in Today</span>
                   ) : null}
                   <span className="flex-1" />
                   {f ? (
-                    <ChevronDown size={15} className="text-orv-muted" />
+                    <ChevronDown size={15} className="text-orv-text2" />
                   ) : (
-                    <ChevronUp size={15} className="text-orv-muted" />
+                    <ChevronUp size={15} className="text-orv-text2" />
                   )}
                 </button>
                 {!f ? (
@@ -541,7 +541,7 @@ export function ClickUpView() {
               ) : (
                 <ul className="mt-2 flex flex-col">
                   {closedData.data.length === 0 ? (
-                    <li className="px-1 text-small text-orv-muted">Nothing closed lately.</li>
+                    <li className="px-1 text-small text-orv-text2">Nothing closed lately.</li>
                   ) : null}
                   {closedData.data
                     .filter(
@@ -597,7 +597,7 @@ function ColumnDrop({
       }}
       className={cn(
         'flex min-h-24 flex-1 flex-col rounded-orv-md transition-colors',
-        over && 'bg-orv-track ring-1 ring-orv-accent',
+        over && 'bg-orv-fill ring-1 ring-orv-accent',
       )}
     >
       {children}
@@ -686,13 +686,13 @@ export function ClickUpTaskSheet({
               rows={1}
               aria-label="Write a comment"
               placeholder="Write a comment…"
-              className="field-ring max-h-32 min-h-10 flex-1 resize-none rounded-[20px] px-4 py-2 text-[15px] outline-none placeholder:text-orv-faint"
+              className="field-ring max-h-32 min-h-10 flex-1 resize-none rounded-orv-lg px-4 py-2 text-[15px] outline-none placeholder:text-orv-text3"
             />
             <button
               type="submit"
               aria-label="Send comment"
               disabled={!comment.trim()}
-              className="grid size-10 shrink-0 place-items-center rounded-full text-white transition-opacity disabled:opacity-40 [background:var(--orv-accent-grad)]"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-orv-accent-fill text-orv-on-accent transition-opacity disabled:opacity-40"
             >
               <ArrowUp size={17} />
             </button>
@@ -708,10 +708,10 @@ export function ClickUpTaskSheet({
                 type="button"
                 onClick={() => void onStatus(t, d.data?.statuses)}
                 aria-label={`Status ${t.status}. Change`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold uppercase tracking-wider text-white"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-label uppercase"
                 style={{
-                  background: colour(t.statusColor),
-                  boxShadow: `0 4px 14px color-mix(in srgb, ${colour(t.statusColor)} 40%, transparent)`,
+                  color: colour(t.statusColor),
+                  background: `color-mix(in srgb, ${colour(t.statusColor)} 14%, transparent)`,
                 }}
               >
                 {t.status} <ChevronDown size={13} />
@@ -766,7 +766,7 @@ export function ClickUpTaskSheet({
             />
           </div>
           {d.data?.task.assignees.length ? (
-            <div className="flex items-center gap-2 text-small text-orv-muted">
+            <div className="flex items-center gap-2 text-small text-orv-text2">
               <span className="flex -space-x-1.5">
                 {d.data.task.assignees.slice(0, 5).map((a) => (
                   <Avatar key={a.id} name={a.name} src={a.avatar} size={22} />
@@ -781,10 +781,10 @@ export function ClickUpTaskSheet({
             <div className="flex items-center gap-4">
               <div className="flex-1">
                 <Label>Time</Label>
-                <p className={cn('tabular font-mono text-title font-semibold', running && 'text-orv-danger')}>
+                <p className={cn('tabular text-title font-semibold', running && 'text-orv-danger')}>
                   {running ? clockOf(Date.now() - Date.parse(timer.startedAt)) : hm(t.trackedMin)}
                 </p>
-                <p className="text-[12px] text-orv-muted">
+                <p className="text-[12px] text-orv-text2">
                   {running ? 'Running' : `tracked in all · ${hm(mine)} by you`}
                 </p>
               </div>
@@ -809,12 +809,9 @@ export function ClickUpTaskSheet({
                   }
                 }}
                 className={cn(
-                  'grid size-14 place-items-center rounded-full text-white transition-transform hover:scale-105 active:scale-95',
-                  running ? 'bg-orv-danger' : '[background:var(--orv-accent-grad)]',
+                  'grid size-14 place-items-center rounded-full shadow-orv-float transition-transform hover:scale-105 active:scale-95',
+                  running ? 'bg-orv-danger-soft text-orv-danger' : 'bg-orv-accent-fill text-orv-on-accent',
                 )}
-                style={{
-                  boxShadow: `0 8px 22px color-mix(in srgb, ${running ? 'var(--orv-danger)' : 'var(--orv-accent-from)'} 40%, transparent)`,
-                }}
               >
                 {running ? <Square size={20} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
               </button>
@@ -824,16 +821,16 @@ export function ClickUpTaskSheet({
                 <Plus size={14} /> Add time
               </Button>
               {d.data?.time.length ? (
-                <span className="text-[12px] text-orv-muted">{d.data.time.length} entries</span>
+                <span className="text-[12px] text-orv-text2">{d.data.time.length} entries</span>
               ) : null}
             </div>
             {d.data?.time.length ? (
               <ul className="flex flex-col gap-1">
                 {d.data.time.slice(0, 8).map((e) => (
                   <li key={e.id} className="group flex items-center gap-3 text-[13px]">
-                    <Clock size={12} className="text-orv-faint" aria-hidden />
+                    <Clock size={12} className="text-orv-text3" aria-hidden />
                     <span className="w-16 font-semibold">{hm(e.minutes)}</span>
-                    <span className="flex-1 truncate text-orv-muted">
+                    <span className="flex-1 truncate text-orv-text2">
                       {dayWords(localDay(new Date(e.start)))} ·{' '}
                       {new Date(e.start).toLocaleTimeString(undefined, {
                         hour: 'numeric',
@@ -844,7 +841,7 @@ export function ClickUpTaskSheet({
                     <button
                       type="button"
                       aria-label={`Delete ${hm(e.minutes)}`}
-                      className="text-orv-faint opacity-0 transition-opacity hover:text-orv-danger group-hover:opacity-100 focus:opacity-100"
+                      className="text-orv-text3 opacity-0 transition-opacity hover:text-orv-danger group-hover:opacity-100 focus:opacity-100"
                       onClick={async () => {
                         if (!confirm(`Delete ${hm(e.minutes)}? It is removed in ClickUp too.`)) return;
                         await deleteTime(t, e.id).catch(() =>
@@ -861,7 +858,7 @@ export function ClickUpTaskSheet({
           </Glass>
 
           {d.data === undefined && d.error ? (
-            <p className="text-small text-orv-muted">Couldn’t load the details.</p>
+            <p className="text-small text-orv-text2">Couldn’t load the details.</p>
           ) : null}
           {d.data === undefined && !d.error ? <SkeletonRows rows={2} /> : null}
 
@@ -886,7 +883,7 @@ export function ClickUpTaskSheet({
                       className="size-2.5 rounded-full"
                       style={{ background: s.done ? 'var(--orv-success)' : colour(s.statusColor) }}
                     />
-                    <span className={cn(s.done && 'text-orv-muted line-through')}>{s.name}</span>
+                    <span className={cn(s.done && 'text-orv-text2 line-through')}>{s.name}</span>
                   </li>
                 ))}
               </ul>
@@ -896,7 +893,7 @@ export function ClickUpTaskSheet({
           <section>
             <Label>Comments{d.data?.comments.length ? ` · ${d.data.comments.length}` : ''}</Label>
             {d.data && !d.data.comments.length ? (
-              <p className="mt-1 text-small text-orv-muted">No comments yet. Say how it’s going.</p>
+              <p className="mt-1 text-small text-orv-text2">No comments yet. Say how it’s going.</p>
             ) : null}
             <ul className="mt-2 flex flex-col gap-3">
               {d.data?.comments.map((c) => (
@@ -905,12 +902,12 @@ export function ClickUpTaskSheet({
                   <div
                     className={cn(
                       'min-w-0 flex-1 rounded-[4px_14px_14px_14px] px-3 py-2',
-                      c.mine ? 'bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)]' : 'bg-orv-field',
+                      c.mine ? 'bg-orv-tile' : 'bg-orv-raised',
                     )}
                   >
                     <p className="text-[12.5px]">
                       <b>{c.mine ? 'You' : c.by.name}</b>{' '}
-                      <span className="text-orv-faint">
+                      <span className="text-orv-text3">
                         {new Date(c.at).toLocaleString(undefined, {
                           dateStyle: 'medium',
                           timeStyle: 'short',
@@ -970,7 +967,7 @@ export function AddTimeSheet({ task, open, onClose }: { task: HubTask; open: boo
       subtitle={task.name}
       footer={
         <>
-          <span className={cn('mr-auto text-small', future ? 'text-orv-danger' : 'text-orv-muted')}>
+          <span className={cn('mr-auto text-small', future ? 'text-orv-danger' : 'text-orv-text2')}>
             {future ? 'Time can’t be in the future' : `${hm(minutes)} on ${dayWords(day)}`}
           </span>
           <Button

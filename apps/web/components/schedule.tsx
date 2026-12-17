@@ -23,18 +23,21 @@ import { draftFrom, type EventDraft, EventSheet } from './today-calendar';
  * starting soon (10 min) → now (time left, a progress line) → ended, folded under "Earlier today". A meeting ends
  * by itself; it is not a task.
  */
-type State = 'upcoming' | 'soon' | 'now' | 'ended';
-interface Meeting {
+export type MeetingState = 'upcoming' | 'soon' | 'now' | 'ended';
+type State = MeetingState;
+export interface Meeting {
   i: Instance;
   event: CalEvent | undefined;
   colour: string;
+  /** the calendar's name, for the meta line */
+  calendar: string | null;
   start: number;
   end: number;
 }
 
-const stateAt = (m: Meeting, now: number): State =>
+export const stateAt = (m: Pick<Meeting, 'start' | 'end'>, now: number): State =>
   now >= m.end ? 'ended' : now >= m.start ? 'now' : m.start - now < 10 * 60_000 ? 'soon' : 'upcoming';
-const rel = (ms: number) => {
+export const rel = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60_000));
   return m < 1
     ? 'less than a minute'
@@ -44,9 +47,9 @@ const rel = (ms: number) => {
         ? `${Math.floor(m / 60)} h ${m % 60} min`
         : `${m / 60} h`;
 };
-const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+export const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-function useNow(ms = 30_000) {
+export function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now()), ms);
@@ -57,14 +60,19 @@ function useNow(ms = 30_000) {
 
 /** Today's timed meetings from visible calendars, in order, and the all-day ones. */
 export function useTodayMeetings() {
+  return useDayMeetings(localDay(new Date()));
+}
+
+/** A day's timed meetings (any part of them on that day) from visible calendars, in order, and the all-day ones. */
+export function useDayMeetings(day: string) {
   const { events, calendars } = useToday();
-  const day = localDay(new Date());
   return useMemo(() => {
     const hidden = new Set(calendars.filter((c) => !c.visible).map((c) => c.id));
     const d0 = new Date(`${day}T00:00`);
     const d1 = new Date(d0.getTime() + 86_400_000);
     const all = expandEvents(events, d0, d1, hidden);
     const colourOf = new Map(calendars.map((c) => [c.id, c.colour]));
+    const calName = new Map(calendars.map((c) => [c.id, c.name]));
     const byId = new Map(events.map((e) => [e.id, e]));
     const timed: Meeting[] = all
       .filter((i) => !i.allDay && i.start && i.end)
@@ -72,23 +80,24 @@ export function useTodayMeetings() {
         i,
         event: byId.get(i.eventId) ?? (i.seriesId ? byId.get(i.seriesId) : undefined),
         colour: `var(--orv-label-${colourOf.get(i.calendarId ?? '') ?? 'sky'})`,
+        calendar: calName.get(i.calendarId ?? '') ?? null,
         start: Date.parse(i.start!),
         end: Date.parse(i.end!),
       }))
       .sort((a, b) => a.start - b.start);
-    return { timed, allDay: all.filter((i) => i.allDay) };
+    return { timed, allDay: all.filter((i) => i.allDay && i.startDate! <= day && i.endDate! > day) };
   }, [events, calendars, day]);
 }
 
 /** Google's public-holiday calendars: one per connected account, so the same holiday shows up once per account. */
 export const HOLIDAYS = /#holiday@group\.v\.calendar\.google\.com$/;
 
-export function ScheduleGroup({ onFollowUp }: { onFollowUp(title: string): void }) {
-  const { timed, allDay } = useTodayMeetings();
-  const { events, calendars, saveCalendar } = useToday();
+/** Hide every public-holiday calendar (they repeat once per connected Google account). */
+export function useHideHolidays() {
+  const { calendars, saveCalendar } = useToday();
   const toast = useToast();
   const holiday = new Set(calendars.filter((c) => HOLIDAYS.test(c.externalId ?? '')).map((c) => c.id));
-  const hideHolidays = async () => {
+  const hide = async () => {
     for (const c of calendars.filter((c) => holiday.has(c.id) && c.visible))
       await saveCalendar(c.id, { visible: false });
     toast({
@@ -97,6 +106,53 @@ export function ScheduleGroup({ onFollowUp }: { onFollowUp(title: string): void 
       tone: 'success',
     });
   };
+  return { holiday, hide };
+}
+
+/** All-day events as quiet chips; a public holiday offers to hide them all. */
+export function AllDayChips({
+  allDay,
+  holiday,
+  onHide,
+}: {
+  allDay: Instance[];
+  holiday: Set<string>;
+  onHide(): void;
+}) {
+  if (!allDay.length) return null;
+  return (
+    <div className="mb-1 flex flex-wrap gap-1.5">
+      {allDay.map((a) =>
+        a.calendarId && holiday.has(a.calendarId) ? (
+          <button
+            key={`${a.eventId}-${a.occurrence}`}
+            type="button"
+            onClick={onHide}
+            title="Hide public holidays"
+            aria-label={`${a.title}. Hide public holidays`}
+            className="group inline-flex h-7 items-center gap-1.5 rounded-orv-sm bg-orv-warning-soft px-2.5 text-caption text-orv-warning"
+          >
+            <PartyPopper size={13} aria-hidden />
+            {a.title}
+            <EyeOff size={13} className="opacity-60 group-hover:opacity-100" aria-hidden />
+          </button>
+        ) : (
+          <span
+            key={`${a.eventId}-${a.occurrence}`}
+            className="inline-flex h-7 items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-caption"
+          >
+            <span className="text-orv-text2">All day</span> {a.title}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+export function ScheduleGroup({ onFollowUp, day }: { onFollowUp(title: string): void; day?: string }) {
+  const { timed, allDay } = useDayMeetings(day ?? localDay(new Date()));
+  const { events } = useToday();
+  const { holiday, hide } = useHideHolidays();
   const now = useNow();
   const [showEnded, setShowEnded] = useState(false);
   const [draft, setDraft] = useState<EventDraft | null>(null);
@@ -104,41 +160,18 @@ export function ScheduleGroup({ onFollowUp }: { onFollowUp(title: string): void 
   const ended = timed.filter((m) => stateAt(m, now) === 'ended');
   const ahead = timed.filter((m) => stateAt(m, now) !== 'ended');
   return (
-    <Glass as="section" className="p-4" aria-label="Schedule">
+    <Glass as="section" className="p-3 sm:p-4" aria-label="Schedule">
       <div className="mb-2 flex items-center gap-2 px-1">
-        <CalendarClock size={14} className="text-orv-accent" aria-hidden />
+        <CalendarClock size={14} className="text-orv-text2" aria-hidden />
         <Label>Schedule</Label>
-        {ahead.length ? <span className="text-[12px] text-orv-muted">{ahead.length}</span> : null}
+        {ahead.length ? <span className="tabular text-caption text-orv-text2">{ahead.length}</span> : null}
         {!ahead.length && ended.length ? (
-          <span className="text-[12px] text-orv-muted">That’s every meeting for today.</span>
+          <span className="text-caption text-orv-text2">That’s every meeting for the day.</span>
         ) : null}
       </div>
-      {allDay.length ? (
-        <div className="mb-1 flex flex-wrap gap-1.5 px-1">
-          {allDay.map((a) =>
-            a.calendarId && holiday.has(a.calendarId) ? (
-              <button
-                key={`${a.eventId}-${a.occurrence}`}
-                onClick={() => void hideHolidays()}
-                title="Hide public holidays"
-                aria-label={`${a.title}. Hide public holidays`}
-                className="group flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--orv-warning)_12%,transparent)] px-2.5 py-0.5 text-[12px] font-semibold"
-              >
-                <PartyPopper size={12} className="text-orv-warning" aria-hidden />
-                {a.title}
-                <EyeOff size={12} className="text-orv-faint group-hover:text-orv-text" aria-hidden />
-              </button>
-            ) : (
-              <span
-                key={`${a.eventId}-${a.occurrence}`}
-                className="rounded-full bg-[color-mix(in_srgb,var(--orv-accent)_10%,transparent)] px-2.5 py-0.5 text-[12px] font-semibold"
-              >
-                All day · {a.title}
-              </span>
-            ),
-          )}
-        </div>
-      ) : null}
+      <div className="px-1">
+        <AllDayChips allDay={allDay} holiday={holiday} onHide={() => void hide()} />
+      </div>
       <ul className="flex flex-col gap-0.5">
         {ahead.map((m) => (
           <MeetingRow
@@ -155,9 +188,9 @@ export function ScheduleGroup({ onFollowUp }: { onFollowUp(title: string): void 
           type="button"
           aria-expanded={showEnded}
           onClick={() => setShowEnded((v) => !v)}
-          className="mt-1 flex items-center gap-1.5 px-1 py-1 text-[12.5px] font-semibold text-orv-muted hover:text-orv-text"
+          className="mt-1 flex items-center gap-1.5 px-1 py-1 text-callout font-medium text-orv-text2 hover:text-orv-text"
         >
-          {showEnded ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Earlier today ({ended.length})
+          {showEnded ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Earlier ({ended.length})
         </button>
       ) : null}
       {showEnded ? (
@@ -178,6 +211,98 @@ export function ScheduleGroup({ onFollowUp }: { onFollowUp(title: string): void 
   );
 }
 
+/** The words under a meeting's title: its state when it matters, else its length and calendar. */
+export function meetingStatus(m: Meeting, now: number): string | null {
+  const st = stateAt(m, now);
+  return st === 'now'
+    ? `Now · ends in ${rel(m.end - now)}`
+    : st === 'soon'
+      ? `In ${rel(m.start - now)}`
+      : st === 'ended'
+        ? 'Ended'
+        : null;
+}
+
+/** Join: accent fill when the meeting is close or on, a soft accent before that (spec 0012 M). */
+export function JoinButton({ href, strong }: { href: string; strong: boolean }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(
+        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-orv-sm px-3 text-[13px] font-semibold transition-[filter]',
+        strong
+          ? 'bg-orv-accent-fill text-orv-on-accent hover:brightness-110'
+          : 'bg-orv-accent-soft text-orv-accent-ink hover:brightness-95',
+      )}
+    >
+      <Video size={14} aria-hidden /> Join
+    </a>
+  );
+}
+
+/** A small menu for a row (⋯). */
+export function RowMenu({
+  label = 'More',
+  items,
+}: {
+  label?: string;
+  items: { label: string; run(): void; danger?: boolean }[];
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open]);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="grid size-8 place-items-center rounded-orv-sm text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
+      >
+        <EllipsisVertical size={15} />
+      </button>
+      {open ? (
+        <>
+          <button
+            type="button"
+            aria-hidden
+            tabIndex={-1}
+            className="fixed inset-0 z-20 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div role="menu" className="glass-float absolute right-0 top-9 z-30 flex w-52 flex-col p-1">
+            {items.map((it) => (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                className={cn(
+                  'rounded-orv-sm px-3 py-2 text-left text-[14px] hover:bg-orv-fill',
+                  it.danger && 'text-orv-danger',
+                )}
+                onClick={() => {
+                  setOpen(false);
+                  it.run();
+                }}
+              >
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function MeetingRow({
   m,
   now,
@@ -191,160 +316,101 @@ function MeetingRow({
 }) {
   const st = stateAt(m, now);
   const join = m.event ? joinLink(m.event.location, m.event.notes) : joinLink(m.i.location ?? '', '');
-  const [menu, setMenu] = useState(false);
-  const status =
-    st === 'now'
-      ? `Now · ends in ${rel(m.end - now)}`
-      : st === 'soon'
-        ? `In ${rel(m.start - now)}`
-        : st === 'ended'
-          ? 'Ended'
-          : null;
+  const status = meetingStatus(m, now);
+  const live = st === 'soon' || st === 'now';
   return (
     <li
       className={cn(
-        'relative flex items-center gap-3 rounded-orv-md border px-1.5 py-2 transition-colors',
-        st === 'soon' || st === 'now' ? '' : 'border-transparent',
-        st === 'ended' && 'opacity-50',
+        'relative flex items-center gap-3 rounded-orv-md border px-2 py-2 transition-colors',
+        live ? 'border-orv-line bg-orv-raised' : 'border-transparent hover:bg-orv-fill',
+        st === 'ended' && 'opacity-55',
       )}
-      style={
-        st === 'soon' || st === 'now'
-          ? {
-              borderColor: `color-mix(in srgb, ${m.colour} 60%, transparent)`,
-              background: st === 'now' ? `color-mix(in srgb, ${m.colour} 10%, transparent)` : undefined,
-            }
-          : undefined
-      }
     >
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="flex w-16 shrink-0 flex-col">
-          <span className="tabular text-[13px] font-bold">{time(m.start)}</span>
-          <span className="text-[11.5px] text-orv-muted">{hm(Math.round((m.end - m.start) / 60_000))}</span>
+        <span className="flex w-[52px] shrink-0 flex-col">
+          <span className="tabular text-callout font-medium">{time(m.start)}</span>
+          <span className="tabular text-caption text-orv-text2">{hm(Math.round((m.end - m.start) / 60_000))}</span>
         </span>
-        <span aria-hidden className="h-9 w-[3px] shrink-0 rounded-full" style={{ background: m.colour }} />
+        <span aria-hidden className="h-9 w-1 shrink-0 rounded-full" style={{ background: m.colour }} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn('truncate text-[15px] font-medium', st === 'ended' && 'line-through')}>
+          <span className={cn('truncate text-[14px] font-medium', st === 'ended' && 'line-through')}>
             {m.i.title}
           </span>
           {status ? (
             <span
-              className="flex items-center gap-1.5 text-[12px] font-semibold"
-              style={st === 'ended' ? undefined : { color: m.colour }}
+              className={cn(
+                'flex items-center gap-1.5 text-callout',
+                live ? 'font-medium text-orv-accent-ink' : 'text-orv-text2',
+              )}
             >
-              {st === 'now' ? (
-                <span className="relative flex size-2">
-                  <span
-                    className="absolute inline-flex size-full animate-ping rounded-full opacity-60"
-                    style={{ background: m.colour }}
-                  />
-                  <span
-                    className="relative inline-flex size-2 rounded-full"
-                    style={{ background: m.colour }}
-                  />
-                </span>
-              ) : null}
+              {st === 'now' ? <LiveDot /> : null}
               {status}
             </span>
           ) : m.event?.location && !join ? (
-            <span className="truncate text-[12px] text-orv-muted">{m.event.location}</span>
+            <span className="truncate text-callout text-orv-text2">{m.event.location}</span>
           ) : null}
-          {st === 'now' ? (
-            <span
-              className="mt-1.5 h-[3px] overflow-hidden rounded-full"
-              style={{ background: `color-mix(in srgb, ${m.colour} 15%, transparent)` }}
-            >
-              <span
-                className="block h-full rounded-full transition-[width] duration-1000"
-                style={{
-                  width: `${Math.min(100, ((now - m.start) / (m.end - m.start)) * 100)}%`,
-                  background: m.colour,
-                }}
-              />
-            </span>
-          ) : null}
+          {st === 'now' ? <MeetingProgress m={m} now={now} /> : null}
         </span>
       </button>
-      {join && st !== 'ended' ? (
-        <a
-          href={join}
-          target="_blank"
-          rel="noreferrer"
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold',
-            st === 'upcoming'
-              ? 'bg-[color-mix(in_srgb,var(--orv-accent)_12%,transparent)] text-orv-accent'
-              : 'text-white [background:var(--orv-accent-grad)]',
-          )}
-        >
-          <Video size={14} aria-hidden /> Join
-        </a>
-      ) : null}
-      <div className="relative">
-        <button
-          type="button"
-          aria-label="More"
-          aria-expanded={menu}
-          onClick={() => setMenu((v) => !v)}
-          className="grid size-8 place-items-center rounded-full text-orv-faint hover:bg-orv-track"
-        >
-          <EllipsisVertical size={15} />
-        </button>
-        {menu ? (
-          <div
-            role="menu"
-            className="glass-float absolute right-0 top-9 z-20 flex w-52 flex-col p-1"
-            onMouseLeave={() => setMenu(false)}
-          >
-            <button
-              role="menuitem"
-              className="rounded-orv-sm px-3 py-2 text-left text-[14px] hover:bg-orv-track"
-              onClick={() => {
-                setMenu(false);
-                onFollowUp(`Follow up: ${m.i.title}`);
-              }}
-            >
-              Make a follow-up task
-            </button>
-            <button
-              role="menuitem"
-              className="rounded-orv-sm px-3 py-2 text-left text-[14px] hover:bg-orv-track"
-              onClick={() => {
-                setMenu(false);
-                onOpen();
-              }}
-            >
-              Open the event
-            </button>
-          </div>
-        ) : null}
-      </div>
+      {join && st !== 'ended' ? <JoinButton href={join} strong={st !== 'upcoming'} /> : null}
+      <RowMenu
+        items={[
+          { label: 'Make a follow-up task', run: () => onFollowUp(`Follow up: ${m.i.title}`) },
+          { label: 'Open the event', run: onOpen },
+        ]}
+      />
     </li>
   );
 }
 
+/** A small pulsing dot for "now" (still under reduce-motion). */
+export function LiveDot() {
+  return (
+    <span className="relative flex size-2">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-orv-accent-fill opacity-50 motion-reduce:hidden" />
+      <span className="relative inline-flex size-2 rounded-full bg-orv-accent-fill" />
+    </span>
+  );
+}
+
+/** How far into a meeting we are. */
+export function MeetingProgress({ m, now }: { m: Pick<Meeting, 'start' | 'end' | 'colour'>; now: number }) {
+  return (
+    <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-orv-fill">
+      <span
+        className="block h-full rounded-full transition-[width] duration-1000"
+        style={{
+          width: `${Math.min(100, ((now - m.start) / (m.end - m.start)) * 100)}%`,
+          background: m.colour,
+        }}
+      />
+    </span>
+  );
+}
+
 /** On the board: what's on now and the next two. */
-export function ScheduleStrip() {
-  const { timed } = useTodayMeetings();
+export function ScheduleStrip({ day }: { day?: string }) {
+  const { timed } = useDayMeetings(day ?? localDay(new Date()));
   const now = useNow();
   const ahead = timed.filter((m) => stateAt(m, now) !== 'ended').slice(0, 3);
   if (!ahead.length) return null;
   return (
-    <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Today’s schedule">
+    <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Schedule">
       {ahead.map((m) => (
-        <Glass
+        <div
           key={`${m.i.eventId}-${m.i.occurrence}`}
-          className="flex shrink-0 items-center gap-2 px-3 py-2"
+          className="flex shrink-0 items-center gap-2.5 rounded-orv-md border border-orv-line bg-orv-surface px-3 py-2 shadow-orv-sm"
         >
-          <span aria-hidden className="h-7 w-[3px] rounded-full" style={{ background: m.colour }} />
+          <span aria-hidden className="h-7 w-1 rounded-full" style={{ background: m.colour }} />
           <span className="flex flex-col">
-            <span className="max-w-48 truncate text-[13px] font-semibold">{m.i.title}</span>
-            <span className="text-[11px] text-orv-muted">
+            <span className="max-w-48 truncate text-[13px] font-medium">{m.i.title}</span>
+            <span className="tabular text-caption text-orv-text2">
               {stateAt(m, now) === 'now'
                 ? `Now · ${rel(m.end - now)} left`
                 : `${time(m.start)} · ${hm(Math.round((m.end - m.start) / 60_000))}`}
             </span>
           </span>
-        </Glass>
+        </div>
       ))}
     </div>
   );
