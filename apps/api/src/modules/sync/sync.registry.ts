@@ -7,7 +7,17 @@ import { type Db } from '../../db/db.module';
 export type Tx = Db;
 
 /** Throw from an entity's write to refuse one mutation (reported to the client), not the whole push. */
-export class Rejected extends Error {}
+export class Rejected extends Error {
+  constructor(
+    message: string,
+    /** reported with the reason (e.g. `existingId` for a duplicate) */
+    readonly detail?: { existingId?: string },
+    /** run once the refused write's transaction is over (e.g. merge the sighting into the existing row) */
+    readonly after?: () => Promise<void>,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * What a module provides to make one of its tables syncable. The engine handles ordering, idempotency,

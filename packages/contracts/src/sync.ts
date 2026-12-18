@@ -19,7 +19,17 @@ export type PushRequest = z.infer<typeof PushRequest>;
 
 export const PushResult = z.object({
   applied: z.array(z.object({ mutationId: z.string(), seq: z.string() })),
-  rejected: z.array(z.object({ mutationId: z.string(), reason: z.string() })),
+  rejected: z.array(
+    z.object({
+      mutationId: z.string(),
+      reason: z.string(),
+      /**
+       * `duplicate`: the server already has this payment (spec 0027 §B). The sighting was merged into that row;
+       * the client deletes its local copy and pulls.
+       */
+      existingId: z.string().optional(),
+    }),
+  ),
   /** Server HLC after merging, so clients can keep their clocks moving forward. */
   hlc: z.string(),
   /** how long the server took, in ms: writing, then what each write set off (a payment's question…) */

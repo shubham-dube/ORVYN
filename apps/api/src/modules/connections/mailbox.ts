@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ImapFlow } from 'imapflow';
+import { htmlToText } from '@orvyn/money';
+import { ImapFlow, type MessageStructureObject } from 'imapflow';
 
 export interface MailboxConfig {
   host: string;
@@ -16,6 +17,36 @@ export interface MailItem {
   at: string | null;
   url: string | null;
 }
+
+/**
+ * A bank or payment app's alert mail, read in full for Money (spec 0027 §A, ADR-0021). Held in memory only while it is
+ * parsed: never stored, logged or sent to the AI.
+ */
+export interface BankMail {
+  /** the provider's message id (Gmail id, IMAP Message-ID or UID) */
+  id: string;
+  from: string;
+  subject: string;
+  /** the decoded text part, or the HTML part reduced to text; at most 16 KB */
+  text: string;
+  /** when it arrived (ISO) */
+  at: string;
+  /** the Authentication-Results header(s), '' when there are none */
+  authResults: string;
+}
+
+export interface BankMailQuery {
+  /** look back this many days */
+  days: number;
+  /** sender domains or exact addresses (mailQueryDomains()) */
+  from: string[];
+  /** message ids already read: not downloaded again */
+  skip?: (id: string) => boolean;
+  max?: number;
+}
+
+/** Bank mail bodies are capped: the alert is always near the top. */
+export const BANK_MAIL_MAX = 16 * 1024;
 
 /** Ready-made settings for common providers (IMAP over TLS, port 993); `custom` takes a host. */
 export const MAIL_PROVIDERS: Record<
@@ -61,6 +92,10 @@ export abstract class Mailbox {
   abstract verify(user: string, password: string, hosts: string[]): Promise<string>;
   /** Unread mail in the inbox from the last 7 days, newest first. Read-only: nothing is marked or moved. */
   abstract unread(cfg: MailboxConfig, max: number): Promise<{ unread: number; items: MailItem[] }>;
+  /** Alert mails from the given senders, read or unread, decoded (Money, spec 0027 §A). Read-only. */
+  async bankMail(_cfg: MailboxConfig, _q: BankMailQuery): Promise<BankMail[]> {
+    return [];
+  }
 }
 
 @Injectable()
@@ -129,6 +164,99 @@ export class ImapMailbox extends Mailbox {
       await c.logout().catch((e: Error) => this.log.warn(e.message));
     }
   }
+
+  override async bankMail(cfg: MailboxConfig, q: BankMailQuery): Promise<BankMail[]> {
+    if (!q.from.length) return [];
+    const c = this.client(cfg);
+    await c.connect();
+    const lock = await c.getMailboxLock('INBOX', { readOnly: true });
+    try {
+      const since = new Date(Date.now() - q.days * 86_400_000);
+      const senders = q.from.map((f) => ({ from: f }));
+      const uids = ((await c.search(
+        senders.length === 1 ? { since, ...senders[0] } : { since, or: senders },
+        { uid: true },
+      )) || []) as number[];
+      const pick = uids.slice(-(q.max ?? 100));
+      if (!pick.length) return [];
+      const heads: {
+        uid: number;
+        id: string;
+        from: string;
+        subject: string;
+        at: string;
+        auth: string;
+        part: { part: string; html: boolean } | null;
+      }[] = [];
+      for await (const m of c.fetch(
+        pick.join(','),
+        {
+          uid: true,
+          envelope: true,
+          internalDate: true,
+          bodyStructure: true,
+          headers: ['authentication-results'],
+        },
+        { uid: true },
+      )) {
+        const id = m.envelope?.messageId || `uid:${m.uid}`;
+        if (q.skip?.(id)) continue;
+        const f = m.envelope?.from?.[0];
+        heads.push({
+          uid: m.uid,
+          id,
+          from: f ? (f.name ? `${f.name} <${f.address ?? ''}>` : (f.address ?? '')) : '',
+          subject: m.envelope?.subject ?? '',
+          at: m.internalDate ? new Date(m.internalDate).toISOString() : new Date().toISOString(),
+          auth: (m.headers?.toString('utf8') ?? '')
+            .replace(/\r?\n[ \t]+/g, ' ')
+            .replace(/^authentication-results:\s*/gim, '')
+            .trim(),
+          part: textPartOf(m.bodyStructure),
+        });
+      }
+      // downloads run after the fetch is over (one command at a time on a connection)
+      const out: BankMail[] = [];
+      for (const h of heads) {
+        let text = '';
+        if (h.part) {
+          const d = await c.download(String(h.uid), h.part.part, { uid: true, maxBytes: BANK_MAIL_MAX * 4 });
+          const chunks: Buffer[] = [];
+          let size = 0;
+          for await (const chunk of d.content as AsyncIterable<Buffer>) {
+            chunks.push(chunk);
+            size += chunk.length;
+            if (size >= BANK_MAIL_MAX * 4) break;
+          }
+          const raw = Buffer.concat(chunks).toString('utf8');
+          text = (h.part.html ? htmlToText(raw) : raw).slice(0, BANK_MAIL_MAX);
+        }
+        out.push({ id: h.id, from: h.from, subject: h.subject, text, at: h.at, authResults: h.auth });
+      }
+      return out;
+    } finally {
+      lock.release();
+      await c.logout().catch((e: Error) => this.log.warn(e.message));
+    }
+  }
+}
+
+/** The text/plain part, else the text/html part, of a message's structure (attachments skipped). */
+export function textPartOf(node: MessageStructureObject | undefined): { part: string; html: boolean } | null {
+  if (!node) return null;
+  const found: { plain?: string; html?: string } = {};
+  const walk = (n: MessageStructureObject) => {
+    if (n.childNodes?.length) return n.childNodes.forEach(walk);
+    if (n.disposition === 'attachment') return;
+    const type = n.type.toLowerCase();
+    const part = n.part ?? '1';
+    if (type === 'text/plain' && !found.plain) found.plain = part;
+    if (type === 'text/html' && !found.html) found.html = part;
+  };
+  walk(node);
+  if (found.plain) return { part: found.plain, html: false };
+  if (found.html) return { part: found.html, html: true };
+  return null;
 }
 
 /** The readable start of a raw message: past the headers, tags and encoding noise, about 300 characters. */

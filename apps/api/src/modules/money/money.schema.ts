@@ -72,6 +72,13 @@ export const moneyTransactions = pgTable(
     counted: boolean('counted').notNull().default(true),
     toAccountId: uuid('to_account_id'),
     iouId: uuid('iou_id'),
+    /** every kind of source this one payment was seen in (spec 0027 §B) */
+    seenIn: text('seen_in')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** a refund: the debit it gives money back for (spec 0027 §D) */
+    refundOf: uuid('refund_of'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -176,3 +183,69 @@ export const moneyMerchantRules = pgTable(
   },
   (t) => [uniqueIndex('money_rules_owner_merchant_uq').on(t.ownerId, t.merchantKey)],
 );
+
+/** Bills with a due date (spec 0027 §C): from mail, from an inbox item, or typed. Synced as `money.bill`. */
+export const moneyBills = pgTable(
+  'money_bills',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    title: text('title').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    minDueMinor: bigint('min_due_minor', { mode: 'number' }),
+    currency: text('currency').notNull().default('INR'),
+    dueDate: text('due_date').notNull(),
+    accountId: uuid('account_id'),
+    source: text('source').notNull().default('manual'),
+    ref: text('ref'),
+    status: text('status').notNull().default('due'),
+    paidTxId: uuid('paid_tx_id'),
+    note: text('note').notNull().default(''),
+    /** server only: "Remind tomorrow" was pressed — remind on this day (YYYY-MM-DD) */
+    remindOn: text('remind_on'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [
+    index('money_bills_owner_due_idx').on(t.ownerId, t.dueDate),
+    // one bill per mail or inbox item
+    uniqueIndex('money_bills_owner_ref_uq')
+      .on(t.ownerId, t.ref)
+      .where(sql`${t.ref} is not null and ${t.deletedAt} is null`),
+  ],
+);
+
+/**
+ * Alert mails already read (spec 0027 §A): a hash of mailbox id + message id, never the mail itself. Kept 30 days;
+ * deleted when the person turns "Payments from mail" off. Server only.
+ */
+export const moneyMailSeen = pgTable(
+  'money_mail_seen',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    hash: text('hash').notNull(),
+    seenAt: ts('seen_at').notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('money_mail_seen_owner_hash_uq').on(t.ownerId, t.hash),
+    index('money_mail_seen_at_idx').on(t.seenAt),
+  ],
+);
+
+/** What the person chose about reading payments from mail (spec 0027 §A). Server only. */
+export const moneySettings = pgTable('money_settings', {
+  ownerId: uuid('owner_id').primaryKey(),
+  mailCapture: boolean('mail_capture').notNull().default(false),
+  mailExclude: text('mail_exclude')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  mailLastRunAt: ts('mail_last_run_at'),
+  mailLastFound: integer('mail_last_found'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});

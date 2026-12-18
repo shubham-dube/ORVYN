@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { formatMoney, MONEY_RECURRING, MONEY_TRANSACTION } from '@orvyn/contracts';
+import { mergeSighting } from '@orvyn/money';
 import { instantAt } from '@orvyn/today-parse';
 import { occurrences } from '@orvyn/today-plan';
 import { Queue, Worker } from 'bullmq';
@@ -11,6 +12,7 @@ import { AccessService } from '../access/access.service';
 import { NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, serverOrigin, type SyncApplied, SyncService } from '../sync/sync.service';
 import { moneyRecurring } from './money.schema';
+import { findRecorded, last4Of, mergeTargetOf } from './sightings';
 
 const QUEUE = 'money';
 /** A device that was off for weeks catches up on at most this many days (older occurrences are skipped, not invented). */
@@ -133,10 +135,41 @@ export class RecurringService implements OnModuleInit, OnModuleDestroy {
       const [Y, M, D] = day.split('-').map(Number) as [number, number, number];
       const at = instantAt(Y, M, D, h, m, r.timeZone);
       if (r.mode === 'add') {
+        const dedupeKey = `rec:${r.id}:${day}`; // unique per schedule and day: never twice
+        // the bank's SMS or mail for it came first: that row is this payment (spec 0027 §B)
+        const id = crypto.randomUUID();
+        const existing = await findRecorded(this.db, r.ownerId, {
+          id,
+          source: 'recurring',
+          direction: r.direction as 'debit' | 'credit',
+          amountMinor: r.amountMinor,
+          occurredAt: at.toISOString(),
+          dedupeKey,
+          last4: await last4Of(this.db, r.ownerId, r.accountId),
+          merchant: r.merchant || r.title,
+          title: r.title,
+          seenIn: ['recurring'],
+        });
+        if (existing) {
+          const patch = mergeSighting(mergeTargetOf(existing), {
+            source: 'recurring',
+            seenIn: ['recurring'],
+            dedupeKey,
+            merchant: r.merchant || r.title,
+            accountId: r.accountId,
+            categoryId: r.categoryId,
+            note: r.note,
+          });
+          if (Object.keys(patch).length)
+            await this.sync.pushAsServer(auth, [
+              { entity: MONEY_TRANSACTION, entityId: existing.id, op: 'upsert', fields: { ...patch } },
+            ]);
+          continue;
+        }
         const res = await this.sync.pushAsServer(auth, [
           {
             entity: MONEY_TRANSACTION,
-            entityId: crypto.randomUUID(),
+            entityId: id,
             op: 'upsert',
             fields: {
               amountMinor: r.amountMinor,
@@ -148,7 +181,8 @@ export class RecurringService implements OnModuleInit, OnModuleDestroy {
               accountId: r.accountId,
               note: r.note,
               source: 'recurring',
-              dedupeKey: `rec:${r.id}:${day}`, // unique per schedule and day: never twice
+              seenIn: ['recurring'],
+              dedupeKey,
               reviewed: false,
             },
           },

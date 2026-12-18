@@ -45,7 +45,20 @@ export class FakeGoogleCalendar {
   gmail = new Set<string>();
   mail = new Map<
     string,
-    { id: string; threadId: string; from: string; subject: string; snippet: string }[]
+    {
+      id: string;
+      threadId: string;
+      from: string;
+      subject: string;
+      snippet: string;
+      /** for format=full (Money's bank mail): the text/plain and/or text/html parts */
+      text?: string;
+      html?: string;
+      /** Authentication-Results header */
+      auth?: string;
+      /** when it arrived (ISO) */
+      at?: string;
+    }[]
   >();
   watches = 0;
   private tokens = new Map<string, string>(); // access token → email
@@ -172,16 +185,32 @@ export class FakeGoogleCalendar {
         });
       const m = box.find((x) => x.id === gm[1]);
       if (!m) return this.send(res, 404, {});
+      const b64 = (t: string) => Buffer.from(t, 'utf8').toString('base64url');
+      const full = u.searchParams.get('format') === 'full';
       return this.send(res, 200, {
         id: m.id,
         threadId: m.threadId,
         snippet: m.snippet,
-        internalDate: String(Date.UTC(2030, 0, 6, 9)),
+        internalDate: String(m.at ? Date.parse(m.at) : Date.UTC(2030, 0, 6, 9)),
         payload: {
+          mimeType: 'multipart/alternative',
           headers: [
             { name: 'From', value: m.from },
             { name: 'Subject', value: m.subject },
+            ...(full && m.auth ? [{ name: 'Authentication-Results', value: m.auth }] : []),
           ],
+          ...(full
+            ? {
+                parts: [
+                  ...(m.text !== undefined
+                    ? [{ mimeType: 'text/plain', body: { data: b64(m.text), size: m.text.length } }]
+                    : []),
+                  ...(m.html !== undefined
+                    ? [{ mimeType: 'text/html', body: { data: b64(m.html), size: m.html.length } }]
+                    : []),
+                ],
+              }
+            : {}),
         },
       });
     }

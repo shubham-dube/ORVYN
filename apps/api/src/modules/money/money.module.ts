@@ -1,7 +1,9 @@
 import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import {
   AccountFields,
+  BillFields,
   BudgetFields,
+  MONEY_BILL,
   CategoryFields,
   MONEY_ACCOUNT,
   MONEY_IOU,
@@ -13,14 +15,22 @@ import {
   MONEY_TRANSACTION,
   TransactionFields,
 } from '@orvyn/contracts';
+import { mergeSighting } from '@orvyn/money';
 import { and, eq, isNull, ne, type SQL } from 'drizzle-orm';
 import { type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { Rejected, SyncRegistry, type Tx } from '../sync/sync.registry';
 import { SyncModule } from '../sync/sync.module';
+import { AccessService } from '../access/access.service';
+import { ConnectionsModule } from '../connections/connections.module';
+import { InboxModule } from '../inbox/inbox.module';
+import { BillsService } from './bills.service';
+import { MailCaptureService } from './mail.service';
+import { findRecorded, last4Of, mergeTargetOf } from './sightings';
 import { tableEntity } from '../sync/table-entity';
 import { MoneyController } from './money.controller';
 import {
   moneyAccounts,
+  moneyBills,
   moneyBudgets,
   moneyCategories,
   moneyIous,
@@ -29,7 +39,7 @@ import {
 } from './money.schema';
 import { RecurringService } from './recurring.service';
 import { ReviewService } from './review.service';
-import { serverOrigin } from '../sync/sync.service';
+import { SERVER_DEVICE, serverOrigin, SyncService } from '../sync/sync.service';
 
 type Owned = PgTable & { id: PgColumn; ownerId: PgColumn; deletedAt: PgColumn };
 
@@ -45,7 +55,55 @@ async function mine(tx: Tx, table: Owned, ownerId: string, id: unknown, what: st
 
 @Injectable()
 class MoneyEntities implements OnModuleInit {
-  constructor(private readonly registry: SyncRegistry) {}
+  constructor(
+    private readonly registry: SyncRegistry,
+    private readonly sync: SyncService,
+    private readonly access: AccessService,
+  ) {}
+
+  /**
+   * A payment a device recorded that the server already has (spec 0027 §B): the sighting is merged into the server's
+   * row once the device's write is refused as `duplicate` with `existingId`; the device drops its copy and pulls.
+   */
+  private async sameAsRecorded(tx: Tx, ownerId: string, f: Record<string, unknown>, id: string) {
+    if (typeof f.amountMinor !== 'number' || typeof f.occurredAt !== 'string') return;
+    const source = typeof f.source === 'string' ? f.source : 'manual';
+    const candidate = {
+      id,
+      source,
+      direction: (f.direction as 'debit' | 'credit') ?? 'debit',
+      amountMinor: f.amountMinor,
+      occurredAt: f.occurredAt,
+      refNo: (f.refNo as string | null) ?? null,
+      dedupeKey: (f.dedupeKey as string | null) ?? null,
+      last4: await last4Of(tx, ownerId, f.accountId),
+      merchant: (f.merchant as string) || (f.rawMerchant as string) || null,
+      title: (f.title as string) || null,
+      seenIn: (f.seenIn as string[] | undefined) ?? [source],
+    };
+    const existing = await findRecorded(tx, ownerId, candidate);
+    if (!existing) return;
+    const patch = mergeSighting(mergeTargetOf(existing), {
+      source,
+      seenIn: candidate.seenIn,
+      refNo: candidate.refNo,
+      dedupeKey: candidate.dedupeKey,
+      rawMerchant: (f.rawMerchant as string) || null,
+      merchant: (f.merchant as string) || null,
+      accountId: (f.accountId as string | null) ?? null,
+      categoryId: (f.categoryId as string | null) ?? null,
+      note: (f.note as string) || null,
+    });
+    throw new Rejected('duplicate', { existingId: existing.id }, async () => {
+      if (!Object.keys(patch).length) return;
+      const p = await this.access.principal(ownerId);
+      if (!p) return;
+      await this.sync.pushAsServer(
+        { userId: ownerId, deviceId: SERVER_DEVICE, role: p.role, entitlements: p.entitlements },
+        [{ entity: MONEY_TRANSACTION, entityId: existing.id, op: 'upsert', fields: { ...patch } }],
+      );
+    });
+  }
 
   onModuleInit(): void {
     this.registry.register(
@@ -106,11 +164,20 @@ class MoneyEntities implements OnModuleInit {
         table: moneyTransactions,
         schema: TransactionFields,
         timestamps: ['occurredAt'],
-        validate: async (tx, ownerId, f, id) => {
+        validate: async (tx, ownerId, f, id, isNew) => {
           await mine(tx, moneyCategories, ownerId, f.categoryId, 'category');
           await mine(tx, moneyAccounts, ownerId, f.accountId, 'account');
           await mine(tx, moneyAccounts, ownerId, f.toAccountId, 'account');
           await mine(tx, moneyIous, ownerId, f.iouId, 'debt');
+          await mine(tx, moneyTransactions, ownerId, f.refundOf, 'payment');
+          if (isNew) {
+            // where it was seen: at least where it came from (spec 0027 §B)
+            const src = typeof f.source === 'string' ? f.source : 'manual';
+            const seen = Array.isArray(f.seenIn) ? (f.seenIn as string[]) : [];
+            if (!seen.includes(src)) f.seenIn = [src, ...seen];
+            // the server's own capture (mail, recurring) matched before writing
+            if (!serverOrigin.getStore()) await this.sameAsRecorded(tx, ownerId, f, id);
+          }
           if (typeof f.dedupeKey === 'string') {
             const [dup] = await tx
               .select({ id: moneyTransactions.id })
@@ -123,8 +190,20 @@ class MoneyEntities implements OnModuleInit {
                   ne(moneyTransactions.id, id),
                 ),
               );
-            if (dup) throw new Rejected('duplicate'); // the same payment is already recorded (AC2)
+            if (dup) throw new Rejected('duplicate', { existingId: dup.id }); // already recorded (AC2)
           }
+        },
+      }),
+    );
+    this.registry.register(
+      tableEntity({
+        name: MONEY_BILL,
+        entitlement: 'money',
+        table: moneyBills,
+        schema: BillFields,
+        validate: async (tx, ownerId, f) => {
+          await mine(tx, moneyAccounts, ownerId, f.accountId, 'account');
+          await mine(tx, moneyTransactions, ownerId, f.paidTxId, 'payment');
         },
       }),
     );
@@ -132,8 +211,9 @@ class MoneyEntities implements OnModuleInit {
 }
 
 @Module({
-  imports: [SyncModule],
-  providers: [MoneyEntities, RecurringService, ReviewService],
+  imports: [SyncModule, ConnectionsModule, InboxModule],
+  providers: [MoneyEntities, RecurringService, ReviewService, BillsService, MailCaptureService],
   controllers: [MoneyController],
+  exports: [ReviewService],
 })
 export class MoneyModule {}

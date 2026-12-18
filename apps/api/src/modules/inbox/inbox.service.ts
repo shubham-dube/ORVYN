@@ -594,6 +594,22 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     return { count: v.important.length, top: v.important.slice(0, n), catchUp: v.catchUp };
   }
 
+  /** One of the person's inbox items (for Money's "Add to Money" on a bill, spec 0027 §C); null if not theirs. */
+  async item(ownerId: string, id: string) {
+    const [r] = await this.db
+      .select({
+        id: inboxItems.id,
+        category: inboxItems.category,
+        fromName: inboxItems.fromName,
+        subject: inboxItems.subject,
+        amountMinor: inboxItems.amountMinor,
+        dueDate: inboxItems.dueDate,
+      })
+      .from(inboxItems)
+      .where(and(eq(inboxItems.id, id), eq(inboxItems.ownerId, ownerId)));
+    return r ?? null;
+  }
+
   /** Is there anything to read for this person (a mailbox connected)? */
   async has(ownerId: string) {
     const [r] = await this.db

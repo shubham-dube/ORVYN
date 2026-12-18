@@ -6,11 +6,12 @@ import {
   merchantKey,
   myShare,
   readReply,
+  refundCandidates,
   type ReplyMeaning,
   type ReviewCategory,
   suggestCategories,
 } from '@orvyn/money';
-import { and, desc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, type Db } from '../../db/db.module';
 import { AccessService } from '../access/access.service';
@@ -82,6 +83,15 @@ export class ReviewService {
     if (t.direction === 'credit' && t.counted) {
       await this.write(ownerId, t.id, { counted: false });
       t.counted = false;
+    }
+
+    // money back for an earlier payment: offer to link it (spec 0027 §D)
+    if (t.direction === 'credit' && !t.refundOf) {
+      const orig = await this.refundFor(ownerId, t);
+      if (orig) {
+        await this.askRefund(ownerId, t, orig);
+        return 'asked';
+      }
     }
 
     const name = t.merchant || cleanMerchant(t.rawMerchant).merchant;
@@ -184,6 +194,70 @@ export class ReviewService {
     });
   }
 
+  /** The payment a credit most likely refunds: a debit to the same merchant in the 60 days before. */
+  private async refundFor(ownerId: string, t: Tx): Promise<Tx | null> {
+    const cats = await this.categories(ownerId);
+    const refundsCat = cats.find((c) => c.slug === 'refunds')?.id;
+    const recent = await this.db
+      .select()
+      .from(moneyTransactions)
+      .where(
+        and(
+          eq(moneyTransactions.ownerId, ownerId),
+          isNull(moneyTransactions.deletedAt),
+          gte(moneyTransactions.occurredAt, new Date(t.occurredAt.getTime() - 60 * 86_400_000)),
+          lte(moneyTransactions.occurredAt, t.occurredAt),
+        ),
+      )
+      .limit(2000);
+    const byId = new Map(recent.map((r) => [r.id, r]));
+    const found = refundCandidates(
+      {
+        id: t.id,
+        amountMinor: t.amountMinor,
+        occurredAt: t.occurredAt.toISOString(),
+        merchant: t.merchant,
+        rawMerchant: t.rawMerchant,
+        refund: !!refundsCat && t.categoryId === refundsCat,
+      },
+      recent.map((r) => ({
+        id: r.id,
+        amountMinor: r.amountMinor,
+        direction: r.direction as 'debit' | 'credit',
+        occurredAt: r.occurredAt.toISOString(),
+        merchant: r.merchant || cleanMerchant(r.rawMerchant).merchant,
+        transfer: r.transfer,
+        refundOf: r.refundOf,
+      })),
+    );
+    return found ? (byId.get(found.id) ?? null) : null;
+  }
+
+  /** "Refund from Amazon for ₹499 (12 Dec)?" — Yes links it to the payment; No asks the usual question. */
+  private async askRefund(ownerId: string, t: Tx, orig: Tx): Promise<void> {
+    const name = orig.merchant || cleanMerchant(orig.rawMerchant).merchant || 'an earlier payment';
+    const when = new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(orig.occurredAt);
+    await this.notify.send({
+      userId: ownerId,
+      module: 'money',
+      kind: 'review',
+      type: 'money.refund',
+      title: `Refund from ${name} for ${formatMoney(t.amountMinor, t.currency)} (${when})?`,
+      body: `Looks like money back for your ${formatMoney(orig.amountMinor, orig.currency)} payment. Yes takes it off what you spent there.`,
+      url: '/money',
+      ref: `${REF}${t.id}`,
+      dedupeKey: keyOf(t.id),
+      actions: [
+        { id: `refund.${orig.id}`, label: 'Yes' },
+        { id: 'refund.no', label: 'No' },
+      ],
+    });
+  }
+
   /** File it the way a rule says, and leave a quiet note in the inbox (no buzz) with a way to change it. */
   private async apply(ownerId: string, t: Tx, rule: Rule): Promise<void> {
     const name = t.merchant || rule.merchant;
@@ -260,6 +334,22 @@ export class ReviewService {
     }
     if (e.actionId === 'nocount') {
       await this.write(e.ownerId, t.id, { counted: false, reviewed: true });
+      return;
+    }
+    if (e.actionId === 'refund.no') {
+      await this.notify.dismissByKey(e.ownerId, keyOf(t.id));
+      await this.ask(e.ownerId, t);
+      return;
+    }
+    if (e.actionId.startsWith('refund.')) {
+      const orig = await this.tx(e.ownerId, e.actionId.slice(7));
+      if (!orig || orig.deletedAt) return;
+      await this.write(e.ownerId, t.id, {
+        refundOf: orig.id,
+        counted: true,
+        reviewed: true,
+        categoryId: orig.categoryId,
+      });
       return;
     }
     if (e.actionId.startsWith('repay.')) {

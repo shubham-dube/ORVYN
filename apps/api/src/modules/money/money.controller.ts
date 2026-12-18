@@ -8,9 +8,10 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
-import { DEFAULT_CATEGORIES, MONEY_CATEGORY, SpendRequest } from '@orvyn/contracts';
+import { DEFAULT_CATEGORIES, MONEY_CATEGORY, MoneySettings, SpendRequest } from '@orvyn/contracts';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { instantAt, wallIn } from '@orvyn/today-parse';
 import { v5 } from 'uuid';
@@ -18,9 +19,11 @@ import { DB, type Db } from '../../db/db.module';
 import { ZodPipe } from '../../common/zod.pipe';
 import { Auth, type AuthContext, RequireEntitlement } from '../auth/auth.decorators';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
-import { moneyInsights, occurredAtFor, parseSpend, type Upcoming } from '@orvyn/money';
+import { type BillIn, moneyInsights, occurredAtFor, parseSpend, type Upcoming } from '@orvyn/money';
 import { occurrences } from '@orvyn/today-plan';
-import { moneyBudgets, moneyCategories, moneyRecurring, moneyTransactions } from './money.schema';
+import { moneyBills, moneyBudgets, moneyCategories, moneyRecurring, moneyTransactions } from './money.schema';
+import { BillsService } from './bills.service';
+import { MailCaptureService } from './mail.service';
 import { todaySettings } from '../today/today.schema';
 import { ReviewService } from './review.service';
 import { badRequest, notFound } from '../../common/errors';
@@ -34,7 +37,31 @@ export class MoneyController {
     @Inject(DB) private readonly db: Db,
     private readonly sync: SyncService,
     private readonly review: ReviewService,
+    private readonly mail: MailCaptureService,
+    private readonly bills: BillsService,
   ) {}
+
+  /** "Payments from mail" (spec 0027 §A): the switch, how the last run went, and the mailboxes there are. */
+  @Get('settings')
+  settings(@Auth() a: AuthContext) {
+    return this.mail.settings(a.userId);
+  }
+
+  @Put('settings')
+  saveSettings(@Auth() a: AuthContext, @Body(new ZodPipe(MoneySettings)) b: MoneySettings) {
+    return this.mail.saveSettings(a.userId, b);
+  }
+
+  /** "Add to Money" on a bill in the smart inbox (spec 0027 §C). The same item twice is one bill. */
+  @Post('bills/from-inbox/:itemId')
+  @HttpCode(200)
+  async billFromInbox(@Auth() a: AuthContext, @Param('itemId', ParseUUIDPipe) itemId: string) {
+    const r = await this.bills.fromInbox(a.userId, itemId);
+    if (r === 'not-found') throw notFound();
+    if (r === 'not-a-bill')
+      throw badRequest('not_a_bill', 'That mail has no amount and due date to add as a bill.');
+    return r;
+  }
 
   /**
    * This month at a glance, for small clients (the Chrome extension): spent and came in (transfers not counted),
@@ -71,6 +98,8 @@ export class MoneyController {
         merchant: moneyTransactions.merchant,
         occurredAt: moneyTransactions.occurredAt,
         reviewed: moneyTransactions.reviewed,
+        source: moneyTransactions.source,
+        seenIn: moneyTransactions.seenIn,
         category: moneyCategories.name,
       })
       .from(moneyTransactions)
@@ -97,7 +126,13 @@ export class MoneyController {
       spentMinor: Number(totals?.spent ?? 0),
       earnedMinor: Number(totals?.earned ?? 0),
       toReview: Number(fresh?.n ?? 0),
-      recent: recent.map((r) => ({ ...r, occurredAt: r.occurredAt.toISOString() })),
+      /** captured payments waiting for a look (spec 0027 §E "To check") */
+      toCheck: Number(fresh?.n ?? 0),
+      recent: recent.map((r) => ({
+        ...r,
+        seenIn: r.seenIn.length ? r.seenIn : [r.source],
+        occurredAt: r.occurredAt.toISOString(),
+      })),
     };
   }
 
@@ -181,9 +216,12 @@ export class MoneyController {
       .select()
       .from(moneyRecurring)
       .where(and(eq(moneyRecurring.ownerId, a.userId), isNull(moneyRecurring.deletedAt)));
-    // still to come this month: from tomorrow (today's may already be in) to the month's end
-    const tomorrow = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
+    // still to come: from tomorrow (today's may already be in) to the month's end, and the next 14 days for Upcoming
+    const today = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
+    const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const in14 = new Date(Date.parse(`${today}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
+    const until = month === current && in14 > monthEnd ? in14 : monthEnd;
     const upcoming: Upcoming[] = [];
     for (const r of recurring.filter((r) => !r.paused)) {
       try {
@@ -191,11 +229,13 @@ export class MoneyController {
           r.rrule,
           { date: r.startDate, timeZone: r.timeZone },
           new Date(`${month === current ? tomorrow : `${month}-01`}T00:00:00Z`),
-          new Date(`${monthEnd}T00:00:00Z`),
+          new Date(`${until}T00:00:00Z`),
         ))
           if (!r.endDate || o.date! <= r.endDate)
             upcoming.push({
+              id: r.id,
               title: r.title,
+              merchant: r.merchant,
               amountMinor: r.amountMinor,
               direction: r.direction as 'debit',
               date: o.date!,
@@ -204,6 +244,24 @@ export class MoneyController {
         /* a rule ORVYN can't read: skip it */
       }
     }
+    const bills: BillIn[] = (
+      await this.db
+        .select()
+        .from(moneyBills)
+        .where(and(eq(moneyBills.ownerId, a.userId), isNull(moneyBills.deletedAt)))
+    ).map((b) => ({
+      id: b.id,
+      title: b.title,
+      amountMinor: b.amountMinor,
+      minDueMinor: b.minDueMinor,
+      dueDate: b.dueDate,
+      status: b.status,
+    }));
+    const cats = await this.db
+      .select({ id: moneyCategories.id, slug: moneyCategories.slug })
+      .from(moneyCategories)
+      .where(and(eq(moneyCategories.ownerId, a.userId), isNull(moneyCategories.deletedAt)));
+    const refundsCat = cats.find((c) => c.slug === 'refunds')?.id;
     return moneyInsights({
       txs: rows.map((t) => ({
         id: t.id,
@@ -212,10 +270,18 @@ export class MoneyController {
         occurredAt: t.occurredAt.toISOString(),
         merchant: t.merchant,
         categoryId: t.categoryId,
-        transfer: t.transfer || !t.counted,
+        transfer: t.transfer,
+        counted: t.counted,
+        reviewed: t.reviewed,
+        refundOf: t.refundOf,
+        refund: !!refundsCat && t.categoryId === refundsCat,
+        source: t.source,
         accountId: t.accountId,
         dedupeKey: t.dedupeKey,
       })),
+      bills,
+      quietCategoryIds: cats.filter((c) => c.slug === 'rent' || c.slug === 'bills').map((c) => c.id),
+      upcomingDays: 14,
       month,
       timeZone: tz,
       now,

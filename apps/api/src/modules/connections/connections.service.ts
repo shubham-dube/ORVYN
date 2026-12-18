@@ -24,7 +24,7 @@ import {
   type GitHubItem,
   type ReviewState,
 } from './github.client';
-import { MAIL_PROVIDERS, Mailbox, type MailItem } from './mailbox';
+import { type BankMail, type BankMailQuery, MAIL_PROVIDERS, Mailbox, type MailItem } from './mailbox';
 import { connections } from './connections.schema';
 
 export type Capability = 'calendar' | 'meet' | 'gmail' | 'tasks' | 'issues' | 'reviews' | 'mail';
@@ -560,6 +560,32 @@ export class ConnectionsService {
       }
     }
     return boxes;
+  }
+
+  /** Every mailbox the person connected (Gmail-enabled Google accounts and IMAP), for Money's settings. */
+  async mailboxes(ownerId: string): Promise<{ id: string; label: string; provider: string }[]> {
+    const out: { id: string; label: string; provider: string }[] = [];
+    for (const g of await this.calendar.accounts(ownerId))
+      if (g.gmail) out.push({ id: g.id, label: g.email, provider: 'gmail' });
+    for (const r of await this.rows(ownerId, 'mail'))
+      out.push({ id: r.id, label: r.label, provider: (r.meta as { kind?: string }).kind ?? 'mail' });
+    return out;
+  }
+
+  /**
+   * Bank alert mails from one mailbox (Money, spec 0027 §A); null when it isn't the person's. The bodies are only
+   * handed to the caller: never stored or logged here.
+   */
+  async bankMail(ownerId: string, mailboxId: string, q: BankMailQuery): Promise<BankMail[] | null> {
+    const gmail = await this.calendar.bankMail(ownerId, mailboxId, q);
+    if (gmail) return gmail;
+    const r = await this.one(ownerId, mailboxId, 'mail');
+    if (!r) return null;
+    const meta = r.meta as { host: string; port: number };
+    return this.mailbox.bankMail(
+      { host: meta.host, port: meta.port, user: r.label, password: await this.box.open(r.secretEnc) },
+      q,
+    );
   }
 
   /** People with a mailbox to read: a mail connection, or a Google account with Gmail added (spec 0017). */

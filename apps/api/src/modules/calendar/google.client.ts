@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { htmlToText } from '@orvyn/money';
 import { ENV, type Env } from '../../config/env';
+import { BANK_MAIL_MAX, type BankMail, type BankMailQuery } from '../connections/mailbox';
 
 export const CALENDAR_SCOPES = [
   'openid',
@@ -40,6 +42,31 @@ export interface GCalendar {
   selected?: boolean;
   accessRole: 'freeBusyReader' | 'reader' | 'writer' | 'owner';
   timeZone?: string;
+}
+
+interface GPart {
+  mimeType?: string;
+  filename?: string;
+  headers?: { name: string; value: string }[];
+  body?: { data?: string; size?: number; attachmentId?: string };
+  parts?: GPart[];
+}
+
+/** The text/plain part (else text/html reduced to text) of a Gmail message, decoded from base64url. */
+export function gmailText(payload: GPart | undefined): string {
+  if (!payload) return '';
+  let plain: string | null = null;
+  let html: string | null = null;
+  const walk = (p: GPart) => {
+    if (p.parts?.length) return p.parts.forEach(walk);
+    if (p.filename || !p.body?.data) return;
+    const type = (p.mimeType ?? '').toLowerCase();
+    const text = () => Buffer.from(p.body!.data!, 'base64url').toString('utf8');
+    if (type === 'text/plain' && plain === null) plain = text();
+    else if (type === 'text/html' && html === null) html = text();
+  };
+  walk(payload);
+  return (plain ?? (html !== null ? htmlToText(html) : '')).slice(0, BANK_MAIL_MAX);
 }
 
 /** The refresh token was revoked or expired: the person must reconnect that account. */
@@ -295,6 +322,61 @@ export class GoogleCalendarClient {
         url: `https://mail.google.com/mail/u/0/#inbox/${r.threadId}`,
       })),
     };
+  }
+
+  /**
+   * Bank and payment-app alert mails for Money (spec 0027 §A): every tab, read or unread, from the given senders, in
+   * full (decoded text). Ids in `skip` are not fetched again. Read-only.
+   */
+  async bankMail(at: string, q: BankMailQuery): Promise<BankMail[]> {
+    if (!q.from.length) return [];
+    const base = this.env.GOOGLE_GMAIL_API;
+    const max = q.max ?? 100;
+    const ids: string[] = [];
+    let pageToken: string | undefined;
+    do {
+      const list = await this.call<{ messages?: { id: string }[]; nextPageToken?: string }>(
+        at,
+        'GET',
+        `${base}/users/me/messages`,
+        {
+          query: {
+            q: `newer_than:${q.days}d from:(${q.from.join(' OR ')})`,
+            maxResults: String(Math.min(max, 100)),
+            pageToken,
+          },
+        },
+      );
+      for (const m of list.messages ?? []) ids.push(m.id);
+      pageToken = list.nextPageToken;
+    } while (pageToken && ids.length < max);
+    const out: BankMail[] = [];
+    for (const id of ids.slice(0, max)) {
+      if (q.skip?.(id)) continue;
+      const r = await this.call<{ id: string; internalDate?: string; payload?: GPart }>(
+        at,
+        'GET',
+        `${base}/users/me/messages/${encodeURIComponent(id)}`,
+        { query: { format: 'full' } },
+      );
+      const headers = r.payload?.headers ?? [];
+      const header = (n: string) =>
+        headers
+          .filter((h) => h.name.toLowerCase() === n)
+          .map((h) => h.value)
+          .join('; ');
+      out.push({
+        id: r.id,
+        from: header('from'),
+        subject: header('subject'),
+        text: gmailText(r.payload),
+        at: r.internalDate
+          ? new Date(Number(r.internalDate)).toISOString()
+          : new Date(header('date') || Date.now()).toISOString(),
+        authResults: header('authentication-results'),
+      });
+    }
+    return out;
   }
 
   patch(at: string, calendarId: string, eventId: string, e: Partial<GEvent>, etag?: string | null) {

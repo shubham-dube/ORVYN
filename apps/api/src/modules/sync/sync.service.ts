@@ -80,7 +80,8 @@ export class SyncService {
         if (last === null || seq > last) last = seq;
       } catch (e) {
         if (!(e instanceof Rejected)) throw e;
-        result.rejected.push({ mutationId: m.mutationId, reason: e.message });
+        result.rejected.push({ mutationId: m.mutationId, reason: e.message, ...e.detail });
+        if (e.after) await e.after().catch((err: Error) => this.log.warn(`after rejection: ${err.message}`));
       }
     }
     result.hlc = this.clock.tick();

@@ -5,15 +5,15 @@
       upcoming (bills + repeating + subscriptions).
 - [x] P2 packages/contracts: `email` source, `seenIn`, `refundOf`, `money.bill` entity, money settings, insight
       kinds, notification types `money.bill`, `money.refund`.
-- [ ] S1 API: migration (seen_in, refund_of, money_bills, money_mail_seen, money_settings); `money-mail` job
+- [x] S1 API: migration (seen_in, refund_of, money_bills, money_mail_seen, money_settings); `money-mail` job
       (Gmail full read for sender domains, IMAP decoded text); settings endpoints; server-side match + merge on
       sync and capture; bills (from mail, from inbox item, paid matching, reminders); review for mail payments and
       refunds; tests (fake mailboxes, fake AI, no-body-stored assertion).
-- [ ] W1 Web: Overview / Activity / Plans, review stack, upcoming, search, bills sheet, source marks, settings
+- [x] W1 Web: Overview / Activity / Plans, review stack, upcoming, search, bills sheet, source marks, settings
       switch, duplicate-rejection handling, keyboard.
 - [ ] A1 Android: the same views, swipe review stack, search (Dart port), bills, source marks, capture card in
       Plans, duplicate-rejection handling, `matchPayment` Dart port used by phone capture.
-- [ ] E1 Extension glance.
+- [x] E1 Extension glance.
 - [ ] Q1 Visual pass on phone and web, light and dark.
 
 ## Choices made while building
@@ -49,3 +49,60 @@
   counted). The insight types live in `@orvyn/money` (no contract for them), so `refund` was added there.
 - P2 `TransactionFields.seenIn` defaults to `[]` (read as `[source]` when empty); `MoneySettings` is `.strict()`;
   `money.bill` notifications are push with alarm allowed, `money.refund` push.
+- S1 Migration `0035_money_v2` (after 0034_drop_hint, only money tables): `money_transactions.seen_in` (backfilled to
+  `{source}`) and `refund_of`; `money_bills` (+ server-only `remind_on` for "Remind tomorrow"); `money_mail_seen`
+  (sha256 of mailbox id + message id); `money_settings`. A new transaction always gets its own source in `seenIn`.
+- S1 Duplicate rejection shape: `PushResult.rejected[i] = { mutationId, reason: 'duplicate', existingId }`
+  (`existingId` added to the contract, optional). It is used both for a match by `matchPayment` (client creates only)
+  and for the old `dedupeKey` clash. The sighting is merged into `existingId` before the push answers, so a pull right
+  after shows the merged `seenIn`. Clients: delete the local copy, pull. `Rejected` gained an optional detail and an
+  `after` hook that runs once the refused write's transaction is over.
+- S1 A mail payment without a reference gets `dedupeKey = mail:<hash of institution, last 4, direction, amount,
+time>`, so the same alert in two mailboxes (or forwarded) is one payment (`matchPayment` skips same-source rows,
+  but equal keys match). With a reference it is `ref:<n>` like the phone's.
+- S1 Bill `ref` from mail is a hash of institution + last 4 + due date + amount (not the message hash), so the same
+  statement in two mailboxes is one bill; ids are derived from owner + ref (idempotent). From the inbox: `inbox:<item>`,
+  title "<sender> bill". `POST /money/bills/from-inbox/:itemId` → `{ id, created }`; 404 not theirs, 400 `not_a_bill`.
+- S1 Paid matching: a card bill (statement with a card account) is paid by a credit on that card or a debit naming
+  it (`toAccountId`, its last 4, or "card/credit" + institution); a bill without an account by a debit whose payee
+  holds a word (4+ letters) of the bill's title. Refunds (`refundOf` or the refunds category) never pay a bill. One
+  payment pays at most one bill (soonest due). Checked on client syncs, on mail capture, and when a bill is created
+  (payment already recorded).
+- S1 Reminders: hourly job `money-bills`, sends from 9 am the person's time, dedupe `money:bill:<id>:3|1|r<day>`;
+  actions `bill.paid`, `bill.tomorrow` (sets `remind_on`).
+- S1 Refunds: a credit with a candidate original (`refundCandidates`, `refund` = categorised as refunds) is asked as
+  `money.refund` under the same review key, actions `refund.<originalId>` (Yes) and `refund.no` (asks the usual
+  money-in question).
+- S1 `money-mail` job: queue `money-mail`, every 10 min (first 2 min after start), not on `PROCESS_ROLE=api`; turning
+  the switch on runs at once in the background (one run per person at a time). Seen rows older than 30 days are
+  deleted by the job. `mailLastFound` counts new payments of the last run (merges not counted). Logs:
+  `mail from <domain>: <kind>[/<reason>]` only; dkim/spf fail → `ignore/auth-failed`.
+- S1 `GET /money/glance` adds `toCheck` (= unreviewed live payments, same as `toReview`) and `source`/`seenIn` on
+  recent rows. `GET /money/insights` passes `counted`/`reviewed`/`refundOf`/`refund`/`source` separately, bills,
+  quiet categories (`rent`, `bills` slugs) and repeating occurrences up to max(month end, today + 14); returns
+  `upcoming`.
+- S1 Mail reading lives in `connections` (`ConnectionsService.mailboxes/bankMail`, `CalendarService.bankMail`,
+  `GoogleCalendarClient.bankMail`, `Mailbox.bankMail` with an ImapFlow implementation that searches `SINCE` + `OR FROM`,
+  fetches envelope/bodystructure/`Authentication-Results`, then downloads the text part, HTML → `htmlToText`, 16 KB).
+  IMAP message identity is the Message-ID (UID when missing). `InboxService.item()` added for Add to Money.
+- W1 The view is remembered in `orvyn.money.view`; pure helpers live in `apps/web/lib/money-view.ts` (marks from
+  `seenIn` falling back to `[source]`, day groups, pace bar, delta pill, safe line, Activity chips; unit-tested).
+  The summary's four tiles are Came in · In hand (opens the hand sheet) · Safe a day · Due in 14 days.
+- W1 Typing a payment in words ("spent 240 on lunch") moved to the top of Activity; the header's Add opens the full
+  sheet (`n`). Import / Export / Manage sit behind ⋯; Export saves the month in the header.
+- W1 Insight cards (refund "Link it", streak and the brain's others) are shown on Overview after To check (spec §E
+  order), not repeated in Plans. Link it sets `refundOf`, counts it and files it like the original; with no
+  original found it is filed under Refunds.
+- W1 To check: Not mine deletes the payment (as the server's "ignore" does) with Undo; Split asks 2–6 ways and keeps
+  your share with a note; Repaid by settles the IOU; All fine files debits without a category with their first
+  suggestion and only marks credits looked at (it never counts money as income by itself). Keys `j/k`, `1–3`, `x`,
+  `t`, Enter; `g o / g a / g p` switch views. An unreviewed credit isn't struck through (pending, not refused).
+- W1 Activity searches every month when there is a query (or the To check chip); otherwise the header's month.
+- W1 Bills: Remind adds a Today task the day before the due date (the server sends the 3-day/1-day reminders);
+  Mark paid and Dismiss have Undo. Plans' "Bills and repeating" lists due bills and repeating rows by next date,
+  paid/paused last. Subscriptions found can be ignored per browser (`orvyn.money.ignoredSubs`).
+- W1 A `duplicate` sync rejection (any entity) deletes the local record and its queued writes, then syncs again so
+  the server's merged row arrives (`dropDuplicate` in `lib/sync.tsx`).
+- W1 Inbox bill items with amount and due date get "Add to Money as a bill" (`POST /money/bills/from-inbox/:id`).
+- E1 The glance reads `toCheck` (falling back to `toReview`) and `seenIn`/`source` per payment; marks come from
+  `sourceMarks` in `apps/extension/src/core.ts` (tested).

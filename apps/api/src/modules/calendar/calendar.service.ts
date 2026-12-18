@@ -31,6 +31,7 @@ import {
 } from './google.client';
 import { eventIdFor, fromGoogle, instanceId, toGoogle } from './google-map';
 import { TokenBox } from './token-box';
+import { type BankMail, type BankMailQuery } from '../connections/mailbox';
 
 type Job =
   | { kind: 'sync'; ownerId: string; calendarId: string }
@@ -255,6 +256,13 @@ export class CalendarService implements OnModuleInit, OnModuleDestroy {
     const a = await this.account(ownerId, accountId);
     if (!a || !a.scopes.includes(GMAIL_SCOPE)) return null;
     return this.google.inbox(await this.accessToken(a), max);
+  }
+
+  /** Bank alert mails on an account that has Gmail added (Money, spec 0027 §A); null when it doesn't. */
+  async bankMail(ownerId: string, accountId: string, q: BankMailQuery): Promise<BankMail[] | null> {
+    const a = await this.account(ownerId, accountId);
+    if (!a || !a.scopes.includes(GMAIL_SCOPE)) return null;
+    return this.google.bankMail(await this.accessToken(a), q);
   }
 
   /** People with Gmail added to a Google account (the smart inbox reads them, spec 0017). */
