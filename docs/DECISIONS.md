@@ -2,6 +2,17 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-18 (specs 0028–0030, Capture, Home and Mail v2 — chosen for you under the founder's "approve everything"; change any)
+
+| #        | Topic          | Decision                                                                                                                              |
+| -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| D-0028-1 | Capture        | One router on every device; undated tasks go to the Inbox everywhere; rule-certain text is created at once with Undo.               |
+| D-0028-2 | Drop notes     | A confirmed note or file goes to the Library, as the Assistant's notes do.                                                            |
+| D-0029-1 | Home           | `/home` runs sources in parallel with a 4 s budget and returns stale values rather than waiting; the line is computed live, no AI.   |
+| D-0029-2 | Evening        | From 18:00 (changeable) Home turns to tomorrow.                                                                                       |
+| D-0030-1 | Mail actions   | Acting on mail (read, archive, snooze, trash, send) is an opt-in "Allow actions" per account (Gmail modify + send; IMAP + SMTP).      |
+| D-0030-2 | Mail AI        | Besides triage, the AI reads a thread only when the person taps Draft a reply; nothing is sent without the person's Send press.     |
+| D-0030-3 | Mail bodies    | Opened mail is fetched on demand and never stored; remote images are blocked until the person shows them.                            |
 ## Decided — 2026-12-18 (spec 0027, Money v2 — the founder asked for mail capture; the rest chosen for you; change any)
 
 | #        | Topic         | Decision                                                                                                                                       |
