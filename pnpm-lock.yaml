@@ -183,6 +183,9 @@ importers:
       '@orvyn/activity':
         specifier: workspace:*
         version: link:../../packages/activity
+      '@orvyn/capture':
+        specifier: workspace:*
+        version: link:../../packages/capture
       '@orvyn/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -250,6 +253,9 @@ importers:
       '@orvyn/activity':
         specifier: workspace:*
         version: link:../../packages/activity
+      '@orvyn/capture':
+        specifier: workspace:*
+        version: link:../../packages/capture
       '@orvyn/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

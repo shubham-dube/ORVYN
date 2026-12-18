@@ -1,5 +1,7 @@
 //! One quick box (spec 0021 #6): a task, `spent 240 lunch`, `drop: …`, `?passport`. What is typed offline is kept here
-//! and saved later, once, as of when it was typed. Also the clipboard and a snip into Drop (#7).
+//! and saved later, once, as of when it was typed. Also the clipboard and a snip into Drop (#7). Since spec 0028 the
+//! box routes the words on the page (`@orvyn/capture` in understood.js) and says what to save: a task (undated → the
+//! Inbox), a payment, a Library note or an event; `read` stays for words sent without a kind.
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +15,24 @@ pub enum Kind {
     Task,
     Money,
     Drop,
+    /// a Library note (spec 0028): `fields` = { title, text }
+    Note,
+    /// a calendar event read on the page (spec 0028): `fields` = { title, start, end }
+    Event,
+}
+
+impl Kind {
+    /// The kind the quick-add page picked (spec 0028), or None for words to read here.
+    pub fn named(k: &str) -> Option<Self> {
+        match k {
+            "task" => Some(Kind::Task),
+            "expense" | "income" | "money" => Some(Kind::Money),
+            "drop" => Some(Kind::Drop),
+            "note" => Some(Kind::Note),
+            "event" => Some(Kind::Event),
+            _ => None,
+        }
+    }
 }
 
 /// What the words mean, before any server is asked.
@@ -60,6 +80,9 @@ pub struct Kept {
     /// unix ms: "tomorrow" means the day after this
     pub at: i64,
     ids: [String; 4],
+    /// what the page read (a note's title and text, an event's times, a task's `inbox`); absent in older files
+    #[serde(default)]
+    pub fields: Option<Value>,
 }
 
 impl Kept {
@@ -69,7 +92,18 @@ impl Kept {
             text: text.chars().take(500).collect(),
             at,
             ids: std::array::from_fn(|_| uuid::Uuid::now_v7().to_string()),
+            fields: None,
         }
+    }
+
+    pub fn with_fields(mut self, fields: Option<Value>) -> Self {
+        self.fields = fields.filter(Value::is_object);
+        self
+    }
+
+    /// A string the page sent, cut to `max` characters.
+    fn field(&self, k: &str, max: usize) -> Option<String> {
+        self.fields.as_ref()?.get(k)?.as_str().map(|s| s.chars().take(max).collect())
     }
 
     fn day(&self) -> String {
@@ -99,6 +133,11 @@ impl Kept {
                     )
                     .await?;
                 let mut fields = task_fields(&parsed, &self.day());
+                // spec 0028: routed words with no day go to the Inbox, as on every other device
+                let inbox = self.fields.as_ref().and_then(|f| f["inbox"].as_bool()).unwrap_or(false);
+                if inbox && parsed["dueDate"].is_null() && parsed["dueAt"].is_null() {
+                    fields.insert("dueDate".into(), Value::Null);
+                }
                 let mut muts = vec![];
                 if let (Value::Null, Value::String(name)) = (&parsed["projectId"], &parsed["projectName"]) {
                     let mut p = Map::new();
@@ -140,6 +179,41 @@ impl Kept {
                 });
                 let Value::Object(f) = f else { unreachable!() };
                 ("In Drop".into(), vec![mutation(hlc, m1, "drop.item", e1, f)])
+            }
+            Kind::Note => {
+                let title = self.field("title", 200).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| {
+                    self.text.chars().take(60).collect()
+                });
+                let text = self.field("text", 100_000).unwrap_or_else(|| self.text.clone());
+                let f = json!({
+                    "kind": "note",
+                    "title": &title,
+                    "text": text,
+                    "category": "Notes",
+                    "status": "new",
+                    "source": "desktop",
+                });
+                let Value::Object(f) = f else { unreachable!() };
+                (format!("In Library: {title}"), vec![mutation(hlc, m1, "library.doc", e1, f)])
+            }
+            Kind::Event => {
+                let (Some(title), Some(start), Some(end)) =
+                    (self.field("title", 500), self.field("start", 40), self.field("end", 40))
+                else {
+                    return Err(ApiError::Http {
+                        status: 422,
+                        code: "no_time".into(),
+                    });
+                };
+                let f = json!({
+                    "title": &title,
+                    "start": start,
+                    "end": end,
+                    "allDay": false,
+                    "timeZone": self.field("timeZone", 64).unwrap_or_else(|| "Asia/Kolkata".into()),
+                });
+                let Value::Object(f) = f else { unreachable!() };
+                (format!("Event: {title}"), vec![mutation(hlc, m1, "today.event", e1, f)])
             }
         };
         push(client, muts).await?;
@@ -253,6 +327,20 @@ mod tests {
             assert_eq!(read(empty), None);
         }
         assert_eq!(read("नमस्ते"), Some(Save(Kind::Task, "नमस्ते")));
+    }
+
+    #[test]
+    fn the_page_names_the_kind_and_older_files_still_load() {
+        assert_eq!(Kind::named("expense"), Some(Kind::Money));
+        assert_eq!(Kind::named("note"), Some(Kind::Note));
+        assert_eq!(Kind::named("event"), Some(Kind::Event));
+        assert_eq!(Kind::named("ask"), None);
+        let k = Kept::new(Kind::Note, "an idea", 1).with_fields(Some(json!({ "title": "Idea", "text": "an idea" })));
+        assert_eq!(k.field("title", 200).as_deref(), Some("Idea"));
+        assert_eq!(Kept::new(Kind::Note, "x", 1).with_fields(Some(json!("not an object"))).fields, None);
+        let old = r#"{"kind":"Task","text":"call mom","at":1,"ids":["a","b","c","d"]}"#;
+        let k: Kept = serde_json::from_str(old).unwrap();
+        assert_eq!(k.fields, None);
     }
 
     #[tokio::test]

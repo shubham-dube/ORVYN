@@ -38,6 +38,7 @@ import {
   pkce,
   type Prefs,
   type Request,
+  routedMutations,
   type Stash,
   type Status,
   type Store,
@@ -45,6 +46,7 @@ import {
   unreadCount,
 } from './core';
 import { applyMap, plan } from './match';
+import { featuresFor, route, saves, type ToSave, toSave, webPath } from './route';
 import type { PageApi } from './page/content';
 import { type Found, keepable, priceLine, Recall } from './recall';
 import { rewind, step, type TrackState } from './tracker';
@@ -418,6 +420,89 @@ async function expense(text: string): Promise<string> {
     },
   ]);
   return `${s.direction === 'credit' ? 'Received' : 'Spent'} ₹${(s.amountMinor / 100).toLocaleString('en-IN')}${cat ? ` · ${cat.name}` : ''}`;
+}
+
+/**
+ * Routed captures (spec 0028 §F), saved in one push as what each was picked to be. A task is read by the server when
+ * the rules weren't sure (`unread`, with AI) or named a project (so an existing @project is found, not made again);
+ * offline, it goes in as the rules read it.
+ */
+async function addRouted(items: { text: string; save: ToSave }[]): Promise<string> {
+  if (!items.length) throw new Error('Type something first');
+  const now = new Date();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const mutations: Mutation[] = [];
+  const said: string[] = [];
+  for (const { text, save: s } of items) {
+    let parsed: NonNullable<Parameters<typeof routedMutations>[1]['parsed']> | null = null;
+    if (s.kind === 'task' && (s.unread || s.task.projectName))
+      try {
+        parsed = await client.call('POST', '/today/parse', {
+          text: text.replace(/^(task|todo|to-do)\s*:\s*/i, '').slice(0, 500),
+          ai: s.unread,
+        });
+      } catch (e) {
+        if (!isOffline(e)) throw e;
+      }
+    mutations.push(
+      ...routedMutations(s, {
+        stamp: () => clock.tick(),
+        id: () => crypto.randomUUID(),
+        today: localDay(now),
+        now,
+        timeZone,
+        parsed,
+      }),
+    );
+    said.push(savedWord(s, parsed));
+  }
+  const how = await save(mutations);
+  const later = how === 'kept' ? ' (it will be sent when you are online)' : '';
+  return `${said.length === 1 ? said[0] : `Added ${said.length}: ${said.join(' · ')}`}${later}`;
+}
+
+function savedWord(s: ToSave, parsed: { title: string; dueDate: string | null; dueAt: string | null } | null): string {
+  const rupee = (m: number) => `₹${(m / 100).toLocaleString('en-IN')}`;
+  switch (s.kind) {
+    case 'task': {
+      const p = parsed ?? s.task;
+      return `${p.dueDate || p.dueAt ? 'Added to Today' : 'In Inbox'}: ${p.title}`;
+    }
+    case 'expense':
+      return `Spent ${rupee(s.spend.amountMinor)}`;
+    case 'income':
+      return `Received ${rupee(s.spend.amountMinor)}`;
+    case 'event':
+      return `Event: ${s.title}`;
+    case 'note':
+      return `In Library: ${s.title}`;
+  }
+}
+
+/** Selected or typed words, routed (spec 0028): every item is added as the router's pick; a question or a "go" opens ORVYN. */
+async function captureText(text: string, link?: string): Promise<string> {
+  const me = await client.me();
+  const money = (await can('money'))
+    ? await client.call<MoneyGlance>('GET', '/money/glance').catch(() => null)
+    : null;
+  const r = route(text, { features: featuresFor(me), categories: money?.categories });
+  const picks = r.items.map((i) => ({ item: i, pick: i.candidates[0] })).filter((x) => x.pick);
+  const adds = picks
+    .filter((x) => saves(x.pick!))
+    .map(({ item, pick }) => {
+      const s = toSave(item, pick!);
+      // where it came from rides along in a task's notes
+      if (s?.kind === 'task' && link && !s.notes) s.notes = link;
+      return s ? { text: item.text, save: s } : null;
+    })
+    .filter((x): x is { text: string; save: ToSave } => !!x);
+  if (adds.length) return addRouted(adds);
+  const open = picks.map((x) => webPath(x.pick!)).find((p) => p);
+  if (open) {
+    await chrome.tabs.create({ url: new URL(open, WEB_URL).toString() });
+    return '';
+  }
+  return capture('today', text, link);
 }
 
 async function complete(id: string): Promise<void> {
@@ -1070,6 +1155,7 @@ const STATUS_TYPES = new Set<string>([
   'quickAdd',
   'drop',
   'expense',
+  'capture',
   'complete',
 ]);
 
@@ -1190,6 +1276,7 @@ function onRequest(req: Request, reply: (s: Status) => void): boolean {
       if (req.type === 'quickAdd') return await status(undefined, await capture('today', req.text));
       if (req.type === 'drop') return await status(undefined, await capture('drop', req.text));
       if (req.type === 'expense') return await status(undefined, await expense(req.text));
+      if (req.type === 'capture') return await status(undefined, await addRouted(req.items));
       if (req.type === 'complete') await complete(req.id);
       return await status();
     } catch (e) {
@@ -1226,7 +1313,9 @@ async function menus(): Promise<void> {
     contexts: [`${chrome.contextMenus.ContextType}`, ...`${chrome.contextMenus.ContextType}`[]],
   ) => chrome.contextMenus.create({ id, title, contexts });
   add('drop', 'Drop in ORVYN', ['selection', 'link', 'image', 'page']);
-  add('today', 'Add to Today', ['selection', 'link', 'page']);
+  // selected words are routed (spec 0028): a payment, an event, a note or a task (undated → Inbox)
+  add('capture', 'Add “%s” to ORVYN', ['selection']);
+  add('today', 'Add to Today', ['link', 'page']);
   add('note', 'Keep as a note on this page', ['selection']);
   add('fill', 'Fill this form', ['page', 'editable']);
 }
@@ -1243,6 +1332,9 @@ async function onMenu(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.T
         url: (info.linkUrl ?? page).slice(0, 2000),
         text: info.linkUrl ? '' : (tab?.title ?? ''),
       });
+    case 'capture':
+      if (!sel) throw new Error('Nothing selected');
+      return captureText(sel.slice(0, 2000), page || undefined);
     case 'today':
       return capture(
         'today',
@@ -1314,8 +1406,7 @@ chrome.omnibox.onInputEntered.addListener((text) => {
     });
   else if (t.startsWith('!'))
     void recall.search(t.slice(1)).then((r) => r[0] && chrome.tabs.update({ url: r[0].url }));
-  else if (t)
-    said(/₹|\brs\.?\s*\d|\bspent\b|\bpaid\b/i.test(t) && parseSpend(t) ? expense(t) : capture('today', t));
+  else if (t) said(captureText(t));
 });
 
 chrome.idle.setDetectionInterval(60);

@@ -1,5 +1,5 @@
-// Quick add (spec 0002 M5, 0026 §5/§7): Enter saves through the tray app (same parser and sync as every device), Esc
-// closes. While typing, the row under the field shows what it will be and what was understood (chips, display only:
+// Quick add (spec 0002 M5, 0026 §5/§7, 0028 §F): Enter saves through the tray app (same parser and sync as every
+// device), Esc closes. While typing, the row under the field shows what it will be and what was understood (chips, display only:
 // the app still reads the words with POST /today/parse when it saves).
 (() => {
   const { invoke } = window.__TAURI__.core;
@@ -47,7 +47,45 @@
     return li;
   };
 
-  // what the words are, read the same way the tray app reads them (capture.rs `read`)
+  // What the words become (spec 0028 §F): the shared capture router in understood.js, the same rules as the web, the
+  // phone and the extension. The first chip is the kind (click it or press Tab to switch); then what was read. Several
+  // things ("milk, eggs; call mom at 5") are added together. Without the router (an old bundle), the tray app reads
+  // the words itself (capture.rs `read`).
+  const reader = window.orvynUnderstood;
+  const PLACE = { task: 'today', event: 'today', expense: 'money', income: 'money', note: 'library', link: 'library', ask: 'assistant', find: 'assistant', go: 'core' };
+  let picked = {};
+  let items = [];
+
+  const route = (t) => {
+    if (!reader || !reader.route || /^drop:/i.test(t) || t.startsWith('?')) return [];
+    const r = reader.route(t, { features: reader.featuresFor(null) });
+    // "find" and "go" belong to ORVYN's own search: here a question or a search opens the Assistant
+    return r.items
+      .map((i) => ({ ...i, candidates: i.candidates.filter((c) => c.kind !== 'go') }))
+      .filter((i) => i.candidates.length);
+  };
+  const pickOf = (i) => i.candidates.find((c) => c.kind === picked[i.text]) || i.candidates[0];
+  const cycle = (i, step) => {
+    const kinds = i.candidates.map((c) => c.kind);
+    const at = kinds.indexOf(pickOf(i).kind);
+    picked = { ...picked, [i.text]: kinds[(at + step + kinds.length) % kinds.length] };
+    understand();
+  };
+  const kindChip = (label, place, onClick, title) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip kind';
+    b.dataset.module = place;
+    b.textContent = label;
+    if (title) b.title = title;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret in the field
+    b.addEventListener('click', onClick);
+    const li = document.createElement('li');
+    li.append(b);
+    return li;
+  };
+
+  // the old reading, for words the router doesn't take (drop:, ?question) or an old bundle
   const MONEY = ['spent', 'paid', 'received', 'got', 'earned'];
   const kindOf = (t) => {
     if (t.startsWith('?')) return ['Ask ORVYN', 'assistant'];
@@ -59,15 +97,60 @@
 
   const understand = () => {
     const t = input.value.trim();
-    if (!t) return chips.replaceChildren();
-    const [label, place] = kindOf(t);
-    const read = place === 'today' && window.orvynUnderstood ? window.orvynUnderstood.understood(t) : [];
-    chips.replaceChildren(chip(label, null, place), ...read.map((c) => chip(c.label, c.kind)));
+    if (!t) {
+      items = [];
+      return chips.replaceChildren();
+    }
+    items = route(t);
+    if (items.length === 1) {
+      const i = items[0];
+      const c = pickOf(i);
+      const read = c.kind === 'task' ? reader.understood(i.text) : [];
+      const alt = i.candidates.length > 1 ? 'Tab or click to switch' : '';
+      chips.replaceChildren(
+        kindChip(reader.KIND_LABEL[c.kind], PLACE[c.kind], () => cycle(i, 1), alt),
+        ...(read.length ? read.map((x) => chip(x.label, x.kind)) : [chip(reader.detail(c))]),
+      );
+    } else if (items.length > 1) {
+      chips.replaceChildren(
+        ...items.map((i) => {
+          const c = pickOf(i);
+          return kindChip(`${reader.KIND_LABEL[c.kind]} · ${short(i, c)}`, PLACE[c.kind], () => cycle(i, 1), 'Click to switch');
+        }),
+      );
+    } else {
+      const [label, place] = kindOf(t);
+      const read = place === 'today' && reader ? reader.understood(t) : [];
+      chips.replaceChildren(chip(label, null, place), ...read.map((c) => chip(c.label, c.kind)));
+    }
     if (status.className !== 'hint') say(hint, 'hint');
+  };
+  const short = (i, c) => {
+    const s =
+      c.kind === 'task' ? c.task.title
+      : c.kind === 'expense' || c.kind === 'income' ? reader.detail(c)
+      : c.kind === 'event' || c.kind === 'note' ? c.title
+      : i.text;
+    return s.length > 22 ? `${s.slice(0, 21)}…` : s;
+  };
+
+  /** What the tray app is asked to save for one item: the kind and, for a note or an event, what was read here. */
+  const request = (i) => {
+    const c = pickOf(i);
+    if (c.kind === 'ask' || c.kind === 'find') return { text: c.kind === 'ask' ? c.question : c.query, kind: 'ask' };
+    const s = reader.toSave(i, c);
+    if (!s) return { text: i.text };
+    if (s.kind === 'task') return { text: i.text, kind: 'task', fields: { inbox: s.inbox } };
+    if (s.kind === 'expense' || s.kind === 'income') return { text: i.text, kind: 'money' };
+    if (s.kind === 'note') return { text: i.text, kind: 'note', fields: { title: s.title, text: s.text } };
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return { text: i.text, kind: 'event', fields: { title: s.title, start: s.start, end: s.end, timeZone } };
   };
 
   const reset = () => {
     input.value = '';
+    picked = {};
+    items = [];
     chips.replaceChildren();
     say(hint, 'hint');
     input.focus();
@@ -75,18 +158,31 @@
   say(hint, 'hint');
 
   listen('quick-add:open', reset);
-  input.addEventListener('input', understand);
+  input.addEventListener('input', () => {
+    picked = {};
+    understand();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && items.length) {
+      e.preventDefault();
+      cycle(items[0], e.shiftKey ? -1 : 1);
+    }
+  });
 
   document.getElementById('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy || !input.value.trim()) return;
     busy = true;
+    const asks = items.length ? items.map(request) : [{ text: input.value }];
     chips.replaceChildren();
     say('Adding…', 'busy');
     try {
-      const title = await invoke('quick_add', { text: input.value });
-      say(title, 'ok');
+      const said = [];
+      for (const a of asks) said.push(await invoke('quick_add', a));
+      say(said.length === 1 ? said[0] : `Added ${said.length}: ${said.join(' · ')}`, 'ok');
       input.value = '';
+      picked = {};
+      items = [];
       setTimeout(() => invoke('quick_add_hide'), 900);
     } catch (err) {
       say(String(err), 'error');

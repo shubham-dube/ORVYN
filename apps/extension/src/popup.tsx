@@ -1,9 +1,10 @@
 import { phaseAt } from '@orvyn/design-tokens';
-import { parseSpend } from '@orvyn/money';
+import type { Candidate, CandidateKind, CaptureItem, RouteCategory } from '@orvyn/capture';
 import {
   Bell,
   CalendarDays,
   Check,
+  CheckSquare,
   Clock,
   ExternalLink,
   FileText,
@@ -11,6 +12,7 @@ import {
   FlagTriangleRight,
   Folder,
   Hash,
+  Link2,
   LogOut,
   PanelRight,
   Plus,
@@ -18,6 +20,7 @@ import {
   Repeat,
   Search,
   Send,
+  Sparkles,
   StickyNote,
   Timer,
   Wallet,
@@ -40,6 +43,7 @@ import { type FoundDoc, type Glance, type Request, sourceMarks, type Status, toC
 import { clock, dayPlan, type GlanceTask, type Row, span } from './day';
 import { DayTab, FillTab, get, PageTab, RecallTab, VaultTab } from './tabs';
 import { Btn, Card, Empty, IconBtn, bare, searchBox, Skeleton } from './ui';
+import { addLabel, detail, featuresFor, KIND_LABEL, route, type ToSave, toSave, webPath } from './route';
 import { type Chip, understood } from './understood';
 import type { VaultView } from './vault';
 import './popup.css';
@@ -202,6 +206,7 @@ function Popup() {
 
       <Capture
         s={s}
+        categories={glance?.money?.categories}
         onDone={(r) => {
           setS(r);
           setTick((t) => t + 1);
@@ -331,98 +336,187 @@ const CHIP_ICON: Record<Chip['kind'], ReactNode> = {
   notes: <StickyNote size={13} aria-hidden />,
 };
 
-/** Quick capture from any page: to Today (read like everywhere else) or to Drop (the AI suggests what it is). */
-function Capture({ s, onDone }: { s: Status; onDone(s: Status): void }) {
+/**
+ * Quick capture from any page (spec 0028 §F): the words are routed by the same rules as the web and the phone — a
+ * task (undated → Inbox), a payment, an event or a Library note — shown before adding, switchable in one tap; several
+ * lines or "a; b" add several. A question opens ORVYN's Assistant. Drop stays for anything to sort out later.
+ */
+function Capture({
+  s,
+  categories,
+  onDone,
+}: {
+  s: Status;
+  categories?: readonly RouteCategory[];
+  onDone(s: Status): void;
+}) {
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState<null | 'quickAdd' | 'drop' | 'expense'>(null);
+  const [busy, setBusy] = useState<null | 'add' | 'drop'>(null);
+  const [picked, setPicked] = useState<Record<string, CandidateKind>>({});
+  const [removed, setRemoved] = useState<string[]>([]);
   const can = (k: string) => s.me?.role === 'owner' || !!s.me?.entitlements.includes(k as never);
-  // money in words ("spent 240 on lunch") gets its own button, read by the same rules as everywhere
-  const spend =
-    can('money') && /₹|\brs\.?\s*\d|\bspent\b|\bpaid\b|\bgot\b.*\d/i.test(text) ? parseSpend(text) : null;
-  const canToday = can('today');
-  const chips = useMemo(() => (canToday && !spend ? understood(text) : []), [text, spend, canToday]);
-  if (!can('today') && !can('drop')) return null;
-  const go = async (type: 'quickAdd' | 'drop' | 'expense') => {
-    if (!text.trim()) return;
-    setBusy(type);
-    const r = await ask({ type, text });
+  const features = useMemo(() => featuresFor(s.me), [s.me]);
+  const routed = useMemo(() => route(text, { features, categories }), [text, features, categories]);
+  const items = routed.items.filter((i) => i.candidates.length && !removed.includes(i.text));
+  const pickOf = (i: CaptureItem) =>
+    i.candidates.find((c) => c.kind === picked[i.text]) ?? i.candidates[0]!;
+  const picks = items.map(pickOf);
+  const first = items[0];
+  const chips = first && pickOf(first).kind === 'task' ? understood(first.text) : [];
+  if (!can('today') && !can('drop') && !can('money')) return null;
+
+  const reset = () => {
+    setText('');
+    setPicked({});
+    setRemoved([]);
+  };
+  const cycle = (i: CaptureItem, step = 1) => {
+    const kinds = i.candidates.map((c) => c.kind);
+    const at = kinds.indexOf(pickOf(i).kind);
+    setPicked((p) => ({ ...p, [i.text]: kinds[(at + step + kinds.length) % kinds.length]! }));
+  };
+  const add = async () => {
+    if (!items.length) return;
+    const saving = items
+      .map((i) => ({ text: i.text, save: toSave(i, pickOf(i)) }))
+      .filter((x): x is { text: string; save: ToSave } => !!x.save);
+    if (!saving.length) {
+      // a question, a search or "open money": ORVYN on the web takes it
+      const path = picks.map(webPath).find(Boolean);
+      if (path) await chrome.tabs.create({ url: new URL(path, WEB_URL).toString() });
+      reset();
+      return;
+    }
+    setBusy('add');
+    const r = await ask({ type: 'capture', items: saving });
     setBusy(null);
     onDone(r);
-    if (!r.error) setText('');
+    if (!r.error) reset();
+  };
+  const drop = async () => {
+    if (!text.trim()) return;
+    setBusy('drop');
+    const r = await ask({ type: 'drop', text });
+    setBusy(null);
+    onDone(r);
+    if (!r.error) reset();
   };
   return (
     <section className="mx-4 mt-4" aria-label="Capture">
-      <label className="field flex h-(--orv-size-lg) items-center gap-2.5 rounded-orv-md pr-1.5 pl-3.5">
-        <Plus size={18} strokeWidth={1.75} className="shrink-0 text-orv-text2" aria-hidden />
-        <input
+      <label className="field flex min-h-(--orv-size-lg) items-start gap-2.5 rounded-orv-md py-2 pr-1.5 pl-3.5">
+        <Plus size={18} strokeWidth={1.75} className="mt-1 shrink-0 text-orv-text2" aria-hidden />
+        <textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) =>
-            e.key === 'Enter' && void go(spend ? 'expense' : can('today') ? 'quickAdd' : 'drop')
-          }
-          aria-label="Add or drop"
+          rows={1}
+          onChange={(e) => {
+            setText(e.target.value);
+            setRemoved([]);
+          }}
+          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void add();
+            }
+            if (e.key === 'Tab' && first && text.trim()) {
+              e.preventDefault();
+              cycle(first, e.shiftKey ? -1 : 1);
+            }
+          }}
+          aria-label="Capture"
           aria-describedby="understood"
           spellCheck={false}
-          placeholder="dentist fri 11 for 45m, spent 240 lunch, a link…"
-          maxLength={500}
-          className={bare}
+          placeholder="dentist fri 11, spent 240 lunch, a note…"
+          maxLength={2000}
+          className={`${bare} field-sizing-content max-h-32 resize-none py-1 leading-snug`}
         />
         {text ? (
-          <IconBtn label="Clear" size="xs" onClick={() => setText('')}>
+          <IconBtn label="Clear" size="xs" onClick={reset}>
             <X size={16} aria-hidden />
           </IconBtn>
         ) : null}
       </label>
-      <ul
-        id="understood"
-        aria-label="Understood"
-        aria-live="polite"
-        className="flex flex-wrap gap-1.5 empty:hidden"
-      >
-        {spend ? (
-          <li className="mt-2 inline-flex h-(--orv-size-xs) items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-callout font-medium">
-            <Wallet size={13} className="text-orv-success" aria-hidden />
-            <span className="tabular">{rupees(spend.amountMinor)}</span>
-            <span className="text-orv-text2">· Money</span>
-          </li>
+      <div id="understood" aria-live="polite">
+        {items.length === 1 && first ? (
+          <>
+            <div role="radiogroup" aria-label="Becomes" className="mt-2 flex flex-wrap items-center gap-1">
+              <span className="mr-1 text-caption text-orv-text3">Becomes</span>
+              {first.candidates
+                .filter((c) => c.kind !== 'find')
+                .map((c) => {
+                  const on = c.kind === pickOf(first).kind;
+                  return (
+                    <button
+                      key={c.kind}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setPicked((p) => ({ ...p, [first.text]: c.kind }))}
+                      className={`inline-flex h-6 items-center gap-1 rounded-orv-sm px-2 text-caption font-semibold transition-colors ${
+                        on
+                          ? 'bg-orv-accent-soft text-orv-accent-ink'
+                          : 'text-orv-text2 hover:bg-orv-sunken hover:text-orv-text'
+                      }`}
+                    >
+                      {KIND_ICON[c.kind]} {KIND_LABEL[c.kind]}
+                    </button>
+                  );
+                })}
+            </div>
+            <ul aria-label="Understood" className="flex flex-wrap gap-1.5">
+              {pickOf(first).kind === 'task'
+                ? chips.map((c) => (
+                    <li
+                      key={`${c.kind}-${c.text}`}
+                      title={`“${c.text}”`}
+                      className="mt-2 inline-flex h-(--orv-size-xs) items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-callout font-medium text-orv-text"
+                    >
+                      <span className="text-orv-accent-ink">{CHIP_ICON[c.kind]}</span>
+                      <span className="tabular">{c.label}</span>
+                    </li>
+                  ))
+                : null}
+              {pickOf(first).kind !== 'task' || !chips.length ? (
+                <li className="mt-2 inline-flex h-(--orv-size-xs) max-w-full items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-callout font-medium">
+                  <span className="text-orv-accent-ink">{KIND_ICON[pickOf(first).kind]}</span>
+                  <span className="tabular truncate">{detail(pickOf(first), { categories })}</span>
+                </li>
+              ) : null}
+            </ul>
+          </>
+        ) : items.length > 1 ? (
+          <ul aria-label={`${items.length} things`} className="mt-2 flex flex-col divide-y divide-orv-line rounded-orv-md border border-orv-line bg-orv-surface">
+            {items.map((i) => {
+              const c = pickOf(i);
+              return (
+                <li key={i.text} className="flex h-10 items-center gap-2 pr-1 pl-2.5">
+                  <button
+                    type="button"
+                    onClick={() => cycle(i)}
+                    title="Switch what it becomes"
+                    className="inline-flex h-6 shrink-0 items-center gap-1 rounded-orv-sm bg-orv-accent-soft px-1.5 text-caption font-semibold text-orv-accent-ink"
+                  >
+                    {KIND_ICON[c.kind]} {KIND_LABEL[c.kind]}
+                  </button>
+                  <span className="min-w-0 flex-1 truncate text-callout">{rowTitle(i, c)}</span>
+                  <span className="tabular shrink-0 text-caption text-orv-text2">{detail(c, { categories })}</span>
+                  <IconBtn label={`Remove ${i.text}`} size="xs" onClick={() => setRemoved((r) => [...r, i.text])}>
+                    <X size={14} aria-hidden />
+                  </IconBtn>
+                </li>
+              );
+            })}
+          </ul>
         ) : null}
-        {chips.map((c) => (
-          <li
-            key={`${c.kind}-${c.text}`}
-            title={`“${c.text}”`}
-            className="mt-2 inline-flex h-(--orv-size-xs) items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-callout font-medium text-orv-text"
-          >
-            <span className="text-orv-accent-ink">{CHIP_ICON[c.kind]}</span>
-            <span className="tabular">{c.label}</span>
-          </li>
-        ))}
-      </ul>
+      </div>
       {text.trim() ? (
         <div className="mt-2 flex gap-2">
-          {spend ? (
-            <Btn
-              main
-              size="md"
-              className="flex-[2]"
-              onClick={() => void go('expense')}
-              busy={busy === 'expense'}
-            >
-              <Wallet size={16} aria-hidden /> Add {rupees(spend.amountMinor)}
-            </Btn>
-          ) : null}
-          {can('today') && !spend ? (
-            <Btn
-              main
-              size="md"
-              className="flex-[2]"
-              onClick={() => void go('quickAdd')}
-              busy={busy === 'quickAdd'}
-            >
-              Add to Today
+          {items.length ? (
+            <Btn main size="md" className="flex-[2]" onClick={() => void add()} busy={busy === 'add'}>
+              {addLabel(picks)}
             </Btn>
           ) : null}
           {can('drop') ? (
-            <Btn size="md" className="flex-1" onClick={() => void go('drop')} busy={busy === 'drop'}>
+            <Btn size="md" className="flex-1" onClick={() => void drop()} busy={busy === 'drop'}>
               Drop
             </Btn>
           ) : null}
@@ -442,6 +536,36 @@ function Capture({ s, onDone }: { s: Status; onDone(s: Status): void }) {
       ) : null}
     </section>
   );
+}
+
+const KIND_ICON: Record<CandidateKind, ReactNode> = {
+  task: <CheckSquare size={13} aria-hidden />,
+  expense: <Wallet size={13} aria-hidden />,
+  income: <Wallet size={13} aria-hidden />,
+  event: <CalendarDays size={13} aria-hidden />,
+  note: <StickyNote size={13} aria-hidden />,
+  link: <Link2 size={13} aria-hidden />,
+  ask: <Sparkles size={13} aria-hidden />,
+  find: <Search size={13} aria-hidden />,
+  go: <ExternalLink size={13} aria-hidden />,
+};
+
+/** A row's own words for what it becomes. */
+function rowTitle(i: CaptureItem, c: Candidate): string {
+  switch (c.kind) {
+    case 'task':
+      return c.task.title;
+    case 'event':
+    case 'note':
+      return c.title;
+    case 'expense':
+    case 'income':
+      return c.spend.merchant || c.spend.note || i.text;
+    case 'link':
+      return c.title || c.url;
+    default:
+      return i.text;
+  }
 }
 
 /** Today (spec 0026 §7): the summary, overdue, a short timeline with the now line, anytime; ticked off here. */

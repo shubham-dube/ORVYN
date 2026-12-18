@@ -16,7 +16,12 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react';
+import { type CandidateKind, routeCapture } from '@orvyn/capture';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { rowLine } from '@/components/capture/preview';
+import { becomes, cycleKind, KIND_LABEL, makes, pickOf } from '@/lib/capture';
+import { useCaptureMaker, useRouteContext } from '@/lib/capture-make';
 import { motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Badge, Glass, Label, Segmented, useToast } from '@/components/ui/bits';
@@ -437,65 +442,47 @@ export function QuickAddCard() {
   const today = useTodayMaybe();
   const money = useMoneyMaybe();
   const drop = useDropMaybe();
-  const toast = useToast();
-  const modes = [
-    ...(today ? [{ value: 'task', label: 'Task' }] : []),
-    ...(money ? [{ value: 'expense', label: 'Expense' }] : []),
-    ...(drop ? [{ value: 'drop', label: 'Drop' }] : []),
-  ];
-  const [mode, setMode] = useState(modes[0]?.value ?? 'task');
+  const router = useRouter();
+  const ctx = useRouteContext();
+  const { make } = useCaptureMaker('typed');
   const [text, setText] = useState('');
-  useEffect(() => {
-    if (modes.length && !modes.some((m) => m.value === mode)) setMode(modes[0]!.value);
-  }, [modes, mode]);
-  if (!modes.length) return null;
-  const spend =
-    mode === 'expense' && text.trim() ? parseSpend(text, { now: new Date(), timeZone: tzOf() }) : null;
+  const [picked, setPicked] = useState<Record<string, CandidateKind>>({});
+  const [busy, setBusy] = useState(false);
+  // spec 0028 §F: the same router, chips and rules as Capture; undated tasks go to the Inbox, one Undo for all
+  const routed = useMemo(() => (text.trim() ? routeCapture(text, ctx) : { items: [] }), [text, ctx]);
+  const items = routed.items.filter((i) => i.candidates.length);
+  const picks = items.map((i) => pickOf(i, picked[i.text])!);
+  if (!today && !money && !drop) return null;
   const submit = async () => {
-    const t = text.trim();
-    if (!t) return;
-    if (mode === 'task' && today) {
-      // the same understanding as Today's quick add: "call mom in 10 min", "pay rent every 1st"
-      const fields = taskFields(
-        smartParse(t, { timeZone: today.settings?.timeZone, projects: today.projects, literal: [] }),
-        localDay(new Date()),
-      );
-      await today.addTask({ ...fields, title: fields.title || t });
-      toast({ title: 'Added to Today', body: fields.title || t, tone: 'success' });
-    } else if (mode === 'expense' && money && spend) {
-      const { occurredAtFor } = await import('@orvyn/money');
-      await money.addTransaction({
-        amountMinor: spend.amountMinor,
-        direction: spend.direction,
-        merchant: spend.merchant,
-        note: spend.note,
-        categoryId: money.categoryBySlug(spend.category)?.id ?? null,
-        occurredAt: occurredAtFor(spend, new Date(), tzOf()).toISOString(),
-        source: 'manual',
-      });
-      toast({
-        title: `${spend.direction === 'credit' ? 'Received' : 'Spent'} ${formatMoney(spend.amountMinor)}`,
-        tone: 'success',
-      });
-    } else if (mode === 'drop' && drop) {
-      await drop.dropText(t);
-      toast({ title: 'Dropped', body: 'ORVYN will read it and ask what to do.', tone: 'success' });
-    } else return;
-    setText('');
+    const one = picks.length === 1 ? picks[0] : undefined;
+    if (one?.kind === 'ask') return router.push(`/assistant?q=${encodeURIComponent(one.question)}`);
+    if (one?.kind === 'go') return router.push(one.path);
+    const list = items.map((item, i) => ({ item, pick: picks[i]! })).filter((x) => makes(x.pick));
+    if (!list.length) {
+      if (drop && text.trim()) {
+        await drop.dropText(text.trim(), { source: 'web' });
+        setText('');
+      }
+      return;
+    }
+    setBusy(true);
+    try {
+      await make(list);
+      setText('');
+      setPicked({});
+    } finally {
+      setBusy(false);
+    }
   };
+  const single = items.length === 1 ? items[0]! : null;
   return (
     <Glass level="pane" className="flex flex-col gap-3 p-4" aria-label="Quick add">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-2">
-          <span className="grid size-[26px] place-items-center rounded-orv-sm bg-orv-accent-soft text-orv-accent-ink">
-            <Plus size={15} aria-hidden />
-          </span>
-          <Label>Quick add</Label>
+      <span className="flex items-center gap-2">
+        <span className="grid size-[26px] place-items-center rounded-orv-sm bg-orv-accent-soft text-orv-accent-ink">
+          <Plus size={15} aria-hidden />
         </span>
-        {modes.length > 1 ? (
-          <Segmented label="Quick add kind" value={mode} onChange={setMode} options={modes} />
-        ) : null}
-      </div>
+        <Label>Quick add</Label>
+      </span>
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -507,25 +494,48 @@ export function QuickAddCard() {
           aria-label="Quick add text"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          maxLength={500}
-          placeholder={
-            mode === 'task'
-              ? 'Call the bank'
-              : mode === 'expense'
-                ? 'spent 240 on lunch yesterday'
-                : 'A link, a thought, something to sort out…'
-          }
+          onKeyDown={(e) => {
+            if (e.key === 'Tab' && single && !e.altKey) {
+              e.preventDefault();
+              const now = pickOf(single, picked[single.text])!.kind;
+              setPicked((p) => ({ ...p, [single.text]: cycleKind(single, now, e.shiftKey ? -1 : 1) }));
+            }
+          }}
+          maxLength={2000}
+          placeholder="Call the bank at 11 · spent 240 lunch · milk, eggs"
           className="h-11 min-w-0 flex-1 rounded-orv-md field-ring px-3 text-[15px] outline-none placeholder:text-orv-text3"
         />
-        <Button type="submit" variant="primary" disabled={!text.trim() || (mode === 'expense' && !spend)}>
-          Add
+        <Button type="submit" variant="primary" disabled={!text.trim()} loading={busy}>
+          {items.length > 1 ? `Add ${picks.filter(makes).length}` : 'Add'}
         </Button>
       </form>
-      {mode === 'expense' && spend ? (
+      {single ? (
+        <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Becomes">
+          {becomes(single).map((c) => {
+            const on = c.kind === picks[0]!.kind;
+            return (
+              <button
+                key={c.kind}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setPicked((p) => ({ ...p, [single.text]: c.kind }))}
+                className={cn(
+                  'h-7 rounded-orv-sm px-2 text-caption font-semibold transition-colors',
+                  on ? 'bg-orv-inverse text-orv-on-inverse' : 'text-orv-text2 hover:bg-orv-fill',
+                )}
+              >
+                {KIND_LABEL[c.kind]}
+              </button>
+            );
+          })}
+          <span className="tabular ml-1 min-w-0 truncate text-caption text-orv-text2">
+            {rowLine(single, picks[0]!).detail}
+          </span>
+        </div>
+      ) : items.length > 1 ? (
         <p className="tabular text-caption text-orv-text2">
-          {formatMoney(spend.amountMinor)}
-          {spend.merchant ? ` · ${spend.merchant}` : ''}
-          {spend.date ? ` · ${spend.date}` : ''}
+          {items.map((it, i) => `${KIND_LABEL[picks[i]!.kind]}: ${rowLine(it, picks[i]!).title}`).join(' · ')}
         </p>
       ) : null}
     </Glass>

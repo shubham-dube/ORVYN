@@ -9,6 +9,7 @@ import {
   TODAY_EVENT,
   TODAY_TASK,
   type Category,
+  type DropHint,
 } from '@orvyn/contracts';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { uploadFile } from './api';
@@ -21,9 +22,10 @@ interface DropCtx {
   items: DropItem[];
   dropText(
     text: string,
-    o?: { kind?: 'text' | 'voice' | 'link'; source?: DropItem['source'] },
+    o?: { kind?: 'text' | 'voice' | 'link'; source?: DropItem['source']; hint?: DropHint | null },
   ): Promise<string>;
-  dropFile(file: File, caption?: string): Promise<string>;
+  /** `hint`: what the person said it is (Capture's Scan bill sends 'expense', spec 0028 §C) */
+  dropFile(file: File, caption?: string, o?: { hint?: DropHint | null; source?: DropItem['source'] }): Promise<string>;
   /** a voice note: the recording is kept as a file, the words are what the AI reads */
   dropVoice(recording: Blob, words: string): Promise<string>;
   /** create what the (possibly edited) proposal describes, then mark the item done; edits are kept as a correction */
@@ -64,6 +66,7 @@ export function DropProvider({ children }: { children: ReactNode }) {
             text: URL_ONLY.test(text.trim()) ? '' : text.trim(),
             url: URL_ONLY.test(text.trim()) ? text.trim() : null,
             source: o.source ?? 'web',
+            hint: o.hint ?? null,
             status: 'new',
           }),
         ),
@@ -84,7 +87,7 @@ export function DropProvider({ children }: { children: ReactNode }) {
           }),
         );
       },
-      dropFile: async (file, caption = '') => {
+      dropFile: async (file, caption = '', o = {}) => {
         const f = await uploadFile(file);
         return write((c) =>
           c.upsert(DROP_ITEM, {
@@ -92,7 +95,8 @@ export function DropProvider({ children }: { children: ReactNode }) {
             fileId: f.id,
             fileName: f.name,
             text: caption,
-            source: 'web',
+            source: o.source ?? 'web',
+            hint: o.hint ?? null,
             status: 'new',
           }),
         );

@@ -1,5 +1,6 @@
 'use client';
 
+import { CAPTURE_SUGGESTIONS } from '@orvyn/capture';
 import type { AssistantMessageView, AssistantProposalView, AssistantThreadView } from '@orvyn/contracts';
 import {
   ArrowUp,
@@ -29,13 +30,6 @@ import { spring } from '@/lib/motion';
 import { useSession } from '@/lib/session';
 import { useVoice } from '@/lib/voice';
 
-const SUGGESTIONS = [
-  'What’s on tomorrow?',
-  'How much did I spend on food this month?',
-  'When does my insurance expire?',
-  'Remind me to call mom at 6pm by alarm',
-  'I spent 240 on lunch at Swiggy',
-];
 
 const ICON: Record<string, typeof Check> = {
   create_task: ListPlus,
@@ -123,8 +117,15 @@ function Assistant() {
     [thinking, threadId, loadThreads, toast],
   );
 
-  // "Ask ORVYN …" from the command bar arrives as ?q=
+  // "Ask ORVYN …" arrives as ?q=; "Open in Assistant" from Capture as ?thread= (spec 0028 §E)
   useEffect(() => {
+    const t = params.get('thread');
+    if (t && !asked.current) {
+      asked.current = true;
+      router.replace('/assistant');
+      void open(t);
+      return;
+    }
     const q = params.get('q');
     if (q && !asked.current) {
       asked.current = true;
@@ -148,6 +149,14 @@ function Assistant() {
   };
 
   const firstName = (me?.name || '').split(' ')[0];
+  // one suggestions list, shared with Capture (spec 0028 §G)
+  const [suggestions] = useState(() =>
+    CAPTURE_SUGGESTIONS(
+      new Date(),
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      me?.role === 'owner' ? undefined : me?.entitlements,
+    ).map((s) => s.text),
+  );
   const empty = !messages.length && !thinking && !loadingThread;
 
   return (
@@ -231,7 +240,7 @@ function Assistant() {
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => (
+                {suggestions.map((s) => (
                   <button
                     key={s}
                     onClick={() => void send(s)}

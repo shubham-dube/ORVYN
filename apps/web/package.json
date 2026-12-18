@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@orvyn/activity": "workspace:*",
+    "@orvyn/capture": "workspace:*",
     "@orvyn/contracts": "workspace:*",
     "@orvyn/design-tokens": "workspace:*",
     "@orvyn/library": "workspace:*",

@@ -6,6 +6,8 @@ import type {
   PageMode,
   SessionResponse,
 } from '@orvyn/contracts';
+import { occurredAtFor } from '@orvyn/money';
+import type { ToSave } from './route';
 
 /** chrome.storage.local in the extension; a Map in tests. Holds only the refresh token and cached profile. */
 export interface Store {
@@ -213,6 +215,8 @@ export type Request =
   | { type: 'quickAdd'; text: string }
   | { type: 'drop'; text: string }
   | { type: 'expense'; text: string }
+  /** routed captures (spec 0028): each saved as what the person picked */
+  | { type: 'capture'; items: { text: string; save: ToSave }[] }
   | { type: 'complete'; id: string };
 
 /** Asks that answer with data rather than the status: `{ ok }` or `{ error }`. */
@@ -419,8 +423,16 @@ export function captureMutations(
     tags: string[];
     projectId: string | null;
     projectName: string | null;
+    deadline?: string | null;
+    notes?: string | null;
   } | null,
-  o: { stamp(): string; id(): string; today: string },
+  o: {
+    stamp(): string;
+    id(): string;
+    today: string;
+    /** spec 0028: a task with no day goes to the Inbox (the old "Add to Today" puts it on today) */
+    undated?: 'today' | 'inbox';
+  },
 ): Mutation[] {
   const m = (entity: string, fields: Record<string, unknown>, entityId = o.id()): Mutation => ({
     mutationId: o.id(),
@@ -464,14 +476,88 @@ export function captureMutations(
     m('today.task', {
       title: p.title,
       dueAt: p.dueAt,
-      dueDate: p.dueAt ? null : (p.dueDate ?? o.today),
+      dueDate: p.dueAt ? null : (p.dueDate ?? (o.undated === 'inbox' ? null : o.today)),
       durationMin: p.durationMin,
       rrule: p.rrule,
       priority: p.priority,
       tags: p.tags,
       projectId,
+      ...(p.deadline ? { deadline: p.deadline } : {}),
+      ...(p.notes ? { notes: p.notes } : {}),
       source: 'extension',
     }),
   );
   return out;
+}
+
+/**
+ * The sync mutations for one routed capture (spec 0028 §F): a task (undated → Inbox), a payment, an event or a Library
+ * note — the same entities the web and the phone write. `parsed` = the server's reading of a task, when it was asked.
+ */
+export function routedMutations(
+  s: ToSave,
+  o: {
+    stamp(): string;
+    id(): string;
+    today: string;
+    now: Date;
+    timeZone: string;
+    parsed?: Parameters<typeof captureMutations>[2];
+  },
+): Mutation[] {
+  const m = (entity: string, fields: Record<string, unknown>): Mutation => ({
+    mutationId: o.id(),
+    entity,
+    entityId: o.id(),
+    op: 'upsert',
+    fields,
+    hlc: o.stamp(),
+  });
+  switch (s.kind) {
+    case 'task': {
+      const p = o.parsed ?? s.task;
+      const out = captureMutations('today', p.title, p, { ...o, undated: 'inbox' });
+      if (s.notes) {
+        const t = out.find((x) => x.entity === 'today.task')!;
+        const had = typeof t.fields.notes === 'string' ? `${t.fields.notes}\n` : '';
+        t.fields = { ...t.fields, notes: `${had}${s.notes}` };
+      }
+      return out;
+    }
+    case 'expense':
+    case 'income':
+      return [
+        m('money.transaction', {
+          amountMinor: s.spend.amountMinor,
+          direction: s.kind === 'income' ? 'credit' : 'debit',
+          merchant: s.spend.merchant,
+          note: s.spend.note,
+          categoryId: s.categoryId,
+          accountId: s.accountId,
+          occurredAt: occurredAtFor({ date: s.spend.date, time: s.spend.time }, o.now, o.timeZone).toISOString(),
+          source: 'manual',
+        }),
+      ];
+    case 'event':
+      return [
+        m('today.event', {
+          title: s.title.slice(0, 500),
+          start: s.start,
+          end: s.end,
+          allDay: false,
+          timeZone: o.timeZone,
+        }),
+      ];
+    case 'note':
+      return [
+        m('library.doc', {
+          kind: 'note',
+          title: s.title.slice(0, 200),
+          text: s.text.slice(0, 100_000),
+          category: 'Notes',
+          status: 'new',
+          source: 'extension',
+        }),
+      ];
+  }
 }

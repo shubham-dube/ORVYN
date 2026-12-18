@@ -196,3 +196,24 @@ kbd {
     transition: none !important;
   }
 }
+/* spec 0028: the kind chip is a button — click (or Tab in the field) switches what the words become */
+#chips li:not(.chip) {
+  display: contents;
+}
+button.chip.kind {
+  font: inherit;
+  font-size: var(--orv-type-callout-size);
+  font-weight: 600;
+  color: var(--orv-text);
+  cursor: pointer;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.chip.kind:hover {
+  background: color-mix(in srgb, var(--orv-accent) 20%, transparent);
+}
+button.chip.kind:focus-visible {
+  outline: 2px solid var(--orv-accent);
+  outline-offset: 1px;
+}

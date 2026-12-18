@@ -27,7 +27,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { CommandBar } from '@/components/command-bar';
+import { type CaptureSeed, CommandBar } from '@/components/command-bar';
 import { MeetingHost } from '@/components/connections';
 import { InkMark } from '@/components/logo';
 import { NotificationCenter } from '@/components/notification-center';
@@ -168,6 +168,8 @@ function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const n = useNotifications();
   const [command, setCommand] = useState(false);
+  const [seed, setSeed] = useState<CaptureSeed | undefined>();
+  const [dragging, setDragging] = useState(false);
   const [bell, setBell] = useState(false);
   const [spaces, setSpaces] = useState(false);
 
@@ -189,6 +191,55 @@ function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => setSpaces(false), [pathname]);
+
+  // spec 0028 §B: a file or photo dropped or pasted anywhere opens Capture with it, read in place. A page that takes
+  // the file itself (Drop's composer, a chat) handles it first and marks the event as handled.
+  useEffect(() => {
+    let depth = 0;
+    const withFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    const enter = (e: DragEvent) => {
+      if (!withFiles(e)) return;
+      depth++;
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!withFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDragging(false);
+    };
+    const over = (e: DragEvent) => {
+      if (withFiles(e)) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      depth = 0;
+      setDragging(false);
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (e.defaultPrevented || !files.length) return;
+      e.preventDefault();
+      setSeed({ n: Date.now(), files });
+      setCommand(true);
+    };
+    const paste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (e.defaultPrevented || !files.length || isTyping(e.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      e.preventDefault();
+      setSeed({ n: Date.now(), files });
+      setCommand(true);
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    window.addEventListener('paste', paste);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+      window.removeEventListener('paste', paste);
+    };
+  }, []);
 
   const places = PLACES.filter(
     (p) => (p.owner ? me?.role === 'owner' : !p.needs || me?.role === 'owner' || me?.entitlements.includes(p.needs)),
@@ -341,7 +392,17 @@ function Shell({ children }: { children: ReactNode }) {
       </nav>
       <SpacesSheet open={spaces} onClose={() => setSpaces(false)} places={places} counts={counts} />
 
-      <CommandBar open={command} onClose={() => setCommand(false)} />
+      <CommandBar open={command} onClose={() => setCommand(false)} seed={seed} />
+      {dragging && !command ? (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-3 z-[60] grid place-items-center rounded-orv-xl border-2 border-dashed border-orv-accent-fill bg-orv-scrim"
+        >
+          <span className="glass-float flex items-center gap-2.5 px-5 py-3 text-[15px] font-semibold">
+            <Plus size={18} className="text-orv-accent-ink" /> Drop to capture — ORVYN reads it
+          </span>
+        </div>
+      ) : null}
       <NotificationCenter open={bell} onClose={() => setBell(false)} />
     </div>
   );

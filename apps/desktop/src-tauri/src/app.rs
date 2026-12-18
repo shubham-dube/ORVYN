@@ -456,7 +456,12 @@ fn set_shortcut(app: &AppHandle, s: &State, id: &str) {
 
 /// From the quick-add box: parse and save; the box shows the answer.
 #[tauri::command]
-async fn quick_add(app: AppHandle, text: String) -> Result<String, String> {
+async fn quick_add(
+    app: AppHandle,
+    text: String,
+    kind: Option<String>,
+    fields: Option<serde_json::Value>,
+) -> Result<String, String> {
     let s = state(&app);
     let text = text.trim().to_owned();
     if text.is_empty() {
@@ -465,7 +470,14 @@ async fn quick_add(app: AppHandle, text: String) -> Result<String, String> {
     if !s.client.has_session() {
         return Err("Connect ORVYN first (tray menu)".into());
     }
-    let (kind, words) = match capture::read(&text) {
+    // spec 0028: the page routed the words (understood.js) and names what to save; "ask" opens the Assistant
+    let named = kind.as_deref().and_then(Kind::named);
+    let read = match (kind.as_deref(), named) {
+        (Some("ask"), _) => Some(Typed::Find(text.as_str())),
+        (_, Some(k)) => Some(Typed::Save(k, text.as_str())),
+        _ => capture::read(&text),
+    };
+    let (kind, words) = match read {
         Some(Typed::Save(k, w)) => (k, w),
         Some(Typed::Find(q)) => {
             let q: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
@@ -476,7 +488,7 @@ async fn quick_add(app: AppHandle, text: String) -> Result<String, String> {
         }
         None => return Err("Type something first".into()),
     };
-    let k = Kept::new(kind, words, chrono::Utc::now().timestamp_millis());
+    let k = Kept::new(kind, words, chrono::Utc::now().timestamp_millis()).with_fields(fields);
     match k.save(&s.client, &s.hlc).await {
         Err(ApiError::Offline) => {
             if s.waiting.lock().await.add(k) {
@@ -492,9 +504,12 @@ async fn quick_add(app: AppHandle, text: String) -> Result<String, String> {
                     Kind::Task => "Today isn’t switched on for you".to_owned(),
                     Kind::Money => "Money isn’t switched on for you".to_owned(),
                     Kind::Drop => "Drop isn’t switched on for you".to_owned(),
+                    Kind::Note => "Library isn’t switched on for you".to_owned(),
+                    Kind::Event => "Today isn’t switched on for you".to_owned(),
                 }
             }
             ApiError::Http { code, .. } if code == "no_amount" => "How much? No amount was found".to_owned(),
+            ApiError::Http { code, .. } if code == "no_time" => "When? No time was found".to_owned(),
             _ => "That didn’t save — try again".to_owned(),
         }),
     }
