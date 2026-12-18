@@ -155,23 +155,16 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('shared from another app, or typed into the Orb: it lands in Drop', (tester) async {
+  testWidgets('shared from another app: the Share to ORVYN sheet drops it (spec 0028 F)', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['drop']));
     final b = await openDrop(tester, h);
     h.share.deliver(const Shared(text: 'https://example.test/article'));
     await settle(tester, 20);
+    await tester.tap(find.byKey(const Key('share-save')));
+    await settle(tester, 20);
     final shared = b.rows.values.firstWhere((r) => r['source'] == 'share');
     expect(shared, containsPair('kind', 'link'));
     expect(shared, containsPair('url', 'https://example.test/article'));
-    expect(sem(RegExp(r'^Dropped: https://example.test/article')), findsOneWidget);
-
-    await tester.tap(find.bySemanticsLabel('Capture'));
-    await settle(tester);
-    await tester.enterText(find.byKey(const Key('capture-field')), 'read the dune sequel');
-    await settle(tester);
-    await tester.tap(find.text('Drop “read the dune sequel”'));
-    await settle(tester);
-    expect(b.rows.values.where((r) => r['text'] == 'read the dune sequel'), hasLength(1));
     await finish(tester);
   });
 }

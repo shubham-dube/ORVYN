@@ -92,7 +92,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the Orb turns anything typed into a task for today', (tester) async {
+  testWidgets('Capture turns an undated line into an Inbox task (spec 0028 A)', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     final backend = FakeSyncBackend()..attach(h.server);
     await h.pump(tester);
@@ -100,11 +100,11 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byKey(const Key('capture-field')), 'Renew passport');
     await settle(tester);
-    await tester.tap(find.text('Add “Renew passport” to Today'));
+    await tester.tap(find.byKey(const Key('capture-add')));
     await settle(tester, 20);
     expect(backend.rows.values.single, containsPair('title', 'Renew passport'));
     expect(backend.rows.values.single, containsPair('source', 'orb'));
-    expect(find.text('Added to Today'), findsOneWidget);
+    expect(backend.rows.values.single['dueDate'], isNull);
     await tester.pump(const Duration(seconds: 6));
     await finish(tester);
   });

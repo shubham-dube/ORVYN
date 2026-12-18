@@ -96,8 +96,8 @@ class _DropScreenState extends ConsumerState<DropScreen> {
                                   child: Text(i.summary, style: OrvText.muted(l), overflow: TextOverflow.ellipsis),
                                 ),
                                 Text(
-                                  i.status == 'kept'
-                                      ? 'note'
+                                  i.status == 'kept' || (i.resultRef?.startsWith('library') ?? false)
+                                      ? 'in Library'
                                       : (i.resultRef?.startsWith('money') ?? false)
                                       ? 'in Money'
                                       : 'in Today',
@@ -191,7 +191,8 @@ String suggestionLine(Map<String, dynamic> p, MaterialLocalizations loc) {
     'task' => ['Task', when(p['dueAt'] ?? p['dueDate'])].where((x) => x.isNotEmpty).join(' · '),
     'event' => ['Event', when(p['start'])].where((x) => x.isNotEmpty).join(' · '),
     'expense' => 'Expense · ${formatMoney(((p['amount'] as num? ?? 0) * 100).round())} · ${p['category'] ?? ''}',
-    _ => 'Note',
+    'file' => 'Keep in Library',
+    _ => 'Note · goes to Library',
   };
 }
 
@@ -283,7 +284,7 @@ class _AcceptButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
-    final label = kind == 'note' ? 'Keep' : 'Add';
+    final label = kind == 'note' || kind == 'file' ? 'Keep' : 'Add';
     return Semantics(
       button: true,
       label: '$label: ${item.summary}',
@@ -294,7 +295,7 @@ class _AcceptButton extends ConsumerWidget {
           unawaited(HapticFeedback.lightImpact());
           final p = item.proposal!;
           await ref.read(dropActionsProvider).confirm(item, p);
-          toaster.show(_doneText(p), tone: ToastTone.success);
+          toaster.show(dropDoneText(p), tone: ToastTone.success);
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -309,8 +310,8 @@ class _AcceptButton extends ConsumerWidget {
   }
 }
 
-String _doneText(Map<String, dynamic> p) => switch (p['kind']) {
-  'note' => 'Kept as a note',
+String dropDoneText(Map<String, dynamic> p) => switch (p['kind']) {
+  'note' || 'file' => 'Kept in Library',
   'expense' => 'Added to Money · ${formatMoney(((p['amount'] as num) * 100).round())}',
   _ => 'Added to Today',
 };
@@ -442,7 +443,7 @@ class _ProposalSheet extends ConsumerWidget {
       children: [
         Text(item.summary, style: OrvText.muted(l), maxLines: 3, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 10),
-        _Proposal(item: item, onDone: () => Navigator.of(context).pop()),
+        DropProposalEditor(item: item, onDone: () => Navigator.of(context).pop()),
       ],
     );
   }
@@ -687,15 +688,17 @@ class _ComposerState extends ConsumerState<_Composer> {
   }
 }
 
-class _Proposal extends ConsumerStatefulWidget {
-  const _Proposal({required this.item, this.onDone});
+/// The editor for one suggestion (Drop's sheet, and Capture's in-place reading): switch what it is, change its words,
+/// amount or category, then confirm.
+class DropProposalEditor extends ConsumerStatefulWidget {
+  const DropProposalEditor({super.key, required this.item, this.onDone});
   final DropItemView item;
   final VoidCallback? onDone;
   @override
-  ConsumerState<_Proposal> createState() => _ProposalState();
+  ConsumerState<DropProposalEditor> createState() => _ProposalState();
 }
 
-class _ProposalState extends ConsumerState<_Proposal> {
+class _ProposalState extends ConsumerState<DropProposalEditor> {
   late Map<String, dynamic> _p = {...widget.item.proposal!};
   late final _title = TextEditingController(text: (_p['title'] ?? _p['merchant'] ?? '') as String);
   late final _amount = TextEditingController(text: _p['amount']?.toString() ?? '');
@@ -743,6 +746,7 @@ class _ProposalState extends ConsumerState<_Proposal> {
           'note': '',
           'why': _p['why'] ?? '',
         },
+        'file' => {...widget.item.proposal!},
         _ => {
           'kind': 'note',
           'title': title.isEmpty ? 'Note' : title,
@@ -774,6 +778,7 @@ class _ProposalState extends ConsumerState<_Proposal> {
       if (can('today')) ...['task', 'event'],
       if (can('money')) 'expense',
       'note',
+      if (widget.item.proposal?['kind'] == 'file') 'file',
     ];
     final cats = ref.watch(categoriesProvider).value ?? const <CategoryItem>[];
     final kind = _p['kind'] as String;
@@ -846,7 +851,9 @@ class _ProposalState extends ConsumerState<_Proposal> {
         Align(
           alignment: Alignment.centerRight,
           child: OrvButton(
-            label: kind == 'note' ? 'Keep note' : (kind == 'expense' ? 'Add to Money' : 'Add to Today'),
+            label: kind == 'note' || kind == 'file'
+                ? 'Keep in Library'
+                : (kind == 'expense' ? 'Add to Money' : 'Add to Today'),
             small: true,
             variant: ButtonVariant.primary,
             loading: _busy,
@@ -855,7 +862,7 @@ class _ProposalState extends ConsumerState<_Proposal> {
               setState(() => _busy = true);
               final p = _final();
               await ref.read(dropActionsProvider).confirm(widget.item, p);
-              toaster.show(_doneText(p), tone: ToastTone.success);
+              toaster.show(dropDoneText(p), tone: ToastTone.success);
               widget.onDone?.call();
             },
           ),

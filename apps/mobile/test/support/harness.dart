@@ -289,7 +289,7 @@ class FakeSpeech implements Speech {
   FakeSpeech(this.words);
   final String? Function() words;
   @override
-  Future<String?> listen() async => words();
+  Future<String?> listen({void Function(String)? onPartial}) async => words();
 }
 
 class FakeAlarmScheduler implements AlarmScheduler {

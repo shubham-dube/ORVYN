@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,14 +7,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/home_widget.dart';
+import '../capture/capture_actions.dart';
+import '../capture/upload_queue.dart';
 import '../drop/drop.dart';
 import '../app/notifications.dart';
 import '../app/state.dart';
 import '../design/theme.dart';
-import '../design/toast.dart';
 import '../design/controls.dart';
 import 'capture.dart';
 import 'launcher.dart';
+import 'share_sheet.dart';
 import 'sheets.dart';
 
 /// The signed-in frame: content, the floating dock in thumb reach with Capture in the middle, a bell up top.
@@ -26,7 +28,7 @@ class Shell extends ConsumerStatefulWidget {
   ConsumerState<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends ConsumerState<Shell> {
+class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   StreamSubscription<Uri?>? _widget;
   StreamSubscription<void>? _shares;
   bool _scrolled = false;
@@ -42,33 +44,59 @@ class _ShellState extends ConsumerState<Shell> {
       final route = routeForWidgetUri(u);
       if (route != null && mounted) context.go(route);
     });
-    // shared to ORVYN from another app: it becomes a Drop item
+    // shared to ORVYN from another app: the Share to ORVYN sheet (spec 0028 Â§F), no forced jump to Drop
     Future<void> takeShare() async {
       final s = ref.read(sessionProvider);
-      if (s is! SignedIn || !s.me.can('drop')) return;
+      if (s is! SignedIn) return;
       final shared = await ref.read(shareChannelProvider).take();
-      if (shared == null || !mounted) return;
-      final toaster = Toaster.of(context);
-      try {
-        if (await dropShared(ref.read(dropActionsProvider), shared) && mounted) context.go('/drop');
-      } catch (_) {
-        toaster.show('That couldn’t be dropped', tone: ToastTone.danger);
-      }
+      if (shared == null || shared.isEmpty || !mounted) return;
+      await openShareSheet(context, shared);
     }
 
     unawaited(takeShare());
     _shares = ref.read(shareChannelProvider).arrived.listen((_) => unawaited(takeShare()));
+    // photos and files kept while offline go up when there is a connection (on open, on return, every few minutes)
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_flushUploads());
+    _flush = Timer.periodic(const Duration(minutes: 3), (_) => unawaited(_flushUploads()));
   }
+
+  Timer? _flush;
+
+  Future<void> _flushUploads() async {
+    final s = ref.read(sessionProvider);
+    if (s is! SignedIn || !s.me.can('drop')) return;
+    try {
+      await ref.read(uploadQueueProvider).flush(ref.read(dropActionsProvider));
+    } catch (_) {
+      // tried again later
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_flushUploads());
+  }
+
+  void _openCapture({bool listen = false, String? start}) =>
+      showGlassSheet<void>(context, (_) => CaptureSheet(listen: listen, start: start));
 
   @override
   void dispose() {
     _widget?.cancel();
     _shares?.cancel();
+    _flush?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    // a shortcut, the Quick Settings tile or the widget's + asked for Capture
+    ref.listen(captureRequestProvider, (_, r) {
+      if (r == null) return;
+      _openCapture(listen: r.mode == 'voice', start: r.mode.isEmpty ? null : r.mode);
+    });
     final unread = ref.watch(notificationsProvider).where((n) => n.readAt == null).length;
     final session = ref.watch(sessionProvider);
     final canToday = session is SignedIn && session.me.can('today');
@@ -159,8 +187,8 @@ class _ShellState extends ConsumerState<Shell> {
                 onTap: () => context.go('/today'),
               ),
             CaptureButton(
-              onTap: () => showGlassSheet<void>(context, (_) => const CaptureSheet()),
-              onHold: () => showGlassSheet<void>(context, (_) => const CaptureSheet(listen: true)),
+              onTap: _openCapture,
+              onHold: () => _openCapture(listen: true),
             ),
             if (canMoney)
               DockItem(

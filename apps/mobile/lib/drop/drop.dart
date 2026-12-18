@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../app/state.dart';
 import '../app/today.dart';
+import '../app/today_settings.dart';
 import '../money/money.dart';
 import '../sync/sync_client.dart';
 
@@ -49,7 +49,7 @@ class DropActions {
   final Ref ref;
   static final _url = RegExp(r'^https?:\/\/\S+$', caseSensitive: false);
 
-  Future<String> dropText(String text, {bool voice = false, String source = 'orb'}) {
+  Future<String> dropText(String text, {bool voice = false, String source = 'orb', String? hint}) {
     final t = text.trim();
     final link = _url.hasMatch(t);
     return _then(
@@ -58,6 +58,7 @@ class DropActions {
         'text': link ? '' : t,
         'url': link ? t : null,
         'source': source,
+        'hint': ?hint,
         'status': 'new',
       }),
     );
@@ -70,6 +71,7 @@ class DropActions {
     required String mime,
     String caption = '',
     String source = 'orb',
+    String? hint,
   }) async {
     final f = await ref.read(apiProvider).upload(bytes, name: name, mime: mime);
     return _then(
@@ -79,13 +81,21 @@ class DropActions {
         'fileName': f['name'],
         'text': caption,
         'source': source,
+        'hint': ?hint,
         'status': 'new',
       }),
     );
   }
 
-  /// A voice note: the recording is kept as a file; whatever words go with it are what the AI reads.
-  Future<String> dropVoice(Uint8List bytes, {required String name, required String mime, String words = ''}) async {
+  /// A voice note: the recording is kept as a file; whatever words go with it are what the AI reads. Its source is
+  /// the capture button's (`orb`): the Drop source enum has no "android" (spec 0028 §G).
+  Future<String> dropVoice(
+    Uint8List bytes, {
+    required String name,
+    required String mime,
+    String words = '',
+    String source = 'orb',
+  }) async {
     final f = await ref.read(apiProvider).upload(bytes, name: name, mime: mime, purpose: 'voice');
     return _then(
       sync.upsert(dropItem, {
@@ -93,22 +103,24 @@ class DropActions {
         'fileId': f['id'],
         'fileName': name,
         'text': words.trim(),
-        'source': 'android',
+        'source': source,
         'status': 'new',
       }),
     );
   }
 
   /// Creates what the (possibly changed) suggestion describes, then marks the item; a change is kept as a correction.
+  /// A note or a file is filed in Library by the server: the item goes `done` with no result (spec 0028 S1).
   Future<void> confirm(DropItemView item, Map<String, dynamic> p) async {
     String? ref0;
+    final tz = (ref.read(todaySettingsProvider).value?['timeZone'] as String?) ?? 'Asia/Kolkata';
     switch (p['kind']) {
       case 'task':
         ref0 =
-            '$todayTask:${await sync.upsert(todayTask, {'title': p['title'], 'notes': p['notes'] ?? '', 'dueDate': p['dueAt'] != null ? null : p['dueDate'], 'dueAt': p['dueAt'], 'durationMin': p['durationMin'], 'priority': p['priority'] ?? 0, 'source': 'drop'})}';
+            '$todayTask:${await sync.upsert(todayTask, {'title': p['title'], 'notes': p['notes'] ?? '', 'dueDate': p['dueAt'] != null ? null : p['dueDate'], 'dueAt': p['dueAt'], 'durationMin': p['durationMin'], 'priority': p['priority'] ?? 0, 'timeZone': tz, 'source': 'drop'})}';
       case 'event':
         ref0 =
-            'today.event:${await sync.upsert('today.event', {'title': p['title'], 'start': p['start'], 'end': p['end'], 'location': p['location'] ?? '', 'notes': p['notes'] ?? ''})}';
+            'today.event:${await sync.upsert('today.event', {'title': p['title'], 'start': p['start'], 'end': p['end'], 'location': p['location'] ?? '', 'notes': p['notes'] ?? '', 'timeZone': tz})}';
       case 'expense':
         final cats = [for (final r in await sync.watch(moneyCategory).first) CategoryItem(r.id, r.data)];
         final cat = cats.where((c) => c.name.toLowerCase() == '${p['category']}'.toLowerCase()).firstOrNull;
@@ -118,7 +130,7 @@ class DropActions {
     final changed = _json(p) != _json(item.proposal ?? const {});
     await _then(
       sync.upsert(dropItem, {
-        'status': p['kind'] == 'note' ? 'kept' : 'done',
+        'status': 'done',
         'resultRef': ref0,
         'correction': changed ? p : null,
       }, id: item.id),
@@ -156,41 +168,77 @@ final photoPickerProvider = Provider<Future<PickedFile?> Function({required bool
   },
 );
 
-/// Speech turned into words on the phone (Android's recogniser); only the words are dropped (spec 0003).
+/// Speech turned into words on the phone (Android's recogniser); only the words leave it (spec 0003). Spec 0028 §D:
+/// the words show while speaking ([onPartial]), in the phone's own language, up to 60 s, ending after 2 s of quiet.
 abstract class Speech {
-  Future<String?> listen();
+  Future<String?> listen({void Function(String words)? onPartial});
 }
 
 class DeviceSpeech implements Speech {
   final _s = SpeechToText();
   @override
-  Future<String?> listen() async {
+  Future<String?> listen({void Function(String words)? onPartial}) async {
     if (!await _s.initialize()) return null;
     final done = Completer<String?>();
+    var last = '';
     await _s.listen(
       onResult: (r) {
-        if (r.finalResult && !done.isCompleted) done.complete(r.recognizedWords);
+        last = r.recognizedWords;
+        if (!r.finalResult) onPartial?.call(last);
+        if (r.finalResult && !done.isCompleted) done.complete(last);
       },
+      // no localeId: the phone's own language (not a fixed en_IN)
       listenOptions: SpeechListenOptions(
-        localeId: 'en_IN',
-        partialResults: false,
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 2),
       ),
     );
-    return done.future.timeout(const Duration(seconds: 35), onTimeout: () => null);
+    return done.future.timeout(
+      const Duration(seconds: 63),
+      onTimeout: () {
+        unawaited(_s.stop());
+        return last.isEmpty ? null : last;
+      },
+    );
   }
 }
 
 final speechProvider = Provider<Speech>((_) => DeviceSpeech());
 
-/// Something shared to ORVYN from another app (text, a link, an image).
+/// One file shared to ORVYN, already copied into the app's cache by MainActivity.
+class SharedFile {
+  const SharedFile({required this.path, required this.name, required this.mime});
+  final String path;
+  final String name;
+  final String mime;
+}
+
+/// Something shared to ORVYN from another app (spec 0028 §F): words, a link, or one or many files of any type.
 class Shared {
-  const Shared({this.text, this.path, this.mime, this.name});
+  const Shared({this.text, this.files = const []});
   final String? text;
-  final String? path;
-  final String? mime;
-  final String? name;
+  final List<SharedFile> files;
+  bool get isEmpty => (text ?? '').trim().isEmpty && files.isEmpty;
+
+  static Shared fromMap(Map<String, dynamic> m) {
+    final files = [
+      for (final f in (m['files'] as List? ?? const []).cast<Map<dynamic, dynamic>>())
+        SharedFile(
+          path: f['path'] as String,
+          name: (f['name'] as String?) ?? 'shared',
+          mime: (f['mime'] as String?) ?? 'application/octet-stream',
+        ),
+      // the older single-file shape
+      if (m['path'] != null)
+        SharedFile(
+          path: m['path'] as String,
+          name: (m['name'] as String?) ?? 'shared',
+          mime: (m['mime'] as String?) ?? 'image/jpeg',
+        ),
+    ];
+    return Shared(text: m['text'] as String?, files: files);
+  }
 }
 
 abstract class ShareChannel {
@@ -212,13 +260,7 @@ class AndroidShareChannel implements ShareChannel {
   Future<Shared?> take() async {
     try {
       final m = await _ch.invokeMapMethod<String, dynamic>('take');
-      if (m == null) return null;
-      return Shared(
-        text: m['text'] as String?,
-        path: m['path'] as String?,
-        mime: m['mime'] as String?,
-        name: m['name'] as String?,
-      );
+      return m == null ? null : Shared.fromMap(m);
     } on MissingPluginException {
       return null;
     }
@@ -226,27 +268,3 @@ class AndroidShareChannel implements ShareChannel {
 }
 
 final shareChannelProvider = Provider<ShareChannel>((_) => AndroidShareChannel());
-
-/// A share becomes a Drop item (a shared image is uploaded first, then its temporary copy deleted).
-Future<bool> dropShared(DropActions drop, Shared s) async {
-  if (s.path != null) {
-    final f = File(s.path!);
-    try {
-      await drop.dropFile(
-        await f.readAsBytes(),
-        name: s.name ?? 'shared',
-        mime: s.mime ?? 'image/jpeg',
-        caption: s.text ?? '',
-        source: 'share',
-      );
-    } finally {
-      if (await f.exists()) await f.delete();
-    }
-    return true;
-  }
-  if ((s.text ?? '').trim().isNotEmpty) {
-    await drop.dropText(s.text!, source: 'share');
-    return true;
-  }
-  return false;
-}
