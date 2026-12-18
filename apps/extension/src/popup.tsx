@@ -36,7 +36,7 @@ import {
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WEB_URL } from './config';
-import type { FoundDoc, Glance, Request, Status } from './core';
+import { type FoundDoc, type Glance, type Request, sourceMarks, type Status, toCheckCount } from './core';
 import { clock, dayPlan, type GlanceTask, type Row, span } from './day';
 import { DayTab, FillTab, get, PageTab, RecallTab, VaultTab } from './tabs';
 import { Btn, Card, Empty, IconBtn, bare, searchBox, Skeleton } from './ui';
@@ -673,7 +673,7 @@ function EventRow({ r }: { r: Extract<Row, { kind: 'event' }> }) {
   );
 }
 
-/** Money: the month in two numbers, what waits for a look, the latest entries. */
+/** Money (spec 0027 §E): what waits for a look, spent this month, and the last 3 payments with where they were seen. */
 function MoneyTab({ glance }: { glance: Glance | null }) {
   const g = glance?.money;
   if (!glance) return <Skeleton />;
@@ -683,44 +683,56 @@ function MoneyTab({ glance }: { glance: Glance | null }) {
         <Empty text="Money isn’t switched on for you." />
       </Card>
     );
+  const toCheck = toCheckCount(g);
+  const href = new URL('/money', WEB_URL).toString();
   return (
     <Card label="Money" module="money">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="tile p-3">
-          <p className="text-caption font-normal text-orv-text2">Spent this month</p>
-          <p className="tabular mt-0.5 text-title2">{rupees(g.spentMinor)}</p>
-        </div>
-        <div className="tile p-3">
-          <p className="text-caption font-normal text-orv-text2">Came in</p>
-          <p className="tabular mt-0.5 text-title2 text-orv-success">{rupees(g.earnedMinor)}</p>
-        </div>
-      </div>
-      {g.toReview ? (
+      {toCheck ? (
         <a
-          href={new URL('/money', WEB_URL).toString()}
+          href={href}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 flex items-center justify-between rounded-orv-sm bg-orv-accent-soft px-3 py-2 text-callout font-medium text-orv-accent-ink"
+          className="mb-3 flex items-center justify-between rounded-orv-sm bg-orv-accent-soft px-3 py-2 text-callout font-medium text-orv-accent-ink"
         >
           <span>
-            <span className="tabular">{g.toReview}</span> new {g.toReview === 1 ? 'payment' : 'payments'} to
-            look at
+            <span className="tabular font-semibold">{toCheck}</span> to check
           </span>
           <span aria-hidden>→</span>
         </a>
       ) : null}
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Spent this month</p>
+          <p className="tabular mt-0.5 text-title2">{rupees(g.spentMinor)}</p>
+        </div>
+        {g.earnedMinor ? (
+          <p className="tabular pb-1 text-caption text-orv-text2">
+            Came in <span className="font-semibold text-orv-success">+{rupees(g.earnedMinor)}</span>
+          </p>
+        ) : null}
+      </div>
       <p className="eyebrow mt-4 mb-1">Latest</p>
       <ul className="divide-y divide-orv-line">
-        {g.recent.map((t) => (
+        {g.recent.slice(0, 3).map((t) => (
           <li key={t.id} className="flex min-h-12 items-center gap-3 py-1.5">
             <span className="grid size-8 shrink-0 place-items-center rounded-orv-sm bg-[color-mix(in_srgb,var(--orv-accent)_14%,transparent)] text-orv-accent">
               <Wallet size={16} strokeWidth={1.75} aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-body font-medium">{t.merchant || t.category || 'Payment'}</p>
-              <p className="truncate text-caption font-normal text-orv-text2">
-                {t.category ?? 'Uncategorised'} ·{' '}
-                {new Date(t.occurredAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+              <p className="flex items-center gap-1.5 truncate text-caption font-normal text-orv-text2">
+                <span className="truncate">
+                  {t.reviewed ? (t.category ?? 'Uncategorised') : 'To check'} ·{' '}
+                  {new Date(t.occurredAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                </span>
+                {sourceMarks(t).map((m) => (
+                  <span
+                    key={m}
+                    className="shrink-0 rounded-orv-xs border border-orv-line px-1 text-label normal-case leading-4 tracking-normal text-orv-text2"
+                  >
+                    {m}
+                  </span>
+                ))}
               </p>
             </div>
             <span
@@ -733,6 +745,14 @@ function MoneyTab({ glance }: { glance: Glance | null }) {
         ))}
         {!g.recent.length ? <Empty text="No payments yet." /> : null}
       </ul>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-2 inline-block text-callout font-medium text-orv-accent-ink"
+      >
+        Open Money →
+      </a>
     </Card>
   );
 }

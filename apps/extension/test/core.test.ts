@@ -208,3 +208,17 @@ describe('quick capture from the popup', () => {
     });
   });
 });
+
+describe('money glance (spec 0027)', () => {
+  it('shows where a payment was seen, in a steady order', async () => {
+    const { sourceMarks } = await import('../src/core');
+    expect(sourceMarks({ source: 'email', seenIn: ['email', 'sms'] })).toEqual(['SMS', 'Mail']);
+    expect(sourceMarks({ source: 'sms', seenIn: [] })).toEqual(['SMS']);
+    expect(sourceMarks({})).toEqual([]);
+  });
+  it('counts what is to check, from older servers too', async () => {
+    const { toCheckCount } = await import('../src/core');
+    expect(toCheckCount({ toReview: 2, toCheck: 3 })).toBe(3);
+    expect(toCheckCount({ toReview: 2 })).toBe(2);
+  });
+});

@@ -1,87 +1,52 @@
 'use client';
 
-import { type Category, formatMoney, type Transaction } from '@orvyn/contracts';
+/**
+ * Money (spec 0027 §E): Overview · Activity · Plans under one header. Overview at ≥ 1024 px is two columns and a
+ * 360 px side panel; below that one column in the same order. Keyboard: `/` search, `n` add, `g o` / `g a` / `g p`
+ * views, and on Overview `j`/`k`, `1`–`3`, `x`, `t` answer what waits for a look.
+ */
+import { type Bill, type Recurring, type Transaction } from '@orvyn/contracts';
+import { monthOf, prevMonth, type UpcomingItem } from '@orvyn/money';
 import {
-  occurredAtFor,
-  monthOf,
-  monthStory,
-  parseSpend,
-  parseStatement,
-  prevMonth,
-  subscriptions,
-  summarise,
-} from '@orvyn/money';
-import {
-  ArrowLeftRight,
-  BadgePercent,
-  Briefcase,
-  Car,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Circle,
-  Clapperboard,
   Download,
   FileUp,
-  Fuel,
-  Gift,
-  GraduationCap,
-  HeartPulse,
-  House,
-  type LucideIcon,
-  Plane,
+  MoreHorizontal,
   Plus,
-  PlusCircle,
-  Receipt,
-  Repeat,
   Search,
   Settings2,
-  ShoppingBag,
-  ShoppingBasket,
-  Sparkles,
-  Store,
-  Trash2,
-  TrendingUp,
-  Undo2,
-  Utensils,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { Badge, Glass, Label, Segmented, Sheet, SkeletonRows, Switch, useToast } from '@/components/ui/bits';
-import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityView } from '@/components/money-activity';
+import { zone } from '@/components/money-bits';
+import { InsightCards } from '@/components/money-brain';
 import { AddTransactionSheet, ManageSheet, transactionsCsv } from '@/components/money-extras';
-import { InsightsPanel, MerchantSheet } from '@/components/money-brain';
-import { HandCard, PeopleCard } from '@/components/money-hand';
+import { HandSheet, PeopleCard } from '@/components/money-hand';
+import {
+  BudgetsMini,
+  MonthSummary,
+  Recent,
+  ToCheck,
+  UpcomingCard,
+  useReview,
+  WhereItWent,
+} from '@/components/money-overview';
+import { PlansView } from '@/components/money-plans';
+import { BillSheet, TxSheet, useImportStatement } from '@/components/money-sheets';
+import { Segmented } from '@/components/ui/bits';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
-
-const ICONS: Record<string, LucideIcon> = {
-  utensils: Utensils,
-  'shopping-basket': ShoppingBasket,
-  car: Car,
-  fuel: Fuel,
-  'shopping-bag': ShoppingBag,
-  receipt: Receipt,
-  house: House,
-  'heart-pulse': HeartPulse,
-  clapperboard: Clapperboard,
-  repeat: Repeat,
-  plane: Plane,
-  'graduation-cap': GraduationCap,
-  sparkles: Sparkles,
-  gift: Gift,
-  'trending-up': TrendingUp,
-  'badge-percent': BadgePercent,
-  circle: Circle,
-  briefcase: Briefcase,
-  'undo-2': Undo2,
-  'plus-circle': PlusCircle,
-  'arrow-left-right': ArrowLeftRight,
-};
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const label = (c?: Category | null) => `var(--orv-label-${c?.colour ?? 'slate'})`;
-const monthName = (m: string) =>
-  new Date(`${m}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+import {
+  type ActivityChip,
+  MONEY_VIEW_KEY,
+  MONEY_VIEWS,
+  type MoneyViewKey,
+  readMoneyView,
+} from '@/lib/money-view';
+import { spring } from '@/lib/motion';
 
 export default function MoneyPage() {
   return (
@@ -91,931 +56,375 @@ export default function MoneyPage() {
   );
 }
 
+const VIEW_LABEL: Record<MoneyViewKey, string> = {
+  overview: 'Overview',
+  activity: 'Activity',
+  plans: 'Plans',
+};
+const monthName = (m: string) =>
+  new Date(`${m}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const nextMonth = (m: string) => {
+  const [y, mo] = m.split('-').map(Number) as [number, number];
+  return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+};
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+interface AddSeed {
+  amount?: string;
+  merchant?: string;
+  categoryId?: string;
+  rrule?: string;
+}
+
 function MoneyView() {
-  const { ready, transactions, categories, updateTransaction } = useMoney();
+  const { ready, transactions, categories, accounts, bills, recurring } = useMoney();
   const tz = zone();
-  const [month, setMonth] = useState(() => monthOf(new Date().toISOString(), tz));
-  const [editing, setEditing] = useState<Transaction | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [trackSeed, setTrackSeed] = useState<Record<string, string> | null>(null);
-  const [managing, setManaging] = useState(false);
-  const [f, setF] = useState<Filters>(NO_FILTERS);
-  const { accounts } = useMoney();
-  const cat = (id: string | null) => categories.find((c) => c.id === id);
-  // money that only moves (lent, paid back, a credit you said isn't income) stays out of every sum (spec 0014)
-  const counting = useMemo(
-    () => transactions.map((t) => (t.counted ? t : { ...t, transfer: true })),
-    [transactions],
-  );
-  const s = useMemo(() => summarise(counting, month, tz), [counting, month, tz]);
-  const story = useMemo(() => monthStory(counting, month, tz), [counting, month, tz]);
-  const subs = useMemo(() => subscriptions(counting, month, tz), [counting, month, tz]);
-  const fresh = transactions.filter((t) => !t.reviewed);
-  const filtering = !!(f.q.trim() || f.category || f.account || f.direction || f.all);
-  const inMonth = useMemo(
-    () => transactions.filter((t) => (f.all || monthOf(t.occurredAt, tz) === month) && matches(t, f, cat)),
-    [transactions, month, tz, f, categories],
-  );
-  const totals = useMemo(() => {
-    let out = 0,
-      inn = 0;
-    for (const t of inMonth)
-      if (!t.transfer && t.counted) {
-        if (t.direction === 'credit') inn += t.amountMinor;
-        else out += t.amountMinor;
-      }
-    return { out, inn };
-  }, [inMonth]);
   const thisMonth = monthOf(new Date().toISOString(), tz);
-  const next = (m: string) => {
-    const [y, mo] = m.split('-').map(Number) as [number, number];
-    return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+  const wide = useWide();
+  const [month, setMonth] = useState(thisMonth);
+  const [view, setView] = useState<MoneyViewKey>('overview');
+  const [chip, setChip] = useState<ActivityChip>('all');
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [adding, setAdding] = useState<AddSeed | null>(null);
+  const [repeating, setRepeating] = useState<Recurring | 'new' | null>(null);
+  const [bill, setBill] = useState<Bill | 'new' | null>(null);
+  const [managing, setManaging] = useState(false);
+  const [handOpen, setHandOpen] = useState(false);
+  const imp = useImportStatement();
+  const review = useReview();
+  const toCheck = useMemo(() => transactions.filter((t) => !t.reviewed), [transactions]);
+  const checkIds = useMemo(() => new Set(toCheck.map((t) => t.id)), [toCheck]);
+
+  useEffect(() => {
+    try {
+      setView(readMoneyView(localStorage.getItem(MONEY_VIEW_KEY)));
+    } catch {
+      /* storage blocked: Overview */
+    }
+  }, []);
+  const pickView = useCallback((v: MoneyViewKey) => {
+    setView(v);
+    try {
+      localStorage.setItem(MONEY_VIEW_KEY, v);
+    } catch {
+      /* fine */
+    }
+  }, []);
+  const openSearch = () => {
+    pickView('activity');
+    setTimeout(() => document.getElementById('money-search')?.focus(), 0);
+  };
+  const showToCheck = () => {
+    setChip('check');
+    setQuery('');
+    pickView('activity');
+  };
+  const track = (x: { merchant: string; amountMinor: number; day: number; categoryId?: string | null }) =>
+    setAdding({
+      amount: String(x.amountMinor / 100),
+      merchant: x.merchant,
+      categoryId: x.categoryId ?? '',
+      rrule: `FREQ=MONTHLY;BYMONTHDAY=${x.day}`,
+    });
+  const openUpcoming = (u: UpcomingItem) => {
+    if (u.kind === 'bill') setBill(bills.find((b) => b.id === u.id) ?? null);
+    else if (u.kind === 'repeating') setRepeating(recurring.find((r) => r.id === u.id) ?? null);
+    else track({ merchant: u.title, amountMinor: u.amountMinor, day: Number(u.date.slice(8, 10)) });
   };
 
-  return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
-        <div>
-          <span className="text-small text-orv-text2">{monthName(month)}</span>
-          <h1 className="text-title font-semibold">Money</h1>
-        </div>
-        <div className="flex items-center gap-1">
-          <div
-            className="glass-pane mr-1 flex h-9 items-center !rounded-full p-0.5"
-            role="group"
-            aria-label="Month"
-          >
-            <button
-              aria-label="Previous month"
-              onClick={() => setMonth(prevMonth(month))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              onClick={() => setMonth(thisMonth)}
-              title={month === thisMonth ? undefined : 'Back to this month'}
-              className={cn(
-                'h-8 min-w-28 rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors',
-                month === thisMonth ? 'text-orv-text' : 'text-orv-accent hover:bg-orv-fill',
-              )}
-            >
-              {month === thisMonth ? 'This month' : monthName(month)}
-            </button>
-            <button
-              aria-label="Next month"
-              disabled={month >= thisMonth}
-              onClick={() => setMonth(next(month))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text disabled:opacity-30 disabled:hover:bg-transparent"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-          <ImportStatement />
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Export to a spreadsheet"
-            onClick={() => exportCsv(inMonth, f.all ? 'all' : month)}
-          >
-            <Download size={16} />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Manage accounts, categories and repeating entries"
-            onClick={() => setManaging(true)}
-          >
-            <Settings2 size={16} />
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-            <Plus size={14} /> Add
-          </Button>
-        </div>
-      </header>
+  // keyboard (spec 0027 §E): / search · n add · g o/a/p views · on Overview j/k move, 1–3 file, x not mine, t transfer
+  const chord = useRef(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]')) return;
+      const k = e.key.toLowerCase();
+      if (Date.now() - chord.current < 1200) {
+        chord.current = 0;
+        const to = k === 'o' ? 'overview' : k === 'a' ? 'activity' : k === 'p' ? 'plans' : null;
+        if (to) {
+          e.preventDefault();
+          pickView(to);
+        }
+        return;
+      }
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-check-id]')];
+      const current = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-check-id]');
+      const at = current ? rows.indexOf(current) : -1;
+      const tx = toCheck.find((t) => t.id === (current ?? rows[0])?.dataset.checkId);
+      const focusAt = (i: number) => {
+        const el = rows[Math.max(0, Math.min(rows.length - 1, i))];
+        el?.focus();
+        el?.scrollIntoView({ block: 'nearest' });
+      };
+      // after an answer the row leaves: keep the place in the list
+      const keepPlace = () =>
+        setTimeout(() => {
+          const next = [...document.querySelectorAll<HTMLElement>('[data-check-id]')];
+          next[Math.min(Math.max(at, 0), next.length - 1)]?.focus();
+        }, 260);
+      let done = true;
+      if (k === '/') openSearch();
+      else if (k === 'n') setAdding({});
+      else if (k === 'g') chord.current = Date.now();
+      else if (view === 'overview' && rows.length && k === 'j') focusAt(at + 1);
+      else if (view === 'overview' && rows.length && k === 'k') focusAt(at < 0 ? 0 : at - 1);
+      else if (view === 'overview' && tx && k >= '1' && k <= '3' && tx.direction === 'debit') {
+        const c = review.suggest(tx)[Number(k) - 1];
+        if (c) void review.file(tx, c).then(keepPlace);
+      } else if (view === 'overview' && tx && k === 'x' && tx.direction === 'debit')
+        void review.notMine(tx).then(keepPlace);
+      else if (view === 'overview' && tx && k === 't' && tx.direction === 'debit')
+        void review.transfer(tx).then(keepPlace);
+      else if (view === 'overview' && current && tx && k === 'enter') setEditing(tx);
+      else done = false;
+      if (done) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
-      <QuickEntry onDetails={() => setAdding(true)} />
-
-      {fresh.length ? (
-        <Glass className="flex flex-col gap-2 p-4" aria-label="New">
-          <div className="flex items-center justify-between">
-            <Label>New · {fresh.length}</Label>
-            <Button size="sm" variant="ghost" onClick={() => void markAll(fresh)}>
-              <Check size={14} /> All fine
-            </Button>
-          </div>
-          <TxList items={fresh.slice(0, 8)} cat={cat} onOpen={setEditing} fresh />
-        </Glass>
-      ) : null}
-
-      <InsightsPanel
-        month={month}
-        onOpenTx={(id) => setEditing(transactions.find((t) => t.id === id) ?? null)}
-        onTrack={(x) => {
-          setTrackSeed({
-            amount: String(x.amountMinor / 100),
-            merchant: x.merchant,
-            categoryId: x.categoryId ?? '',
-            rrule: `FREQ=MONTHLY;BYMONTHDAY=${x.day}`,
-          });
-          setAdding(true);
-        }}
-      />
-
-      <div className="grid gap-3 md:grid-cols-3">
-        <Glass className="p-5">
-          <Label>Spent</Label>
-          <p className="text-display font-semibold tabular-nums" aria-label="Spent this month">
-            {formatMoney(s.spentMinor)}
-          </p>
-          <p className="text-small text-orv-text2">
-            {story.deltaMinor === 0
-              ? 'Same as last month'
-              : `${formatMoney(Math.abs(story.deltaMinor))} ${story.deltaMinor > 0 ? 'more' : 'less'} than ${monthName(prevMonth(month)).split(' ')[0]}`}
-          </p>
-        </Glass>
-        <Glass className="p-5">
-          <Label>Came in</Label>
-          <p className="text-display font-semibold tabular-nums">{formatMoney(s.earnedMinor)}</p>
-          <p className="text-small text-orv-text2">Transfers and money paid back aren’t counted</p>
-        </Glass>
-        <HandCard />
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
-        <Glass className="flex flex-col gap-3 p-4" aria-label="Transactions">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label>{f.all ? 'All time' : monthName(month)}</Label>
-            {filtering ? (
-              <span className="text-[12px] text-orv-text2 tabular-nums" aria-live="polite">
-                {inMonth.length} found · {formatMoney(totals.out)} spent
-                {totals.inn ? ` · ${formatMoney(totals.inn)} came in` : ''}
-              </span>
-            ) : null}
-          </div>
-          <FilterBar f={f} setF={setF} categories={categories} accounts={accounts} />
-          {!ready ? (
-            <SkeletonRows rows={5} label="Loading transactions" />
-          ) : inMonth.length ? (
-            <TxList items={inMonth} cat={cat} onOpen={setEditing} />
-          ) : filtering ? (
-            <p className="text-small text-orv-text2">Nothing matches. Clear a filter to see more.</p>
-          ) : (
-            <p className="text-small text-orv-text2">
-              Nothing yet. Type above (“spent 240 on lunch”), drop a receipt, import a statement — or let your
-              phone read bank and UPI messages.
-            </p>
-          )}
-        </Glass>
-
-        <div className="flex flex-col gap-3">
-          <PeopleCard />
-          <Glass className="flex flex-col gap-2 p-4" aria-label="By category">
-            <Label>By category</Label>
-            {s.byCategory.map((b) => {
-              const c = cat(b.categoryId);
-              const Icon = ICONS[c?.icon ?? 'circle'] ?? Circle;
-              return (
-                <div key={b.categoryId ?? 'none'} className="flex items-center gap-2 text-[13px]">
-                  <Icon size={14} style={{ color: label(c) }} aria-hidden />
-                  <span className="flex-1 truncate">{c?.name ?? 'Uncategorised'}</span>
-                  <span className="tabular-nums text-orv-text2">{formatMoney(b.spentMinor)}</span>
-                </div>
-              );
-            })}
-            {!s.byCategory.length ? (
-              <p className="text-small text-orv-text2">No spending this month.</p>
-            ) : null}
-          </Glass>
-          {story.moves.length ? (
-            <Glass className="flex flex-col gap-1 p-4" aria-label="What changed">
-              <Label>What changed</Label>
-              {story.moves.slice(0, 4).map((m) => (
-                <p key={m.categoryId ?? 'none'} className="text-[13px]">
-                  <span className="font-medium">{cat(m.categoryId)?.name ?? 'Uncategorised'}</span>{' '}
-                  <span className={m.deltaMinor > 0 ? 'text-orv-danger' : 'text-orv-success'}>
-                    {m.deltaMinor > 0 ? '+' : '−'}
-                    {formatMoney(Math.abs(m.deltaMinor))}
-                  </span>{' '}
-                  <span className="text-orv-text2">vs last month</span>
-                </p>
-              ))}
-            </Glass>
-          ) : null}
-          {subs.length ? (
-            <Glass className="flex flex-col gap-1 p-4" aria-label="Subscriptions">
-              <Label>Subscriptions · {formatMoney(subs.reduce((a, x) => a + x.amountMinor, 0))}/month</Label>
-              {subs.map((x) => (
-                <div key={x.merchant} className="flex justify-between text-[13px]">
-                  <span>{x.merchant}</span>
-                  <span className="tabular-nums text-orv-text2">{formatMoney(x.amountMinor)}</span>
-                </div>
-              ))}
-            </Glass>
-          ) : null}
-          <Budgets />
-        </div>
-      </div>
-
-      <TxSheet tx={editing} onClose={() => setEditing(null)} />
-      <AddTransactionSheet
-        open={adding}
-        seed={trackSeed ?? undefined}
-        onClose={() => {
-          setAdding(false);
-          setTrackSeed(null);
-        }}
-      />
-      <ManageSheet open={managing} onClose={() => setManaging(false)} />
-    </div>
-  );
-
-  function exportCsv(list: Transaction[], name: string) {
+  const exportCsv = () => {
+    const list = transactions.filter((t) => monthOf(t.occurredAt, tz) === month);
     const blob = new Blob([transactionsCsv(list, categories, accounts, tz)], {
       type: 'text/csv;charset=utf-8',
     });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `orvyn-money-${name}.csv`;
+    a.download = `orvyn-money-${month}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  }
+  };
 
-  async function markAll(list: Transaction[]) {
-    for (const t of list) await updateTransaction(t.id, { reviewed: true });
-  }
-}
+  const side = (
+    <>
+      <UpcomingCard month={month} onOpen={openUpcoming} onAddBill={() => setBill('new')} />
+      <WhereItWent month={month} onAll={() => pickView('activity')} />
+      <BudgetsMini month={month} onPlans={() => pickView('plans')} />
+      <PeopleCard limit={3} />
+    </>
+  );
+  const overview = (
+    <>
+      <MonthSummary month={month} onHand={() => setHandOpen(true)} />
+      <ToCheck items={toCheck} review={review} onOpen={setEditing} onAll={showToCheck} />
+      <InsightCards
+        month={month}
+        onOpenTx={(id) => setEditing(transactions.find((t) => t.id === id) ?? null)}
+        onTrack={track}
+      />
+      {!wide ? side : null}
+      <Recent exclude={checkIds} onOpen={setEditing} onAll={() => pickView('activity')} />
+    </>
+  );
 
-function TxList({
-  items,
-  cat,
-  onOpen,
-  fresh,
-}: {
-  items: Transaction[];
-  cat(id: string | null): Category | undefined;
-  onOpen(t: Transaction): void;
-  fresh?: boolean;
-}) {
-  const money = useMoney();
-  let lastDay = '';
   return (
-    <ul
-      className="flex flex-col"
-      role="list"
-      aria-label={fresh ? 'New transactions' : 'Transactions this month'}
-    >
-      {items.map((t) => {
-        const c = cat(t.categoryId);
-        const Icon = ICONS[c?.icon ?? 'circle'] ?? Circle;
-        const day = new Date(t.occurredAt).toLocaleDateString(undefined, {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        });
-        const header = !fresh && day !== lastDay ? ((lastDay = day), day) : null;
-        return (
-          <li key={t.id}>
-            {header ? (
-              <p className="mt-2 px-1 text-[11px] font-semibold uppercase text-orv-text3">{header}</p>
-            ) : null}
-            <div className="flex items-center gap-3 rounded-orv-md px-1 py-2 hover:bg-orv-fill">
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                style={{ background: `color-mix(in srgb, ${label(c)} 16%, transparent)` }}
-                aria-hidden
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div
+              className="flex items-center gap-1 text-callout font-medium text-orv-text2"
+              role="group"
+              aria-label="Month"
+            >
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => setMonth(prevMonth(month))}
+                className="-ml-1.5 grid size-7 place-items-center rounded-orv-xs hover:bg-orv-fill hover:text-orv-text"
               >
-                <Icon size={15} style={{ color: label(c) }} />
-              </span>
-              <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(t)}>
-                <span className="block truncate text-[14px] font-medium">
-                  {t.title || t.merchant || c?.name || 'Transaction'}
-                </span>
-                <span className="block truncate text-[12px] text-orv-text2">
-                  {[
-                    t.title && t.merchant ? t.merchant : null,
-                    t.transfer
-                      ? 'moved'
-                      : t.iouId
-                        ? t.direction === 'credit'
-                          ? 'paid back'
-                          : 'lent'
-                        : (c?.name ?? 'Uncategorised'),
-                    t.source === 'manual' ? 'typed' : t.source,
-                    fresh ? day : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  {!t.counted && !t.transfer && !t.iouId ? (
-                    <span className="ml-1 text-orv-text3">· not counted</span>
-                  ) : null}
-                </span>
+                <ChevronLeft size={15} />
               </button>
-              <span
-                className={cn(
-                  'shrink-0 text-[14px] font-semibold tabular-nums',
-                  t.direction === 'credit' && 'text-orv-success',
-                )}
+              <span className="tabular min-w-28 text-center">{monthName(month)}</span>
+              <button
+                type="button"
+                aria-label="Next month"
+                disabled={month >= thisMonth}
+                onClick={() => setMonth(nextMonth(month))}
+                className="grid size-7 place-items-center rounded-orv-xs hover:bg-orv-fill hover:text-orv-text disabled:opacity-30 disabled:hover:bg-transparent"
               >
-                {t.direction === 'credit' ? '+' : ''}
-                {formatMoney(t.amountMinor, t.currency)}
-              </span>
-              {fresh && t.direction === 'credit' && !t.counted && !t.iouId ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void money.updateTransaction(t.id, { reviewed: true, counted: true })}
-                  >
-                    <Check size={14} /> Count it
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void money.updateTransaction(t.id, { reviewed: true, counted: false })}
-                  >
-                    Not income
-                  </Button>
-                </>
-              ) : fresh ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Looks right: ${t.merchant || 'transaction'}`}
-                  onClick={() => void money.updateTransaction(t.id, { reviewed: true })}
+                <ChevronRight size={15} />
+              </button>
+              {month !== thisMonth ? (
+                <button
+                  type="button"
+                  onClick={() => setMonth(thisMonth)}
+                  className="ml-1 inline-flex h-6 items-center rounded-orv-sm bg-orv-accent-soft px-2 text-caption font-semibold text-orv-accent-ink"
                 >
-                  <Check size={14} />
-                </Button>
+                  This month
+                </button>
               ) : null}
             </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+            <h1 className="text-title2 md:text-title">Money</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="Search payments"
+              title="Search (/)"
+              onClick={openSearch}
+            >
+              <Search size={15} aria-hidden />
+            </Button>
+            <Button variant="primary" size="sm" title="Add (N)" onClick={() => setAdding({})}>
+              <Plus size={15} aria-hidden /> Add
+            </Button>
+            <MoreMenu
+              items={[
+                { label: 'Import statement', icon: <FileUp size={15} />, run: imp.pick },
+                { label: 'Export to a spreadsheet', icon: <Download size={15} />, run: exportCsv },
+                {
+                  label: 'Manage accounts and categories',
+                  icon: <Settings2 size={15} />,
+                  run: () => setManaging(true),
+                },
+              ]}
+            />
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <Segmented<MoneyViewKey>
+            label="Money view"
+            fullOnPhone
+            value={view}
+            onChange={pickView}
+            options={MONEY_VIEWS.map((v) => ({
+              value: v,
+              label:
+                v === 'overview' && toCheck.length && !wide ? `Overview · ${toCheck.length}` : VIEW_LABEL[v],
+            }))}
+          />
+          {wide ? (
+            <span className="text-caption text-orv-text3">
+              <kbd className="orv-kbd">G</kbd> then <kbd className="orv-kbd">O</kbd>{' '}
+              <kbd className="orv-kbd">A</kbd> <kbd className="orv-kbd">P</kbd> ·{' '}
+              <kbd className="orv-kbd">N</kbd> add · <kbd className="orv-kbd">/</kbd> search
+            </span>
+          ) : null}
+        </div>
+      </header>
 
-function QuickEntry({ onDetails }: { onDetails(): void }) {
-  const { addTransaction, categoryBySlug } = useMoney();
-  const toast = useToast();
-  const [text, setText] = useState('');
-  const tz = zone();
-  const now = new Date();
-  const p = text.trim() ? parseSpend(text, { now, timeZone: tz }) : null;
-  const when = p ? occurredAtFor(p, now, tz) : null;
-  const dayLabel = (() => {
-    if (!p?.date || !when) return null;
-    const diff = Math.round(
-      (Date.parse(`${p.date}T00:00:00Z`) -
-        Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now)}T00:00:00Z`)) /
-        86_400_000,
-    );
-    if (diff === 0) return null;
-    if (diff === -1) return 'yesterday';
-    return when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: tz });
-  })();
-  return (
-    <Glass className="p-3">
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!p || !when) return;
-          void addTransaction({
-            amountMinor: p.amountMinor,
-            direction: p.direction,
-            merchant: p.merchant,
-            title: quickTitle(p.note, p.merchant),
-            categoryId: categoryBySlug(p.category)?.id ?? null,
-            occurredAt: when.toISOString(),
-            source: 'manual',
-          }).then(() => {
-            toast({
-              title: `${p.direction === 'credit' ? 'Received' : 'Spent'} ${formatMoney(p.amountMinor)}${dayLabel ? ` · ${dayLabel}` : ''}`,
-              tone: 'success',
-            });
-            setText('');
-          });
-        }}
-      >
-        <Plus size={18} className="ml-1 shrink-0 text-orv-accent" aria-hidden />
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Add… “spent 240 on lunch yesterday”, “uber 180”, “12 nov 640 dinner”"
-          aria-label="New transaction"
-          maxLength={200}
-          className="h-11 min-w-48 flex-1 bg-transparent text-[16px] outline-none placeholder:text-orv-text3"
+      {!ready ? (
+        <div className="flex flex-col gap-4" aria-busy>
+          <div className="card h-56 animate-pulse" />
+          <div className="card h-40 animate-pulse" />
+        </div>
+      ) : view === 'overview' ? (
+        wide ? (
+          <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6">
+            <div className="flex min-w-0 flex-col gap-4">{overview}</div>
+            <aside aria-label="Money panel" className="flex flex-col gap-4">
+              {side}
+            </aside>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">{overview}</div>
+        )
+      ) : view === 'activity' ? (
+        <ActivityView
+          month={month}
+          wide={wide}
+          chip={chip}
+          setChip={setChip}
+          query={query}
+          setQuery={setQuery}
+          onOpen={setEditing}
         />
-        {p ? (
-          <Badge tone={p.direction === 'credit' ? 'success' : 'accent'}>
-            {p.direction === 'credit' ? '+' : ''}
-            {formatMoney(p.amountMinor)}
-            {p.merchant ? ` · ${p.merchant}` : ''}
-            {categoryBySlug(p.category) ? ` · ${categoryBySlug(p.category)!.name}` : ''}
-            {dayLabel ? ` · ${dayLabel}` : ''}
-            {p.time ? ` · ${p.time}` : ''}
-          </Badge>
-        ) : null}
-        <Button type="button" size="sm" variant="ghost" onClick={onDetails}>
-          Details
-        </Button>
-        <Button type="submit" size="sm" variant="primary" disabled={!p}>
-          Add
-        </Button>
-      </form>
-    </Glass>
-  );
-}
+      ) : (
+        <PlansView month={month} onBill={setBill} onRecurring={setRepeating} onTrack={track} />
+      )}
 
-interface Filters {
-  q: string;
-  category: string;
-  account: string;
-  direction: '' | 'debit' | 'credit';
-  all: boolean;
-}
-const NO_FILTERS: Filters = { q: '', category: '', account: '', direction: '', all: false };
-
-function matches(t: Transaction, f: Filters, cat: (id: string | null) => Category | undefined): boolean {
-  if (f.direction && t.direction !== f.direction) return false;
-  if (f.category && (f.category === 'none' ? t.categoryId !== null : t.categoryId !== f.category))
-    return false;
-  if (f.account && t.accountId !== f.account) return false;
-  const q = f.q.trim().toLowerCase();
-  if (!q) return true;
-  const amount = (t.amountMinor / 100).toString();
-  return [t.title, t.merchant, t.rawMerchant, t.note, cat(t.categoryId)?.name ?? '', amount, ...t.tags].some(
-    (x) => x.toLowerCase().includes(q.replace(/^₹/, '')),
-  );
-}
-
-function FilterBar({
-  f,
-  setF,
-  categories,
-  accounts,
-}: {
-  f: Filters;
-  setF(f: Filters): void;
-  categories: Category[];
-  accounts: { id: string; name: string; archived: boolean }[];
-}) {
-  const sel = 'h-9 rounded-orv-md border border-orv-line bg-orv-surface px-2 text-[13px] text-orv-text';
-  const dirty = f.q || f.category || f.account || f.direction || f.all;
-  return (
-    <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filter transactions">
-      <label className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-orv-md border border-orv-line bg-orv-surface px-2">
-        <Search size={14} className="text-orv-text3" aria-hidden />
-        <input
-          aria-label="Search transactions"
-          placeholder="Search merchant, note, amount"
-          value={f.q}
-          onChange={(e) => setF({ ...f, q: e.target.value })}
-          className="w-full bg-transparent text-[13px] outline-none placeholder:text-orv-text3"
-        />
-      </label>
-      <select
-        aria-label="Category"
-        className={sel}
-        value={f.category}
-        onChange={(e) => setF({ ...f, category: e.target.value })}
-      >
-        <option value="">All categories</option>
-        <option value="none">Uncategorised</option>
-        {categories
-          .filter((c) => !c.archived)
-          .map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-      </select>
-      <select
-        aria-label="Account"
-        className={sel}
-        value={f.account}
-        onChange={(e) => setF({ ...f, account: e.target.value })}
-      >
-        <option value="">All accounts</option>
-        {accounts
-          .filter((a) => !a.archived)
-          .map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-      </select>
-      <select
-        aria-label="Type"
-        className={sel}
-        value={f.direction}
-        onChange={(e) => setF({ ...f, direction: e.target.value as Filters['direction'] })}
-      >
-        <option value="">Spent & came in</option>
-        <option value="debit">Spent</option>
-        <option value="credit">Came in</option>
-      </select>
-      <label className="flex items-center gap-1.5 text-[13px] text-orv-text2">
-        <input type="checkbox" checked={f.all} onChange={(e) => setF({ ...f, all: e.target.checked })} /> All
-        time
-      </label>
-      {dirty ? (
-        <Button size="sm" variant="ghost" onClick={() => setF(NO_FILTERS)}>
-          Clear
-        </Button>
-      ) : null}
+      <TxSheet tx={editing} onClose={() => setEditing(null)} />
+      <AddTransactionSheet open={!!adding} seed={adding ?? undefined} onClose={() => setAdding(null)} />
+      <AddTransactionSheet
+        open={!!repeating}
+        recurring={repeating === 'new' ? null : repeating}
+        seed={{ rrule: 'FREQ=MONTHLY;BYMONTHDAY=1' }}
+        onClose={() => setRepeating(null)}
+      />
+      <BillSheet bill={bill} onClose={() => setBill(null)} />
+      <HandSheet open={handOpen} onClose={() => setHandOpen(false)} />
+      <ManageSheet open={managing} onClose={() => setManaging(false)} />
+      {imp.element}
     </div>
   );
 }
 
-function TxSheet({ tx, onClose }: { tx: Transaction | null; onClose(): void }) {
-  const { categories, accounts, updateTransaction, removeTransaction } = useMoney();
-  const toast = useToast();
-  const [d, setD] = useState<Transaction | null>(tx);
-  const [shown, setShown] = useState<string | null>(null);
-  const [merchant, setMerchant] = useState<string | null>(null);
-  if (tx && shown !== tx.id) {
-    setShown(tx.id);
-    setD(tx);
-  }
-  if (!tx && shown) setShown(null);
-  const save = async () => {
-    if (!d) return;
-    await updateTransaction(d.id, {
-      amountMinor: d.amountMinor,
-      direction: d.direction,
-      title: d.title,
-      merchant: d.merchant,
-      categoryId: d.categoryId,
-      accountId: d.accountId,
-      note: d.note,
-      transfer: d.transfer,
-      counted: d.counted,
-      occurredAt: d.occurredAt,
-      reviewed: true,
-    });
-    onClose();
-  };
-  const local = (iso: string) => {
-    const x = new Date(iso);
-    return new Date(x.getTime() - x.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  };
+/** Import · Export · Manage, behind ⋯. */
+function MoreMenu({ items }: { items: { label: string; icon: React.ReactNode; run(): void }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', off);
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', off);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
   return (
-    <Sheet
-      open={!!tx}
-      onClose={onClose}
-      title="Transaction"
-      footer={
-        d ? (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={async () => {
-                await removeTransaction(d.id);
-                toast({ title: 'Deleted', body: d.merchant || formatMoney(d.amountMinor) });
-                onClose();
-              }}
-            >
-              <Trash2 size={14} /> Delete
-            </Button>
-            <Button type="submit" form="tx-form" variant="primary">
-              Save
-            </Button>
-          </>
-        ) : undefined
-      }
-    >
-      {d ? (
-        <form
-          id="tx-form"
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <div className="flex items-end gap-2">
-            <Field label="Amount (₹)">
-              {(id) => (
-                <Input
-                  id={id}
-                  inputMode="decimal"
-                  value={(d.amountMinor / 100).toString()}
-                  onChange={(e) => {
-                    const v = Math.round(Number(e.target.value.replace(/,/g, '')) * 100);
-                    if (Number.isFinite(v) && v > 0) setD({ ...d, amountMinor: v });
-                  }}
-                />
-              )}
-            </Field>
-            <Segmented
-              label="Direction"
-              value={d.direction}
-              onChange={(v) => setD({ ...d, direction: v as 'debit' | 'credit' })}
-              options={[
-                { value: 'debit', label: 'Spent' },
-                { value: 'credit', label: 'Came in' },
-              ]}
-            />
-          </div>
-          <Field label="Title" hint="What it was for — shown first in the list">
-            {(id) => (
-              <Input
-                id={id}
-                value={d.title}
-                maxLength={120}
-                placeholder="Dinner with Riya"
-                onChange={(e) => setD({ ...d, title: e.target.value })}
-              />
-            )}
-          </Field>
-          <Field label={d.direction === 'credit' ? 'From' : 'Paid to'}>
-            {(id) => (
-              <Input
-                id={id}
-                value={d.merchant}
-                maxLength={120}
-                onChange={(e) => setD({ ...d, merchant: e.target.value })}
-              />
-            )}
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Category">
-              {(id) => (
-                <select
-                  id={id}
-                  value={d.categoryId ?? ''}
-                  onChange={(e) => setD({ ...d, categoryId: e.target.value || null })}
-                  className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
-                >
-                  <option value="">Uncategorised</option>
-                  {categories
-                    .filter((c) => !c.archived)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </Field>
-            <Field label="Account">
-              {(id) => (
-                <select
-                  id={id}
-                  value={d.accountId ?? ''}
-                  onChange={(e) => setD({ ...d, accountId: e.target.value || null })}
-                  className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
-                >
-                  <option value="">—</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                      {a.last4 ? ` ··${a.last4}` : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          </div>
-          <Field label="When">
-            {(id) => (
-              <Input
-                id={id}
-                type="datetime-local"
-                value={local(d.occurredAt)}
-                onChange={(e) =>
-                  e.target.value && setD({ ...d, occurredAt: new Date(e.target.value).toISOString() })
-                }
-              />
-            )}
-          </Field>
-          <Field label="Note">
-            {(id) => (
-              <Input
-                id={id}
-                value={d.note}
-                maxLength={2000}
-                onChange={(e) => setD({ ...d, note: e.target.value })}
-              />
-            )}
-          </Field>
-          {!d.transfer ? (
-            <div className="flex items-center justify-between">
-              <span className="text-[14px]">
-                {d.direction === 'credit' ? 'Counts as income' : 'Counts as spending'}
-                <span className="block text-[12px] text-orv-text2">
-                  Off for money paid back or held for someone
-                </span>
-              </span>
-              <Switch
-                checked={d.counted}
-                onChange={(v) => setD({ ...d, counted: v })}
-                label={d.direction === 'credit' ? 'Counts as income' : 'Counts as spending'}
-              />
-            </div>
-          ) : null}
-          <div className="flex items-center justify-between">
-            <span className="text-[14px]">Between my own accounts (not spending)</span>
-            <Switch
-              checked={d.transfer}
-              onChange={(v) => setD({ ...d, transfer: v })}
-              label="Transfer between my accounts"
-            />
-          </div>
-          {d.merchant ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="self-start"
-              onClick={() => setMerchant(d.merchant)}
-            >
-              <Store size={14} /> See all at {d.merchant}
-            </Button>
-          ) : null}
-          {d.rawMerchant && d.rawMerchant !== d.merchant ? (
-            <p className="text-[12px] text-orv-text3">The message said: {d.rawMerchant}</p>
-          ) : null}
-        </form>
-      ) : null}
-      <MerchantSheet merchant={merchant} onClose={() => setMerchant(null)} />
-    </Sheet>
-  );
-}
-
-function Budgets() {
-  const { budgets, categories, saveBudget, removeBudget } = useMoney();
-  const [categoryId, setCategoryId] = useState('');
-  const [amount, setAmount] = useState('');
-  const thisMonth = monthOf(new Date().toISOString(), zone());
-  const live = budgets.filter((b) => !b.archived);
-  return (
-    <Glass className="flex flex-col gap-2 p-4" aria-label="Set budgets">
-      <Label>Monthly budgets</Label>
-      {live.map((b) => (
-        <div key={b.id} className="flex items-center gap-2 text-[13px]">
-          <span className="flex-1">
-            {b.categoryId ? (categories.find((c) => c.id === b.categoryId)?.name ?? '—') : 'Everything'}
-          </span>
-          <span className="tabular-nums">{formatMoney(b.amountMinor)}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Remove budget"
-            onClick={() => void removeBudget(b.id)}
-          >
-            <Trash2 size={13} />
-          </Button>
-        </div>
-      ))}
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const v = Math.round(Number(amount.replace(/,/g, '')) * 100);
-          if (!(v > 0)) return;
-          const existing = live.find((b) => (b.categoryId ?? '') === categoryId);
-          void saveBudget(existing?.id ?? null, {
-            categoryId: categoryId || null,
-            amountMinor: v,
-            from: thisMonth,
-          });
-          setAmount('');
-        }}
+    <div ref={ref} className="relative">
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label="More"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
       >
-        <select
-          aria-label="Budget for"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-orv-md border border-orv-line bg-orv-surface px-2 text-[13px]"
-        >
-          <option value="">Everything</option>
-          {categories
-            .filter((c) => c.kind === 'expense' && !c.archived)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-        </select>
-        <input
-          aria-label="Budget amount"
-          inputMode="decimal"
-          placeholder="₹ a month"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="h-9 w-24 rounded-orv-md border border-orv-line bg-orv-surface px-2 text-[13px]"
-        />
-        <Button size="sm" type="submit">
-          Set
-        </Button>
-      </form>
-    </Glass>
-  );
-}
-
-function ImportStatement() {
-  const { accounts, importStatement, saveAccount } = useMoney();
-  const toast = useToast();
-  const file = useRef<HTMLInputElement>(null);
-  const [rows, setRows] = useState<ReturnType<typeof parseStatement> | null>(null);
-  const [accountId, setAccountId] = useState('');
-  const [newName, setNewName] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <>
-      <Button size="sm" variant="secondary" onClick={() => file.current?.click()}>
-        <FileUp size={14} /> Import statement
+        <MoreHorizontal size={15} aria-hidden />
       </Button>
-      <input
-        ref={file}
-        type="file"
-        accept=".csv,text/csv"
-        className="hidden"
-        aria-label="Statement file"
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (!f) return;
-          const parsed = parseStatement(await f.text());
-          if (!parsed.rows.length) toast({ title: 'No transactions found in that file', tone: 'danger' });
-          else setRows(parsed);
-        }}
-      />
-      <Sheet open={!!rows} onClose={() => setRows(null)} title="Import statement">
-        {rows ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-[14px]">
-              {rows.rows.length} transactions found
-              {rows.skipped ? ` (${rows.skipped} lines weren’t transactions)` : ''}. Ones you already have are
-              skipped.
-            </p>
-            <Field label="Into account">
-              {(id) => (
-                <select
-                  id={id}
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className="h-11 w-full rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px]"
-                >
-                  <option value="">A new account…</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            {!accountId ? (
-              <Field label="Account name">
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={newName}
-                    placeholder="HDFC Savings"
-                    onChange={(e) => setNewName(e.target.value)}
-                  />
-                )}
-              </Field>
-            ) : null}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setRows(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                loading={busy}
-                disabled={!accountId && !newName.trim()}
-                onClick={async () => {
-                  setBusy(true);
-                  const acct = accountId || (await saveAccount(null, { name: newName.trim(), kind: 'bank' }));
-                  const r = await importStatement(rows.rows, acct);
-                  setBusy(false);
-                  setRows(null);
-                  toast({
-                    title: `Imported ${r.added}`,
-                    body: r.skipped ? `${r.skipped} were already here` : undefined,
-                    tone: 'success',
-                  });
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, scale: 0.97, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={spring.snappy}
+            className="glass-float absolute right-0 top-10 z-30 flex w-64 flex-col p-1.5"
+          >
+            {items.map((it) => (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  it.run();
                 }}
+                className={cn(
+                  'flex h-9 items-center gap-2.5 rounded-orv-sm px-2.5 text-left text-callout transition-colors hover:bg-orv-fill',
+                )}
               >
-                Import
-              </Button>
-            </div>
-          </div>
+                <span className="text-orv-text2" aria-hidden>
+                  {it.icon}
+                </span>
+                {it.label}
+              </button>
+            ))}
+          </motion.div>
         ) : null}
-      </Sheet>
-    </>
+      </AnimatePresence>
+    </div>
   );
-}
-
-/** The title a typed entry gets: what it was for ("Lunch"), not a repeat of the merchant ("uber"). */
-function quickTitle(note: string, merchant: string): string {
-  const n = note.trim();
-  if (!n || n.toLowerCase() === merchant.trim().toLowerCase()) return '';
-  return n[0]!.toUpperCase() + n.slice(1);
 }

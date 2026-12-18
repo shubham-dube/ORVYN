@@ -10,6 +10,7 @@ import {
   merchantsForAmount,
   moneyInsights,
   monthOf,
+  refundCandidates,
   suggestMerchants,
   type Upcoming,
 } from '@orvyn/money';
@@ -17,21 +18,21 @@ import { occurrences } from '@orvyn/today-plan';
 import {
   CalendarClock,
   Copy,
-  Gauge,
+  Flame,
   History,
   PartyPopper,
   Pencil,
   Repeat,
-  ShieldCheck,
   Sparkles,
   Store,
   Tags,
   Trash2,
   TrendingUp,
   TriangleAlert,
+  Undo2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Glass, Label, Sheet, useToast } from '@/components/ui/bits';
+import { Label, Sheet, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
@@ -51,8 +52,12 @@ export function useProfiles() {
   return useMemo(() => merchantProfiles(transactions), [transactions]);
 }
 
+/**
+ * The month read for you (spec 0013, 0027): the pace, the insight cards and what is coming in the next 14 days —
+ * bills, repeating payments and subscriptions found — all from the local mirror.
+ */
 export function useMonthInsights(month: string) {
-  const { transactions, budgets, recurring } = useMoney();
+  const { transactions, budgets, recurring, bills, categories } = useMoney();
   return useMemo(() => {
     const tz = zone();
     const now = new Date();
@@ -60,9 +65,13 @@ export function useMonthInsights(month: string) {
       .filter((b) => !b.archived && b.categoryId === null && b.from <= month)
       .sort((a, b) => b.from.localeCompare(a.from))[0];
     const [y, m] = month.split('-').map(Number) as [number, number];
-    const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
     const current = monthOf(now.toISOString(), tz) === month;
     const from = current ? new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10) : `${month}-01`;
+    // the pace needs this month's; Upcoming looks 14 days ahead, past the month's end
+    const ahead = new Date(Date.parse(`${today}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
+    const end = current && ahead > monthEnd ? ahead : monthEnd;
     const upcoming: Upcoming[] = [];
     for (const r of recurring.filter((r) => !r.paused))
       try {
@@ -78,6 +87,8 @@ export function useMonthInsights(month: string) {
               amountMinor: r.amountMinor,
               direction: r.direction,
               date: o.date!,
+              id: r.id,
+              merchant: r.merchant,
             });
       } catch {
         /* a rule we can't read */
@@ -90,19 +101,24 @@ export function useMonthInsights(month: string) {
       budgetMinor: overall?.amountMinor ?? null,
       upcoming,
       tracked: recurring.flatMap((r) => [r.title, r.merchant].filter(Boolean)),
+      bills: bills.map((b) => ({ ...b, minDueMinor: b.minDueMinor ?? null })),
+      quietCategoryIds: categories.filter((c) => c.slug === 'bills' || c.slug === 'rent').map((c) => c.id),
+      upcomingDays: 14,
     });
-  }, [transactions, budgets, recurring, month]);
+  }, [transactions, budgets, recurring, bills, categories, month]);
 }
 
 const ICON: Record<string, React.ReactNode> = {
-  unusual: <TriangleAlert size={16} />,
-  duplicate: <Copy size={16} />,
-  price: <TrendingUp size={16} />,
-  'new-subscription': <Repeat size={16} />,
-  upcoming: <CalendarClock size={16} />,
-  top: <Store size={16} />,
-  uncategorised: <Tags size={16} />,
-  weekend: <PartyPopper size={16} />,
+  unusual: <TriangleAlert size={15} />,
+  duplicate: <Copy size={15} />,
+  price: <TrendingUp size={15} />,
+  'new-subscription': <Repeat size={15} />,
+  upcoming: <CalendarClock size={15} />,
+  top: <Store size={15} />,
+  uncategorised: <Tags size={15} />,
+  weekend: <PartyPopper size={15} />,
+  streak: <Flame size={15} />,
+  refund: <Undo2 size={15} />,
 };
 const TONE: Record<Insight['tone'], string> = {
   alert: 'var(--orv-danger)',
@@ -111,15 +127,19 @@ const TONE: Record<Insight['tone'], string> = {
   info: 'var(--orv-accent)',
 };
 const CTA: Record<string, string> = {
-  'open-tx': 'Look at it →',
-  'open-merchant': 'See the history →',
-  'track-recurring': 'Track it →',
-  categorise: 'File them →',
-  'review-duplicates': 'Check them →',
+  'open-tx': 'Look at it',
+  'open-merchant': 'History',
+  'track-recurring': 'Track it',
+  categorise: 'File them',
+  'review-duplicates': 'Check them',
+  'link-refund': 'Link it',
 };
 
-/** The month read for you: the pace bar, safe to spend, and the cards worth a look. */
-export function InsightsPanel({
+/**
+ * The cards worth a look (spec 0027 §E Overview 4): one line each, in a row, each with its action — the brain's
+ * cards plus refunds ("Link it") and no-spend streaks. Pace and safe-to-spend live in the month summary instead.
+ */
+export function InsightCards({
   month,
   onOpenTx,
   onTrack,
@@ -128,30 +148,31 @@ export function InsightsPanel({
   onOpenTx(id: string): void;
   onTrack(seed: { merchant: string; amountMinor: number; day: number; categoryId: string | null }): void;
 }) {
-  const { pace, cards } = useMonthInsights(month);
-  const { transactions } = useMoney();
+  const { cards } = useMonthInsights(month);
+  const { transactions, categories, updateTransaction } = useMoney();
+  const toast = useToast();
   const [merchant, setMerchant] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
   const [dupes, setDupes] = useState<string[] | null>(null);
-  const head = cards.find((c) => c.kind === 'pace');
-  const safe = cards.find((c) => c.kind === 'safe');
   const rest = cards.filter((c) => c.kind !== 'pace' && c.kind !== 'safe');
-  if (!cards.length) return null;
-  const scale =
-    Math.max(pace.projectedMinor, pace.budgetMinor ?? 0, pace.lastMonthMinor, pace.spentMinor, 1) * 1.08;
-  const over =
-    pace.budgetMinor !== null
-      ? pace.projectedMinor > pace.budgetMinor
-      : pace.projectedMinor > pace.lastMonthMinor * 1.05;
-  const pct = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
-  const act = (c: Insight) => {
+  if (!rest.length) return null;
+  const act = async (c: Insight) => {
     const a = c.action;
     if (!a) return;
     if (a.kind === 'open-tx') onOpenTx(a.txId);
     else if (a.kind === 'open-merchant') setMerchant(a.merchant);
     else if (a.kind === 'categorise') setFiling(true);
     else if (a.kind === 'review-duplicates') setDupes(a.txIds);
-    else if (a.kind === 'track-recurring') {
+    else if (a.kind === 'link-refund') {
+      const fields = await linkRefund(transactions, categories, a.txId, a.refundOf, updateTransaction);
+      if (fields)
+        toast({
+          title: 'Linked as a refund',
+          body: 'It comes off what that payment’s category spent.',
+          tone: 'success',
+          action: { label: 'Undo', run: () => void updateTransaction(a.txId, fields) },
+        });
+    } else if (a.kind === 'track-recurring') {
       const last = transactions
         .filter((t) => merchantKey(t.merchant) === merchantKey(a.merchant))
         .sort((x, y) => y.occurredAt.localeCompare(x.occurredAt))[0];
@@ -164,119 +185,99 @@ export function InsightsPanel({
     }
   };
   return (
-    <section className="flex flex-col gap-3" aria-label="Insights">
-      {head || safe ? (
-        <Glass className="flex flex-col gap-3 p-4">
-          <div className="flex items-start gap-2">
-            {over ? (
-              <TrendingUp size={17} className="mt-0.5 text-orv-warning" aria-hidden />
-            ) : (
-              <Gauge size={17} className="mt-0.5 text-orv-success" aria-hidden />
-            )}
-            <div>
-              <p className="text-[15px] font-semibold">{head?.title ?? 'This month'}</p>
-              {head?.body ? <p className="text-[12.5px] text-orv-text2">{head.body}</p> : null}
-            </div>
-          </div>
-          <div
-            className="relative h-3 rounded-full bg-orv-fill"
-            role="img"
-            aria-label={`Spent ${formatMoney(pace.spentMinor)}, heading for ${formatMoney(pace.projectedMinor)}`}
-          >
-            <div
-              className="absolute inset-y-0 left-0 rounded-full"
-              style={{
-                width: pct(pace.projectedMinor),
-                background: `color-mix(in srgb, ${over ? 'var(--orv-warning)' : 'var(--orv-success)'} 28%, transparent)`,
-              }}
-            />
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-orv-accent-fill"
-              style={{ width: pct(pace.spentMinor) }}
-            />
-            {pace.budgetMinor !== null ? (
-              <div
-                className="absolute -inset-y-1 w-0.5 bg-orv-text/70"
-                style={{ left: pct(pace.budgetMinor) }}
-              />
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-orv-text2">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm bg-orv-accent-fill" /> Spent{' '}
-              {formatMoney(pace.spentMinor)}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-sm bg-[color-mix(in_srgb,var(--orv-success)_45%,transparent)]" />{' '}
-              Heading for {formatMoney(pace.projectedMinor)}
-            </span>
-            {pace.budgetMinor !== null ? (
-              <span className="ml-auto">Budget {formatMoney(pace.budgetMinor)}</span>
-            ) : null}
-          </div>
-          {safe ? (
-            <p
-              className={cn(
-                'flex items-center gap-2 rounded-orv-md px-3 py-2 text-[13.5px] font-semibold',
-                pace.safePerDayMinor === 0
-                  ? 'bg-orv-danger-soft'
-                  : 'bg-orv-tile',
-              )}
-            >
-              <ShieldCheck
-                size={16}
-                className={pace.safePerDayMinor === 0 ? 'text-orv-danger' : 'text-orv-accent'}
+    <section aria-label="Worth a look" className="flex flex-col gap-2">
+      <h2 className="flex items-center gap-1.5 px-1 text-label uppercase text-orv-text2">
+        <Sparkles size={13} className="text-orv-accent-ink" aria-hidden /> Worth a look
+      </h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {rest.map((c) => (
+          <li key={c.id} className="flex min-w-0">
+            <div className="card flex w-full min-w-0 items-center gap-3 p-3">
+              <span
+                className="grid size-8 shrink-0 place-items-center rounded-orv-sm"
+                style={{
+                  color: TONE[c.tone],
+                  background: `color-mix(in srgb, ${TONE[c.tone]} var(--orv-tile-mix), transparent)`,
+                }}
                 aria-hidden
-              />
-              {safe.title}
-            </p>
-          ) : null}
-        </Glass>
-      ) : null}
-      {rest.length ? (
-        <>
-          <span className="flex items-center gap-1.5 px-1">
-            <Sparkles size={14} className="text-orv-accent" aria-hidden />
-            <Label>Worth a look · {rest.length}</Label>
-          </span>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {rest.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => act(c)}
-                disabled={!c.action}
-                className="glass-pane flex items-start gap-3 p-3.5 text-left transition-transform hover:-translate-y-0.5 disabled:hover:translate-y-0"
               >
-                <span
-                  className="grid size-9 shrink-0 place-items-center rounded-full"
-                  style={{
-                    color: TONE[c.tone],
-                    background: `color-mix(in srgb, ${TONE[c.tone]} 14%, transparent)`,
-                  }}
-                  aria-hidden
+                {ICON[c.kind] ?? <Sparkles size={15} />}
+              </span>
+              <span className="min-w-0 flex-1" title={c.body}>
+                <span className="line-clamp-2 text-callout font-semibold">{c.title}</span>
+                <span className="block truncate text-caption text-orv-text2">{c.body}</span>
+              </span>
+              {c.action ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="-mr-1 text-orv-accent-ink"
+                  onClick={() => void act(c)}
                 >
-                  {ICON[c.kind] ?? <Sparkles size={16} />}
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[14px] font-semibold leading-snug">{c.title}</span>
-                  <span className="text-[12px] text-orv-text2">{c.body}</span>
-                  {c.action ? (
-                    <span className="mt-1 text-[12px] font-semibold" style={{ color: TONE[c.tone] }}>
-                      {CTA[c.action.kind]}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
+                  {CTA[c.action.kind]}
+                </Button>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
       <MerchantSheet merchant={merchant} onClose={() => setMerchant(null)} />
       <QuickFileSheet open={filing} onClose={() => setFiling(false)} />
       <DuplicatesSheet ids={dupes} onClose={() => setDupes(null)} />
     </section>
   );
+}
+
+/**
+ * Yes to "is this a refund?" (spec 0027 §D): the credit is linked to the payment it gives back for (or, with none
+ * found, just marked looked at), counted, and filed like the original. Returns the fields to put back for Undo.
+ */
+export async function linkRefund(
+  txs: Transaction[],
+  categories: Category[],
+  creditId: string,
+  refundOf: string | null,
+  update: (id: string, f: Partial<Transaction>) => Promise<void>,
+): Promise<Partial<Transaction> | null> {
+  const credit = txs.find((t) => t.id === creditId);
+  if (!credit) return null;
+  const original = refundOf ? txs.find((t) => t.id === refundOf) : undefined;
+  const before: Partial<Transaction> = {
+    refundOf: credit.refundOf,
+    reviewed: credit.reviewed,
+    counted: credit.counted,
+    categoryId: credit.categoryId,
+  };
+  await update(creditId, {
+    refundOf: original?.id ?? null,
+    reviewed: true,
+    counted: true,
+    // with no original, it is filed under Refunds (the person said it was one)
+    ...(original
+      ? original.categoryId
+        ? { categoryId: original.categoryId }
+        : {}
+      : { categoryId: categories.find((c) => c.slug === 'refunds')?.id ?? credit.categoryId }),
+  });
+  return before;
+}
+
+/** The earlier payment a credit most likely refunds (spec 0027 §D), from the local mirror. */
+export function useRefundOf(t: Transaction | null): Transaction | null {
+  const { transactions } = useMoney();
+  return useMemo(() => {
+    if (!t || t.direction !== 'credit' || t.refundOf) return null;
+    return refundCandidates(
+      {
+        id: t.id,
+        amountMinor: t.amountMinor,
+        occurredAt: t.occurredAt,
+        merchant: t.merchant,
+        rawMerchant: t.rawMerchant,
+      },
+      transactions,
+    );
+  }, [t, transactions]);
 }
 
 // ------------------------------------------------------------------ merchant
@@ -385,9 +386,7 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
                   <div
                     className={cn(
                       'w-full rounded-md transition-[height] duration-500',
-                      i === 5
-                        ? 'bg-orv-accent-fill'
-                        : 'bg-orv-tile',
+                      i === 5 ? 'bg-orv-accent-fill' : 'bg-orv-tile',
                     )}
                     style={{ height: `${Math.max(4, (per[i]! / top) * 64)}px` }}
                   />
@@ -460,7 +459,7 @@ export function MerchantSheet({ merchant, onClose }: { merchant: string | null; 
 
 // ------------------------------------------------------------------ quick filing
 
-function likelyCategories(
+export function likelyCategories(
   t: Transaction,
   cats: Category[],
   profiles: Map<string, MerchantProfile>,

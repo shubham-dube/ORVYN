@@ -530,7 +530,7 @@ interface MerchantRule {
 }
 
 /** What ORVYN learned from answers to "what was it?" (spec 0007 C1): each merchant's rule, removable. */
-function Learned() {
+export function Learned() {
   const [rules, setRules] = useState<MerchantRule[] | null>(null);
   const toast = useToast();
   useEffect(() => {
@@ -549,7 +549,10 @@ function Learned() {
   return (
     <ul className="flex flex-col gap-1.5" aria-label="Learned">
       {rules.map((r) => (
-        <li key={r.id} className="glass-pane flex items-center gap-3 px-3 py-2">
+        <li
+          key={r.id}
+          className="flex min-h-11 items-center gap-3 border-b border-orv-line py-1.5 last:border-b-0"
+        >
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-semibold">{r.merchant}</p>
             <p className="text-[12px] text-orv-text2">

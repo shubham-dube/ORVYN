@@ -34,3 +34,17 @@ export async function signInWithEmail(page: Page, email: string, path = '/sign-i
 export async function showList(page: Page) {
   await page.getByRole('radio', { name: 'List', exact: true }).click();
 }
+
+/** Money has three views (spec 0027 §E); the choice is remembered, so tests pick the one they read. */
+export async function showMoney(page: Page, view: 'Overview' | 'Activity' | 'Plans') {
+  await page
+    .getByRole('radiogroup', { name: 'Money view' })
+    .getByRole('radio', { name: new RegExp(`^${view}`) })
+    .click();
+}
+
+/** The overflow behind ⋯ in Money's header: Import statement, Export to a spreadsheet, Manage. */
+export async function moneyMenu(page: Page, item: RegExp | string) {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}

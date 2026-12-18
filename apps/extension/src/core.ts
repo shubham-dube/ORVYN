@@ -330,6 +330,8 @@ export interface MoneyGlance {
   spentMinor: number;
   earnedMinor: number;
   toReview: number;
+  /** payments waiting for a look (spec 0027; older servers only send toReview) */
+  toCheck?: number;
   categories: { id: string; name: string; slug: string | null }[];
   recent: {
     id: string;
@@ -340,8 +342,35 @@ export interface MoneyGlance {
     occurredAt: string;
     reviewed: boolean;
     category: string | null;
+    source?: string;
+    /** every source this one payment was seen in (spec 0027 §B) */
+    seenIn?: string[];
   }[];
 }
+
+const MARKS: Record<string, string> = {
+  sms: 'SMS',
+  notification: 'App',
+  email: 'Mail',
+  statement: 'Statement',
+  recurring: 'Repeating',
+  manual: 'Typed',
+  drop: 'Drop',
+  receipt: 'Receipt',
+  voice: 'Voice',
+};
+const ORDER = Object.keys(MARKS);
+
+/** A payment's small source marks for the glance: `SMS · Mail` (rows from before 0027 read as their source). */
+export function sourceMarks(t: { source?: string; seenIn?: string[] }): string[] {
+  const all = [...new Set([...(t.seenIn ?? []), ...(t.source ? [t.source] : [])])];
+  const rank = (s: string) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
+  return all.sort((a, b) => rank(a) - rank(b)).map((s) => MARKS[s] ?? s);
+}
+
+/** How many payments wait for a look. */
+export const toCheckCount = (g: Pick<MoneyGlance, 'toReview' | 'toCheck'>) => g.toCheck ?? g.toReview ?? 0;
+
 export interface Glance {
   today: TodayGlance | null;
   money: MoneyGlance | null;

@@ -10,7 +10,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
-  ChevronDown,
   CreditCard,
   HandCoins,
   Landmark,
@@ -19,7 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Glass, Label, Segmented, Sheet, Switch, useToast } from '@/components/ui/bits';
+import { Label, Segmented, Sheet, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
@@ -45,53 +44,45 @@ export const accountIcon = (kind: string) =>
             ? HandCoins
             : Landmark;
 
-/** The hand: one number, what it's made of on a tap. */
-export function HandCard() {
+/** What's in my hand right now (accounts minus dues and debts, plus what will surely come back). */
+export function useHand() {
   const { accounts, transactions, ious } = useMoney();
-  const [open, setOpen] = useState(false);
+  return useMemo(() => {
+    const h = hand(
+      accounts.map((a) => ({ ...a, balanceMinor: a.balanceMinor ?? null, balanceAt: a.balanceAt ?? null })),
+      transactions,
+      ious,
+    );
+    const known = h.accounts.some((a) => a.nowMinor !== null) || ious.some((d) => !d.settledAt);
+    return { ...h, known };
+  }, [accounts, transactions, ious]);
+}
+
+/** The hand on a tap (spec 0027 §E: Overview's In hand tile): the number and what it's made of. */
+export function HandSheet({ open, onClose }: { open: boolean; onClose(): void }) {
+  const h = useHand();
   const [balances, setBalances] = useState(false);
-  const h = useMemo(
-    () =>
-      hand(
-        accounts.map((a) => ({ ...a, balanceMinor: a.balanceMinor ?? null, balanceAt: a.balanceAt ?? null })),
-        transactions,
-        ious,
-      ),
-    [accounts, transactions, ious],
-  );
-  const known = h.accounts.some((a) => a.nowMinor !== null) || ious.some((d) => !d.settledAt);
   const neg = h.inHandMinor < 0;
   return (
-    <Glass className="flex flex-col gap-1 p-5" aria-label="In your hand">
-      <div className="flex items-center justify-between">
-        <Label>In your hand</Label>
-        <button className="text-[12px] font-semibold text-orv-accent" onClick={() => setBalances(true)}>
-          Balances
-        </button>
-      </div>
-      {known ? (
-        <>
-          <button
-            className="text-left"
-            aria-expanded={open}
-            aria-label={`In your hand: ${formatMoney(h.inHandMinor)}`}
-            onClick={() => setOpen(!open)}
-          >
-            <p className={cn('text-display font-semibold tabular-nums', neg && 'text-orv-danger')}>
+    <>
+      <Sheet
+        open={open && !balances}
+        onClose={onClose}
+        title="In your hand"
+        subtitle="Yours after every due: accounts, minus card and loan dues and what you owe, plus what will surely come back."
+        footer={
+          <Button variant="secondary" onClick={() => setBalances(true)}>
+            <Wallet size={14} /> {h.known ? 'Balances' : 'Set up balances'}
+          </Button>
+        }
+      >
+        {h.known ? (
+          <div className="flex flex-col gap-3">
+            <p className={cn('tabular text-display', neg && 'text-orv-danger')}>
               {neg ? '−' : ''}
               {formatMoney(Math.abs(h.inHandMinor))}
             </p>
-            <p className="flex items-center gap-1 text-small text-orv-text2">
-              {h.owedToMeSureMinor > 0
-                ? `${formatMoney(h.inHandTodayMinor)} without what’s still to come`
-                : neg
-                  ? 'You owe more than you have right now'
-                  : 'Yours, after every due'}
-              <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
-            </p>
-          </button>
-          {open ? (
-            <div className="mt-2 flex flex-col gap-1 text-[13px]">
+            <div className="flex flex-col gap-1.5 text-callout">
               <Line label="In your accounts" minor={h.cashMinor} tone="text-orv-success" />
               {h.duesMinor ? (
                 <Line label="Card & loan dues" minor={-h.duesMinor} tone="text-orv-danger" />
@@ -109,23 +100,82 @@ export function HandCard() {
                 <Line label="Card limit left (not yours)" minor={h.cardAvailableMinor} muted />
               ) : null}
               {h.unknown.length ? (
-                <p className="text-[12px] text-orv-text3">No balance yet: {h.unknown.join(', ')}</p>
+                <p className="text-caption text-orv-text3">No balance yet: {h.unknown.join(', ')}</p>
               ) : null}
             </div>
-          ) : null}
-        </>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-small text-orv-text2">
+          </div>
+        ) : (
+          <p className="text-callout text-orv-text2">
             Tell ORVYN your balances and card dues once; payments keep them current.
           </p>
-          <Button size="sm" variant="primary" className="self-start" onClick={() => setBalances(true)}>
-            <Wallet size={14} /> Set up
-          </Button>
+        )}
+      </Sheet>
+      <BalancesSheet open={balances} onClose={() => setBalances(false)} accountsNow={h.accounts} />
+    </>
+  );
+}
+
+/** Plans → Accounts and balances: every account with what is in it (or owed on it) now. */
+export function AccountsCard() {
+  const h = useHand();
+  const [balances, setBalances] = useState(false);
+  const live = h.accounts;
+  return (
+    <section aria-label="Accounts and balances" className="card flex flex-col gap-2 p-4">
+      <div className="flex min-h-8 items-center gap-2">
+        <h2 className="text-label uppercase text-orv-text2">Accounts and balances</h2>
+        <span className="flex-1" />
+        <Button size="sm" variant="ghost" onClick={() => setBalances(true)}>
+          {live.length ? 'Update' : 'Set up'}
+        </Button>
+      </div>
+      {h.known ? (
+        <div className="flex items-baseline justify-between gap-2 border-b border-orv-line pb-2">
+          <span className="text-callout text-orv-text2">In your hand</span>
+          <span className={cn('tabular text-heading', h.inHandMinor < 0 && 'text-orv-danger')}>
+            {h.inHandMinor < 0 ? '−' : ''}
+            {formatMoney(Math.abs(h.inHandMinor))}
+          </span>
         </div>
+      ) : null}
+      {live.length ? (
+        <ul className="flex flex-col">
+          {live.map((a) => {
+            const Icon = accountIcon(a.kind);
+            return (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => setBalances(true)}
+                  className="flex min-h-10 w-full items-center gap-3 rounded-orv-sm px-1 py-1.5 text-left transition-colors hover:bg-orv-fill"
+                >
+                  <Icon size={16} strokeWidth={1.75} className="shrink-0 text-orv-text2" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-body">{a.name}</span>
+                  {a.availableMinor !== null ? (
+                    <span className="tabular text-caption text-orv-text3">
+                      {formatMoney(a.availableMinor)} left
+                    </span>
+                  ) : null}
+                  <span
+                    className={cn(
+                      'tabular text-body font-semibold',
+                      a.nowMinor === null ? 'text-orv-text3' : a.owed && 'text-orv-danger',
+                    )}
+                  >
+                    {a.nowMinor === null ? '—' : `${a.owed ? '−' : ''}${formatMoney(a.nowMinor)}`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-callout text-orv-text2">
+          Add your bank accounts, cards and cash once; payments keep them current.
+        </p>
       )}
       <BalancesSheet open={balances} onClose={() => setBalances(false)} accountsNow={h.accounts} />
-    </Glass>
+    </section>
   );
 }
 
@@ -337,7 +387,7 @@ function AccountForm({
 }
 
 /** Who owes whom: net per person, biggest first; tap a person to record a payment or settle. */
-export function PeopleCard() {
+export function PeopleCard({ limit = 6 }: { limit?: number }) {
   const { ious } = useMoney();
   const people = useMemo(() => peopleBalances(ious), [ious]);
   const [adding, setAdding] = useState(false);
@@ -345,63 +395,75 @@ export function PeopleCard() {
   const toMe = people.filter((p) => p.netMinor > 0).reduce((a, p) => a + p.netMinor, 0);
   const iOwe = people.filter((p) => p.netMinor < 0).reduce((a, p) => a - p.netMinor, 0);
   return (
-    <Glass className="flex flex-col gap-2 p-4" aria-label="Who owes whom">
-      <div className="flex items-center justify-between">
-        <Label>Who owes whom</Label>
+    <section className="card flex flex-col gap-1 p-4" aria-label="Who owes whom">
+      <div className="flex min-h-8 items-center gap-2">
+        <h2 className="text-label uppercase text-orv-text2">People</h2>
+        <span className="flex-1" />
         <Button size="sm" variant="ghost" aria-label="Add who owes whom" onClick={() => setAdding(true)}>
           <Plus size={14} />
         </Button>
       </div>
       {people.length ? (
         <>
-          <p className="text-[12px] text-orv-text2">
+          <p className="tabular pb-1 text-caption text-orv-text2">
             {toMe ? <span className="text-orv-success">{formatMoney(toMe)} coming to you</span> : null}
             {toMe && iOwe ? ' · ' : null}
-            {iOwe ? <span className="text-orv-danger">you owe {formatMoney(iOwe)}</span> : null}
+            {iOwe ? <span>you owe {formatMoney(iOwe)}</span> : null}
           </p>
-          {people.slice(0, 6).map((p) => (
+          {people.slice(0, limit).map((p) => (
             <button
               key={p.person}
-              className="flex items-center gap-3 rounded-orv-md px-1 py-1.5 text-left hover:bg-orv-fill"
+              type="button"
+              className="flex min-h-10 items-center gap-3 rounded-orv-sm px-1 py-1 text-left transition-colors hover:bg-orv-fill"
               onClick={() => setPerson(p.person)}
             >
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
-                style={{
-                  background: `color-mix(in srgb, var(${p.netMinor >= 0 ? '--orv-success' : '--orv-danger'}) 15%, transparent)`,
-                }}
+                className={cn(
+                  'grid size-7 shrink-0 place-items-center rounded-full text-caption font-semibold',
+                  p.netMinor >= 0 ? 'bg-orv-success-soft text-orv-success' : 'bg-orv-fill text-orv-text2',
+                )}
                 aria-hidden
               >
                 {p.person.slice(0, 1).toUpperCase()}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-medium">{p.person}</span>
-                <span className="block text-[12px] text-orv-text2">
-                  {p.netMinor >= 0 ? 'owes you' : 'you owe'}
-                  {p.nextDue
-                    ? ` · by ${new Date(`${p.nextDue}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
-                    : ''}
-                </span>
-              </span>
-              <span
-                className={cn(
-                  'font-semibold tabular-nums',
-                  p.netMinor >= 0 ? 'text-orv-success' : 'text-orv-danger',
+              <span className="min-w-0 flex-1 truncate text-body">
+                {p.netMinor >= 0 ? (
+                  <>
+                    {p.person} <span className="text-orv-text2">owes you</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-orv-text2">You owe</span> {p.person}
+                  </>
                 )}
-              >
+                {p.nextDue ? (
+                  <span className="text-caption text-orv-text3">
+                    {' '}
+                    · by{' '}
+                    {new Date(`${p.nextDue}T12:00:00`).toLocaleDateString(undefined, {
+                      day: 'numeric',
+                      month: 'short',
+                    })}
+                  </span>
+                ) : null}
+              </span>
+              <span className={cn('tabular text-body font-semibold', p.netMinor >= 0 && 'text-orv-success')}>
                 {formatMoney(Math.abs(p.netMinor))}
               </span>
             </button>
           ))}
+          {people.length > limit ? (
+            <p className="px-1 text-caption text-orv-text3">and {people.length - limit} more</p>
+          ) : null}
         </>
       ) : (
-        <p className="text-small text-orv-text2">
+        <p className="text-callout text-orv-text2">
           Lent someone cash, or holding money for someone? Note it here — it counts in what’s in your hand.
         </p>
       )}
       <DebtSheet open={adding} onClose={() => setAdding(false)} />
       <PersonSheet person={person} onClose={() => setPerson(null)} />
-    </Glass>
+    </section>
   );
 }
 

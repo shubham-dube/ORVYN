@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, showMoney, signInWithEmail } from './helpers';
 
 const today = () => {
   const d = new Date();
@@ -13,33 +13,39 @@ test('Money: typed entries, budgets, a statement import that skips what is alrea
   await page.getByRole('link', { name: 'Money' }).first().click();
   await expect(page.getByRole('heading', { name: 'Money', level: 1 })).toBeVisible();
 
-  // other tests may have spent already: compare with what's there now
-  const spent = async () =>
-    Number(((await page.getByLabel('Spent this month').textContent()) ?? '0').replace(/[^\d]/g, ''));
+  // other tests may have spent already: compare with what's there now (Overview's month summary)
+  const spent = async () => {
+    await showMoney(page, 'Overview');
+    return Number(((await page.getByLabel('Spent this month').textContent()) ?? '0').replace(/[^\d]/g, ''));
+  };
+  await showMoney(page, 'Overview');
   await expect(page.getByLabel('Spent this month')).toBeVisible();
   await page.waitForLoadState('networkidle'); // this device has caught up with what others recorded
   const before = await spent();
 
-  // typed: the chip shows what was understood
+  // typed (Activity): the chip shows what was understood
+  await showMoney(page, 'Activity');
   await page.getByLabel('New transaction').fill('spent 240 on lunch at swiggy');
   await expect(page.getByText('₹240 · Swiggy · Food & dining')).toBeVisible();
   await page.keyboard.press('Enter');
-  const list = page.getByRole('list', { name: 'Transactions this month' });
+  const list = page.getByRole('list', { name: 'Transactions' });
   await expect(list.getByText('Swiggy', { exact: true }).first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   const swiggies = await list.getByText('Swiggy', { exact: true }).count();
   await expect.poll(spent).toBe(before + 240);
 
+  await showMoney(page, 'Activity');
   await page.getByLabel('New transaction').fill('got 500 from rahul');
   await page.keyboard.press('Enter');
   await expect(list.getByText('Rahul')).toBeVisible();
 
-  // a budget for food
-  const budgets = page.getByRole('region', { name: 'Set budgets' }).or(page.getByLabel('Set budgets'));
+  // a budget for food (Plans)
+  await showMoney(page, 'Plans');
+  const budgets = page.getByRole('region', { name: 'Set budgets' });
   await budgets.getByLabel('Budget for').selectOption({ label: 'Food & dining' });
   await budgets.getByLabel('Budget amount').fill('200');
   await budgets.getByRole('button', { name: 'Set' }).click();
-  await expect(page.getByLabel('Budgets').getByText(/ \/ ₹200$/)).toBeVisible();
+  await expect(budgets.getByText(/of ₹200/)).toBeVisible();
 
   // a statement with the same lunch (same day, same amount) and one new row
   const csv = `Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
@@ -55,14 +61,17 @@ ${today()},UPI-UBER INDIA-uber@axis-UTIB0000001-432112345690-UPI,000043211234569
   await sheet.getByRole('button', { name: 'Import' }).click();
   await expect(page.getByText('Imported 1')).toBeVisible();
   await expect(page.getByText('1 were already here')).toBeVisible();
+  await showMoney(page, 'Activity');
   await expect(list.getByText('Uber')).toBeVisible();
   await expect(list.getByText('Swiggy', { exact: true })).toHaveCount(swiggies); // the statement's lunch was the one already here
   expect(await spent()).toBe(before + 240 + 180);
-  // imported rows wait in "New" for a look
-  await page.getByRole('button', { name: 'Looks right: Uber' }).click();
+  // imported rows wait in To check for a look; All fine files them
+  await expect(page.getByRole('list', { name: 'New transactions' }).getByText('Uber')).toBeVisible();
+  await page.getByRole('button', { name: 'All fine' }).click();
   await expect(page.getByRole('list', { name: 'New transactions' })).toHaveCount(0);
 
-  // edit: Swiggy was a team dinner on the card → note it, then delete Rahul's
+  // edit (Activity): Swiggy was a team dinner on the card → note it, then delete Rahul's
+  await showMoney(page, 'Activity');
   await list.getByText('Swiggy', { exact: true }).first().click();
   const tx = page.getByRole('dialog', { name: 'Transaction' });
   await tx.getByLabel('Note').fill('team dinner');

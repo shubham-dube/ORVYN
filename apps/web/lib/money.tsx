@@ -2,11 +2,14 @@
 
 import {
   type Account,
+  type Bill,
+  BillFields,
   type Budget,
   type Category,
   type Iou,
   IouFields,
   MONEY_ACCOUNT,
+  MONEY_BILL,
   MONEY_BUDGET,
   MONEY_CATEGORY,
   MONEY_IOU,
@@ -39,6 +42,9 @@ interface MoneyCtx {
   recurring: Recurring[];
   /** who owes whom (spec 0014) */
   ious: Iou[];
+  /** bills with a due date (spec 0027 §C) */
+  bills: Bill[];
+  saveBill(id: string | null, f: Partial<Bill>): Promise<string>;
   saveIou(id: string | null, f: Partial<Iou>): Promise<string>;
   removeIou(id: string): Promise<void>;
   addTransaction(f: Partial<Transaction> & { amountMinor: number }): Promise<string>;
@@ -69,17 +75,19 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [recurring, setRecurring] = useState<Recurring[]>([]);
   const [ious, setIous] = useState<Iou[]>([]);
+  const [bills, setBills] = useState<Bill[]>([]);
   const [ready, setReady] = useState(false);
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, r, d] = await Promise.all([
+    const [a, c, t, b, r, d, bl] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
       client.list<Budget>(MONEY_BUDGET),
       client.list<Recurring>(MONEY_RECURRING),
       client.list<Iou>(MONEY_IOU),
+      client.list<Bill>(MONEY_BILL),
     ]);
     setAccounts(a);
     setCategories([...c].sort((x, y) => (x.order ?? 0) - (y.order ?? 0)));
@@ -89,6 +97,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     setBudgets(b);
     setRecurring(r);
     setIous(d.map((x) => ({ ...IOU_DEFAULTS, ...x })));
+    setBills(bl.map((x) => ({ ...BILL_DEFAULTS, ...x })).sort((x, y) => x.dueDate.localeCompare(y.dueDate)));
     setReady(true);
     if (!c.length && !setupAsked.current) {
       setupAsked.current = true;
@@ -111,6 +120,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       budgets,
       recurring,
       ious,
+      bills,
+      saveBill: (id, f) =>
+        write(async (c) => (id ? (await c.upsert(MONEY_BILL, f, id), id) : c.upsert(MONEY_BILL, f))),
       saveIou: (id, f) =>
         write(async (c) => (id ? (await c.upsert(MONEY_IOU, f, id), id) : c.upsert(MONEY_IOU, f))),
       removeIou: (id) => write((c) => c.remove(MONEY_IOU, id)),
@@ -166,7 +178,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
               r.merchant !== undefined
                 ? { merchant: r.merchant, category: null }
                 : cleanMerchant(narrationPayee(r.description));
-            const named = r.category ? categories.find((c) => lower(c.name) === lower(r.category)) : undefined;
+            const named = r.category
+              ? categories.find((c) => lower(c.name) === lower(r.category))
+              : undefined;
             const fields = {
               amountMinor: r.amountMinor,
               direction: r.direction,
@@ -177,7 +191,8 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
                 named?.id ??
                 (r.direction === 'debit' || m.category === 'salary' ? bySlug(m.category)?.id : null) ??
                 null,
-              accountId: (r.account && accounts.find((a) => lower(a.name) === lower(r.account))?.id) || accountId,
+              accountId:
+                (r.account && accounts.find((a) => lower(a.name) === lower(r.account))?.id) || accountId,
               source: 'statement' as const,
               dedupeKey: key,
               refNo: r.refNo,
@@ -192,13 +207,14 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
           return { added, skipped: rows.length - added };
         }),
     };
-  }, [ready, accounts, categories, transactions, budgets, recurring, ious, write]);
+  }, [ready, accounts, categories, transactions, budgets, recurring, ious, bills, write]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 /** Defaults for fields a record written offline doesn't carry yet. */
 const TX_DEFAULTS = TransactionFields.omit({ amountMinor: true, occurredAt: true }).parse({});
+const BILL_DEFAULTS = BillFields.omit({ title: true, amountMinor: true, dueDate: true }).parse({});
 const IOU_DEFAULTS = IouFields.omit({
   person: true,
   direction: true,

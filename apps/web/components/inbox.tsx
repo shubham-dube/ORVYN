@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
+import { useMoneyMaybe } from '@/lib/money';
 import { useTodayMaybe } from '@/lib/today';
 
 /** The smart inbox (spec 0017 B): every mailbox, in order of what matters. */
@@ -112,6 +113,7 @@ export function MailRow({
 }) {
   const toast = useToast();
   const today = useTodayMaybe();
+  const money = useMoneyMaybe();
   const [menu, setMenu] = useState(false);
   const [task, setTask] = useState(false);
   const [gone, setGone] = useState(false);
@@ -269,6 +271,25 @@ export function MailRow({
               transition={spring.snappy}
               className="glass-float absolute right-0 top-9 z-30 w-56 rounded-orv-md p-1.5"
             >
+              {money && m.category === 'bill' && m.amountMinor && m.dueDate ? (
+                <Item
+                  icon={<CircleDollarSign size={14} />}
+                  label="Add to Money as a bill"
+                  onClick={async () => {
+                    setMenu(false);
+                    try {
+                      await api(`/money/bills/from-inbox/${m.id}`, { method: 'POST' });
+                      toast({
+                        title: 'Added to Money',
+                        body: 'It shows in Upcoming until it’s paid.',
+                        tone: 'success',
+                      });
+                    } catch {
+                      toast({ title: 'Couldn’t add that bill', tone: 'danger' });
+                    }
+                  }}
+                />
+              ) : null}
               <Item
                 icon={<AlarmClock size={14} />}
                 label="Remind me tomorrow"

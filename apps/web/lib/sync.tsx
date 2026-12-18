@@ -50,7 +50,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const off = client.onChange(bump);
     // the server refused a change: say so (a duplicate payment is just dropped), and show the server's truth
     const offRejected = client.onRejected((r) => {
-      if (r.reason === 'duplicate') return;
+      if (r.reason === 'duplicate') {
+        void dropDuplicate(client, r).then(bump);
+        return;
+      }
       toast({
         title: 'A change couldn’t be saved',
         body:
@@ -93,6 +96,22 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [client, version, pending],
   );
   return value ? <Ctx.Provider value={value}>{children}</Ctx.Provider> : <>{children}</>;
+}
+
+/**
+ * The server already had this payment (spec 0027 §B: another sighting of it, merged into its row): forget the local
+ * copy and anything still queued for it, then pull — the server's row arrives with the merged `seenIn`.
+ */
+export async function dropDuplicate(
+  client: SyncClient,
+  r: { entity: string; entityId: string },
+): Promise<void> {
+  await client.db.transaction('rw', client.db.records, client.db.outbox, async () => {
+    await client.db.records.delete([r.entity, r.entityId]);
+    await client.db.outbox.where('[entity+entityId]').equals([r.entity, r.entityId]).delete();
+  });
+  // a sync is running (this came from its push): this asks it for one more pass, which pulls the merged row
+  void client.sync().catch(() => undefined);
 }
 
 export function useSync(): SyncCtx {
