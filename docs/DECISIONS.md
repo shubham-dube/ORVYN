@@ -13,6 +13,11 @@ The founder's choices (newest first). Technical consequences are recorded as ADR
 | D-0030-1 | Mail actions   | Acting on mail (read, archive, snooze, trash, send) is an opt-in "Allow actions" per account (Gmail modify + send; IMAP + SMTP).      |
 | D-0030-2 | Mail AI        | Besides triage, the AI reads a thread only when the person taps Draft a reply; nothing is sent without the person's Send press.     |
 | D-0030-3 | Mail bodies    | Opened mail is fetched on demand and never stored; remote images are blocked until the person shows them.                            |
+| D-0031-1 | Library search | Full text in chunks with Postgres full-text + trigram; "Ask the Library" answers only from retrieved chunks, with sources.         |
+| D-0031-2 | Library share  | View-only links that expire (1/7/30 days), revocable, optional PIN.                                                                 |
+| D-0032-1 | Vault sharing  | Item sharing and emergency access with sealed keys (ADR-0022); the server never holds anything it can open.                       |
+| D-0032-2 | Vault health   | Breach check from the device with HIBP k-anonymity (5-char hash prefix only).                                                       |
+| D-0032-3 | Vault autofill | Android Autofill service for apps and browsers; extension fills cards/addresses on click only.                                     |
 ## Decided — 2026-12-18 (spec 0027, Money v2 — the founder asked for mail capture; the rest chosen for you; change any)
 
 | #        | Topic         | Decision                                                                                                                                       |
