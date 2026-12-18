@@ -1,7 +1,9 @@
 import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { DROP_ITEM, DropItemFields } from '@orvyn/contracts';
 import { and, eq, isNull } from 'drizzle-orm';
+import { AssistantModule } from '../assistant/assistant.module';
 import { files } from '../files/files.schema';
+import { LibraryModule } from '../library/library.module';
 import { Rejected, SyncRegistry } from '../sync/sync.registry';
 import { SyncModule } from '../sync/sync.module';
 import { serverOrigin } from '../sync/sync.service';
@@ -42,5 +44,9 @@ class DropEntities implements OnModuleInit {
   }
 }
 
-@Module({ imports: [SyncModule], providers: [DropEntities, DropService], exports: [DropService] })
+@Module({
+  imports: [SyncModule, AssistantModule, LibraryModule],
+  providers: [DropEntities, DropService],
+  exports: [DropService],
+})
 export class DropModule {}

@@ -1,0 +1,1 @@
+ALTER TABLE "drop_items" ADD COLUMN "hint" text;

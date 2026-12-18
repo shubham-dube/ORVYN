@@ -25,7 +25,7 @@ export class FakeModel implements Model {
     const answer = h
       ? h(text, o.parts)
       : o.task === 'drop.understand'
-        ? understand(text, o.parts)
+        ? understand(text, o.parts, o.system)
         : o.task === 'assistant.chat'
           ? assistant(text)
           : o.task === 'library.read'
@@ -94,12 +94,14 @@ function libraryRead(text: string, parts: Part[]): unknown {
 const MONEY =
   /(?:spent|paid|pay|gave|bought|₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:rs|rupees|₹)/i;
 
-function understand(text: string, parts: Part[]): unknown {
-  const image = parts.find((p) => p.type === 'image');
+function understand(text: string, parts: Part[], system = ''): unknown {
+  const image = parts.find((p) => p.type === 'image' || p.type === 'file');
   const now = new Date();
+  // Capture's hint (spec 0028): "scan bill" says it's a payment
+  const saidExpense = /said this is an expense/i.test(system);
   if (image) {
-    const name = (image.type === 'image' && image.name) || '';
-    if (/receipt|bill|invoice/i.test(name) || /receipt|bill/i.test(text)) {
+    const name = ((image.type === 'image' || image.type === 'file') && image.name) || '';
+    if (saidExpense || /receipt|bill|invoice/i.test(name) || /receipt|bill/i.test(text)) {
       return {
         kind: 'expense',
         amount: 499,
@@ -112,6 +114,13 @@ function understand(text: string, parts: Part[]): unknown {
         why: 'A receipt with a total of ₹499',
       };
     }
+    if (image.type === 'file')
+      return {
+        kind: 'file',
+        title: name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ') || 'Document',
+        category: /pan|aadhaar|passport|licen[cs]e/i.test(`${name} ${text}`) ? 'Identity' : 'Other',
+        why: 'A document to keep',
+      };
     return { kind: 'note', title: 'Photo', text: text || '', why: 'A photo without a receipt in it' };
   }
   const money = MONEY.exec(text);

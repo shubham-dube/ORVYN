@@ -212,7 +212,13 @@ function Composer() {
 
 // ------------------------------------------------------------------ what came of it
 
-const KIND_ICON = { task: CheckCircle2, event: CalendarDays, expense: Receipt, note: StickyNote } as const;
+const KIND_ICON = {
+  task: CheckCircle2,
+  event: CalendarDays,
+  expense: Receipt,
+  note: StickyNote,
+  file: FileText,
+} as const;
 
 function Items() {
   const { ready, items } = useDrop();
@@ -550,7 +556,7 @@ function Proposal({ item, onConfirm }: { item: DropItem; onConfirm(p: DropPropos
             setBusy(false);
           }}
         >
-          {p.kind === 'note' ? 'Keep note' : p.kind === 'expense' ? 'Add to Money' : 'Add to Today'}
+          {p.kind === 'note' ? 'Keep note' : p.kind === 'file' ? 'Keep in Library' : p.kind === 'expense' ? 'Add to Money' : 'Add to Today'}
         </Button>
       </div>
     </div>

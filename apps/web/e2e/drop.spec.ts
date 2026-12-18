@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail, showList } from './helpers';
+import { OWNER, showList, showMoney, signInWithEmail } from './helpers';
 
 // a tiny PNG: the fake model reads a file called receipt.* as a ₹499 receipt
 const PNG = Buffer.from(
@@ -49,7 +49,8 @@ test('Drop: text, a receipt photo and the command bar become suggestions; confir
 
   // where they landed
   await page.goto('/money');
-  await expect(page.getByRole('list', { name: 'Transactions this month' }).getByText('Zomato')).toBeVisible();
+  await showMoney(page, 'Activity');
+  await expect(page.getByRole('list', { name: 'Transactions' }).getByText('Zomato')).toBeVisible();
   await page.goto('/today');
   await showList(page);
   await expect(page.getByText('Call HDFC about the card')).toBeVisible();

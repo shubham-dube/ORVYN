@@ -13,6 +13,8 @@ export const dropItems = pgTable(
     fileName: text('file_name'),
     url: text('url'),
     source: text('source').notNull().default('web'),
+    /** Capture v2 (spec 0028): what the person said it is ('task' | 'expense' | 'event' | 'note'). */
+    hint: text('hint'),
     status: text('status').notNull().default('new'),
     proposal: jsonb('proposal').$type<Record<string, unknown> | null>(),
     problem: text('problem'),

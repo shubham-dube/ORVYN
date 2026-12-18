@@ -8,6 +8,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB, type Db } from '../../db/db.module';
 import { AccessService } from '../access/access.service';
 import { AiBadAnswer, AiOff, AiPaused, AiService, type Part } from '../ai/ai.service';
+import { fileParts } from '../files/file-parts';
 import { FilesService } from '../files/files.service';
 import { NotifyService } from '../notify/notify.service';
 import { deliveryFor } from '../notify/ways';
@@ -112,6 +113,14 @@ export class LibraryService implements OnModuleInit, OnModuleDestroy {
     // a date or switch the person just changed: look again at what is due
     if (!serverOrigin.getStore() && (doc.expiresOn || doc.status === 'ready'))
       await this.remindExpiries(e.ownerId).catch(() => undefined);
+  }
+
+  /**
+   * Another module filed a document as the server (Drop's "keep in Library", spec 0028 §C): read it like one a device
+   * added. Only a document still 'new' is read.
+   */
+  async readSoon(ownerId: string, docId: string): Promise<void> {
+    await this.queue.add('read', { kind: 'read', ownerId, docId }, { jobId: `r-${docId}-${Date.now()}` });
   }
 
   private async doc(ownerId: string, id: string): Promise<Doc | null> {
@@ -220,12 +229,7 @@ for search, at most a few paragraphs). Never invent a date or an amount: if it i
     if (doc.text) out.push({ type: 'text', text: doc.text.slice(0, 20_000) });
     if (doc.fileId) {
       const f = await this.files.read(ownerId, doc.fileId);
-      out.push({ type: 'text', text: `File: ${f.name} (${f.mime})` });
-      const url = `data:${f.mime};base64,${Buffer.from(f.bytes).toString('base64')}`;
-      if (f.mime.startsWith('image/')) out.push({ type: 'image', name: f.name, dataUrl: url });
-      else if (f.mime === 'application/pdf') out.push({ type: 'file', name: f.name, dataUrl: url });
-      else if (f.mime === 'text/plain')
-        out.push({ type: 'text', text: Buffer.from(f.bytes).toString('utf8').slice(0, 20_000) });
+      out.push(...fileParts(f, { maxText: 20_000 }).parts);
     }
     if (!out.length) out.push({ type: 'text', text: '(empty)' });
     return out;

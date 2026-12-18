@@ -140,7 +140,8 @@ export function DropProvider({ children }: { children: ReactNode }) {
           await c.upsert(
             DROP_ITEM,
             {
-              status: p.kind === 'note' ? 'kept' : 'done',
+              // a note or file is filed in the Library by the server (spec 0028 C)
+              status: 'done',
               resultRef: ref,
               correction: changed ? p : null,
             },

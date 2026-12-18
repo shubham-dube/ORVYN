@@ -1,0 +1,918 @@
+[
+  {
+    "input": "buy milk",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Buy milk",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "call mom at 5",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Call mom",
+        "inbox": false,
+        "dueAt": "2026-12-18 17:00"
+      }
+    ]
+  },
+  {
+    "input": "call the bank tomorrow 11am",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Call the bank",
+        "inbox": false,
+        "dueAt": "2026-12-19 11:00"
+      }
+    ]
+  },
+  {
+    "input": "pay rent on the 1st",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Pay rent",
+        "inbox": false,
+        "dueDate": "2027-01-01"
+      }
+    ]
+  },
+  {
+    "input": "pay electricity bill tomorrow",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Pay electricity bill",
+        "inbox": false,
+        "dueDate": "2026-12-19"
+      }
+    ]
+  },
+  {
+    "input": "renew passport next month",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Renew passport",
+        "inbox": false
+      }
+    ]
+  },
+  {
+    "input": "gym 7am tomorrow",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Gym",
+        "inbox": false,
+        "dueAt": "2026-12-19 07:00"
+      }
+    ]
+  },
+  {
+    "input": "submit the report by monday",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Submit the report",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "water the plants every sunday",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Water the plants",
+        "inbox": false
+      }
+    ]
+  },
+  {
+    "input": "kal shaam 6 baje call mom",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Call mom",
+        "inbox": false,
+        "dueAt": "2026-12-19 18:00"
+      }
+    ]
+  },
+  {
+    "input": "book train tickets",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Book train tickets",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "fix the leaking tap",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Fix the leaking tap",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "send invoice to Arjun friday",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Send invoice to Arjun",
+        "inbox": false,
+        "dueDate": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "input": "task: order a new charger",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Order a new charger",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "todo: clean the fridge",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Clean the fridge",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "pick up dry cleaning at 6pm",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Pick up dry cleaning",
+        "inbox": false,
+        "dueAt": "2026-12-18 18:00"
+      }
+    ]
+  },
+  {
+    "input": "paid 240 lunch",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 240,
+        "category": "food"
+      }
+    ]
+  },
+  {
+    "input": "spent 240 on lunch at swiggy",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 240
+      }
+    ]
+  },
+  {
+    "input": "uber 180",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 180,
+        "category": "transport"
+      }
+    ]
+  },
+  {
+    "input": "₹450 groceries",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 450,
+        "category": "groceries"
+      }
+    ]
+  },
+  {
+    "input": "1.2k groceries yesterday",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 1200,
+        "category": "groceries"
+      }
+    ]
+  },
+  {
+    "input": "rs 99 chai",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 99,
+        "category": "food"
+      }
+    ]
+  },
+  {
+    "input": "petrol 2000",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 2000,
+        "category": "fuel"
+      }
+    ]
+  },
+  {
+    "input": "paid 1500 for electricity bill",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 1500,
+        "category": "bills"
+      }
+    ]
+  },
+  {
+    "input": "movie tickets 600 spent",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 600,
+        "category": "entertainment"
+      }
+    ]
+  },
+  {
+    "input": "got 500 from rahul",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "income",
+        "amount": 500
+      }
+    ]
+  },
+  {
+    "input": "salary 85000 credited",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "income",
+        "amount": 85000,
+        "category": "salary"
+      }
+    ]
+  },
+  {
+    "input": "received refund 349",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "income",
+        "amount": 349,
+        "category": "refunds"
+      }
+    ]
+  },
+  {
+    "input": "paid 120 for chai and breakfast",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 120,
+        "category": "food"
+      }
+    ]
+  },
+  {
+    "input": "spent 3,400 on shoes",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "expense",
+        "amount": 3400,
+        "category": "shopping"
+      }
+    ]
+  },
+  {
+    "input": "meeting with Priya friday 3pm",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Meeting with Priya",
+        "start": "2026-12-18 15:00",
+        "durationMin": 60
+      }
+    ]
+  },
+  {
+    "input": "Dinner with Riya, Kabir at 8",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Dinner with Riya, Kabir",
+        "start": "2026-12-18 20:00",
+        "durationMin": 60
+      }
+    ]
+  },
+  {
+    "input": "standup 10am for 30m",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Standup",
+        "start": "2026-12-18 10:00",
+        "durationMin": 30
+      }
+    ]
+  },
+  {
+    "input": "dentist appointment tomorrow 11am",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Dentist appointment",
+        "start": "2026-12-19 11:00",
+        "durationMin": 60
+      }
+    ]
+  },
+  {
+    "input": "interview with Acme monday 2pm",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Interview with Acme",
+        "start": "2026-12-21 14:00",
+        "durationMin": 60
+      }
+    ]
+  },
+  {
+    "input": "yoga class 7am tomorrow for 45m",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Yoga class",
+        "start": "2026-12-19 07:00",
+        "durationMin": 45
+      }
+    ]
+  },
+  {
+    "input": "coffee with Sam at 4pm",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "event",
+        "title": "Coffee with Sam",
+        "start": "2026-12-18 16:00",
+        "durationMin": 60
+      }
+    ]
+  },
+  {
+    "input": "note: the wifi password for the guest network is on the fridge",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "note"
+      }
+    ]
+  },
+  {
+    "input": "idea: a weekend trip to Lonavala in January",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "note"
+      }
+    ]
+  },
+  {
+    "input": "Things I liked about the new office. The light is good. The chairs are bad. The coffee machine is slow and loud.",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "note"
+      }
+    ]
+  },
+  {
+    "input": "https://example.com/article/how-to-save",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "link",
+        "suggested": "note"
+      }
+    ]
+  },
+  {
+    "input": "read example.com/blog tomorrow",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "link",
+        "suggested": "task"
+      }
+    ]
+  },
+  {
+    "input": "watch https://videos.example.org/talk",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "link",
+        "suggested": "task"
+      }
+    ]
+  },
+  {
+    "input": "www.example.in/recipes good paneer recipe",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "link",
+        "suggested": "note"
+      }
+    ]
+  },
+  {
+    "input": "what did I spend on food this month?",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "ask"
+      }
+    ]
+  },
+  {
+    "input": "how much is left in my budget",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "ask"
+      }
+    ]
+  },
+  {
+    "input": "when is my car insurance due?",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "ask"
+      }
+    ]
+  },
+  {
+    "input": "what’s on today?",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "ask"
+      }
+    ]
+  },
+  {
+    "input": "ask: summarise my week",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "ask"
+      }
+    ]
+  },
+  {
+    "input": "should I pay the card bill now?",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "ask"
+      }
+    ]
+  },
+  {
+    "input": "find passport",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "find",
+        "query": "passport"
+      }
+    ]
+  },
+  {
+    "input": "search for rent agreement",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "find",
+        "query": "rent agreement"
+      }
+    ]
+  },
+  {
+    "input": "where is my PAN card?",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "find",
+        "query": "PAN card"
+      }
+    ]
+  },
+  {
+    "input": "open vault",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "go",
+        "route": "vault"
+      }
+    ]
+  },
+  {
+    "input": "settings",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "go",
+        "route": "settings"
+      }
+    ]
+  },
+  {
+    "input": "go to money",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "go",
+        "route": "money"
+      }
+    ]
+  },
+  {
+    "input": "show library",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "go",
+        "route": "library"
+      }
+    ]
+  },
+  {
+    "input": "milk, eggs; call mom at 5; paid 240 lunch",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Milk",
+        "inbox": true
+      },
+      {
+        "kind": "task",
+        "title": "Eggs",
+        "inbox": true
+      },
+      {
+        "kind": "task",
+        "title": "Call mom",
+        "inbox": false,
+        "dueAt": "2026-12-18 17:00"
+      },
+      {
+        "kind": "expense",
+        "amount": 240,
+        "category": "food"
+      }
+    ]
+  },
+  {
+    "input": "milk, eggs, bread",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Milk",
+        "inbox": true
+      },
+      {
+        "kind": "task",
+        "title": "Eggs",
+        "inbox": true
+      },
+      {
+        "kind": "task",
+        "title": "Bread",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "call mom at 5, pay rent friday",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Call mom",
+        "inbox": false,
+        "dueAt": "2026-12-18 17:00"
+      },
+      {
+        "kind": "task",
+        "title": "Pay rent",
+        "inbox": false,
+        "dueDate": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "input": "buy milk\nuber 180\nmeeting with Priya friday 3pm",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Buy milk",
+        "inbox": true
+      },
+      {
+        "kind": "expense",
+        "amount": 180,
+        "category": "transport"
+      },
+      {
+        "kind": "event",
+        "title": "Meeting with Priya",
+        "start": "2026-12-18 15:00",
+        "durationMin": 60
+      }
+    ]
+  },
+  {
+    "input": "- buy milk\n- call plumber tomorrow",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Buy milk",
+        "inbox": true
+      },
+      {
+        "kind": "task",
+        "title": "Call plumber",
+        "inbox": false,
+        "dueDate": "2026-12-19"
+      }
+    ]
+  },
+  {
+    "input": "buy milk, eggs and bread",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Buy milk, eggs and bread",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "milk, eggs tomorrow",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money", "library", "vault", "assistant", "drop"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Milk, eggs",
+        "inbox": false,
+        "dueDate": "2026-12-19"
+      }
+    ]
+  },
+  {
+    "input": "paid 240 lunch",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "library"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Paid 240 lunch",
+        "inbox": true
+      }
+    ]
+  },
+  {
+    "input": "spent 99 on chai",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["library"],
+    "expect": [
+      {
+        "kind": "note"
+      }
+    ]
+  },
+  {
+    "input": "what’s on today?",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "library"],
+    "expect": [
+      {
+        "kind": "task",
+        "dueDate": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "input": "open vault",
+    "now": "2026-12-18T09:30:00+05:30",
+    "timeZone": "Asia/Kolkata",
+    "features": ["today", "money"],
+    "expect": [
+      {
+        "kind": "task",
+        "title": "Open vault",
+        "inbox": true
+      }
+    ]
+  }
+]

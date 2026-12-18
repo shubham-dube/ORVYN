@@ -48,6 +48,14 @@ export const DropProposal = z.discriminatedUnion('kind', [
     text: z.string().max(20_000).default(''),
     why: z.string().max(200).default(''),
   }),
+  /** a file to keep in Library as it is (spec 0028 §C): confirming files it there with this title and category */
+  z.object({
+    kind: z.literal('file'),
+    title: z.string().min(1).max(200),
+    /** one of LIBRARY_CATEGORIES (anything else is filed as Other) */
+    category: z.string().max(40).default('Other'),
+    why: z.string().max(200).default(''),
+  }),
 ]);
 export type DropProposal = z.infer<typeof DropProposal>;
 
@@ -62,6 +70,10 @@ export const DROP_STATUSES = [
   'dismissed',
 ] as const;
 
+/** What the person said a capture is (spec 0028): the reader prefers that kind. Scan bill sends 'expense'. */
+export const DROP_HINTS = ['task', 'expense', 'event', 'note'] as const;
+export type DropHint = (typeof DROP_HINTS)[number];
+
 export const DropItemFields = z.object({
   kind: z.enum(['text', 'voice', 'photo', 'file', 'link']).default('text'),
   /** what was typed, the voice transcript (made on the device), or a caption */
@@ -70,6 +82,8 @@ export const DropItemFields = z.object({
   fileName: z.string().max(200).nullable().default(null),
   url: z.string().url().max(2000).nullable().default(null),
   source: z.enum(['orb', 'share', 'web', 'extension', 'desktop', 'widget']).default('web'),
+  /** what the person said it is (Capture's chips, Scan bill); null = let the reader decide */
+  hint: z.enum(DROP_HINTS).nullable().default(null),
   status: z.enum(DROP_STATUSES).default('new'),
   /** written only by the server */
   proposal: DropProposal.nullable().default(null),
