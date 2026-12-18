@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/state.dart';
 import '../sync/sync_client.dart';
+import 'match.dart';
 import 'parse.dart';
 import 'spend_date.dart';
 
@@ -13,6 +14,7 @@ const moneyTransaction = 'money.transaction';
 const moneyBudget = 'money.budget';
 const moneyRecurring = 'money.recurring';
 const moneyIou = 'money.iou';
+const moneyBill = 'money.bill';
 
 class TxItem {
   TxItem(this.id, this.data);
@@ -29,6 +31,17 @@ class TxItem {
   String get note => (data['note'] as String?) ?? '';
   String get source => (data['source'] as String?) ?? 'manual';
   String? get dedupeKey => data['dedupeKey'] as String?;
+  String? get refNo => data['refNo'] as String?;
+  List<String> get tags => [for (final t in (data['tags'] as List?) ?? const []) '$t'];
+
+  /// every source this payment was seen in (spec 0027 §B); an older row without the list was seen in its source
+  List<String> get seenIn {
+    final l = [for (final s in (data['seenIn'] as List?) ?? const []) '$s'];
+    return l.isEmpty ? [source] : l;
+  }
+
+  /// the payment this credit gives money back for (spec 0027 §D)
+  String? get refundOf => data['refundOf'] as String?;
   bool get transfer => data['transfer'] == true;
   bool get reviewed => data['reviewed'] != false;
 
@@ -46,13 +59,19 @@ class TxItem {
   /// the name a row shows: your title, else the merchant
   String get label => title.isNotEmpty ? title : merchant;
 
-  Sighting get sighting => Sighting(
+  /// This row as matchPayment reads it (spec 0027 §B).
+  Sighting2 sighting({String? last4}) => Sighting2(
     id: id,
-    amountMinor: amountMinor,
-    direction: credit ? 'credit' : 'debit',
-    occurredAt: occurredAt,
-    dedupeKey: dedupeKey,
     source: source,
+    direction: credit ? 'credit' : 'debit',
+    amountMinor: amountMinor,
+    occurredAt: occurredAt,
+    refNo: refNo,
+    dedupeKey: dedupeKey,
+    last4: last4,
+    merchant: merchant,
+    title: title,
+    seenIn: [for (final s in (data['seenIn'] as List?) ?? const []) '$s'],
   );
 }
 
@@ -135,6 +154,28 @@ class RecurringItem {
   bool get paused => data['paused'] == true;
 }
 
+/// A bill with a due date (spec 0027 §C): a card statement or utility bill read from mail, an inbox item, or typed.
+class BillItem {
+  BillItem(this.id, this.data);
+  final String id;
+  final Map<String, dynamic> data;
+  String get title => (data['title'] as String?) ?? '';
+  int get amountMinor => (data['amountMinor'] as num?)?.toInt() ?? 0;
+  int? get minDueMinor => (data['minDueMinor'] as num?)?.toInt();
+  String get currency => (data['currency'] as String?) ?? 'INR';
+
+  /// YYYY-MM-DD
+  String get dueDate => (data['dueDate'] as String?) ?? '2000-01-01';
+  String? get accountId => data['accountId'] as String?;
+  String get source => (data['source'] as String?) ?? 'manual';
+
+  /// 'due' | 'paid' | 'dismissed'
+  String get status => (data['status'] as String?) ?? 'due';
+  String? get paidTxId => data['paidTxId'] as String?;
+  String get note => (data['note'] as String?) ?? '';
+  bool get due => status == 'due';
+}
+
 Stream<List<T>> _watch<T>(Ref ref, String entity, T Function(String, Map<String, dynamic>) make) =>
     ref.watch(syncProvider).watch(entity).map((rows) => [for (final r in rows) make(r.id, r.data)]);
 
@@ -148,18 +189,28 @@ final categoriesProvider = StreamProvider<List<CategoryItem>>(
 final accountsProvider = StreamProvider<List<AccountItem>>((ref) => _watch(ref, moneyAccount, AccountItem.new));
 final budgetsProvider = StreamProvider<List<BudgetItem>>((ref) => _watch(ref, moneyBudget, BudgetItem.new));
 final recurringProvider = StreamProvider<List<RecurringItem>>((ref) => _watch(ref, moneyRecurring, RecurringItem.new));
+final billsProvider = StreamProvider<List<BillItem>>(
+  (ref) => _watch(ref, moneyBill, BillItem.new).map((l) => l..sort((a, b) => a.dueDate.compareTo(b.dueDate))),
+);
 final iousProvider = StreamProvider<List<IouItem>>(
   (ref) => _watch(ref, moneyIou, IouItem.new).map((l) => l..sort((a, b) => b.startedAt.compareTo(a.startedAt))),
 );
 
 String monthKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
 
-/// Same rules as `summarise` in packages/money: transfers left out, credits counted as came in.
+/// Same rules as `summarise` in packages/money: transfers left out, credits counted as came in; a linked refund
+/// (`refundOf`) is taken off the original's category (at most what it spent that month), never counted as income.
 ({int spent, int earned, List<(String?, int)> byCategory}) summarise(List<TxItem> txs, String month) {
   var spent = 0, earned = 0;
   final by = <String?, int>{};
+  final refunds = <TxItem>[];
   for (final t in txs) {
-    if (t.ignored || monthKey(t.occurredAt) != month) continue;
+    if (monthKey(t.occurredAt) != month) continue;
+    if (t.credit && t.refundOf != null && !t.transfer) {
+      refunds.add(t);
+      continue;
+    }
+    if (t.ignored) continue;
     if (t.credit) {
       earned += t.amountMinor;
     } else {
@@ -167,7 +218,21 @@ String monthKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.t
       by[t.categoryId] = (by[t.categoryId] ?? 0) + t.amountMinor;
     }
   }
-  final list = [for (final e in by.entries) (e.key, e.value)]..sort((a, b) => b.$2.compareTo(a.$2));
+  if (refunds.isNotEmpty) {
+    final byId = {for (final t in txs) t.id: t};
+    for (final r in refunds) {
+      final original = byId[r.refundOf];
+      final cat = original?.categoryId ?? r.categoryId;
+      final back = r.amountMinor.clamp(0, by[cat] ?? 0);
+      if (back == 0) continue;
+      by[cat] = by[cat]! - back;
+      spent -= back;
+    }
+  }
+  final list = [
+    for (final e in by.entries)
+      if (e.value > 0) (e.key, e.value),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
   return (spent: spent, earned: earned, byCategory: list);
 }
 
@@ -329,37 +394,14 @@ class MoneyActions {
       _then(sync.upsert(moneyCategory, fields, id: id));
   Future<String> saveIou(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyIou, fields, id: id));
   Future<void> removeIou(String id) => _then(sync.remove(moneyIou, id));
+  Future<String> saveBill(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyBill, fields, id: id));
+  Future<void> removeBill(String id) => _then(sync.remove(moneyBill, id));
 
   Future<T> _then<T>(Future<T> f) async {
     final r = await f;
     unawaited(sync.sync().catchError((Object _) {}));
     return r;
   }
-}
-
-/// What the search box and filters keep: a word in the merchant, note, category or amount, plus kind, category, account.
-bool txMatches(
-  TxItem t, {
-  String q = '',
-  String? categoryId,
-  String? accountId,
-  String? direction,
-  String Function(String?)? categoryName,
-}) {
-  if (direction != null && (t.credit ? 'credit' : 'debit') != direction) return false;
-  if (categoryId != null && (categoryId == 'none' ? t.categoryId != null : t.categoryId != categoryId)) return false;
-  if (accountId != null && t.accountId != accountId) return false;
-  final w = q.trim().toLowerCase().replaceFirst('₹', '');
-  if (w.isEmpty) return true;
-  final amount = (t.amountMinor / 100).toString().replaceFirst(RegExp(r'\.0$'), '');
-  return [
-    t.title,
-    t.merchant,
-    t.rawMerchant,
-    t.note,
-    categoryName?.call(t.categoryId) ?? '',
-    amount,
-  ].any((x) => x.toLowerCase().contains(w));
 }
 
 String _csv(String v) {

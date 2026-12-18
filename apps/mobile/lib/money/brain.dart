@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'money.dart';
+import 'parse.dart' show cleanMerchant;
 
 /// The on-device half of the money brain (spec 0013): what your own history says about a merchant, for smart fill
 /// as you type. Same rules as `packages/money/src/brain.ts` (merchant key, profile, suggestions, confident filing),
@@ -164,3 +165,49 @@ final merchantProfilesProvider = Provider<Map<String, MerchantProfile>>((ref) {
   final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
   return merchantProfiles(txs);
 });
+
+/// The likely categories for a payment, best first (spec 0027 §E, same order as `suggestCategories` in
+/// packages/money): what it is filed as now, how this merchant was filed before, what its name suggests, then the
+/// most used categories. At most [n], expense categories for money out and income ones for money in.
+List<CategoryItem> suggestCategories(
+  TxItem t,
+  List<CategoryItem> cats,
+  Map<String, MerchantProfile> profiles,
+  List<TxItem> history, {
+  int n = 3,
+}) {
+  final usable = cats.where((c) => !c.archived && c.kind == (t.credit ? 'income' : 'expense')).toList();
+  final out = <CategoryItem>[];
+  void add(String? id) {
+    final c = usable.where((c) => c.id == id).firstOrNull;
+    if (c != null && !out.contains(c)) out.add(c);
+  }
+
+  void addSlug(String? slug) => add(usable.where((c) => slug != null && c.slug == slug).firstOrNull?.id);
+  add(t.categoryId);
+  final key = merchantKey(t.merchant);
+  if (key.isNotEmpty) {
+    final counts = <String, int>{};
+    for (final h in history) {
+      if (h.id != t.id && h.categoryId != null && merchantKey(h.merchant) == key) {
+        counts[h.categoryId!] = (counts[h.categoryId!] ?? 0) + 1;
+      }
+    }
+    for (final e in counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) {
+      add(e.key);
+    }
+    add(profiles[key]?.categoryId);
+  }
+  addSlug(cleanMerchant(t.rawMerchant.isNotEmpty ? t.rawMerchant : t.merchant).category);
+  final used = <String, int>{};
+  for (final h in history) {
+    if (h.categoryId != null && h.credit == t.credit) used[h.categoryId!] = (used[h.categoryId!] ?? 0) + 1;
+  }
+  for (final e in used.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) {
+    add(e.key);
+  }
+  for (final slug in t.credit ? const ['salary', 'refunds'] : const ['food', 'groceries', 'shopping', 'transport']) {
+    addSlug(slug);
+  }
+  return out.take(n).toList();
+}

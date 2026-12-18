@@ -16,6 +16,7 @@ import '../core/push_android.dart';
 import '../core/session_store.dart';
 import '../sync/db.dart';
 import '../sync/sync_client.dart';
+import 'match.dart';
 import 'money.dart';
 import 'parse.dart';
 
@@ -112,42 +113,58 @@ Future<int> drainCaptured(SyncClient sync, CaptureChannel ch, {bool syncAfter = 
 
 final captureChannelProvider = Provider<CaptureChannel>((_) => AndroidCaptureChannel());
 
-/// Turns captured notifications into transactions: parse on the phone, skip what isn't a payment, merge a second
-/// sighting of the same payment (bank SMS + app), file it under the account it names (made on first sight) and the
-/// starting category, mark it "new" (D20). Returns how many transactions were added.
+/// Turns captured notifications into transactions: parse on the phone, skip what isn't a payment, merge another
+/// sighting of a payment already recorded (bank SMS + app, or the alert mail the server read first; spec 0027 §B:
+/// matchPayment, then mergeSighting adds the source to `seenIn` and fills what the row lacked), file it under the
+/// account it names (made on first sight) and the starting category, mark it "new" (D20). Returns how many
+/// transactions were added.
 Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAfter = true}) async {
   if (items.isEmpty) return 0;
   final txs = [for (final r in await sync.watch(moneyTransaction).first) TxItem(r.id, r.data)];
   final accounts = [for (final r in await sync.watch(moneyAccount).first) AccountItem(r.id, r.data)];
   final categories = [for (final r in await sync.watch(moneyCategory).first) CategoryItem(r.id, r.data)];
-  final seen = [for (final t in txs) t.sighting];
+  String? last4Of(String? accountId) => accounts.where((a) => a.id == accountId).firstOrNull?.last4;
+  final rows = {for (final t in txs) t.id: t.data};
+  final seen = [for (final t in txs) t.sighting(last4: last4Of(t.accountId))];
   var added = 0;
   for (final c in items) {
     final m = parseMessage(source: c.source, app: c.app, title: c.title, text: c.text);
     if (m == null) continue;
     final source = c.source == 'notification' ? 'notification' : 'sms';
-    final candidate = Sighting(
-      amountMinor: m.amountMinor,
-      direction: m.direction,
-      occurredAt: c.at,
-      dedupeKey: m.dedupeKey,
+    final candidate = Sighting2(
+      id: '',
       source: source,
+      direction: m.direction,
+      amountMinor: m.amountMinor,
+      occurredAt: c.at,
+      refNo: m.refNo,
+      dedupeKey: m.dedupeKey,
+      last4: m.last4,
+      merchant: m.merchant,
     );
-    final dup = findDuplicate(candidate, seen);
+    final dup = matchPayment(candidate, seen);
     if (dup != null) {
-      // the bank's message names the payee badly, the app well (or the other way round): keep the better one
-      final had = txs.where((t) => t.id == dup.id).firstOrNull;
-      if (had != null && had.merchant.isEmpty && m.merchant.isNotEmpty) {
-        await sync.upsert(moneyTransaction, {'merchant': m.merchant, 'rawMerchant': m.rawMerchant}, id: had.id);
-      }
-      if (had != null && had.dedupeKey == null && m.dedupeKey != null) {
-        await sync.upsert(moneyTransaction, {'dedupeKey': m.dedupeKey, 'refNo': m.refNo}, id: had.id);
+      final had = rows[dup]!;
+      final accountId = had['accountId'] == null ? await _account(sync, accounts, m) : null;
+      final patch = mergeSighting(had, {
+        'source': source,
+        'refNo': m.refNo,
+        'dedupeKey': m.dedupeKey,
+        'rawMerchant': m.rawMerchant,
+        'merchant': m.merchant,
+        'accountId': accountId,
+      });
+      if (patch.isNotEmpty) {
+        await sync.upsert(moneyTransaction, patch, id: dup);
+        rows[dup] = {...had, ...patch};
+        final i = seen.indexWhere((x) => x.id == dup);
+        seen[i] = TxItem(dup, rows[dup]!).sighting(last4: last4Of(rows[dup]!['accountId'] as String?));
       }
       continue;
     }
     final accountId = await _account(sync, accounts, m);
     final category = categories.where((x) => x.slug != null && x.slug == m.category).firstOrNull;
-    final id = await sync.upsert(moneyTransaction, {
+    final fields = <String, dynamic>{
       'amountMinor': m.amountMinor,
       'direction': m.direction,
       'occurredAt': c.at.toUtc().toIso8601String(),
@@ -156,22 +173,16 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
       'categoryId': category?.id,
       'accountId': accountId,
       'source': source,
+      'seenIn': [source],
       'dedupeKey': m.dedupeKey,
       'refNo': m.refNo,
       'reviewed': false,
       // money in isn't income until you say so (spec 0014); money out counts
       'counted': m.direction == 'debit',
-    });
-    seen.add(
-      Sighting(
-        id: id,
-        amountMinor: m.amountMinor,
-        direction: m.direction,
-        occurredAt: c.at,
-        dedupeKey: m.dedupeKey,
-        source: source,
-      ),
-    );
+    };
+    final id = await sync.upsert(moneyTransaction, fields);
+    rows[id] = fields;
+    seen.add(TxItem(id, fields).sighting(last4: m.last4));
     added++;
   }
   if (syncAfter) unawaited(sync.sync().catchError((Object _) {}));

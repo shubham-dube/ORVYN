@@ -29,13 +29,16 @@ Future<void> showAddTransaction(BuildContext context, {RecurringItem? recurring,
 
 /// Scheduled entries, accounts and categories in one place.
 class ManageSheet extends ConsumerStatefulWidget {
-  const ManageSheet({super.key});
+  const ManageSheet({super.key, this.tab = 'categories'});
+
+  /// 'repeating' | 'accounts' | 'categories' | 'learned'
+  final String tab;
   @override
   ConsumerState<ManageSheet> createState() => _ManageSheetState();
 }
 
 class _ManageSheetState extends ConsumerState<ManageSheet> {
-  String _tab = 'repeating';
+  late String _tab = widget.tab;
 
   @override
   Widget build(BuildContext context) {
@@ -67,9 +70,9 @@ class _ManageSheetState extends ConsumerState<ManageSheet> {
           ),
           const SizedBox(height: 12),
           switch (_tab) {
-            'repeating' => const _RepeatingList(),
+            'repeating' => const RepeatingList(),
             'accounts' => const _Accounts(),
-            'learned' => const _Learned(),
+            'learned' => const LearnedRules(),
             _ => const _Categories(),
           },
         ],
@@ -84,8 +87,8 @@ final _rulesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((r
 });
 
 /// What ORVYN learned from answers to "what was it?" (spec 0007 C1); each can be forgotten.
-class _Learned extends ConsumerWidget {
-  const _Learned();
+class LearnedRules extends ConsumerWidget {
+  const LearnedRules({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
@@ -129,8 +132,8 @@ class _Learned extends ConsumerWidget {
   }
 }
 
-class _RepeatingList extends ConsumerWidget {
-  const _RepeatingList();
+class RepeatingList extends ConsumerWidget {
+  const RepeatingList({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;

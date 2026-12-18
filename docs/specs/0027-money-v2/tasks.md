@@ -11,7 +11,7 @@
       refunds; tests (fake mailboxes, fake AI, no-body-stored assertion).
 - [x] W1 Web: Overview / Activity / Plans, review stack, upcoming, search, bills sheet, source marks, settings
       switch, duplicate-rejection handling, keyboard.
-- [ ] A1 Android: the same views, swipe review stack, search (Dart port), bills, source marks, capture card in
+- [x] A1 Android: the same views, swipe review stack, search (Dart port), bills, source marks, capture card in
       Plans, duplicate-rejection handling, `matchPayment` Dart port used by phone capture.
 - [x] E1 Extension glance.
 - [ ] Q1 Visual pass on phone and web, light and dark.
@@ -106,3 +106,28 @@ time>`, so the same alert in two mailboxes (or forwarded) is one payment (`match
 - W1 Inbox bill items with amount and due date get "Add to Money as a bill" (`POST /money/bills/from-inbox/:id`).
 - E1 The glance reads `toCheck` (falling back to `toReview`) and `seenIn`/`source` per payment; marks come from
   `sourceMarks` in `apps/extension/src/core.ts` (tested).
+- A1 Dart ports `lib/money/match.dart` (`Sighting2`, `matchWindow`, `matchPayment`, `mergeSighting`) and
+  `lib/money/search.dart` (`parseMoneyQuery`, `matchesQuery`) run the shared fixtures in
+  `test/money_match_search_test.dart`. `matchesQuery` reads dates in the phone's local time (no zone argument).
+  `findDuplicate` and the old `Sighting` are gone; phone capture merges a match into the existing row (`seenIn`,
+  missing reference/account) instead of skipping it, and new rows write `seenIn: [source]`.
+- A1 `duplicate` rejections are handled inside `SyncClient` for `money.transaction` only (`_mergedOnServer`): the
+  local row and its queued writes are dropped and the pull after the push brings the merged row.
+- A1 `summarise` (phone) ports the refund rule: a linked refund comes off the original's category (clamped), is not
+  income; empty categories are dropped.
+- A1 Add moved to the header (+ opens a sheet with the typed quick entry, "Money in" and "A bill"); search in the
+  header jumps to Activity. The month overline opens the month grid; swiping it changes month.
+- A1 To check is a stack (newest first) with a custom horizontal drag, not `Dismissible`: right files with the first
+  suggestion (a credit: counts as income), left is Not mine (a credit: Don't count). Not mine deletes with Undo
+  (re-adds the row). Split asks 2–6 ways, keeps your share with a note and stays to check. All fine matches web.
+- A1 Activity rows: debits have no minus, credits are +₹ in success colour, uncounted reviewed rows are struck in
+  text3; day headers show "₹X out", or "+₹X in" for a day where money only came in. Activity swipe: right picks a
+  category, left is Not mine.
+- A1 Capture card (Overview, compact) shows once until "Not now" or both switches are on
+  (`orvyn.money.capture.decided`); the mail row is hidden when `GET /money/settings` fails (offline/old server).
+  Ignored subscriptions are kept per phone (`orvyn.money.subscriptions.ignored`).
+- A1 Bills: Mark paid links the closest debit at least the minimum due from 20 days before the due date (Undo);
+  Remind adds a Today task the day before (only with the Today module). Payment sheet shows where the payment was
+  seen ("Seen in SMS and mail, counted once") and, for credits, "Refund of" to link an original from the last 60
+  days.
+- A1 Removed: `MoneyFilterSheet`, `InsightsStrip`, `MonthSwitcher` (now `pickMonth`), `txMatches`.

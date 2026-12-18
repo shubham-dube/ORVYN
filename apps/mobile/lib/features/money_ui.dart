@@ -437,90 +437,13 @@ class SheetCard extends StatelessWidget {
   }
 }
 
-/// ‹ November 2026 › — round buttons, the month in the middle; tap it for any month.
-class MonthSwitcher extends StatelessWidget {
-  const MonthSwitcher({super.key, required this.month, required this.thisMonth, required this.onChanged});
-  final String month;
-  final String thisMonth;
-  final ValueChanged<String> onChanged;
+/// Any month up to this one, as a grid by year; null when nothing was picked.
+Future<String?> pickMonth(BuildContext context, {required String month, required String thisMonth}) =>
+    showGlassSheet<String>(context, (_) => _MonthGrid(month: month, thisMonth: thisMonth));
 
-  static String shift(String m, int n) {
-    final d = DateTime(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)) + n);
-    return monthKey(d);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.orv;
-    final loc = MaterialLocalizations.of(context);
-    final atNow = month == thisMonth;
-    Widget arrow(IconData i, String tip, VoidCallback? tap) => Semantics(
-      container: true,
-      button: true,
-      enabled: tap != null,
-      label: tip,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: tap == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                tap();
-              },
-        child: AnimatedOpacity(
-          duration: OrvTokens.durationFast,
-          opacity: tap == null ? 0.3 : 1,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: l.c.surface,
-              border: Border.all(color: l.c.line),
-            ),
-            child: Icon(i, size: 17, color: l.c.text),
-          ),
-        ),
-      ),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        arrow(LucideIcons.chevronLeft, 'Previous month', () => onChanged(shift(month, -1))),
-        Semantics(
-          container: true,
-          button: true,
-          label: 'Pick a month',
-          child: GestureDetector(
-            onTap: () async {
-              final v = await showGlassSheet<String>(context, (_) => _MonthGrid(month: month, thisMonth: thisMonth));
-              if (v != null) onChanged(v);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              margin: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: atNow ? Colors.transparent : l.accentTint,
-                borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    loc.formatMonthYear(DateTime.parse('$month-01')).split(' ').first,
-                    style: OrvText.body(l)
-                        .copyWith(fontWeight: FontWeight.w700, fontSize: 14.5, color: atNow ? null : l.accent),
-                  ),
-                  Text(month.substring(0, 4), style: OrvText.muted(l).copyWith(fontSize: 10.5)),
-                ],
-              ),
-            ),
-          ),
-        ),
-        arrow(LucideIcons.chevronRight, 'Next month', atNow ? null : () => onChanged(shift(month, 1))),
-      ],
-    );
-  }
-}
+/// A month moved by [n] ("2026-12", -1 → "2026-11").
+String shiftMonth(String m, int n) =>
+    monthKey(DateTime(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)) + n));
 
 class _MonthGrid extends StatefulWidget {
   const _MonthGrid({required this.month, required this.thisMonth});

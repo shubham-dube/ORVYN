@@ -106,6 +106,34 @@ void main() {
     expect(reasons, ['forbidden']);
   });
 
+  test('a payment the server merged into its own row is dropped here, and the merged row comes down', () async {
+    final phone = device('phone');
+    backend.apply({
+      'entity': 'money.transaction',
+      'entityId': 'server-row',
+      'op': 'upsert',
+      'fields': {
+        'amountMinor': 24000,
+        'source': 'email',
+        'seenIn': ['email', 'sms'],
+      },
+      'hlc': '000000000000001:00000:server',
+    });
+    backend.duplicateOf = (m) => m['entity'] == 'money.transaction' ? 'server-row' : null;
+    final rejected = <Rejection>[];
+    phone.rejections.listen(rejected.add);
+    final mine = await phone.upsert('money.transaction', {'amountMinor': 24000, 'source': 'sms'});
+    await phone.upsert('money.transaction', {'note': 'lunch'}, id: mine);
+    await phone.upsert('test.note', {'title': 'kept'});
+    await phone.sync();
+    await Future<void>.delayed(Duration.zero);
+    expect(await phone.get('money.transaction', mine), isNull);
+    expect((await phone.get('money.transaction', 'server-row'))!.data['seenIn'], ['email', 'sms']);
+    expect(await phone.pendingCount(), 0);
+    expect(rejected.map((r) => (r.reason, r.existingId)).toSet(), {('duplicate', 'server-row')});
+    expect((await phone.watch('test.note').first).single.data['title'], 'kept');
+  });
+
   test('watch streams live rows', () async {
     final phone = device('phone');
     final seen = <int>[];

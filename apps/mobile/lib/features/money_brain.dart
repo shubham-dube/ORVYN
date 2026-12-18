@@ -13,7 +13,6 @@ import '../design/toast.dart';
 import '../money/brain.dart';
 import '../money/money.dart';
 import '../money/parse.dart' show cleanMerchant;
-import 'money_filters.dart' show BudgetSheet;
 import 'money_manage.dart' show showAddTransaction;
 import 'sheets.dart';
 import 'today_calendar.dart' show labelColour;
@@ -31,68 +30,9 @@ final moneyInsightsProvider = FutureProvider.autoDispose.family<J, String>((ref,
   return ref.read(apiProvider).get<J>('/money/insights', query: {'month': month});
 });
 
-// ------------------------------------------------------------------ the insights strip
+// ------------------------------------------------------------------ insight cards
 
-class InsightsStrip extends ConsumerWidget {
-  const InsightsStrip({super.key, required this.month, required this.onOpenTx});
-  final String month;
-  final ValueChanged<String> onOpenTx;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(moneyInsightsProvider(month));
-    final data = async.value;
-    // insights are extra: offline or an older server, the screen works as before
-    if (data == null) {
-      return async.isLoading
-          ? const Padding(padding: EdgeInsets.only(top: 12), child: SkeletonRows(count: 1))
-          : const SizedBox.shrink();
-    }
-    final pace = J.from(data['pace'] as Map);
-    final cards = [for (final c in data['cards'] as List) J.from(c as Map)];
-    final paceCard = cards.where((c) => c['kind'] == 'pace' || c['kind'] == 'safe').toList();
-    final rest = cards.where((c) => c['kind'] != 'pace' && c['kind'] != 'safe').toList();
-    if (cards.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (paceCard.isNotEmpty) _PaceCard(pace: pace, cards: paceCard),
-          if (rest.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 6),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.sparkles, size: 14, color: context.orv.accent),
-                  const SizedBox(width: 6),
-                  Text('WORTH A LOOK · ${rest.length}', style: OrvText.label(context.orv)),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 122,
-              child: PageView(
-                controller: PageController(viewportFraction: 0.9),
-                padEnds: false,
-                children: [
-                  for (final c in rest)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: _InsightCard(card: c, onOpenTx: onOpenTx),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-Color _tone(OrvLook l, String? tone) => switch (tone) {
+Color insightTone(OrvLook l, String? tone) => switch (tone) {
   'alert' => l.c.danger,
   'warn' => l.c.warning,
   'good' => l.c.success,
@@ -108,274 +48,135 @@ IconData _icon(String? kind) => switch (kind) {
   'top' => LucideIcons.store,
   'uncategorised' => LucideIcons.tags,
   'weekend' => LucideIcons.partyPopper,
+  'refund' => LucideIcons.undo2,
+  'streak' => LucideIcons.leaf,
   _ => LucideIcons.sparkles,
 };
 
-/// Spent so far, where the month is heading, and the budget, on one bar; and what is safe per day.
-class _PaceCard extends ConsumerWidget {
-  const _PaceCard({required this.pace, required this.cards});
-  final J pace;
-  final List<J> cards;
+/// Does what an insight card offers (spec 0013; 0027 adds linking a refund).
+Future<void> actOnInsight(BuildContext context, WidgetRef ref, J card, {required ValueChanged<String> onOpenTx}) async {
+  final a = card['action'] as Map?;
+  if (a == null) return;
+  switch (a['kind']) {
+    case 'open-tx':
+      onOpenTx(a['txId'] as String);
+    case 'open-merchant':
+      await openMerchant(context, a['merchant'] as String);
+    case 'track-recurring':
+      await trackRecurring(context, ref, a['merchant'] as String, (a['amountMinor'] as num).toInt());
+    case 'categorise':
+      await showGlassSheet<void>(context, (_) => const QuickFileSheet());
+    case 'review-duplicates':
+      await showGlassSheet<void>(
+        context,
+        (_) => DuplicatesSheet(ids: [for (final x in a['txIds'] as List) x as String]),
+      );
+    case 'link-refund':
+      final toaster = Toaster.of(context);
+      // money back counts, and comes off what the original payment was filed under (spec 0027 §D)
+      await ref.read(moneyActionsProvider).update(a['txId'] as String, {
+        'refundOf': a['refundOf'],
+        'counted': true,
+        'reviewed': true,
+      });
+      toaster.show(
+        a['refundOf'] == null ? 'Counted as a refund' : 'Linked as a refund',
+        body: card['merchant'] as String?,
+        tone: ToastTone.success,
+      );
+  }
+}
+
+/// Start tracking a charge that keeps coming back (a subscription the brain found) as a repeating payment.
+Future<void> trackRecurring(BuildContext context, WidgetRef ref, String merchant, int minor) async {
+  final txs = ref.read(transactionsProvider).value ?? const <TxItem>[];
+  final last = txs.where((t) => merchantKey(t.merchant) == merchantKey(merchant)).toList()
+    ..sort((x, y) => y.occurredAt.compareTo(x.occurredAt));
+  final day = last.isEmpty ? 1 : last.first.occurredAt.day;
+  await showAddTransaction(
+    context,
+    seed: {
+      'amount': minor % 100 == 0 ? '${minor ~/ 100}' : (minor / 100).toStringAsFixed(2),
+      'merchant': merchant,
+      'categoryId': last.isEmpty ? null : last.first.categoryId,
+      'rrule': 'FREQ=MONTHLY;BYMONTHDAY=$day',
+    },
+  );
+}
+
+/// One insight as a small card for a row of them: a tinted mark, the line, and what a tap does.
+class InsightCard extends ConsumerWidget {
+  const InsightCard({super.key, required this.card, required this.onOpenTx});
+  final J card;
+  final ValueChanged<String> onOpenTx;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
-    final spent = (pace['spentMinor'] as num).toInt();
-    final projected = (pace['projectedMinor'] as num).toInt();
-    final budget = (pace['budgetMinor'] as num?)?.toInt();
-    final safe = (pace['safePerDayMinor'] as num?)?.toInt();
-    final last = (pace['lastMonthMinor'] as num?)?.toInt() ?? 0;
-    final scale = [projected, budget ?? 0, last, spent, 1].reduce((a, b) => a > b ? a : b) * 1.08;
-    final p = cards.where((c) => c['kind'] == 'pace').firstOrNull;
-    final over = budget != null ? projected > budget : (last > 0 && projected > last * 1.05);
-    final c = over ? l.c.warning : l.c.success;
-    return Glass(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final c = insightTone(l, card['tone'] as String?);
+    final action = card['action'] as Map?;
+    final label = switch (action?['kind']) {
+      'open-tx' => 'Look at it',
+      'open-merchant' => 'See the history',
+      'track-recurring' => 'Track it',
+      'categorise' => 'File them',
+      'review-duplicates' => 'Check them',
+      'link-refund' => action?['refundOf'] == null ? 'Count as refund' : 'Yes, link it',
+      null => null,
+      _ => 'Open',
+    };
+    return Semantics(
+      container: true,
+      button: action != null,
+      label: '${card['title']}${label == null ? '' : '. $label'}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: action == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                actOnInsight(context, ref, card, onOpenTx: onOpenTx);
+              },
+        child: Glass(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(over ? LucideIcons.trendingUp : LucideIcons.gauge, size: 16, color: c),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  p?['title'] as String? ?? 'This month',
-                  style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-              // the one place the overall budget is set or changed (spec 0014: no second budget card)
-              TextButton.icon(
-                key: const Key('pace-budget'),
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: l.accent),
-                icon: Icon(budget == null ? LucideIcons.target : LucideIcons.pencil, size: 14),
-                label: Text(budget == null ? 'Set budget' : formatMoney(budget)),
-                onPressed: () => showGlassSheet<void>(
-                  context,
-                  (_) => BudgetSheet(
-                    cats: ref.read(categoriesProvider).value ?? const [],
-                    budgets: ref.read(budgetsProvider).value ?? const [],
-                    overall: true,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (p?['body'] != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 24, top: 2),
-              child: Text(p!['body'] as String, style: OrvText.muted(l).copyWith(fontSize: 12)),
-            ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, box) {
-              double x(int v) => (v / scale * box.maxWidth).clamp(0, box.maxWidth);
-              return SizedBox(
-                height: 22,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      top: 7,
-                      bottom: 7,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: l.c.line,
-                          borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
-                        ),
-                      ),
-                    ),
-                    // where it's heading
-                    Positioned(
-                      left: 0,
-                      top: 7,
-                      bottom: 7,
-                      width: x(projected),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: c.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
-                        ),
-                      ),
-                    ),
-                    // spent so far
-                    Positioned(
-                      left: 0,
-                      top: 7,
-                      bottom: 7,
-                      width: x(spent),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: l.c.accentFill,
-                          borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
-                        ),
-                      ),
-                    ),
-                    if (budget != null)
-                      Positioned(
-                        left: x(budget) - 1,
-                        top: 0,
-                        bottom: 0,
-                        width: 2,
-                        child: Container(color: l.c.text.withValues(alpha: 0.7)),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _Legend(colour: l.accent, label: 'Spent ${formatMoney(spent)}'),
-              const SizedBox(width: 12),
-              _Legend(colour: c.withValues(alpha: 0.5), label: 'Heading for ${formatMoney(projected)}'),
-              const Spacer(),
-              if (budget != null) Text('Budget ${formatMoney(budget)}', style: OrvText.muted(l).copyWith(fontSize: 11)),
-            ],
-          ),
-          if (safe != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: (safe == 0 ? l.c.danger : l.accent).withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              ),
-              child: Row(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(LucideIcons.shieldCheck, size: 16, color: safe == 0 ? l.c.danger : l.accent),
-                  const SizedBox(width: 8),
+                  IconTile(icon: _icon(card['kind'] as String?), colour: c, size: OrvTokens.sizeXs),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      cards.where((c) => c['kind'] == 'safe').firstOrNull?['title'] as String? ??
-                          '${formatMoney(safe)} a day is safe to spend',
-                      style: OrvText.body(l).copyWith(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      card['title'] as String,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600, height: 1.3),
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.colour, required this.label});
-  final Color colour;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
-      ),
-      const SizedBox(width: 5),
-      Text(label, style: OrvText.muted(context.orv).copyWith(fontSize: 11)),
-    ],
-  );
-}
-
-class _InsightCard extends ConsumerWidget {
-  const _InsightCard({required this.card, required this.onOpenTx});
-  final J card;
-  final ValueChanged<String> onOpenTx;
-
-  Future<void> _act(BuildContext context, WidgetRef ref) async {
-    final a = card['action'] as Map?;
-    if (a == null) return;
-    switch (a['kind']) {
-      case 'open-tx':
-        onOpenTx(a['txId'] as String);
-      case 'open-merchant':
-        await openMerchant(context, a['merchant'] as String);
-      case 'track-recurring':
-        final txs = ref.read(transactionsProvider).value ?? const <TxItem>[];
-        final last = txs.where((t) => merchantKey(t.merchant) == merchantKey(a['merchant'] as String)).toList()
-          ..sort((x, y) => y.occurredAt.compareTo(x.occurredAt));
-        final day = last.isEmpty ? 1 : last.first.occurredAt.day;
-        final minor = (a['amountMinor'] as num).toInt();
-        if (!context.mounted) return;
-        await showAddTransaction(
-          context,
-          seed: {
-            'amount': minor % 100 == 0 ? '${minor ~/ 100}' : (minor / 100).toStringAsFixed(2),
-            'merchant': a['merchant'],
-            'categoryId': last.isEmpty ? null : last.first.categoryId,
-            'rrule': 'FREQ=MONTHLY;BYMONTHDAY=$day',
-          },
-        );
-      case 'categorise':
-        await showGlassSheet<void>(context, (_) => const QuickFileSheet());
-      case 'review-duplicates':
-        await showGlassSheet<void>(
-          context,
-          (_) => DuplicatesSheet(ids: [for (final x in a['txIds'] as List) x as String]),
-        );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
-    final c = _tone(l, card['tone'] as String?);
-    final hasAction = card['action'] != null;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-        onTap: hasAction
-            ? () {
-                HapticFeedback.selectionClick();
-                _act(context, ref);
-              }
-            : null,
-        child: Glass(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(color: c.withValues(alpha: 0.14), shape: BoxShape.circle),
-                child: Icon(_icon(card['kind'] as String?), size: 17, color: c),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const Spacer(),
+              if (label != null)
+                Row(
                   children: [
                     Text(
-                      card['title'] as String,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700, fontSize: 14),
+                      label,
+                      style: OrvText.caption(l).copyWith(color: c, fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      card['body'] as String,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: OrvText.muted(l).copyWith(fontSize: 12),
-                    ),
-                    const Spacer(),
-                    if (hasAction)
-                      Text(switch ((card['action'] as Map)['kind']) {
-                        'open-tx' => 'Look at it →',
-                        'open-merchant' => 'See the history →',
-                        'track-recurring' => 'Track it →',
-                        'categorise' => 'File them →',
-                        'review-duplicates' => 'Check them →',
-                        _ => 'Open →',
-                      }, style: OrvText.muted(l).copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: c)),
+                    const SizedBox(width: 2),
+                    Icon(LucideIcons.arrowRight, size: 13, color: c),
                   ],
+                )
+              else if ((card['body'] as String?)?.isNotEmpty ?? false)
+                Text(
+                  card['body'] as String,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
                 ),
-              ),
             ],
           ),
         ),

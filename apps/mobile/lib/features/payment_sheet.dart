@@ -15,6 +15,7 @@ import '../money/brain.dart';
 import '../money/money.dart';
 import '../money/parse.dart' show cleanMerchant;
 import '../money/spend_date.dart';
+import 'money_activity.dart' show capturedSources, seenInWords;
 import 'money_manage.dart' show SmartFill, toMinor;
 import 'money_ui.dart';
 import 'repeat_editor.dart';
@@ -391,6 +392,95 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     }
   }
 
+  /// Where this payment was seen ("Seen in SMS and mail, counted once", spec 0027 §B) and, for money in, the
+  /// payment it gives money back for (§D).
+  List<Widget> _provenance(OrvLook l) {
+    final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
+    final t = txs.where((x) => x.id == widget.tx!.id).firstOrNull ?? widget.tx!;
+    final sources = capturedSources(t);
+    final original = txs.where((x) => x.id == t.refundOf).firstOrNull;
+    final loc = MaterialLocalizations.of(context);
+    return [
+      if (sources.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(sources.length > 1 ? LucideIcons.layers : LucideIcons.radioTower, size: 13, color: l.c.text3),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  sources.length > 1
+                      ? 'Seen in ${seenInWords(sources)}, counted once'
+                      : 'Read from ${seenInWords(sources)}',
+                  style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (t.credit && !t.transfer) ...[
+        const SizedBox(height: 10),
+        SheetCard(
+          children: [
+            SheetRow(
+              icon: LucideIcons.undo2,
+              label: 'Refund of',
+              value: original == null
+                  ? 'Not a refund'
+                  : '${original.label.isEmpty ? 'a payment' : original.label} · ${formatMoney(original.amountMinor)}, '
+                        '${loc.formatShortMonthDay(original.occurredAt)}',
+              tone: original == null ? null : l.c.success,
+              onTap: () => _pickRefund(t, txs),
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  /// Link money in to the payment it refunds: same merchant first, then any payment of at least that much in the
+  /// last 60 days. Linked, it counts, and comes off that payment's category.
+  Future<void> _pickRefund(TxItem t, List<TxItem> txs) async {
+    final since = t.occurredAt.subtract(const Duration(days: 60));
+    final key = merchantKey(t.merchant);
+    final options =
+        txs
+            .where(
+              (x) =>
+                  !x.credit &&
+                  !x.transfer &&
+                  x.amountMinor >= t.amountMinor &&
+                  x.occurredAt.isAfter(since) &&
+                  x.occurredAt.isBefore(t.occurredAt),
+            )
+            .toList()
+          ..sort((a, b) {
+            final sa = key.isNotEmpty && merchantKey(a.merchant) == key ? 0 : 1;
+            final sb = key.isNotEmpty && merchantKey(b.merchant) == key ? 0 : 1;
+            return sa != sb ? sa - sb : b.occurredAt.compareTo(a.occurredAt);
+          });
+    final loc = MaterialLocalizations.of(context);
+    final v = await pickOne<String>(context, 'Money back for…', [
+      PickOption('', 'Not a refund', icon: LucideIcons.circleSlash, selected: t.refundOf == null),
+      for (final x in options.take(12))
+        PickOption(
+          x.id,
+          x.label.isEmpty ? 'Payment' : x.label,
+          sub: '${formatMoney(x.amountMinor)} · ${loc.formatShortMonthDay(x.occurredAt)}',
+          icon: LucideIcons.receipt,
+          selected: x.id == t.refundOf,
+        ),
+    ]);
+    if (v == null) return;
+    await ref.read(moneyActionsProvider).update(t.id, {
+      'refundOf': v.isEmpty ? null : v,
+      if (v.isNotEmpty) ...{'counted': true, 'reviewed': true},
+    });
+    if (v.isNotEmpty) setState(() => _counted = true);
+  }
+
   // ------------------------------------------------------------------ build
 
   @override
@@ -482,6 +572,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 ),
                 const SizedBox(height: 10),
                 AmountHero(controller: _amount, tone: _tone(l), autofocus: !_editing),
+                if (_editing) ..._provenance(l),
                 const SizedBox(height: 10),
                 SheetCard(
                   children: [

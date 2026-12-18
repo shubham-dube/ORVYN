@@ -18,11 +18,14 @@ class SyncedRecord {
 }
 
 class Rejection {
-  const Rejection(this.mutationId, this.entity, this.entityId, this.reason);
+  const Rejection(this.mutationId, this.entity, this.entityId, this.reason, {this.existingId});
   final String mutationId;
   final String entity;
   final String entityId;
   final String reason;
+
+  /// for `duplicate`: the server's row this write was merged into
+  final String? existingId;
 }
 
 /// Offline-first sync (ADR-0006), the Dart twin of the web client:
@@ -155,16 +158,34 @@ class SyncClient {
       hlc.receive(res['hlc'] as String);
       final done = <String>{for (final a in res['applied'] as List) (a as Map)['mutationId'] as String};
       final byId = {for (final m in batch) m.mutationId: m};
+      final merged = <(String, String)>[];
       for (final r in res['rejected'] as List) {
         final id = (r as Map)['mutationId'] as String;
         done.add(id);
         final m = byId[id];
-        if (m != null) _rejections.add(Rejection(id, m.entity, m.entityId, r['reason'] as String));
+        if (m == null) continue;
+        final reason = r['reason'] as String;
+        if (reason == 'duplicate' && _mergedOnServer.contains(m.entity)) merged.add((m.entity, m.entityId));
+        _rejections.add(Rejection(id, m.entity, m.entityId, reason, existingId: r['existingId'] as String?));
       }
       await (db.delete(db.outbox)..where((o) => o.mutationId.isIn(done))).go();
+      // the pull after the push brings the server's row down, with this sighting merged into it
+      if (merged.isNotEmpty) await _dropMerged(merged);
       if (done.length < batch.length) return; // server kept some back; try again next sync
     }
   }
+
+  /// Entities the server merges into a row it already has (spec 0027 §B: one payment, many sightings).
+  static const _mergedOnServer = {'money.transaction'};
+
+  /// The server kept its own row and merged this one into it: the local copy goes (and any edit still waiting for
+  /// it), with nothing sent back up.
+  Future<void> _dropMerged(List<(String, String)> rows) => db.transaction(() async {
+    for (final (entity, id) in rows) {
+      await (db.delete(db.outbox)..where((o) => o.entity.equals(entity) & o.entityId.equals(id))).go();
+      await _put(entity, id, {'id': id}, deleted: true);
+    }
+  });
 
   /// Send what is waiting, nothing more: a background job that only has news (a payment read with ORVYN closed)
   /// doesn't wait for everything else to come down too.

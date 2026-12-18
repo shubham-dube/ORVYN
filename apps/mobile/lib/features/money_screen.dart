@@ -11,21 +11,21 @@ import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import '../money/brain.dart';
-import '../money/capture.dart';
 import '../money/money.dart';
 import '../money/spend_date.dart';
-import 'money_brain.dart';
-import 'money_filters.dart';
-import 'money_hand.dart';
-import 'money_ui.dart';
-import 'payment_sheet.dart';
+import 'money_activity.dart';
 import 'money_manage.dart';
-import 'common.dart';
+import 'money_overview.dart';
+import 'money_plans.dart';
+import 'money_ui.dart';
 import 'sheets.dart';
-import 'today_calendar.dart' show labelColour;
 
-/// Money (spec 0003): the month, budgets, the "new" strip for captured payments, typed entries, edits, and the switch
-/// that lets the phone read bank and UPI messages (ADR-0012).
+/// The views of Money, remembered under [moneyViewKey] (spec 0027 §E).
+const moneyViewKey = 'orvyn.money.view';
+const moneyViews = ['overview', 'activity', 'plans'];
+String readMoneyView(String? v) => moneyViews.contains(v) ? v! : 'overview';
+
+/// Money (spec 0003, v2 in 0027): a sticky header with the month, search and add; Overview · Activity · Plans.
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
   @override
@@ -34,330 +34,107 @@ class MoneyScreen extends ConsumerStatefulWidget {
 
 class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   late String _month = monthKey(ref.read(clockProvider)());
+  String _view = 'overview';
+  bool _viewTouched = false;
+  ActivityChip _chip = 'all';
+  bool _scrolled = false;
   final _search = TextEditingController();
-  String? _categoryFilter;
-  String? _accountFilter;
-  String? _directionFilter;
-  bool _allTime = false;
-  bool _searchOpen = false;
-
-  bool get _filtering =>
-      _search.text.trim().isNotEmpty ||
-      _categoryFilter != null ||
-      _accountFilter != null ||
-      _directionFilter != null ||
-      _allTime;
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
+  final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
     unawaited(ref.read(moneyActionsProvider).ensureSetup());
+    ref.read(storeProvider).read(moneyViewKey).then((v) {
+      if (mounted && v != null && !_viewTouched) setState(() => _view = readMoneyView(v));
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _setView(String v) {
+    _viewTouched = true;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _view = v);
+    ref.read(storeProvider).write(moneyViewKey, v);
+  }
+
+  void _activity({ActivityChip chip = 'all', String? search, bool focus = false}) {
+    _chip = chip;
+    if (search != null) _search.text = search;
+    _setView('activity');
+    if (focus) WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
   }
 
   @override
   Widget build(BuildContext context) {
-    final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
-    final cats = ref.watch(categoriesProvider).value ?? const <CategoryItem>[];
-    final budgets = ref.watch(budgetsProvider).value ?? const <BudgetItem>[];
-    final loc = MaterialLocalizations.of(context);
-    final s = summarise(txs, _month);
-    final fresh = txs.where((t) => !t.reviewed).toList();
-    final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
-    String catName(String? id) => cats.where((c) => c.id == id).firstOrNull?.name ?? '';
-    final inMonth = txs
-        .where(
-          (t) =>
-              (_allTime || monthKey(t.occurredAt) == _month) &&
-              txMatches(
-                t,
-                q: _search.text,
-                categoryId: _categoryFilter,
-                accountId: _accountFilter,
-                direction: _directionFilter,
-                categoryName: catName,
-              ),
-        )
-        .toList();
-    var shownOut = 0, shownIn = 0;
-    for (final t in inMonth) {
-      if (t.ignored) continue;
-      if (t.credit) {
-        shownIn += t.amountMinor;
-      } else {
-        shownOut += t.amountMinor;
-      }
-    }
     final now = ref.watch(clockProvider)();
     final thisMonth = monthKey(now);
-    CategoryItem? cat(String? id) => cats.where((c) => c.id == id).firstOrNull;
-    final filters =
-        (_categoryFilter != null ? 1 : 0) +
-        (_accountFilter != null ? 1 : 0) +
-        (_directionFilter != null ? 1 : 0) +
-        (_allTime ? 1 : 0);
-    final days = _month == thisMonth
-        ? now.day
-        : DateUtils.getDaysInMonth(int.parse(_month.substring(0, 4)), int.parse(_month.substring(5, 7)));
-    // the list, by day: "Today · 16 Nov", then the rows, each day with what it cost
-    final byDay = <String, List<TxItem>>{};
-    for (final t in inMonth) {
-      byDay.putIfAbsent(dayKeyOf(t.occurredAt), () => []).add(t);
-    }
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return OrvModule(
       module: 'money',
       child: Builder(
         builder: (context) {
           final l = context.orv;
-          return RefreshIndicator(
-            color: l.accent,
-            onRefresh: () => ref.read(syncProvider).sync().catchError((Object _) {}),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 56, 16, 120),
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Expanded(child: PageTitle('Money')),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: MonthSwitcher(
-                        month: _month,
-                        thisMonth: thisMonth,
-                        onChanged: (m) => setState(() => _month = m),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: PopupMenuButton<String>(
-                        tooltip: 'More',
-                        icon: Icon(LucideIcons.ellipsisVertical, color: l.c.text2),
-                        onSelected: (v) async {
-                          if (v == 'copy') {
-                            final toaster = Toaster.of(context);
-                            await Clipboard.setData(ClipboardData(text: transactionsCsv(inMonth, cats, accounts)));
-                            toaster.show('Copied ${inMonth.length} rows', body: 'Paste them into Sheets or Excel.');
-                          } else if (v == 'balances' && context.mounted) {
-                            await showGlassSheet<void>(context, (_) => const BalancesSheet());
-                          } else if (context.mounted) {
-                            await showGlassSheet<void>(context, (_) => const ManageSheet());
-                          }
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'balances', child: Text('Balances & accounts')),
-                          PopupMenuItem(value: 'copy', child: Text('Copy as spreadsheet text')),
-                          PopupMenuItem(value: 'manage', child: Text('Categories, repeating, learned')),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const _QuickEntry(),
-                const _CaptureCard(),
-                if (fresh.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Glass(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(LucideIcons.sparkles, size: 15, color: l.accent),
-                            const SizedBox(width: 6),
-                            Expanded(child: Text('NEW · ${fresh.length}', style: OrvText.label(l))),
-                            if (fresh.any((t) => !t.credit))
-                              GestureDetector(
-                                onTap: () async {
-                                  // spending looks right; money in still waits for its own answer
-                                  for (final t in fresh.where((t) => !t.credit)) {
-                                    await ref.read(moneyActionsProvider).update(t.id, {'reviewed': true});
-                                  }
-                                },
-                                child: Row(
-                                  children: [
-                                    Icon(LucideIcons.checkCheck, size: 15, color: l.accent),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'All fine',
-                                      style: OrvText.muted(l)
-                                          .copyWith(color: l.accent, fontWeight: FontWeight.w700, fontSize: 12.5),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        for (final t in fresh.take(8)) _TxRow(tx: t, category: cat(t.categoryId), fresh: true),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                const HandCard(),
-                InsightsStrip(
-                  month: _month,
-                  onOpenTx: (id) {
-                    final t = txs.where((t) => t.id == id).firstOrNull;
-                    if (t != null) openPayment(context, tx: t);
+          return Column(
+            children: [
+              _Header(
+                month: _month,
+                thisMonth: thisMonth,
+                view: _view,
+                scrolled: _scrolled,
+                onMonth: (m) => setState(() => _month = m),
+                onView: _setView,
+                onSearch: () => _activity(chip: _chip, focus: true),
+                onAdd: () => showGlassSheet<void>(context, (ctx) => _AddSheet(onDone: () => Navigator.of(ctx).pop())),
+              ),
+              Expanded(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    final s = n.metrics.pixels > 4;
+                    if (n.depth == 0 && s != _scrolled) setState(() => _scrolled = s);
+                    return false;
                   },
-                ),
-                const SizedBox(height: 12),
-                _Hero(spent: s.spent, earned: s.earned, days: days, byCategory: s.byCategory, cat: cat),
-                const SizedBox(height: 12),
-                const PeopleCard(),
-                const SizedBox(height: 12),
-                _Budgets(month: _month, txs: txs, budgets: budgets, cats: cats),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _allTime ? 'All time' : 'Transactions',
-                        style: OrvText.heading(l).copyWith(fontSize: 17),
-                      ),
-                    ),
-                    _ToolIcon(
-                      icon: _searchOpen ? LucideIcons.x : LucideIcons.search,
-                      label: _searchOpen ? 'Close search' : 'Search transactions',
-                      on: _searchOpen,
-                      onTap: () => setState(() {
-                        if (_searchOpen) _search.clear();
-                        _searchOpen = !_searchOpen;
-                      }),
-                    ),
-                    _ToolIcon(
-                      icon: LucideIcons.slidersHorizontal,
-                      label: 'Filters',
-                      on: filters > 0,
-                      badge: filters,
-                      onTap: () => showGlassSheet<void>(
-                        context,
-                        (_) => MoneyFilterSheet(
-                          cats: cats.where((c) => !c.archived).toList(),
-                          accounts: accounts.where((a) => !a.archived).toList(),
-                          value: (
-                            category: _categoryFilter,
-                            account: _accountFilter,
-                            direction: _directionFilter,
-                            allTime: _allTime,
-                          ),
-                          count: (f) => txs
-                              .where(
-                                (t) =>
-                                    (f.allTime || monthKey(t.occurredAt) == _month) &&
-                                    txMatches(
-                                      t,
-                                      q: _search.text,
-                                      categoryId: f.category,
-                                      accountId: f.account,
-                                      direction: f.direction,
-                                      categoryName: catName,
-                                    ),
-                              )
-                              .length,
-                          onChanged: (f) => setState(() {
-                            _categoryFilter = f.category;
-                            _accountFilter = f.account;
-                            _directionFilter = f.direction;
-                            _allTime = f.allTime;
-                          }),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_searchOpen)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: FocusRing(
-                      radius: 14,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: TextField(
-                        key: const Key('money-search'),
-                        controller: _search,
-                        autofocus: true,
-                        onChanged: (_) => setState(() {}),
-                        style: OrvText.body(l),
-                        decoration:
-                            bareInput(
-                              l,
-                              hint: 'Merchant, note or amount',
-                              fontSize: 15,
-                              padding: const EdgeInsets.symmetric(vertical: 11),
-                            ).copyWith(
-                              prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
-                              prefixIconConstraints: const BoxConstraints(minWidth: 30),
-                            ),
-                      ),
-                    ),
-                  ),
-                if (_filtering)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${inMonth.length} found · ${formatMoney(shownOut)} spent${shownIn > 0 ? ' · ${formatMoney(shownIn)} came in' : ''}',
-                          style: OrvText.muted(l).copyWith(fontSize: 12),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _search.clear();
-                          _searchOpen = false;
-                          _categoryFilter = _accountFilter = _directionFilter = null;
-                          _allTime = false;
-                        }),
-                        child: const Text('Clear'),
-                      ),
-                    ],
-                  ),
-                if (inMonth.isEmpty && _filtering)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Nothing matches. Clear a filter to see more.', style: OrvText.muted(l)),
-                  ),
-                if (inMonth.isEmpty && !_filtering)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Nothing yet. Type above (“spent 240 on lunch”), or let ORVYN read your bank and UPI messages.',
-                      style: OrvText.muted(l),
-                    ),
-                  ),
-                for (final list in byDay.values) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 12, 2, 2),
-                    child: Row(
+                  child: RefreshIndicator(
+                    color: l.c.accentFill,
+                    onRefresh: () async {
+                      ref.invalidate(moneySettingsProvider);
+                      await ref.read(syncProvider).sync().catchError((Object _) {});
+                    },
+                    child: ListView(
+                      controller: _scroll,
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(16, 4, 16, bottom + 120),
                       children: [
-                        Expanded(
-                          child: Text(
-                            _dayHeading(list.first.occurredAt, now, loc),
-                            style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600, fontSize: 12.5),
+                        switch (_view) {
+                          'activity' => MoneyActivity(
+                            month: _month,
+                            search: _search,
+                            searchFocus: _searchFocus,
+                            chip: _chip,
+                            onChip: (c) => setState(() => _chip = c),
                           ),
-                        ),
-                        Text(
-                          formatMoney(list.where((t) => !t.credit && !t.ignored).fold(0, (a, t) => a + t.amountMinor)),
-                          style: OrvText.muted(l).copyWith(fontSize: 12.5),
-                        ),
+                          'plans' => MoneyPlans(month: _month),
+                          _ => MoneyOverview(
+                            month: _month,
+                            onActivity: (c) => _activity(chip: c, search: ''),
+                            onPlans: () => _setView('plans'),
+                            onSearch: (q) => _activity(search: q),
+                          ),
+                        },
                       ],
                     ),
                   ),
-                  Glass(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                    child: Column(
-                      children: [for (final t in list) _TxRow(tx: t, category: cat(t.categoryId))],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -365,176 +142,172 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   }
 }
 
-String dayKeyOf(DateTime t) => '${t.year}-${t.month}-${t.day}';
+/// The sticky header: the month (tap for any month), the title, search and add; the views under it.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.month,
+    required this.thisMonth,
+    required this.view,
+    required this.scrolled,
+    required this.onMonth,
+    required this.onView,
+    required this.onSearch,
+    required this.onAdd,
+  });
+  final String month;
+  final String thisMonth;
+  final String view;
+  final bool scrolled;
+  final ValueChanged<String> onMonth;
+  final ValueChanged<String> onView;
+  final VoidCallback onSearch;
+  final VoidCallback onAdd;
 
-/// "Today · 16 Nov", "Yesterday · 15 Nov", "Fri · 13 Nov".
-String _dayHeading(DateTime t, DateTime now, MaterialLocalizations loc) {
-  final d = DateTime(t.year, t.month, t.day);
-  final today = DateTime(now.year, now.month, now.day);
-  final diff = today.difference(d).inDays;
-  final md = loc.formatShortMonthDay(t);
-  if (diff == 0) return 'Today · $md';
-  if (diff == 1) return 'Yesterday · $md';
-  const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return '${wd[t.weekday - 1]} · $md';
-}
-
-class _ToolIcon extends StatelessWidget {
-  const _ToolIcon({required this.icon, required this.label, required this.on, required this.onTap, this.badge = 0});
-  final IconData icon;
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  final int badge;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    return Semantics(
-      container: true,
-      button: true,
-      selected: on,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: on ? l.accentTint : Colors.transparent,
-                borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
-              ),
-              child: Icon(icon, size: 18, color: on ? l.accent : l.c.text2),
-            ),
-            if (badge > 0)
-              Positioned(
-                right: 2,
-                top: 2,
-                child: Container(
-                  width: 15,
-                  height: 15,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: l.c.accentFill, shape: BoxShape.circle),
-                  child: Text(
-                    '$badge',
-                    style: TextStyle(
-                      fontFamily: fontFamily,
-                      color: l.c.onAccent,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
+    final loc = MaterialLocalizations.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final atNow = month == thisMonth;
+    return AnimatedContainer(
+      duration: OrvTokens.durationBase,
+      padding: EdgeInsets.fromLTRB(16, (top + 12).clamp(52, 120).toDouble(), 16, 10),
+      decoration: BoxDecoration(
+        color: l.c.bg,
+        border: Border(bottom: BorderSide(color: scrolled ? l.c.line : l.c.bg)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: 'Month: ${loc.formatMonthYear(DateTime.parse('$month-01'))}. Pick a month',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () async {
+                          unawaited(HapticFeedback.selectionClick());
+                          final m = await pickMonth(context, month: month, thisMonth: thisMonth);
+                          if (m != null) onMonth(m);
+                        },
+                        onHorizontalDragEnd: (d) {
+                          final v = d.primaryVelocity ?? 0;
+                          if (v > 300) onMonth(shiftMonth(month, -1));
+                          if (v < -300 && !atNow) onMonth(shiftMonth(month, 1));
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                loc.formatMonthYear(DateTime.parse('$month-01')),
+                                style: OrvText.small(l)
+                                    .copyWith(fontWeight: FontWeight.w500, color: atNow ? l.c.text2 : l.accent),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(LucideIcons.chevronDown, size: 14, color: atNow ? l.c.text2 : l.accent),
+                              if (!atNow) ...[
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () => onMonth(thisMonth),
+                                  child: Text(
+                                    'Back to now',
+                                    style: OrvText.caption(l).copyWith(color: l.accent, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    Semantics(header: true, child: Text('Money', style: OrvText.title(l))),
+                  ],
                 ),
               ),
-          ],
-        ),
+              OrvIconButton(icon: LucideIcons.search, label: 'Search payments', onTap: onSearch),
+              const SizedBox(width: 8),
+              OrvIconButton(
+                key: const Key('money-open-quick'),
+                icon: LucideIcons.plus,
+                label: 'Add a payment',
+                onTap: onAdd,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Segmented<String>(
+            value: view,
+            expand: true,
+            options: const [('overview', 'Overview', null), ('activity', 'Activity', null), ('plans', 'Plans', null)],
+            onChanged: onView,
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The month in one card: what went out (big), what came in, the daily pace, and where it went as one bar.
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.spent,
-    required this.earned,
-    required this.days,
-    required this.byCategory,
-    required this.cat,
-  });
-  final int spent;
-  final int earned;
-  final int days;
-  final List<(String?, int)> byCategory;
-  final CategoryItem? Function(String?) cat;
-
+/// Add: type it ("240 lunch at swiggy yesterday"), or the full form; or a bill.
+class _AddSheet extends StatelessWidget {
+  const _AddSheet({required this.onDone});
+  final VoidCallback onDone;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final top = byCategory.take(4).toList();
-    final rest = byCategory.skip(4).fold(0, (a, e) => a + e.$2);
-    final total = byCategory.fold(0, (a, e) => a + e.$2);
-    return Glass(
-      padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Spent', style: OrvText.label(l)),
-          const SizedBox(height: 2),
-          Semantics(
-            label: 'Spent this month: ${formatMoney(spent)}',
-            excludeSemantics: true,
-            child: Text(formatMoney(spent), style: OrvText.display(l)),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 14,
+          const SheetHead(title: 'Add'),
+          _QuickEntry(onAdded: onDone),
+          const SizedBox(height: 10),
+          Row(
             children: [
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '+${formatMoney(earned)} ',
-                      style: TextStyle(color: l.c.success, fontWeight: FontWeight.w600),
-                    ),
-                    const TextSpan(text: 'came in'),
-                  ],
+              Expanded(
+                child: OrvButton(
+                  label: 'Money in',
+                  icon: LucideIcons.arrowDownLeft,
+                  variant: ButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () {
+                    onDone();
+                    unawaited(showAddTransaction(context, seed: const {'credit': true}));
+                  },
                 ),
-                style: OrvText.muted(l),
               ),
-              if (spent > 0 && days > 0)
-                Text('${formatMoney((spent ~/ days ~/ 100) * 100)} a day', style: OrvText.muted(l)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OrvButton(
+                  label: 'A bill',
+                  icon: LucideIcons.receipt,
+                  variant: ButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () {
+                    onDone();
+                    unawaited(openBill(context));
+                  },
+                ),
+              ),
             ],
           ),
-          if (total > 0) ...[
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(OrvTokens.radiusXs),
-              child: SizedBox(
-                height: 10,
-                child: Row(
-                  children: [
-                    for (final (id, minor) in top)
-                      Expanded(
-                        flex: (minor * 1000 ~/ total).clamp(1, 1000),
-                        child: Container(color: labelColour(l, cat(id)?.colour)),
-                      ),
-                    if (rest > 0)
-                      Expanded(
-                        flex: (rest * 1000 ~/ total).clamp(1, 1000),
-                        child: Container(color: l.c.line),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            for (final (id, minor) in top)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(color: labelColour(l, cat(id)?.colour), shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(cat(id)?.name ?? 'Uncategorised', style: OrvText.body(l).copyWith(fontSize: 14)),
-                    ),
-                    Text('${(minor * 100 / total).round()}%  ', style: OrvText.muted(l).copyWith(fontSize: 12)),
-                    Text(
-                      formatMoney(minor),
-                      style: OrvText.body(l).copyWith(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          const SizedBox(height: 8),
+          Text(
+            'Typed entries are understood as you go: the amount, who, the category and the day.',
+            textAlign: TextAlign.center,
+            style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
+          ),
         ],
       ),
     );
@@ -563,7 +336,10 @@ CategoryItem? _categoryFor(
 }
 
 class _QuickEntry extends ConsumerStatefulWidget {
-  const _QuickEntry();
+  const _QuickEntry({this.onAdded});
+
+  /// after a typed entry is saved (the add sheet closes)
+  final VoidCallback? onAdded;
   @override
   ConsumerState<_QuickEntry> createState() => _QuickEntryState();
 }
@@ -607,6 +383,7 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
     });
     _c.clear();
     setState(() {});
+    widget.onAdded?.call();
     final day = _dayLabel(p.date, now);
     toaster.show(
       '${p.direction == 'credit' ? 'Received' : 'Spent'} ${formatMoney(p.amountMinor)}${day == null ? '' : ' · $day'}',
@@ -677,6 +454,7 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                         key: const Key('money-add'),
                         controller: _c,
                         focusNode: _focus,
+                        autofocus: true,
                         onChanged: (_) => setState(() {}),
                         onSubmitted: (_) => _add(),
                         textInputAction: TextInputAction.done,
@@ -693,7 +471,10 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                       tooltip: 'Add with details',
                       visualDensity: VisualDensity.compact,
                       icon: Icon(LucideIcons.maximize2, size: 18, color: empty ? l.c.text3 : l.c.text2),
-                      onPressed: () => showAddTransaction(context),
+                      onPressed: () {
+                        widget.onAdded?.call();
+                        unawaited(showAddTransaction(context));
+                      },
                     ),
                     AnimatedSwitcher(
                       duration: OrvTokens.durationFast,
@@ -760,318 +541,6 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
       ),
     );
   }
-}
-
-/// The switch for reading bank and UPI messages on this phone (notification access, ADR-0012).
-class _CaptureCard extends ConsumerStatefulWidget {
-  const _CaptureCard();
-  @override
-  ConsumerState<_CaptureCard> createState() => _CaptureCardState();
-}
-
-class _CaptureCardState extends ConsumerState<_CaptureCard> with WidgetsBindingObserver {
-  bool? _on;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_check());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_check()); // back from Android settings
-  }
-
-  Future<void> _check() async {
-    final on = await ref.read(captureChannelProvider).enabled();
-    if (mounted) setState(() => _on = on);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.orv;
-    // once on, it stays out of the way (Settings shows it); off, it is one quiet line
-    if (_on == null || _on!) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Glass(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        child: Row(
-          children: [
-            Icon(LucideIcons.messageSquareText, color: l.accent, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Fill Money from bank & UPI alerts',
-                    style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                  Text('Read on this phone only.', style: OrvText.muted(l).copyWith(fontSize: 12)),
-                ],
-              ),
-            ),
-            OrvButton(label: 'Turn on', small: true, onPressed: () => ref.read(captureChannelProvider).openSettings()),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Budgets extends ConsumerWidget {
-  const _Budgets({required this.month, required this.txs, required this.budgets, required this.cats});
-  final String month;
-  final List<TxItem> txs;
-  final List<BudgetItem> budgets;
-  final List<CategoryItem> cats;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
-    // the overall budget lives on the pace bar above; here, the categories
-    final progress = budgetProgress(budgets, txs, month).where((p) => p.budget.categoryId != null).toList();
-    final overall = budgets.any((b) => !b.archived && b.categoryId == null);
-    if (progress.isEmpty) {
-      return Semantics(
-        button: true,
-        label: 'Set a monthly budget',
-        excludeSemantics: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-          onTap: () =>
-              showGlassSheet<void>(context, (_) => BudgetSheet(cats: cats, budgets: budgets, overall: !overall)),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-              border: Border.all(color: l.c.line),
-            ),
-            child: Row(
-              children: [
-                Icon(LucideIcons.target, size: 18, color: l.accent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    overall ? 'Add a budget for a category' : 'Set a monthly budget',
-                    style: OrvText.body(l).copyWith(fontSize: 14),
-                  ),
-                ),
-                Icon(LucideIcons.chevronRight, size: 16, color: l.c.text2),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return Glass(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text('CATEGORY BUDGETS', style: OrvText.label(l))),
-              OrvButton(
-                label: 'Set',
-                small: true,
-                variant: ButtonVariant.ghost,
-                icon: LucideIcons.plus,
-                onPressed: () => showGlassSheet<void>(context, (_) => BudgetSheet(cats: cats, budgets: budgets)),
-              ),
-            ],
-          ),
-          if (progress.isEmpty) Text('None yet.', style: OrvText.muted(l)),
-          for (final p in progress)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => showGlassSheet<void>(
-                context,
-                (_) => BudgetSheet(cats: cats, budgets: budgets, categoryId: p.budget.categoryId),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            p.budget.categoryId == null
-                                ? 'Everything'
-                                : (cats.where((c) => c.id == p.budget.categoryId).firstOrNull?.name ?? '—'),
-                            style: OrvText.body(l),
-                          ),
-                        ),
-                        Text(
-                          '${formatMoney(p.used)} / ${formatMoney(p.budget.amountMinor)}',
-                          style: OrvText.muted(l)
-                              .copyWith(color: p.used > p.budget.amountMinor ? l.c.danger : l.c.text2),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                      child: LinearProgressIndicator(
-                        value: (p.used / p.budget.amountMinor).clamp(0, 1).toDouble(),
-                        minHeight: 6,
-                        backgroundColor: l.c.line,
-                        color: p.used > p.budget.amountMinor
-                            ? l.c.danger
-                            : (p.used > p.budget.amountMinor * 0.8 ? l.c.warning : l.accent),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TxRow extends ConsumerWidget {
-  const _TxRow({required this.tx, required this.category, this.fresh = false});
-  final TxItem tx;
-  final CategoryItem? category;
-  final bool fresh;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
-    final loc = MaterialLocalizations.of(context);
-    final colour = labelColour(l, category?.colour);
-    final name = tx.label.isNotEmpty ? tx.label : (category?.name ?? (tx.credit ? 'Money in' : 'Payment'));
-    final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
-    final acct = accounts.where((a) => a.id == tx.accountId).firstOrNull;
-    final sub = [
-      if (tx.title.isNotEmpty && tx.merchant.isNotEmpty) tx.merchant,
-      if (tx.transfer)
-        'moved${acct == null ? '' : ' from ${acct.name}'}'
-      else
-        category?.name ?? (tx.iouId != null ? (tx.credit ? 'paid back' : 'lent') : 'No category'),
-      if (!tx.transfer && acct != null) acct.name,
-      fresh ? loc.formatShortMonthDay(tx.occurredAt) : loc.formatTimeOfDay(TimeOfDay.fromDateTime(tx.occurredAt)),
-    ].join(' · ');
-    final waitingCredit = fresh && tx.credit;
-    return InkWell(
-      onTap: () => openPayment(context, tx: tx),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: (tx.transfer || tx.iouId != null ? l.accent : colour).withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                tx.transfer
-                    ? LucideIcons.arrowLeftRight
-                    : (tx.iouId != null ? LucideIcons.handCoins : (category?.iconData ?? LucideIcons.circleDot)),
-                size: 16,
-                color: tx.transfer || tx.iouId != null ? l.accent : colour,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: OrvText.muted(l).copyWith(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${tx.credit ? '+' : (tx.transfer ? '' : '−')}${formatMoney(tx.amountMinor, currency: tx.currency)}',
-                  style: OrvText.body(l).copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: tx.transfer ? l.c.text2 : (tx.credit ? l.c.success : l.c.text),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                if (!tx.counted && !tx.transfer)
-                  Text('not counted', style: OrvText.muted(l).copyWith(fontSize: 10.5, color: l.c.text3)),
-              ],
-            ),
-            if (waitingCredit) ...[
-              const SizedBox(width: 4),
-              _Mini(
-                icon: LucideIcons.check,
-                label: 'Count it',
-                tone: l.c.success,
-                onTap: () => ref.read(moneyActionsProvider).update(tx.id, {'reviewed': true, 'counted': true}),
-              ),
-              _Mini(
-                icon: LucideIcons.x,
-                label: 'Not income',
-                tone: l.c.text2,
-                onTap: () => ref.read(moneyActionsProvider).update(tx.id, {'reviewed': true, 'counted': false}),
-              ),
-            ] else if (fresh)
-              _Mini(
-                icon: LucideIcons.check,
-                label: 'Looks right: $name',
-                tone: l.accent,
-                onTap: () => ref.read(moneyActionsProvider).update(tx.id, {'reviewed': true}),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Mini extends StatelessWidget {
-  const _Mini({required this.icon, required this.label, required this.tone, required this.onTap});
-  final IconData icon;
-  final String label;
-  final Color tone;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    label: label,
-    excludeSemantics: true,
-    child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        margin: const EdgeInsets.only(left: 4),
-        decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), shape: BoxShape.circle),
-        child: Icon(icon, size: 15, color: tone),
-      ),
-    ),
-  );
 }
 
 /// The title a typed entry gets: what it was for ("Lunch"), not a repeat of the merchant ("uber").

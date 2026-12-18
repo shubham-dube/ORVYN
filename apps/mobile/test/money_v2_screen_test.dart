@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orvyn/features/payment_sheet.dart';
 
 import 'calendar_screen_test.dart' show tapIt;
-import 'money_screen_test.dart' show openMoney, only;
+import 'money_screen_test.dart' show openAdd, openFullForm, openMoney, only, typeEntry;
 import 'support/harness.dart';
 
 // The harness clock is Monday 16 Nov 2026, 09:30.
@@ -13,6 +13,7 @@ void main() {
   testWidgets('typing a day files the entry on that day', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     final b = await openMoney(tester, h);
+    await openAdd(tester);
     await tester.enterText(find.byKey(const Key('money-add')), 'spent 240 on lunch yesterday');
     await settle(tester);
     expect(find.textContaining('yesterday'), findsWidgets);
@@ -29,7 +30,7 @@ void main() {
   testWidgets('the full form adds an expense for another day, and can schedule one that repeats', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     final b = await openMoney(tester, h);
-    await tapIt(tester, find.byKey(const Key('money-open-add')));
+    await openFullForm(tester);
     await tester.enterText(find.byKey(const Key('money-amount')), '640');
     await tester.enterText(find.byKey(const Key('money-merchant')), 'Zorba dinner');
     await tapIt(tester, inSheet(find.text('When')));
@@ -41,7 +42,7 @@ void main() {
     expect(DateTime.parse(tx['occurredAt'] as String).toLocal().day, 15);
 
     // a repeating one: rent on the 1st, every month, added for me
-    await tapIt(tester, find.byKey(const Key('money-open-add')));
+    await openFullForm(tester);
     await tester.enterText(find.byKey(const Key('money-amount')), '22000');
     await tester.enterText(find.byKey(const Key('money-merchant')), 'Rent');
     await tapIt(tester, inSheet(find.byType(Switch)).last);
@@ -70,12 +71,10 @@ void main() {
     addTearDown(tester.view.reset);
     await settle(tester);
     for (final t in ['uber 180', 'spent 240 on lunch at swiggy']) {
-      await tester.enterText(find.byKey(const Key('money-add')), t);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await settle(tester);
+      await typeEntry(tester, t);
     }
     expect(find.text('Uber'), findsWidgets);
-    await tapIt(tester, find.bySemanticsLabel('Search transactions'));
+    await tapIt(tester, find.bySemanticsLabel('Search payments'));
     await tester.enterText(find.byKey(const Key('money-search')), 'swig');
     await settle(tester);
     expect(find.textContaining('1 found · ₹240 spent'), findsOneWidget);
@@ -86,12 +85,18 @@ void main() {
     await tapIt(tester, find.text('Clear'));
     expect(find.text('Uber'), findsWidgets);
 
-    await tapIt(tester, find.byTooltip('More'));
-    await tapIt(tester, find.text('Categories, repeating, learned'));
+    // the words are read: a category, an amount, in or out
+    await tester.enterText(find.byKey(const Key('money-search')), 'food >200');
+    await settle(tester);
+    expect(find.textContaining('1 found · ₹240 spent'), findsOneWidget);
+    await tapIt(tester, find.text('Clear'));
+
+    await tapIt(tester, find.bySemanticsLabel('Plans'));
     expect(
       find.text('Nothing repeats yet. Add rent, a subscription or your salary once and it shows up on its day.'),
       findsOneWidget,
     );
+    await tapIt(tester, find.text('Categories & accounts'));
     await tapIt(tester, find.text('Accounts'));
     await tester.enterText(find.widgetWithText(TextField, 'HDFC savings, Cash…').first, 'Cash wallet');
     await tapIt(tester, find.text('Add account'));

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orvyn/features/money_screen.dart' show quickTitle;
 
 import 'calendar_screen_test.dart' show seed, sem, tapIt;
-import 'money_screen_test.dart' show openMoney;
+import 'money_screen_test.dart' show openFullForm, openMoney;
 import 'support/fake_server.dart';
 import 'support/harness.dart';
 
@@ -52,7 +52,7 @@ void main() {
   testWidgets('lending from the payment sheet makes a debt, not spending', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     final b = await _open(tester, h);
-    await tapIt(tester, find.byKey(const Key('money-open-add')));
+    await openFullForm(tester);
     await tester.enterText(find.byKey(const Key('money-amount')), '2000');
     await tester.enterText(find.byKey(const Key('money-title')), 'Cash for his rent');
     await tapIt(tester, find.text('With someone'));
@@ -72,7 +72,9 @@ void main() {
     );
     expect(tx, containsPair('title', 'Cash for his rent'));
     expect(sem('Spent this month: ₹0'), findsOneWidget, reason: 'lending is not spending');
-    expect(find.text('Rahul'), findsWidgets, reason: 'the people card shows him');
+    expect(find.textContaining('Rahul owes you ₹2,000'), findsOneWidget, reason: 'the people row shows him');
+    await tapIt(tester, find.bySemanticsLabel('Plans'));
+    expect(find.text('Rahul'), findsWidgets, reason: 'and the people card in Plans');
     await finish(tester);
   });
 
@@ -88,6 +90,7 @@ void main() {
       'sure': true,
     });
     await settle(tester);
+    await tapIt(tester, find.bySemanticsLabel('Plans'));
     await tapIt(tester, find.byKey(const Key('iou-add')));
     await tapIt(tester, find.text('I owe them'));
     await tester.enterText(find.byKey(const Key('money-amount')), '1200');

@@ -96,6 +96,7 @@ void main() {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.server.on('GET /money/insights', (_) => const Reply(404));
     final b = await openMoney(tester, h);
+    await tapIt(tester, find.bySemanticsLabel('Add a payment'));
     await tapIt(tester, find.byTooltip('Add with details'));
     await tester.enterText(find.byKey(const Key('money-merchant')), 'blu');
     await settle(tester);
@@ -152,9 +153,10 @@ void main() {
       },
     );
     final b = await openMoney(tester, h);
-    expect(find.text('On track: about ₹2,600 by month end'), findsOneWidget);
-    expect(find.text('₹135 a day is safe to spend'), findsOneWidget);
-    await tapIt(tester, find.text('1 payment has no category'));
+    // the month card reads the server's pace: what is safe a day, with the days left
+    expect(find.text('₹135 a day is safe · 15 days left'), findsOneWidget);
+    expect(find.text('of ₹3,000 · budget'), findsNothing);
+    await tapIt(tester, find.bySemanticsLabel('1 payment has no category. File them'));
     expect(find.text('File 1'), findsOneWidget);
     await tapIt(tester, find.widgetWithText(ActionChip, 'Transport'));
     expect(b.rows['money.transaction/loose'], containsPair('categoryId', 'c-transport'));

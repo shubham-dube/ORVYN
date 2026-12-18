@@ -19,20 +19,4 @@ void main() {
       expect(got?.toJson(), c['expect']);
     });
   }
-
-  test('one payment seen twice is one transaction (AC2)', () {
-    final sms = Sighting(
-      id: 'a',
-      amountMinor: 24000,
-      direction: 'debit',
-      occurredAt: DateTime.utc(2026, 11, 17, 8),
-      dedupeKey: 'ref:432112345678',
-      source: 'sms',
-    );
-    Sighting gpay(DateTime at, [String? key]) =>
-        Sighting(amountMinor: 24000, direction: 'debit', occurredAt: at, dedupeKey: key, source: 'notification');
-    expect(findDuplicate(gpay(DateTime.utc(2026, 11, 17, 8, 1)), [sms])?.id, 'a');
-    expect(findDuplicate(gpay(DateTime.utc(2026, 11, 17, 9)), [sms]), isNull);
-    expect(findDuplicate(gpay(DateTime.utc(2026, 11, 17, 8, 1), 'ref:432112349999'), [sms]), isNull);
-  });
 }

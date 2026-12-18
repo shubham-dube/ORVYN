@@ -70,6 +70,9 @@ class FakeSyncBackend {
   final log = <Map<String, dynamic>>[]; // seq-ordered changes
   final seen = <String>{};
   final Set<String> refusedEntities = {};
+
+  /// Turns a write away as a copy of a row the server has (spec 0027 §B): returns that row's id, or null.
+  String? Function(Map<String, dynamic> mutation)? duplicateOf;
   String serverHlc = '000000000000000:00000:server';
 
   void attach(FakeServer s) {
@@ -80,6 +83,11 @@ class FakeSyncBackend {
         final id = m['mutationId'] as String;
         if (refusedEntities.contains(m['entity'])) {
           rejected.add({'mutationId': id, 'reason': 'forbidden'});
+          continue;
+        }
+        final existing = duplicateOf?.call(m);
+        if (existing != null) {
+          rejected.add({'mutationId': id, 'reason': 'duplicate', 'existingId': existing});
           continue;
         }
         if (seen.add(id)) apply(m);

@@ -37,7 +37,7 @@ class ParsedMessage {
     'accountKind': accountKind,
   };
 
-  /// What two sightings of one payment share (see findDuplicate).
+  /// What two sightings of one payment share (see matchPayment).
   String? get dedupeKey => refNo == null ? null : 'ref:$refNo';
 }
 
@@ -213,43 +213,4 @@ ParsedMessage? parseMessage({required String source, String? app, String? title,
     institution: institution,
     accountKind: fromApp != null ? 'upi' : (isCard ? 'card' : 'bank'),
   );
-}
-
-/// A transaction already recorded, as findDuplicate needs it.
-class Sighting {
-  const Sighting({
-    this.id,
-    required this.amountMinor,
-    required this.direction,
-    required this.occurredAt,
-    required this.dedupeKey,
-    required this.source,
-  });
-  final String? id;
-  final int amountMinor;
-  final String direction;
-  final DateTime occurredAt;
-  final String? dedupeKey;
-  final String source;
-}
-
-/// Same rules as findDuplicate in TypeScript: the same key, or the same amount and direction within 10 minutes
-/// from a different kind of source (bank SMS vs app notification) — unless both carry different references.
-Sighting? findDuplicate(Sighting c, Iterable<Sighting> existing) {
-  if (c.dedupeKey != null) {
-    for (final e in existing) {
-      if (e.dedupeKey == c.dedupeKey) return e;
-    }
-  }
-  final window = c.source == 'statement' ? const Duration(hours: 36) : const Duration(minutes: 10);
-  for (final e in existing) {
-    if (e.amountMinor == c.amountMinor &&
-        e.direction == c.direction &&
-        e.source != c.source &&
-        e.occurredAt.difference(c.occurredAt).abs() <= window &&
-        !(c.dedupeKey != null && e.dedupeKey != null && c.dedupeKey != e.dedupeKey)) {
-      return e;
-    }
-  }
-  return null;
 }
