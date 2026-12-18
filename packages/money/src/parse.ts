@@ -25,6 +25,8 @@ export interface ParsedMessage {
   refNo: string | null;
   institution: string | null;
   accountKind: 'bank' | 'card' | 'upi';
+  /** money back for an earlier payment (a refund or a reversal), so refund matching can look for the original */
+  refund?: boolean;
 }
 
 const IGNORE = [
@@ -57,11 +59,11 @@ const INSTITUTIONS: [RegExp, string][] = [
 ];
 const APP_NAMES = { gpay: 'GPay', phonepe: 'PhonePe', paytm: 'Paytm' } as const;
 
-const toMinor = (s: string) => Math.round(Number(s.replace(/,/g, '')) * 100);
+export const toMinor = (s: string) => Math.round(Number(s.replace(/,/g, '')) * 100);
 const AMT = String.raw`([\d,]+(?:\.\d{1,2})?)`;
 const CUR = String.raw`(?:rs\.?|inr|₹)\s*`;
 
-function amountOf(t: string): number | null {
+export function amountOf(t: string): number | null {
   const m =
     new RegExp(`${CUR}${AMT}`, 'i').exec(t) ??
     new RegExp(String.raw`(?:debited|credited) by\s*(?:rs\.?|inr)?\s*${AMT}`, 'i').exec(t);
@@ -70,7 +72,7 @@ function amountOf(t: string): number | null {
   return v > 0 ? v : null;
 }
 
-function directionOf(t: string): 'debit' | 'credit' | null {
+export function directionOf(t: string): 'debit' | 'credit' | null {
   if (
     /\brefund\b|\breversal\b|\bcashback (?:of|credited)\b|\bpaid you\b|\breceived\b|\bdeposited\b|\bpayment of .* (?:has been )?received\b/i.test(
       t,
@@ -87,7 +89,7 @@ function directionOf(t: string): 'debit' | 'credit' | null {
   return null;
 }
 
-function last4Of(t: string): string | null {
+export function last4Of(t: string): string | null {
   const m =
     /(?:a\/?c|acct|account|card)(?:\s*no\.?)?(?:\s*(?:ending|end))?[\s:]*(?:x+|\*+|\s)*\s*(\d{3,6})\b/i.exec(
       t,
@@ -97,7 +99,7 @@ function last4Of(t: string): string | null {
   return m?.[1] ?? null;
 }
 
-function refOf(t: string): string | null {
+export function refOf(t: string): string | null {
   const m =
     /UPI\/P2[AM]\/(\d{9,16})/i.exec(t) ??
     /(?:upi(?:\s*ref(?:\s*no)?)?|ref(?:\s*no)?|refno|rrn|utr)[\s:.#-]*(\d{10,16})\b/i.exec(t);
@@ -105,7 +107,7 @@ function refOf(t: string): string | null {
 }
 
 /** Who was paid (or paid you), as the message says it. */
-function payeeOf(t: string, direction: 'debit' | 'credit'): string {
+export function payeeOf(t: string, direction: 'debit' | 'credit'): string {
   const tries: RegExp[] = [
     /UPI\/P2[AM]\/\d+\/(.+?)(?:\s+Not you\b|\s+Avl\b|$)/i, // Axis
     /\bto VPA\s+([\w.-]+@[\w]+)/i,

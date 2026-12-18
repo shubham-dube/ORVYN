@@ -8,3 +8,7 @@ export * from './review';
 export * from './split';
 export * from './brain';
 export * from './hand';
+export * from './mail-senders';
+export * from './parse-mail';
+export * from './match';
+export * from './search';

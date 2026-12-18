@@ -1,0 +1,99 @@
+{
+  "$comment": "Search words → filters (spec 0027 §D). Shared by parseMoneyQuery in TypeScript and its Dart port. Amounts in paise; min/max inclusive. Made-up data.",
+  "context": {
+    "today": "2026-12-18",
+    "categories": [
+      { "id": "c-food", "name": "Food & dining", "slug": "food" },
+      { "id": "c-groc", "name": "Groceries", "slug": "groceries" },
+      { "id": "c-trans", "name": "Transport", "slug": "transport" },
+      { "id": "c-bills", "name": "Bills & utilities", "slug": "bills" },
+      { "id": "c-rent", "name": "Rent", "slug": "rent" },
+      { "id": "c-subs", "name": "Subscriptions", "slug": "subscriptions" },
+      { "id": "c-other", "name": "Other", "slug": "other" },
+      { "id": "c-salary", "name": "Salary", "slug": "salary" },
+      { "id": "c-gym", "name": "Gym", "slug": null }
+    ],
+    "accounts": [
+      { "id": "a-hdfc-card", "name": "HDFC Regalia", "institution": "HDFC", "last4": "5678", "kind": "card" },
+      { "id": "a-hdfc-bank", "name": "HDFC Savings", "institution": "HDFC", "last4": "1234", "kind": "bank" },
+      {
+        "id": "a-icici",
+        "name": "ICICI Amazon Pay",
+        "institution": "ICICI",
+        "last4": "7788",
+        "kind": "card"
+      },
+      { "id": "a-cash", "name": "Cash", "institution": null, "last4": null, "kind": "cash" }
+    ]
+  },
+  "cases": [
+    { "q": "swiggy", "expect": { "text": "swiggy", "categoryIds": [], "accountIds": [] } },
+    { "q": ">500", "expect": { "text": "", "min": 50000, "categoryIds": [], "accountIds": [] } },
+    { "q": "<2k", "expect": { "text": "", "max": 200000, "categoryIds": [], "accountIds": [] } },
+    { "q": "₹1,240", "expect": { "text": "", "exact": 124000, "categoryIds": [], "accountIds": [] } },
+    { "q": "1.5k", "expect": { "text": "", "exact": 150000, "categoryIds": [], "accountIds": [] } },
+    { "q": "uber 240", "expect": { "text": "uber", "exact": 24000, "categoryIds": [], "accountIds": [] } },
+    {
+      "q": "between 500 and 2000",
+      "expect": { "text": "", "min": 50000, "max": 200000, "categoryIds": [], "accountIds": [] }
+    },
+    { "q": "over 1 lakh", "expect": { "text": "", "min": 10000000, "categoryIds": [], "accountIds": [] } },
+    { "q": "food", "expect": { "text": "", "categoryIds": ["c-food"], "accountIds": [] } },
+    { "q": "bills & utilities", "expect": { "text": "", "categoryIds": ["c-bills"], "accountIds": [] } },
+    {
+      "q": "gym dec",
+      "expect": { "text": "", "month": "2026-12", "categoryIds": ["c-gym"], "accountIds": [] }
+    },
+    { "q": "hdfc card", "expect": { "text": "", "categoryIds": [], "accountIds": ["a-hdfc-card"] } },
+    {
+      "q": "hdfc",
+      "expect": { "text": "", "categoryIds": [], "accountIds": ["a-hdfc-card", "a-hdfc-bank"] }
+    },
+    { "q": "··5678", "expect": { "text": "", "categoryIds": [], "accountIds": ["a-hdfc-card"] } },
+    { "q": "7788 zomato", "expect": { "text": "zomato", "categoryIds": [], "accountIds": ["a-icici"] } },
+    { "q": "cash", "expect": { "text": "", "categoryIds": [], "accountIds": ["a-cash"] } },
+    { "q": "dec", "expect": { "text": "", "month": "2026-12", "categoryIds": [], "accountIds": [] } },
+    {
+      "q": "amazon in march",
+      "expect": { "text": "amazon", "month": "2026-03", "categoryIds": [], "accountIds": [] }
+    },
+    { "q": "nov 2025", "expect": { "text": "", "month": "2025-11", "categoryIds": [], "accountIds": [] } },
+    { "q": "last month", "expect": { "text": "", "month": "2026-11", "categoryIds": [], "accountIds": [] } },
+    {
+      "q": "this month food >200",
+      "expect": { "text": "", "month": "2026-12", "min": 20000, "categoryIds": ["c-food"], "accountIds": [] }
+    },
+    {
+      "q": "yesterday",
+      "expect": { "text": "", "from": "2026-12-17", "to": "2026-12-17", "categoryIds": [], "accountIds": [] }
+    },
+    {
+      "q": "last 7 days",
+      "expect": { "text": "", "from": "2026-12-12", "to": "2026-12-18", "categoryIds": [], "accountIds": [] }
+    },
+    {
+      "q": "this week",
+      "expect": { "text": "", "from": "2026-12-14", "to": "2026-12-18", "categoryIds": [], "accountIds": [] }
+    },
+    { "q": "in", "expect": { "text": "", "direction": "credit", "categoryIds": [], "accountIds": [] } },
+    {
+      "q": "out >1k",
+      "expect": { "text": "", "direction": "debit", "min": 100000, "categoryIds": [], "accountIds": [] }
+    },
+    { "q": "chai in office", "expect": { "text": "chai office", "categoryIds": [], "accountIds": [] } },
+    { "q": "to check", "expect": { "text": "", "toCheck": true, "categoryIds": [], "accountIds": [] } },
+    { "q": "from mail", "expect": { "text": "", "source": "email", "categoryIds": [], "accountIds": [] } },
+    {
+      "q": "sms to check hdfc card",
+      "expect": {
+        "text": "",
+        "toCheck": true,
+        "source": "sms",
+        "categoryIds": [],
+        "accountIds": ["a-hdfc-card"]
+      }
+    },
+    { "q": "salary", "expect": { "text": "", "categoryIds": ["c-salary"], "accountIds": [] } },
+    { "q": "dinner with riya", "expect": { "text": "dinner riya", "categoryIds": [], "accountIds": [] } }
+  ]
+}

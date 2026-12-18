@@ -1,4 +1,5 @@
-import { monthOf, prevMonth, subscriptions, type Tx } from './insights';
+import { monthOf, prevMonth, subscriptions, summarise, type Tx } from './insights';
+import { addDays, type Ymd, ymdString } from './dates';
 import { merchantKey } from './review';
 
 /**
@@ -15,6 +16,11 @@ export interface BrainTx extends Tx {
   currency?: string;
   reviewed?: boolean;
   dedupeKey?: string | null;
+  /** false = not counted as spending or income (a credit waiting for a yes, lending…); undefined = counted */
+  counted?: boolean;
+  /** the reader saw a refund or a reversal (ParsedMessage.refund) */
+  refund?: boolean;
+  source?: string;
 }
 
 export interface MerchantProfile {
@@ -198,12 +204,40 @@ export function steadyCharges(txs: Tx[], month: string, timeZone: string) {
   return out.sort((a, b) => b.latestMinor - a.latestMinor);
 }
 
+/** A repeating payment's next date (from the recurring rows). */
 export interface Upcoming {
   title: string;
   amountMinor: number;
   direction: 'debit' | 'credit';
   /** YYYY-MM-DD */
   date: string;
+  /** the recurring row */
+  id?: string;
+  merchant?: string;
+}
+
+/** A bill as the brain needs it (money.bill, spec 0027 §C). */
+export interface BillIn {
+  id: string;
+  title: string;
+  amountMinor: number;
+  minDueMinor?: number | null;
+  /** YYYY-MM-DD */
+  dueDate: string;
+  status: 'due' | 'paid' | 'dismissed' | string;
+}
+
+/** One thing coming up, for the Upcoming row: a bill, a repeating payment or a subscription the brain found. */
+export interface UpcomingItem {
+  /** YYYY-MM-DD */
+  date: string;
+  title: string;
+  amountMinor: number;
+  kind: 'bill' | 'repeating' | 'subscription';
+  /** the bill or recurring row; none for a found subscription */
+  id?: string;
+  /** a bill past its due date and still due */
+  overdue: boolean;
 }
 
 export interface Insight {
@@ -219,7 +253,8 @@ export interface Insight {
     | 'top'
     | 'uncategorised'
     | 'weekend'
-    | 'streak';
+    | 'streak'
+    | 'refund';
   tone: 'good' | 'info' | 'warn' | 'alert';
   title: string;
   body: string;
@@ -232,7 +267,9 @@ export interface Insight {
     | { kind: 'open-merchant'; merchant: string }
     | { kind: 'track-recurring'; merchant: string; amountMinor: number }
     | { kind: 'categorise' }
-    | { kind: 'review-duplicates'; txIds: string[] };
+    | { kind: 'review-duplicates'; txIds: string[] }
+    /** Yes links the credit to the payment it refunds (refundOf); null = no original found, count it as a refund */
+    | { kind: 'link-refund'; txId: string; refundOf: string | null };
 }
 
 export interface Pace {
@@ -260,6 +297,197 @@ const dayIn = (iso: string, tz: string) =>
 const weekdayIn = (iso: string, tz: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short' }).format(new Date(iso));
 
+const localDay = (iso: string, tz: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso));
+const ymdOf = (s: string): Ymd => {
+  const [y, m, d] = s.split('-').map(Number) as [number, number, number];
+  return { y, m, d };
+};
+const addMonth = (s: string): string => {
+  const { y, m, d } = ymdOf(s);
+  const ny = m === 12 ? y + 1 : y;
+  const nm = m === 12 ? 1 : m + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return ymdString({ y: ny, m: nm, d: Math.min(d, last) });
+};
+
+/** Loosely the same payee: one key holds the other, or they share a word of 4+ letters. */
+const looselySame = (a: string, b: string) => {
+  const x = merchantKey(a);
+  const y = merchantKey(b);
+  if (!x || !y) return false;
+  if (x.includes(y) || y.includes(x)) return true;
+  const ws = new Set(x.split(' ').filter((w) => w.length >= 4));
+  return y.split(' ').some((w) => w.length >= 4 && ws.has(w));
+};
+
+export interface RefundCredit {
+  id: string;
+  amountMinor: number;
+  occurredAt: string;
+  merchant: string;
+  rawMerchant?: string;
+  /** the reader saw "refund" or "reversal" */
+  refund?: boolean;
+}
+
+/**
+ * The earlier payment a credit most likely gives money back for (spec 0027 §D), or null: a debit to the same merchant
+ * (or, for a credit that reads as a refund, one named loosely alike) in the 60 days before, of at least the credit's
+ * amount after earlier refunds of it. The same amount first, then the same merchant, then the latest.
+ */
+export function refundCandidates<
+  T extends {
+    id: string;
+    amountMinor: number;
+    direction: 'debit' | 'credit';
+    occurredAt: string;
+    merchant: string;
+    transfer?: boolean;
+    refundOf?: string | null;
+  },
+>(credit: RefundCredit, recent: T[]): T | null {
+  const at = Date.parse(credit.occurredAt);
+  const key = merchantKey(credit.merchant || credit.rawMerchant || '');
+  if (!key) return null;
+  const refunded = new Map<string, number>();
+  for (const t of recent)
+    if (t.refundOf && t.id !== credit.id && t.direction === 'credit')
+      refunded.set(t.refundOf, (refunded.get(t.refundOf) ?? 0) + t.amountMinor);
+  const ranked = recent
+    .filter((d) => {
+      if (d.direction !== 'debit' || d.transfer || d.id === credit.id) return false;
+      const when = Date.parse(d.occurredAt);
+      if (!(when < at) || at - when > 60 * 86_400_000) return false;
+      if (d.amountMinor - (refunded.get(d.id) ?? 0) < credit.amountMinor) return false;
+      const k = merchantKey(d.merchant);
+      return (
+        k === key || (!!credit.refund && looselySame(d.merchant, credit.merchant || credit.rawMerchant || ''))
+      );
+    })
+    .map((d) => ({
+      d,
+      exact: d.amountMinor === credit.amountMinor ? 0 : 1,
+      same: merchantKey(d.merchant) === key ? 0 : 1,
+    }))
+    .sort((a, b) => a.exact - b.exact || a.same - b.same || b.d.occurredAt.localeCompare(a.d.occurredAt));
+  return ranked[0]?.d ?? null;
+}
+
+/**
+ * Days in a row, up to today, without a counted debit (bills and rent don't break it: `quietCategoryIds`). 0 when
+ * there is no spending before the run at all (nothing to compare with).
+ */
+export function noSpendStreak(
+  txs: BrainTx[],
+  now: Date,
+  timeZone: string,
+  quietCategoryIds: string[] = [],
+): number {
+  const quiet = new Set(quietCategoryIds);
+  const days = new Set<string>();
+  let first: string | null = null;
+  for (const t of txs) {
+    if (t.direction !== 'debit' || t.transfer || t.counted === false) continue;
+    if (t.categoryId && quiet.has(t.categoryId)) continue;
+    const d = localDay(t.occurredAt, timeZone);
+    days.add(d);
+    if (!first || d < first) first = d;
+  }
+  if (!first) return 0;
+  const today = ymdOf(localDay(now.toISOString(), timeZone));
+  let n = 0;
+  for (let d = today; n < 366; d = addDays(d, -1)) {
+    const k = ymdString(d);
+    if (k < first || days.has(k)) break;
+    n++;
+  }
+  return n;
+}
+
+/**
+ * What is coming in the next `days` days (spec 0027 §C, §E): bills still due (overdue ones too), repeating payments
+ * going out, and subscriptions the brain found that aren't tracked (expected a month after the last charge).
+ * Earliest first.
+ */
+export function upcoming(input: {
+  /** YYYY-MM-DD in the person's zone */
+  today: string;
+  days?: number;
+  bills?: BillIn[];
+  repeating?: Upcoming[];
+  /** history, for subscriptions not tracked yet */
+  txs?: Tx[];
+  timeZone?: string;
+  /** titles and merchants of recurring rows (they aren't found again as subscriptions) */
+  tracked?: string[];
+}): UpcomingItem[] {
+  const tz = input.timeZone ?? 'Asia/Kolkata';
+  const end = ymdString(addDays(ymdOf(input.today), input.days ?? 14));
+  const out: UpcomingItem[] = [];
+  for (const b of input.bills ?? []) {
+    if (b.status !== 'due' || b.dueDate > end) continue;
+    out.push({
+      date: b.dueDate,
+      title: b.title,
+      amountMinor: b.amountMinor,
+      kind: 'bill',
+      id: b.id,
+      overdue: b.dueDate < input.today,
+    });
+  }
+  for (const r of input.repeating ?? []) {
+    if (r.direction !== 'debit' || r.date < input.today || r.date > end) continue;
+    out.push({
+      date: r.date,
+      title: r.title,
+      amountMinor: r.amountMinor,
+      kind: 'repeating',
+      ...(r.id ? { id: r.id } : {}),
+      overdue: false,
+    });
+  }
+  if (input.txs?.length) {
+    const names = [
+      ...(input.tracked ?? []),
+      ...(input.repeating ?? []).flatMap((r) => [r.title, r.merchant ?? '']),
+      ...(input.bills ?? []).map((b) => b.title),
+    ].filter(Boolean);
+    const month = input.today.slice(0, 7);
+    const live = input.txs.filter((t) => !t.transfer && t.direction === 'debit' && t.merchant);
+    const found = [
+      ...subscriptions(live, month, tz),
+      ...steadyCharges(live, month, tz).map((s) => ({ merchant: s.merchant, amountMinor: s.latestMinor })),
+      // last month's steady charges are this month's upcoming ones
+      ...steadyCharges(live, prevMonth(month), tz).map((s) => ({
+        merchant: s.merchant,
+        amountMinor: s.latestMinor,
+      })),
+    ];
+    const seen = new Set<string>();
+    for (const f of found) {
+      const k = merchantKey(f.merchant);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      if (names.some((n) => looselySame(n, f.merchant))) continue;
+      const last = live
+        .filter((t) => merchantKey(t.merchant) === k)
+        .reduce((a, b) => (a.occurredAt > b.occurredAt ? a : b));
+      const next = addMonth(localDay(last.occurredAt, tz));
+      if (next < input.today || next > end) continue;
+      out.push({
+        date: next,
+        title: f.merchant,
+        amountMinor: f.amountMinor,
+        kind: 'subscription',
+        overdue: false,
+      });
+    }
+  }
+  const order = { bill: 0, repeating: 1, subscription: 2 } as const;
+  return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
+}
+
 /** The whole picture for one month: the pace numbers and a short, ordered list of cards worth a look. */
 export function moneyInsights(input: {
   txs: BrainTx[];
@@ -272,23 +500,30 @@ export function moneyInsights(input: {
   upcoming: Upcoming[];
   /** merchants already tracked as repeating (so they aren't suggested again) */
   tracked: string[];
-}): { pace: Pace; cards: Insight[] } {
+  /** bills (spec 0027 §C), for Upcoming and the "due this week" card */
+  bills?: BillIn[];
+  /** categories that don't break a no-spend streak (bills, rent) */
+  quietCategoryIds?: string[];
+  /** how far Upcoming looks ahead (14 days) */
+  upcomingDays?: number;
+}): { pace: Pace; cards: Insight[]; upcoming: UpcomingItem[] } {
   const { txs, month, timeZone: tz, now } = input;
-  const live = txs.filter((t) => !t.transfer);
+  const live = txs.filter((t) => !t.transfer && t.counted !== false);
   const inMonth = live.filter((t) => monthOf(t.occurredAt, tz) === month);
   const debits = inMonth.filter((t) => t.direction === 'debit');
   const [y, m] = month.split('-').map(Number) as [number, number];
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const nowMonth = monthOf(now.toISOString(), tz);
   const day = nowMonth === month ? dayIn(now.toISOString(), tz) : nowMonth > month ? daysInMonth : 0;
-  const spent = debits.reduce((a, t) => a + t.amountMinor, 0);
+  // refunds linked to a payment take their amount off spending (spec 0027 §D)
+  const spent = summarise(live, month, tz).spentMinor;
   const prev = live.filter((t) => t.direction === 'debit' && monthOf(t.occurredAt, tz) === prevMonth(month));
-  const lastMonthMinor = prev.reduce((a, t) => a + t.amountMinor, 0);
+  const lastMonthMinor = summarise(live, prevMonth(month), tz).spentMinor;
   const lastSameDay = prev
     .filter((t) => dayIn(t.occurredAt, tz) <= day)
     .reduce((a, t) => a + t.amountMinor, 0);
-  const upcoming = input.upcoming.filter((u) => u.date.startsWith(month));
-  const upcomingMinor = upcoming
+  const upcomingMinor = input.upcoming
+    .filter((u) => u.date.startsWith(month))
     .filter((u) => u.direction === 'debit')
     .reduce((a, u) => a + u.amountMinor, 0);
   const daysLeft = Math.max(0, daysInMonth - day);
@@ -457,7 +692,12 @@ export function moneyInsights(input: {
     const week = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(
       new Date(now.getTime() + 7 * 86_400_000),
     );
-    const soon = input.upcoming.filter((u) => u.direction === 'debit' && u.date >= today && u.date <= week);
+    const soon = [
+      ...input.upcoming.filter((u) => u.direction === 'debit' && u.date >= today && u.date <= week),
+      ...(input.bills ?? [])
+        .filter((b) => b.status === 'due' && b.dueDate >= today && b.dueDate <= week)
+        .map((b) => ({ title: b.title, amountMinor: b.amountMinor, date: b.dueDate })),
+    ].sort((a, b) => a.date.localeCompare(b.date));
     if (soon.length)
       cards.push({
         id: 'upcoming',
@@ -513,9 +753,69 @@ export function moneyInsights(input: {
       action: { kind: 'categorise' },
     });
 
+  // -------- refunds: money back that isn't linked to the payment it refunds yet
+  const recentCredits = txs
+    .filter(
+      (t) =>
+        t.direction === 'credit' &&
+        !t.transfer &&
+        !t.refundOf &&
+        t.reviewed !== true &&
+        now.getTime() - Date.parse(t.occurredAt) <= 14 * 86_400_000 &&
+        Date.parse(t.occurredAt) <= now.getTime(),
+    )
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  let refundCards = 0;
+  for (const c of recentCredits) {
+    if (refundCards >= 2) break;
+    const original = refundCandidates(c, txs);
+    if (!original && !c.refund) continue;
+    refundCards++;
+    const who = c.merchant || original?.merchant || 'a merchant';
+    cards.push({
+      id: `refund-${c.id}`,
+      kind: 'refund',
+      tone: 'good',
+      title: original
+        ? `Refund from ${who} for ${fmt(c.amountMinor)} (${new Intl.DateTimeFormat('en-IN', { timeZone: tz, day: 'numeric', month: 'short' }).format(new Date(original.occurredAt))})?`
+        : `${fmt(c.amountMinor)} back from ${who}`,
+      body: original
+        ? `Looks like money back for the ${fmt(original.amountMinor)} payment. Yes takes it off that category.`
+        : 'It reads as a refund. Count it as one?',
+      amountMinor: c.amountMinor,
+      merchant: who,
+      txIds: original ? [c.id, original.id] : [c.id],
+      action: { kind: 'link-refund', txId: c.id, refundOf: original?.id ?? null },
+    });
+  }
+
+  // -------- no-spend streak
+  const streak = isCurrent ? noSpendStreak(live, now, tz, input.quietCategoryIds) : 0;
+  if (streak >= 3)
+    cards.push({
+      id: 'streak',
+      kind: 'streak',
+      tone: 'good',
+      title: `${streak} days without spending`,
+      body: 'Not counting bills and rent. Nice run.',
+    });
+
   // most useful first: alerts, then warnings, then the rest in the order above
   const rank = { alert: 0, warn: 1, good: 2, info: 3 } as const;
   const order = (c: Insight) => (c.kind === 'pace' ? -2 : c.kind === 'safe' ? -1 : rank[c.tone]);
   cards.sort((a, b) => order(a) - order(b));
-  return { pace, cards: cards.slice(0, 10) };
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+  return {
+    pace,
+    cards: cards.slice(0, 10),
+    upcoming: upcoming({
+      today: todayStr,
+      days: input.upcomingDays ?? 14,
+      bills: input.bills,
+      repeating: input.upcoming,
+      txs: live,
+      timeZone: tz,
+      tracked: input.tracked,
+    }),
+  };
 }

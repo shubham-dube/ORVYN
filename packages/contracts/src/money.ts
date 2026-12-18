@@ -12,6 +12,7 @@ export const MONEY_TRANSACTION = 'money.transaction';
 export const MONEY_BUDGET = 'money.budget';
 export const MONEY_RECURRING = 'money.recurring';
 export const MONEY_IOU = 'money.iou';
+export const MONEY_BILL = 'money.bill';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -67,7 +68,10 @@ export const TX_SOURCES = [
   'statement',
   'voice',
   'recurring',
+  /** a bank or payment app's alert mail, read on the server (spec 0027 §A, ADR-0021) */
+  'email',
 ] as const;
+export type TxSource = (typeof TX_SOURCES)[number];
 
 export const TransactionFields = z.object({
   amountMinor: z.number().int().positive().max(1_000_000_000_00),
@@ -103,6 +107,13 @@ export const TransactionFields = z.object({
   toAccountId: z.string().uuid().nullable().default(null),
   /** the debt this payment lends, borrows or settles */
   iouId: z.string().uuid().nullable().default(null),
+  /**
+   * Every kind of source this one payment was seen in (spec 0027 §B): `['sms', 'email']` = the bank SMS and the alert
+   * mail, counted once. Empty on rows written before 0027 (read it as `[source]`).
+   */
+  seenIn: z.array(z.string().min(1).max(20)).max(12).default([]),
+  /** a refund: the debit it gives money back for (its category's total goes down by this amount) */
+  refundOf: z.string().uuid().nullable().default(null),
 });
 export type TransactionFields = z.infer<typeof TransactionFields>;
 export type Transaction = TransactionFields & { id: string };
@@ -184,6 +195,62 @@ export const IouFields = z.object({
 });
 export type IouFields = z.infer<typeof IouFields>;
 export type Iou = IouFields & { id: string };
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * A bill with a due date (spec 0027 §C): a card statement or a utility bill read from mail, an inbox item added to
+ * Money, or typed by hand. It is marked paid (and linked) when the payment arrives.
+ */
+export const BILL_SOURCES = ['email', 'manual', 'inbox'] as const;
+export const BILL_STATUSES = ['due', 'paid', 'dismissed'] as const;
+export const BillFields = z.object({
+  title: z.string().trim().min(1).max(120),
+  /** the total due */
+  amountMinor: z.number().int().positive().max(1_000_000_000_00),
+  /** a card's minimum due, when the statement says it */
+  minDueMinor: z.number().int().min(0).max(1_000_000_000_00).nullable().default(null),
+  currency: currency.default('INR'),
+  /** YYYY-MM-DD */
+  dueDate: ymd,
+  /** the card or account it is for */
+  accountId: z.string().uuid().nullable().default(null),
+  source: z.enum(BILL_SOURCES).default('manual'),
+  /** where it came from: a hash of mailbox + message id, or the inbox item id; one bill per ref */
+  ref: z.string().max(120).nullable().default(null),
+  status: z.enum(BILL_STATUSES).default('due'),
+  /** the payment that paid it */
+  paidTxId: z.string().uuid().nullable().default(null),
+  note: z.string().max(2000).default(''),
+});
+export type BillFields = z.infer<typeof BillFields>;
+export type Bill = BillFields & { id: string };
+
+/** What the person chose about reading payments from mail (spec 0027 §A). Server only, `GET/PUT /money/settings`. */
+export const MoneySettings = z
+  .object({
+    /** "Payments from mail": off until turned on (D-0027-1) */
+    mailCapture: z.boolean().default(false),
+    /** mailbox ids not to read */
+    mailExclude: z.array(z.string().min(1).max(64)).max(50).default([]),
+  })
+  .strict();
+export type MoneySettings = z.infer<typeof MoneySettings>;
+
+/** The settings as the apps show them: the choice, how the last run went, and the mailboxes there are. */
+export const MoneySettingsView = MoneySettings.extend({
+  mailLastRunAt: isoDateTime.nullable().optional(),
+  /** payments found in the last run */
+  mailLastFound: z.number().int().min(0).nullable().optional(),
+  mailboxes: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      provider: z.string(),
+    }),
+  ),
+});
+export type MoneySettingsView = z.infer<typeof MoneySettingsView>;
 
 /** Starting categories, created once per person (they can rename, recolour, hide or add). */
 export const DEFAULT_CATEGORIES: {

@@ -1,0 +1,617 @@
+{
+  "$comment": "Is a new sighting a payment already recorded? (spec 0027 §B). Shared by matchPayment in TypeScript and its Dart port. 'expect' is the id of the recorded row, or null for a new payment. Made-up data.",
+  "cases": [
+    {
+      "id": "same-ref-different-sources",
+      "candidate": {
+        "id": "new",
+        "source": "notification",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-17T08:01:00Z",
+        "refNo": "634512345678"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z",
+          "refNo": "634512345678"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "same-ref-hours-apart-still-same",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-18T08:00:00Z",
+        "refNo": "634512345678"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z",
+          "dedupeKey": "ref:634512345678"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "different-refs-never-merged",
+      "candidate": {
+        "id": "new",
+        "source": "notification",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-17T08:01:00Z",
+        "refNo": "634599999999"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z",
+          "refNo": "634512345678"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "sms-notification-within-10-min",
+      "candidate": {
+        "id": "new",
+        "source": "notification",
+        "direction": "debit",
+        "amountMinor": 35000,
+        "occurredAt": "2026-12-17T08:09:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 35000,
+          "occurredAt": "2026-12-17T08:00:00Z",
+          "refNo": "634512345678"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "sms-notification-too-far-apart",
+      "candidate": {
+        "id": "new",
+        "source": "notification",
+        "direction": "debit",
+        "amountMinor": 35000,
+        "occurredAt": "2026-12-17T08:11:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 35000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "direction-must-match",
+      "candidate": {
+        "id": "new",
+        "source": "notification",
+        "direction": "credit",
+        "amountMinor": 35000,
+        "occurredAt": "2026-12-17T08:01:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 35000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "amount-must-be-equal",
+      "candidate": {
+        "id": "new",
+        "source": "notification",
+        "direction": "debit",
+        "amountMinor": 35100,
+        "occurredAt": "2026-12-17T08:01:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 35000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "email-within-6-hours",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 149900,
+        "occurredAt": "2026-12-17T13:30:00Z",
+        "last4": "4321"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 149900,
+          "occurredAt": "2026-12-17T08:00:00Z",
+          "last4": "4321"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "email-after-7-hours-is-new",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 149900,
+        "occurredAt": "2026-12-17T15:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 149900,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "last4-differs-two-cards",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 149900,
+        "occurredAt": "2026-12-17T08:05:00Z",
+        "last4": "4321"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 149900,
+          "occurredAt": "2026-12-17T08:00:00Z",
+          "last4": "8899"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "last4-known-on-one-side-only",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 149900,
+        "occurredAt": "2026-12-17T08:05:00Z",
+        "last4": "4321"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "notification",
+          "direction": "debit",
+          "amountMinor": 149900,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "closest-in-time-wins",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 4500,
+        "occurredAt": "2026-12-17T10:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "far",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 4500,
+          "occurredAt": "2026-12-17T06:00:00Z"
+        },
+        {
+          "id": "near",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 4500,
+          "occurredAt": "2026-12-17T09:40:00Z"
+        },
+        {
+          "id": "after",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 4500,
+          "occurredAt": "2026-12-17T11:00:00Z"
+        }
+      ],
+      "expect": "near"
+    },
+    {
+      "id": "row-already-seen-in-this-source-is-skipped",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 4500,
+        "occurredAt": "2026-12-17T10:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "taken",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 4500,
+          "occurredAt": "2026-12-17T09:58:00Z",
+          "seenIn": ["sms", "email"]
+        },
+        {
+          "id": "free",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 4500,
+          "occurredAt": "2026-12-17T08:30:00Z",
+          "seenIn": ["sms"]
+        }
+      ],
+      "expect": "free"
+    },
+    {
+      "id": "same-source-is-a-second-payment",
+      "candidate": {
+        "id": "new",
+        "source": "sms",
+        "direction": "debit",
+        "amountMinor": 4500,
+        "occurredAt": "2026-12-17T08:02:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 4500,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "statement-within-36-hours",
+      "candidate": {
+        "id": "new",
+        "source": "statement",
+        "direction": "debit",
+        "amountMinor": 64000,
+        "occurredAt": "2026-12-15T12:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "email",
+          "direction": "debit",
+          "amountMinor": 64000,
+          "occurredAt": "2026-12-14T03:42:00Z"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "statement-after-two-days-is-new",
+      "candidate": {
+        "id": "new",
+        "source": "statement",
+        "direction": "debit",
+        "amountMinor": 64000,
+        "occurredAt": "2026-12-16T12:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "email",
+          "direction": "debit",
+          "amountMinor": 64000,
+          "occurredAt": "2026-12-14T03:42:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "recurring-rent-and-bank-alert",
+      "candidate": {
+        "id": "new",
+        "source": "sms",
+        "direction": "debit",
+        "amountMinor": 2500000,
+        "occurredAt": "2026-12-02T05:00:00Z",
+        "merchant": "Ramesh Kumar",
+        "last4": "9876"
+      },
+      "recent": [
+        {
+          "id": "rent",
+          "source": "recurring",
+          "direction": "debit",
+          "amountMinor": 2500000,
+          "occurredAt": "2026-12-01T03:30:00Z",
+          "title": "Rent",
+          "merchant": "Ramesh Kumar"
+        }
+      ],
+      "expect": "rent"
+    },
+    {
+      "id": "recurring-within-2-percent",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 65900,
+        "occurredAt": "2026-12-11T05:00:00Z",
+        "merchant": "Netflix"
+      },
+      "recent": [
+        {
+          "id": "sub",
+          "source": "recurring",
+          "direction": "debit",
+          "amountMinor": 64900,
+          "occurredAt": "2026-12-10T03:30:00Z",
+          "title": "Netflix"
+        }
+      ],
+      "expect": "sub"
+    },
+    {
+      "id": "recurring-but-payee-differs",
+      "candidate": {
+        "id": "new",
+        "source": "sms",
+        "direction": "debit",
+        "amountMinor": 64900,
+        "occurredAt": "2026-12-10T05:00:00Z",
+        "merchant": "Swiggy"
+      },
+      "recent": [
+        {
+          "id": "sub",
+          "source": "recurring",
+          "direction": "debit",
+          "amountMinor": 64900,
+          "occurredAt": "2026-12-10T03:30:00Z",
+          "title": "Netflix"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "recurring-more-than-3-days-off",
+      "candidate": {
+        "id": "new",
+        "source": "sms",
+        "direction": "debit",
+        "amountMinor": 2500000,
+        "occurredAt": "2026-12-05T05:00:00Z",
+        "merchant": "Ramesh Kumar"
+      },
+      "recent": [
+        {
+          "id": "rent",
+          "source": "recurring",
+          "direction": "debit",
+          "amountMinor": 2500000,
+          "occurredAt": "2026-12-01T03:30:00Z",
+          "title": "Rent",
+          "merchant": "Ramesh Kumar"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "recurring-candidate-finds-captured-row",
+      "candidate": {
+        "id": "new",
+        "source": "recurring",
+        "direction": "debit",
+        "amountMinor": 2500000,
+        "occurredAt": "2026-12-01T03:30:00Z",
+        "title": "Rent",
+        "merchant": "Ramesh Kumar"
+      },
+      "recent": [
+        {
+          "id": "sms",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 2500000,
+          "occurredAt": "2026-11-30T16:00:00Z",
+          "merchant": "RAMESH KUMAR"
+        }
+      ],
+      "expect": "sms"
+    },
+    {
+      "id": "manual-then-sms-within-2-hours",
+      "candidate": {
+        "id": "new",
+        "source": "sms",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-17T09:30:00Z"
+      },
+      "recent": [
+        {
+          "id": "typed",
+          "source": "manual",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": "typed"
+    },
+    {
+      "id": "voice-after-sms-beyond-2-hours",
+      "candidate": {
+        "id": "new",
+        "source": "voice",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-17T10:30:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "manual-and-email-use-the-email-window",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-17T12:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "typed",
+          "source": "receipt",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": "typed"
+    },
+    {
+      "id": "two-manual-entries-are-two-payments",
+      "candidate": {
+        "id": "new",
+        "source": "drop",
+        "direction": "debit",
+        "amountMinor": 24000,
+        "occurredAt": "2026-12-17T08:05:00Z"
+      },
+      "recent": [
+        {
+          "id": "typed",
+          "source": "manual",
+          "direction": "debit",
+          "amountMinor": 24000,
+          "occurredAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ref-on-one-side-falls-back-to-amount-and-time",
+      "candidate": {
+        "id": "new",
+        "source": "email",
+        "direction": "credit",
+        "amountMinor": 100000,
+        "occurredAt": "2026-12-04T09:28:00Z",
+        "refNo": "634655556666"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "notification",
+          "direction": "credit",
+          "amountMinor": 100000,
+          "occurredAt": "2026-12-04T09:29:00Z"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "same-import-key",
+      "candidate": {
+        "id": "new",
+        "source": "statement",
+        "direction": "debit",
+        "amountMinor": 9900,
+        "occurredAt": "2026-12-01T00:00:00Z",
+        "dedupeKey": "csv:hdfc:2026-12-01:9900:1"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "statement",
+          "direction": "debit",
+          "amountMinor": 9900,
+          "occurredAt": "2026-12-01T00:00:00Z",
+          "dedupeKey": "csv:hdfc:2026-12-01:9900:1"
+        }
+      ],
+      "expect": "a"
+    },
+    {
+      "id": "itself-is-not-a-match",
+      "candidate": {
+        "id": "a",
+        "source": "email",
+        "direction": "debit",
+        "amountMinor": 9900,
+        "occurredAt": "2026-12-01T00:00:00Z"
+      },
+      "recent": [
+        {
+          "id": "a",
+          "source": "sms",
+          "direction": "debit",
+          "amountMinor": 9900,
+          "occurredAt": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expect": null
+    }
+  ]
+}

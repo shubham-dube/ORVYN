@@ -1,0 +1,704 @@
+{
+  "$comment": "Made-up alert mails in each bank's and app's style (fake names, fake last 4, fake references: no real data). Expected results of parseMail (spec 0027 §A). 'at' is when the mail arrived.",
+  "cases": [
+    {
+      "id": "hdfc-card-spent",
+      "from": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+      "subject": "You have done a UPI txn. Check details!",
+      "at": "2026-12-17T09:00:00Z",
+      "text": "Dear Customer,\n\nRs.1,499.00 spent on your HDFC Bank Credit Card ending 4321 at AMAZON PAY INDIA on 17-12-2026 14:22:10.\n\nIf you did not make this transaction, please call 18002586161.\n\nWarm Regards,\nHDFC Bank\n\nNever share your OTP, CVV or PIN with anyone.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 149900,
+          "direction": "debit",
+          "rawMerchant": "AMAZON PAY INDIA",
+          "merchant": "Amazon",
+          "category": "shopping",
+          "last4": "4321",
+          "refNo": null,
+          "institution": "HDFC",
+          "accountKind": "card",
+          "occurredAt": "2026-12-17T08:52:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "hdfc-upi-debit",
+      "from": "\"HDFC Bank InstaAlerts\" <alerts@hdfcbank.net>",
+      "subject": "❗ You have done a UPI txn. Check details!",
+      "at": "2026-12-17T15:05:00Z",
+      "text": "Dear Customer,\nRs.240.00 has been debited from account **9876 to VPA swiggy.upi@axisbank SWIGGY on 17-12-26. Your UPI transaction reference number is 634512345678.\nIf you did not authorize this transaction, please report it immediately.\nWarm Regards,\nHDFC Bank",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 24000,
+          "direction": "debit",
+          "rawMerchant": "swiggy.upi@axisbank",
+          "merchant": "Swiggy",
+          "category": "food",
+          "last4": "9876",
+          "refNo": "634512345678",
+          "institution": "HDFC",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-17T15:05:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "hdfc-thank-you-card",
+      "from": "HDFC Bank <alerts@hdfcbank.bank.in.hdfcbank.net>",
+      "subject": "Alert : Update on your HDFC Bank Credit Card",
+      "at": "2026-12-16T13:00:00Z",
+      "text": "Dear Card Member,\nThank you for using your HDFC Bank Credit Card ending 4321 for Rs 3,250.00 at DMART AVENUE SUPERMARTS on 16-12-2026 18:05:44.\nAuthorization code:- 009911\nAfter the above transaction, the available balance on your card is Rs 46,750.00.\nRegards,\nHDFC Bank",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 325000,
+          "direction": "debit",
+          "rawMerchant": "DMART AVENUE SUPERMARTS",
+          "merchant": "DMart",
+          "category": "groceries",
+          "last4": "4321",
+          "refNo": null,
+          "institution": "HDFC",
+          "accountKind": "card",
+          "occurredAt": "2026-12-16T12:35:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "icici-card-info",
+      "from": "ICICI Bank <credit_cards@icicibank.com>",
+      "subject": "Transaction alert for your ICICI Bank Credit Card",
+      "at": "2026-12-17T03:20:00Z",
+      "text": "Dear Customer,\n\nYour ICICI Bank Credit Card XX7788 has been used for a transaction of INR 2,340.00 on Dec 17, 2026 at 08:41:22. Info: ZOMATO.\n\nThe Available Credit Limit on your card is INR 1,12,660.00 and Total Credit Limit is INR 1,50,000.00.\n\nSincerely,\nICICI Bank",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 234000,
+          "direction": "debit",
+          "rawMerchant": "ZOMATO",
+          "merchant": "Zomato",
+          "category": "food",
+          "last4": "7788",
+          "refNo": null,
+          "institution": "ICICI",
+          "accountKind": "card",
+          "occurredAt": "2026-12-17T03:11:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "icici-account-debit",
+      "from": "ICICI Bank Alerts <customercare@icicibank.com>",
+      "subject": "Transaction alert for your ICICI Bank Account",
+      "at": "2026-12-15T06:30:00Z",
+      "text": "Dear Customer,\nYour ICICI Bank Account XX3344 has been debited with INR 1,200.00 on 15-Dec-26. Info: UPI-634599887766-RAPIDO. The Available Balance in your Account is INR 22,450.10.\nSincerely,\nICICI Bank",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 120000,
+          "direction": "debit",
+          "rawMerchant": "RAPIDO",
+          "merchant": "Rapido",
+          "category": "transport",
+          "last4": "3344",
+          "refNo": "634599887766",
+          "institution": "ICICI",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-15T06:30:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "sbi-neft-salary",
+      "from": "SBI <donotreply.sbiintouch@sbi.co.in>",
+      "subject": "Credit alert",
+      "at": "2026-12-01T05:00:00Z",
+      "text": "Dear Customer,\nINR 85,000.00 credited to your A/c No XX5566 on 01-12-2026 through NEFT with UTR SBIN226335123456 by ACME TECHLABS PVT LTD, INFO: SALARY DEC 2026.\nThis is a system generated mail. Please do not reply.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 8500000,
+          "direction": "credit",
+          "rawMerchant": "ACME TECHLABS PVT LTD",
+          "merchant": "Acme Techlabs",
+          "category": "salary",
+          "last4": "5566",
+          "refNo": "SBIN226335123456",
+          "institution": "SBI",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-01T05:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "axis-imps-credit",
+      "from": "Axis Bank Alerts <alerts@axisbank.com>",
+      "subject": "Credit Alert - Axis Bank",
+      "at": "2026-12-12T10:10:00Z",
+      "text": "Dear Customer,\nINR 2,500.00 has been credited to your A/c no. XX2211 on 12-12-2026 15:38:02 IST by IMPS from Kavya Rao. Ref No 634611112222.\nAvailable balance: INR 41,020.55\nRegards,\nAxis Bank Ltd.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 250000,
+          "direction": "credit",
+          "rawMerchant": "Kavya Rao",
+          "merchant": "Kavya Rao",
+          "category": null,
+          "last4": "2211",
+          "refNo": "634611112222",
+          "institution": "Axis",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-12T10:08:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "axis-upi-debit-html",
+      "from": "Axis Bank <alerts@axisbank.com>",
+      "subject": "Debit transaction alert",
+      "at": "2026-12-14T04:00:00Z",
+      "text": "<html><head><style>p{color:#333}</style></head><body><table><tr><td>Dear Customer,</td></tr><tr><td>INR&nbsp;640.00 was debited from your A/c no. XX2211 on 14-12-2026 at 09:12:11 IST.<br>Transaction Info: UPI/P2M/634699998888/BLINKIT</td></tr><tr><td>Warm regards,<br>Axis Bank</td></tr></table></body></html>",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 64000,
+          "direction": "debit",
+          "rawMerchant": "BLINKIT",
+          "merchant": "Blinkit",
+          "category": "groceries",
+          "last4": "2211",
+          "refNo": "634699998888",
+          "institution": "Axis",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-14T03:42:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "kotak-debit",
+      "from": "Kotak Mahindra Bank <BankAlerts@kotak.com>",
+      "subject": "Kotak Bank: Transaction Alert",
+      "at": "2026-12-10T12:00:00Z",
+      "text": "Dear Customer,\nYour Kotak Bank account xx4455 is debited for Rs. 799.00 on 10-12-2026 towards UPI payment to netflix.upi@icici (UPI Ref No 634622223333).\nIf this transaction was not done by you, call 18602662666.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 79900,
+          "direction": "debit",
+          "rawMerchant": "netflix.upi@icici",
+          "merchant": "Netflix",
+          "category": "subscriptions",
+          "last4": "4455",
+          "refNo": "634622223333",
+          "institution": "Kotak",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-10T12:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "sbicard-spent",
+      "from": "SBI Card <onlinestatements@sbicard.com>",
+      "subject": "Transaction Alert on your SBI Credit Card",
+      "at": "2026-12-11T14:00:00Z",
+      "text": "Dear Cardholder,\nRs.5,600.00 spent on your SBI Credit Card ending 8899 at INDIGO AIRLINES on 11/12/26 19:02.\nIf not done by you, report at sbicard.com.\nNote: Never share your card details or OTP.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 560000,
+          "direction": "debit",
+          "rawMerchant": "INDIGO AIRLINES",
+          "merchant": "IndiGo",
+          "category": "travel",
+          "last4": "8899",
+          "refNo": null,
+          "institution": "SBI Card",
+          "accountKind": "card",
+          "occurredAt": "2026-12-11T13:32:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "amex-spent",
+      "from": "American Express <AmericanExpress@welcome.americanexpress.com>",
+      "subject": "Large purchase approved",
+      "at": "2026-12-09T08:00:00Z",
+      "text": "Dear Ananya Iyer,\nA charge of INR 12,999.00 at CROMA ELECTRONICS was approved on your Card ending 1005 on 09 Dec 2026 at 13:15.\nIf you don't recognise this charge, call us.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 1299900,
+          "direction": "debit",
+          "rawMerchant": "CROMA ELECTRONICS",
+          "merchant": "Croma",
+          "category": "shopping",
+          "last4": "1005",
+          "refNo": null,
+          "institution": "Amex",
+          "accountKind": "card",
+          "occurredAt": "2026-12-09T07:45:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "onecard-spent",
+      "from": "OneCard <no-reply@getonecard.app>",
+      "subject": "Transaction successful",
+      "at": "2026-12-08T16:30:00Z",
+      "text": "Hi Rohan,\nYou spent ₹450 at Starbucks Coffee using your OneCard ending 3030 on 08 Dec 2026, 09:58 pm.\nTeam OneCard",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 45000,
+          "direction": "debit",
+          "rawMerchant": "Starbucks Coffee",
+          "merchant": "Starbucks",
+          "category": "food",
+          "last4": "3030",
+          "refNo": null,
+          "institution": "OneCard",
+          "accountKind": "card",
+          "occurredAt": "2026-12-08T16:28:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "idfc-debit",
+      "from": "IDFC FIRST Bank <transaction.alerts@idfcfirstbank.com>",
+      "subject": "Debit Alert",
+      "at": "2026-12-07T07:00:00Z",
+      "text": "Dear Customer, your A/C XXXXXXX6677 has been debited by INR 3,000.00 on 07/12/2026 12:20 towards ATM WDL at ATM ID SPCNH123. Avl Bal INR 10,500.00.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 300000,
+          "direction": "debit",
+          "rawMerchant": "ATM ID SPCNH123",
+          "merchant": "Cash withdrawal",
+          "category": null,
+          "last4": "6677",
+          "refNo": null,
+          "institution": "IDFC First",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-07T06:50:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "yes-credit-refund",
+      "from": "YES BANK <alerts@yesbank.in>",
+      "subject": "Refund credited to your account",
+      "at": "2026-12-13T05:00:00Z",
+      "text": "Dear Customer,\nRefund of Rs 499.00 from MYNTRA has been credited to your account XX1212 on 13-12-2026.\nRegards,\nYES BANK",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 49900,
+          "direction": "credit",
+          "rawMerchant": "MYNTRA",
+          "merchant": "Myntra",
+          "category": "refunds",
+          "last4": "1212",
+          "refNo": null,
+          "institution": "Yes Bank",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-13T05:00:00.000Z",
+          "refund": true
+        }
+      }
+    },
+    {
+      "id": "hdfc-card-reversal",
+      "from": "HDFC Bank InstaAlerts <alerts@hdfcbank.net>",
+      "subject": "Reversal on your HDFC Bank Credit Card",
+      "at": "2026-12-12T09:00:00Z",
+      "text": "Dear Card Member,\nReversal of Rs 1,200.00 for transaction at FLIPKART has been credited to your HDFC Bank Credit Card ending 4321 on 12-12-2026.\nWarm Regards,\nHDFC Bank",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 120000,
+          "direction": "credit",
+          "rawMerchant": "FLIPKART",
+          "merchant": "Flipkart",
+          "category": "refunds",
+          "last4": "4321",
+          "refNo": null,
+          "institution": "HDFC",
+          "accountKind": "card",
+          "occurredAt": "2026-12-12T09:00:00.000Z",
+          "refund": true
+        }
+      }
+    },
+    {
+      "id": "paytm-paid",
+      "from": "Paytm <no-reply@paytm.com>",
+      "subject": "Payment successful",
+      "at": "2026-12-06T11:00:00Z",
+      "text": "Hi Meera,\nYou paid ₹120 to Chai Point successfully on 06 Dec 2026, 04:25 PM.\nUPI Ref No: 634633334444\nDebited from: State Bank of India XX5566",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 12000,
+          "direction": "debit",
+          "rawMerchant": "Chai Point",
+          "merchant": "Chai Point",
+          "category": "food",
+          "last4": "5566",
+          "refNo": "634633334444",
+          "institution": "Paytm",
+          "accountKind": "upi",
+          "occurredAt": "2026-12-06T10:55:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "phonepe-sent",
+      "from": "PhonePe <noreply@phonepe.com>",
+      "subject": "Sent ₹350 to Arjun Mehta",
+      "at": "2026-12-05T14:00:00Z",
+      "text": "Hi,\nYou have successfully sent ₹350 to Arjun Mehta on Dec 5, 2026 at 07:20 PM.\nTransaction ID: T2612051920001234\nUTR: 634644445555\nDebited from XX9876",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 35000,
+          "direction": "debit",
+          "rawMerchant": "Arjun Mehta",
+          "merchant": "Arjun Mehta",
+          "category": null,
+          "last4": "9876",
+          "refNo": "634644445555",
+          "institution": "PhonePe",
+          "accountKind": "upi",
+          "occurredAt": "2026-12-05T13:50:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "gpay-received",
+      "from": "Google Pay <payments-noreply@google.com>",
+      "subject": "Priya Nair paid you ₹1,000.00",
+      "at": "2026-12-04T09:30:00Z",
+      "text": "Priya Nair paid you ₹1,000.00\nDec 4, 2026 at 2:58 PM\nUPI transaction ID: 634655556666\nTo: Kotak Mahindra Bank XX4455",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 100000,
+          "direction": "credit",
+          "rawMerchant": "Priya Nair",
+          "merchant": "Priya Nair",
+          "category": null,
+          "last4": "4455",
+          "refNo": "634655556666",
+          "institution": "Google Pay",
+          "accountKind": "upi",
+          "occurredAt": "2026-12-04T09:28:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "amazonpay-refund",
+      "from": "Amazon Pay <no-reply@amazonpay.in>",
+      "subject": "Refund processed",
+      "at": "2026-12-03T10:00:00Z",
+      "text": "Hello,\nA refund of ₹749.00 from Amazon has been processed to your Amazon Pay balance on 03 Dec 2026.\nThank you for shopping with us.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 74900,
+          "direction": "credit",
+          "rawMerchant": "Amazon",
+          "merchant": "Amazon",
+          "category": "refunds",
+          "last4": null,
+          "refNo": null,
+          "institution": "Amazon Pay",
+          "accountKind": "upi",
+          "occurredAt": "2026-12-03T10:00:00.000Z",
+          "refund": true
+        }
+      }
+    },
+    {
+      "id": "hdfc-card-statement-bill",
+      "from": "HDFC Bank Credit Cards <emailstatements.cards@hdfcbank.net>",
+      "subject": "Your HDFC Bank Credit Card Statement for December 2026",
+      "at": "2026-12-05T03:00:00Z",
+      "text": "Dear Card Member,\nYour statement for HDFC Bank Credit Card ending 4321 has been generated.\nTotal Amount Due: Rs. 18,450.00\nMinimum Amount Due: Rs. 920.00\nPayment Due Date: 25-12-2026\nPlease pay on time to avoid charges.",
+      "expect": {
+        "kind": "bill",
+        "bill": {
+          "institution": "HDFC",
+          "title": "HDFC card bill",
+          "amountMinor": 1845000,
+          "dueDate": "2026-12-25",
+          "minDueMinor": 92000,
+          "last4": "4321"
+        }
+      }
+    },
+    {
+      "id": "icici-card-bill",
+      "from": "ICICI Bank <credit_cards@icicibank.com>",
+      "subject": "ICICI Bank Credit Card bill is generated",
+      "at": "2026-12-02T03:00:00Z",
+      "text": "Dear Customer,\nYour ICICI Bank Credit Card XX7788 bill for the period 03-Nov-26 to 02-Dec-26 is generated. The total amount due is INR 9,210.50 and minimum amount due is INR 460.00. Please pay by 20-Dec-26.",
+      "expect": {
+        "kind": "bill",
+        "bill": {
+          "institution": "ICICI",
+          "title": "ICICI card bill",
+          "amountMinor": 921050,
+          "dueDate": "2026-12-20",
+          "minDueMinor": 46000,
+          "last4": "7788"
+        }
+      }
+    },
+    {
+      "id": "sbicard-statement-zero",
+      "from": "SBI Card <statements@sbicard.com>",
+      "subject": "Your SBI Card e-statement",
+      "at": "2026-12-02T03:00:00Z",
+      "text": "Dear Cardholder,\nYour e-statement for SBI Card ending 8899 is ready. Total Amount Due: Rs. 0.00. No payment is required this month.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "statement"
+      }
+    },
+    {
+      "id": "axis-account-estatement",
+      "from": "Axis Bank <statements@axisbank.com>",
+      "subject": "Account statement for November 2026",
+      "at": "2026-12-01T03:00:00Z",
+      "text": "Dear Customer,\nYour account statement for the month of November 2026 is attached. The password is your date of birth.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "statement"
+      }
+    },
+    {
+      "id": "hdfc-otp",
+      "from": "HDFC Bank <alerts@hdfcbank.net>",
+      "subject": "OTP for your transaction",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, 482913 is the OTP for transaction of Rs 4,999.00 at AMAZON on your HDFC Bank Card ending 4321. Valid for 5 mins. Do not share it with anyone.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "otp"
+      }
+    },
+    {
+      "id": "icici-declined",
+      "from": "ICICI Bank <credit_cards@icicibank.com>",
+      "subject": "Transaction declined",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, a transaction of INR 15,000.00 on your ICICI Bank Credit Card XX7788 at APPLE STORE was declined due to insufficient limit.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "failed"
+      }
+    },
+    {
+      "id": "kotak-failed-body",
+      "from": "Kotak Mahindra Bank <BankAlerts@kotak.com>",
+      "subject": "Transaction update",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, your UPI payment of Rs. 560.00 to zepto@ybl has failed. Any amount debited will be reversed within 3 working days.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "failed"
+      }
+    },
+    {
+      "id": "axis-offer",
+      "from": "Axis Bank <offers@axisbank.com>",
+      "subject": "Exclusive offer: Get up to Rs 5,000 cashback on your Axis Bank Card",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, spend Rs 20,000 on your Axis Bank Credit Card and get up to Rs 5,000 cashback. T&C apply.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "offer"
+      }
+    },
+    {
+      "id": "sbi-kyc",
+      "from": "SBI <donotreply.sbiintouch@sbi.co.in>",
+      "subject": "Update your KYC",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, please update your KYC details at the nearest branch to continue using your account.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "kyc"
+      }
+    },
+    {
+      "id": "phishing-lookalike-domain",
+      "from": "HDFC Bank <alerts@hdfcbank-secure.net>",
+      "subject": "Rs.9,999.00 debited from your account",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, Rs.9,999.00 has been debited from account **9876. If not you, click here to verify your account.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "unknown-sender"
+      }
+    },
+    {
+      "id": "phishing-subdomain-trick",
+      "from": "Alerts <alerts@hdfcbank.net.verify-login.co>",
+      "subject": "Debit alert",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Rs.4,000.00 has been debited from account **9876 on 17-12-26.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "unknown-sender"
+      }
+    },
+    {
+      "id": "google-not-payments",
+      "from": "Google <no-reply@accounts.google.com>",
+      "subject": "Security alert",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "A new sign-in on Windows. If this was you, you don't need to do anything. Your subscription of Rs 130.00 renews soon.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "unknown-sender"
+      }
+    },
+    {
+      "id": "quoted-reply-only",
+      "from": "HDFC Bank <support@hdfcbank.com>",
+      "subject": "Re: Query about my card",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer,\nThank you for writing to us. Your request has been noted.\n\nOn Mon, 15 Dec 2026 at 10:00, Kabir Shah <kabir.fake@example.com> wrote:\n> Rs.2,000.00 was debited from account **9876 twice, please check.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "no-payment"
+      }
+    },
+    {
+      "id": "federal-time-from-mail",
+      "from": "Federal Bank <alerts@federalbank.co.in>",
+      "subject": "Debit Alert",
+      "at": "2026-12-16T05:45:00Z",
+      "text": "Dear Customer,\nRs 1,050.00 debited from your A/c XX7070 on 16-12-2026 for payment to BESCOM ELECTRICITY via BBPS.\nRef: 634677778888",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 105000,
+          "direction": "debit",
+          "rawMerchant": "BESCOM ELECTRICITY",
+          "merchant": "Electricity",
+          "category": "bills",
+          "last4": "7070",
+          "refNo": "634677778888",
+          "institution": "Federal",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-16T05:45:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "card-payment-received",
+      "from": "HDFC Bank Credit Cards <alerts@hdfcbank.net>",
+      "subject": "Payment received on your Credit Card",
+      "at": "2026-12-20T05:00:00Z",
+      "text": "Dear Card Member,\nPayment of Rs 18,450.00 has been received towards your HDFC Bank Credit Card ending 4321 on 20-12-2026. Thank you.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 1845000,
+          "direction": "credit",
+          "rawMerchant": "",
+          "merchant": "Card bill payment",
+          "category": null,
+          "last4": "4321",
+          "refNo": null,
+          "institution": "HDFC",
+          "accountKind": "card",
+          "occurredAt": "2026-12-20T05:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "au-balance-only",
+      "from": "AU Small Finance Bank <alerts@aubank.in>",
+      "subject": "Balance update",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, available balance in your A/c XX1919 as on 17-12-2026 is Rs 12,345.67.",
+      "expect": {
+        "kind": "ignore",
+        "reason": "balance"
+      }
+    },
+    {
+      "id": "hsbc-date-far-off",
+      "from": "HSBC <hsbc@mail.hsbc.co.in>",
+      "subject": "Transaction alert",
+      "at": "2026-12-17T08:00:00Z",
+      "text": "Dear Customer, INR 2,100.00 spent on your HSBC Credit Card ending 5151 at DECATHLON SPORTS on 01-01-2027 10:00.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 210000,
+          "direction": "debit",
+          "rawMerchant": "DECATHLON SPORTS",
+          "merchant": "Decathlon",
+          "category": "shopping",
+          "last4": "5151",
+          "refNo": null,
+          "institution": "HSBC",
+          "accountKind": "card",
+          "occurredAt": "2026-12-17T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "indusind-forwarded-footer",
+      "from": "IndusInd Bank <transactionalert@indusind.com>",
+      "subject": "Transaction Alert",
+      "at": "2026-12-15T13:00:00Z",
+      "text": "Dear Customer,\nINR 899.00 debited from your IndusInd Bank account XX2626 on 15-12-2026 18:20 towards UPI/P2M/634688889999/SPOTIFY.\nDisclaimer: This e-mail is confidential. If you have received Rs 10,00,000 offer mails, they are fake.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 89900,
+          "direction": "debit",
+          "rawMerchant": "SPOTIFY",
+          "merchant": "Spotify",
+          "category": "subscriptions",
+          "last4": "2626",
+          "refNo": "634688889999",
+          "institution": "IndusInd",
+          "accountKind": "bank",
+          "occurredAt": "2026-12-15T12:50:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "sc-credit-card-spent",
+      "from": "Standard Chartered <alerts@sc.com>",
+      "subject": "Your Standard Chartered Credit Card transaction",
+      "at": "2026-12-14T06:00:00Z",
+      "text": "Dear Client, INR 640.50 has been spent on your Standard Chartered credit card no XX9090 at UBER INDIA on 14/12/2026 11:28.",
+      "expect": {
+        "kind": "payment",
+        "payment": {
+          "amountMinor": 64050,
+          "direction": "debit",
+          "rawMerchant": "UBER INDIA",
+          "merchant": "Uber",
+          "category": "transport",
+          "last4": "9090",
+          "refNo": null,
+          "institution": "Standard Chartered",
+          "accountKind": "card",
+          "occurredAt": "2026-12-14T05:58:00.000Z"
+        }
+      }
+    }
+  ]
+}

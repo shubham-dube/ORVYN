@@ -7,6 +7,8 @@ export interface Tx {
   merchant: string;
   categoryId: string | null;
   transfer: boolean;
+  /** a refund: the debit it gives money back for (spec 0027 §D) — it lowers that category's spending, not income */
+  refundOf?: string | null;
 }
 
 /** YYYY-MM of an instant in a time zone. */
@@ -34,9 +36,11 @@ export function summarise(txs: Tx[], month: string, timeZone: string): MonthSumm
   const by = new Map<string | null, { spentMinor: number; count: number }>();
   let spent = 0;
   let earned = 0;
+  const refunds: Tx[] = [];
   for (const t of mine) {
     if (t.direction === 'credit') {
-      earned += t.amountMinor;
+      if (t.refundOf) refunds.push(t);
+      else earned += t.amountMinor;
       continue;
     }
     spent += t.amountMinor;
@@ -44,6 +48,18 @@ export function summarise(txs: Tx[], month: string, timeZone: string): MonthSumm
     b.spentMinor += t.amountMinor;
     b.count++;
     by.set(t.categoryId, b);
+  }
+  // a refund takes its amount off the original payment's category (at most what that category spent this month)
+  if (refunds.length) {
+    const catOf = new Map(txs.map((t) => [t.id, t.categoryId]));
+    for (const r of refunds) {
+      const cat = catOf.has(r.refundOf!) ? catOf.get(r.refundOf!)! : r.categoryId;
+      const b = by.get(cat);
+      if (!b) continue;
+      const off = Math.min(b.spentMinor, r.amountMinor);
+      b.spentMinor -= off;
+      spent -= off;
+    }
   }
   return {
     month,
