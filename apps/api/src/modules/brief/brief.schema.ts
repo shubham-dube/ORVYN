@@ -1,4 +1,4 @@
-import type { BriefSettings, BriefView } from '@orvyn/contracts';
+import type { BriefSettings, BriefView, HomeSettings } from '@orvyn/contracts';
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, updatedAt } from '../../db/columns';
 
@@ -41,3 +41,28 @@ export const briefNudges = pgTable(
     index('brief_nudges_day_idx').on(t.ownerId, t.day),
   ],
 );
+
+/** Home (spec 0029): a Needs-you item snoozed or dismissed, per person (kept 30 days). */
+export const homeItemState = pgTable(
+  'home_item_state',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    itemId: text('item_id').notNull(),
+    snoozedUntil: timestamp('snoozed_until', { withTimezone: true }),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('home_item_state_owner_item_uq').on(t.ownerId, t.itemId)],
+);
+
+/** Home's own settings (spec 0029): card order and hidden cards, the weather's place, the evening switch time. */
+export const homeSettings = pgTable('home_settings', {
+  ownerId: uuid('owner_id').primaryKey(),
+  cards: jsonb('cards').$type<HomeSettings['cards']>().notNull(),
+  place: jsonb('place').$type<HomeSettings['place']>(),
+  eveningAt: text('evening_at').notNull().default('18:00'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});

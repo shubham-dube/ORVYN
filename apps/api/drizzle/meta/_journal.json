@@ -253,6 +253,13 @@
       "when": 1797552773655,
       "tag": "0035_money_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797554568878,
+      "tag": "0036_home_v2",
+      "breakpoints": true
     }
   ]
 }

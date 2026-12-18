@@ -367,7 +367,26 @@ describe('Home in one call (spec 0017 A, AC5)', () => {
       important: expect.any(Number),
       catchUp: expect.stringContaining('Rahul'),
     });
-    expect(home.inbox.top).toHaveLength(3);
+    // the important mail itself lives only in Needs you (spec 0029 AC5): the inbox block is counts only
+    expect(home.inbox.top).toEqual([]);
+    expect(home.needsYou.filter((i: any) => i.kind === 'mail')).toHaveLength(3);
+    const mail = home.needsYou.find((i: any) => i.kind === 'mail');
+    expect(mail.acts.map((a: any) => a.kind)).toEqual(['done', 'task']);
+    expect(mail.at).toEqual(expect.any(String));
+    // Done in place: the mail leaves Home
+    const done = await api(me, 'POST', `/home/items/${encodeURIComponent(mail.id)}/act`, { kind: 'done' });
+    expect(done.status).toBe(200);
+    const after = (await api(me, 'GET', '/home')).body;
+    expect(after.needsYou.map((i: any) => i.id)).not.toContain(mail.id);
+    // Make a task from a mail, in place
+    const other = after.needsYou.find((i: any) => i.kind === 'mail');
+    const t = await api(me, 'POST', `/home/items/${encodeURIComponent(other.id)}/act`, { kind: 'task' });
+    expect(t.status).toBe(200);
+    expect(t.body.ref).toEqual(expect.any(String));
+    // someone else's mail id is not theirs to act on
+    expect(
+      (await api(friend, 'POST', `/home/items/${encodeURIComponent(other.id)}/act`, { kind: 'done' })).status,
+    ).toBe(404);
     const theirs = (await api(friend, 'GET', '/home')).body;
     expect(theirs.ipos).toEqual([]);
     expect(JSON.stringify(theirs)).not.toContain('Rahul');

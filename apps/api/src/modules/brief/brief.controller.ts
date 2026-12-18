@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
-import { BriefPlan, BriefSettings } from '@orvyn/contracts';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { BriefPlan, BriefSettings, HomeActBody, HomeSettings, HomeSnoozeBody } from '@orvyn/contracts';
 import { ZodPipe } from '../../common/zod.pipe';
 import { Auth, type AuthContext, RequireEntitlement } from '../auth/auth.decorators';
 import { BriefService } from './brief.service';
+import { HomeService } from './home.service';
 
 /** The Brief (spec 0009). Every call is the person's own; each section also checks its module. */
 @Controller('brief')
@@ -50,13 +51,48 @@ export class BriefController {
   }
 }
 
-/** Home in one call (spec 0017 A): each part checks its own module. */
+/**
+ * Home in one call (spec 0017 A, Home v2 spec 0029): each part checks its own module; every act checks the module of
+ * the item it acts on. Item ids are URI-encoded (`due:bill:<id>` …).
+ */
 @Controller('home')
 export class HomeController {
-  constructor(private readonly brief: BriefService) {}
+  constructor(private readonly home: HomeService) {}
 
   @Get()
-  home(@Auth() a: AuthContext) {
-    return this.brief.home(a.userId);
+  view(@Auth() a: AuthContext) {
+    return this.home.home(a.userId);
+  }
+
+  @Get('settings')
+  settings(@Auth() a: AuthContext) {
+    return this.home.settings(a.userId);
+  }
+
+  @Put('settings')
+  save(@Auth() a: AuthContext, @Body(new ZodPipe(HomeSettings)) body: HomeSettings) {
+    return this.home.saveSettings(a.userId, body);
+  }
+
+  @Post('items/:id/act')
+  @HttpCode(200)
+  act(@Auth() a: AuthContext, @Param('id') id: string, @Body(new ZodPipe(HomeActBody)) b: HomeActBody) {
+    return this.home.act(a.userId, id, b);
+  }
+
+  @Post('items/:id/snooze')
+  @HttpCode(200)
+  snooze(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodPipe(HomeSnoozeBody)) b: HomeSnoozeBody,
+  ) {
+    return this.home.snooze(a.userId, id, b.until);
+  }
+
+  @Post('items/:id/dismiss')
+  @HttpCode(200)
+  dismiss(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.home.dismiss(a.userId, id);
   }
 }

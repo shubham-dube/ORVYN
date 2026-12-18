@@ -113,6 +113,17 @@ export class ConnectionsService {
     }));
   }
 
+  /** Which kinds the person has connected, cheaply (for Home, spec 0029: skip sources that aren't there). */
+  async connectedKinds(ownerId: string): Promise<Set<string>> {
+    const rows = await this.db
+      .selectDistinct({ provider: connections.provider })
+      .from(connections)
+      .where(eq(connections.ownerId, ownerId));
+    const out = new Set(rows.map((r) => r.provider));
+    if ((await this.calendar.accounts(ownerId)).some((g) => g.gmail)) out.add('gmail');
+    return out;
+  }
+
   /** Everything connected, one list. */
   async list(ownerId: string) {
     const google = await this.calendar.accounts(ownerId);

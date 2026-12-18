@@ -571,21 +571,24 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     if (e.notification.module !== 'inbox' || !e.notification.ref?.startsWith(REF)) return;
     const id = e.notification.ref.slice(REF.length);
     if (e.actionId === 'done') await this.act(e.ownerId, id, 'done');
-    if (e.actionId === 'task') {
-      const r = await this.row(e.ownerId, id);
-      const t = await this.connections.mailTask(
-        e.ownerId,
-        { subject: r.subject, from: `${r.fromName} <${r.fromEmail}>`, snippet: r.snippet, url: r.url },
-        true,
-      );
-      await this.pushTask(e.ownerId, {
-        title: t.title,
-        notes: t.notes,
-        dueDate: t.dueDate ?? (t.dueAt ? null : (await this.today(e.ownerId)).today),
-        dueAt: t.dueAt,
-        timeZone: await this.tz(e.ownerId),
-      });
-    }
+    if (e.actionId === 'task') await this.makeTask(e.ownerId, id);
+  }
+
+  /** "Make a task" from a mail (its notification, or Home): a Today task made from it. Returns the task's id. */
+  async makeTask(ownerId: string, id: string): Promise<string> {
+    const r = await this.row(ownerId, id);
+    const t = await this.connections.mailTask(
+      ownerId,
+      { subject: r.subject, from: `${r.fromName} <${r.fromEmail}>`, snippet: r.snippet, url: r.url },
+      true,
+    );
+    return this.pushTask(ownerId, {
+      title: t.title,
+      notes: t.notes,
+      dueDate: t.dueDate ?? (t.dueAt ? null : (await this.today(ownerId)).today),
+      dueAt: t.dueAt,
+      timeZone: await this.tz(ownerId),
+    });
   }
 
   /** For Home and the Brief: the important ones. */

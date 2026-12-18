@@ -214,6 +214,6 @@ class MoneyEntities implements OnModuleInit {
   imports: [SyncModule, ConnectionsModule, InboxModule],
   providers: [MoneyEntities, RecurringService, ReviewService, BillsService, MailCaptureService],
   controllers: [MoneyController],
-  exports: [ReviewService],
+  exports: [ReviewService, BillsService],
 })
 export class MoneyModule {}

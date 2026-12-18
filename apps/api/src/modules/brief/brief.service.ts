@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
-  type AttentionItem,
   type BriefAgenda,
   type BriefFocus,
   type BriefMoney,
@@ -10,7 +9,6 @@ import {
   type BriefSection,
   type BriefView,
   formatMoney,
-  type HomeView,
   type NudgeKind,
   TODAY_TASK,
 } from '@orvyn/contracts';
@@ -211,7 +209,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------------ building
 
-  private async tz(ownerId: string): Promise<string> {
+  async tz(ownerId: string): Promise<string> {
     const [s] = await this.db
       .select({ tz: todaySettings.timeZone })
       .from(todaySettings)
@@ -219,7 +217,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     return s?.tz ?? 'Asia/Kolkata';
   }
 
-  private clock(tz: string) {
+  clock(tz: string) {
     const now = new Date(this.now());
     const w = wallIn(now, tz);
     const today = `${w.y}-${pad(w.m)}-${pad(w.d)}`;
@@ -375,7 +373,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async greeting(ownerId: string, hhmm: string) {
+  async greeting(ownerId: string, hhmm: string) {
     const [u] = await this.db
       .select({ name: users.name, email: users.email })
       .from(users)
@@ -501,7 +499,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** What's in hand (spec 0014) and money due in the next three days, both ways. */
-  private async moneyMore(ownerId: string, c: ReturnType<BriefService['clock']>) {
+  async moneyMore(ownerId: string, c: ReturnType<BriefService['clock']>) {
     const until = addDays(c.today, 3);
     const dues: NonNullable<BriefMoney['dues']> = [];
     const recurring = await this.db
@@ -546,52 +544,68 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
           kind: i.direction === 'i_owe' ? 'pay' : 'collect',
         });
     dues.sort((a, b) => a.on.localeCompare(b.on));
-    // what's in hand: only once some balance has been told
+    const inHandMinor = await this.inHand(ownerId, ious);
+    return { inHandMinor, dues: dues.slice(0, 6) };
+  }
+
+  /**
+   * What's in hand (spec 0014) without reading every payment since the oldest balance: the database adds up, per
+   * account, what moved it after its own balance was told; `hand()` does the rest. Null until some balance is told.
+   */
+  async inHand(ownerId: string, ious?: (typeof moneyIous.$inferSelect)[]): Promise<number | null> {
     const accounts = await this.db
       .select()
       .from(moneyAccounts)
       .where(and(eq(moneyAccounts.ownerId, ownerId), isNull(moneyAccounts.deletedAt)));
-    let inHandMinor: number | null = null;
-    const since = accounts
-      .map((a) => a.balanceAt)
-      .filter((x): x is Date => !!x)
-      .sort((a, b) => a.getTime() - b.getTime())[0];
-    if (since) {
-      const txs = await this.db
-        .select({
-          amountMinor: moneyTransactions.amountMinor,
-          direction: moneyTransactions.direction,
-          occurredAt: moneyTransactions.occurredAt,
-          accountId: moneyTransactions.accountId,
-          toAccountId: moneyTransactions.toAccountId,
-        })
-        .from(moneyTransactions)
+    if (!accounts.some((a) => a.balanceAt)) return null;
+    const moved = await this.db.execute<{ id: string; moved: string }>(sql`
+      select a.id, coalesce(sum(
+        case when t.account_id = a.id then (case when t.direction = 'credit' then t.amount_minor else -t.amount_minor end)
+             when t.to_account_id = a.id and t.direction <> 'credit' then t.amount_minor
+             else 0 end), 0) as moved
+      from ${moneyAccounts} a
+      join ${moneyTransactions} t
+        on t.owner_id = a.owner_id and t.deleted_at is null
+       and (t.account_id = a.id or t.to_account_id = a.id)
+       and t.occurred_at > coalesce(a.balance_at, 'epoch'::timestamptz)
+      where a.owner_id = ${ownerId} and a.deleted_at is null and a.balance_minor is not null
+      group by a.id`);
+    const at = new Date(this.now()).toISOString();
+    const open =
+      ious ??
+      (await this.db
+        .select()
+        .from(moneyIous)
         .where(
-          and(
-            eq(moneyTransactions.ownerId, ownerId),
-            isNull(moneyTransactions.deletedAt),
-            gte(moneyTransactions.occurredAt, since),
-          ),
-        );
-      inHandMinor = hand(
-        accounts.map((a) => ({
-          id: a.id,
-          name: a.name,
-          kind: a.kind,
-          balanceMinor: a.balanceMinor,
-          balanceAt: a.balanceAt?.toISOString() ?? null,
-          creditLimitMinor: a.creditLimitMinor,
-          archived: a.archived,
-        })),
-        txs.map((t) => ({ ...t, occurredAt: t.occurredAt.toISOString() })),
-        ious.map((i) => ({ ...i, settledAt: null })),
-      ).inHandMinor;
-    }
-    return { inHandMinor, dues: dues.slice(0, 6) };
+          and(eq(moneyIous.ownerId, ownerId), isNull(moneyIous.deletedAt), isNull(moneyIous.settledAt)),
+        ));
+    return hand(
+      accounts.map((a) => ({
+        id: a.id,
+        name: a.name,
+        kind: a.kind,
+        balanceMinor: a.balanceMinor,
+        balanceAt: a.balanceAt?.toISOString() ?? null,
+        creditLimitMinor: a.creditLimitMinor,
+        archived: a.archived,
+      })),
+      // one stand-in payment per account carrying the whole movement since its balance
+      [...moved].map((r) => {
+        const m = Number(r.moved);
+        return {
+          accountId: r.id,
+          toAccountId: null,
+          direction: m >= 0 ? 'credit' : 'debit',
+          amountMinor: Math.abs(m),
+          occurredAt: at,
+        };
+      }),
+      open.map((i) => ({ ...i, settledAt: null })),
+    ).inHandMinor;
   }
 
   /** Yesterday in a line: tasks done, spent, and how many days in a row something got done. */
-  private async yesterday(ownerId: string, c: ReturnType<BriefService['clock']>, money: boolean) {
+  async yesterday(ownerId: string, c: ReturnType<BriefService['clock']>, money: boolean) {
     const from = new Date(c.dayStart.getTime() - 31 * 86_400_000);
     const done = await this.db
       .select({ at: todayTasks.completedAt, last: todayTasks.lastDoneAt })
@@ -620,218 +634,6 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
       done: yesterday,
       spentMinor: money ? await this.spent(ownerId, c.yesterdayStart, c.dayStart) : 0,
       streak,
-    };
-  }
-
-  // ------------------------------------------------------------------ Home (spec 0017 A)
-
-  /**
-   * Home in one call: what needs me across every module, in order of urgency (D-0017-1), the Brief's line and the
-   * weather, the important mail, live IPOs and the markets. Each part only for modules I have; a slow outside source is
-   * left out.
-   */
-  async home(ownerId: string): Promise<HomeView> {
-    const p = await this.access.principal(ownerId);
-    const has = (m: string) => !!p?.entitlements.has(m as never);
-    const c = this.clock(await this.tz(ownerId));
-    const items: AttentionItem[] = [];
-    const [stored] = await this.db
-      .select({ content: briefs.content })
-      .from(briefs)
-      .where(and(eq(briefs.ownerId, ownerId), eq(briefs.day, c.today)));
-    const b = stored?.content ?? null;
-    const weather = b?.sections.find((x) => x.kind === 'weather');
-
-    let inbox: HomeView['inbox'] = null;
-    if (has('today')) {
-      const m = await within(this.inbox.important(ownerId, 3), null);
-      if (m && (m.count || m.top.length)) inbox = { important: m.count, top: m.top, catchUp: m.catchUp };
-      for (const x of m?.top ?? [])
-        items.push({
-          id: `mail:${x.id}`,
-          kind: 'mail',
-          title:
-            x.category === 'needs_reply'
-              ? `${x.fromName || x.fromEmail} needs a reply`
-              : x.fromName || x.fromEmail,
-          line: x.summary || x.subject,
-          urgency:
-            x.category === 'security' || (x.dueDate && x.dueDate <= addDays(c.today, 1))
-              ? 0
-              : x.category === 'needs_reply' || x.category === 'bill'
-                ? 1
-                : 2,
-          href: '/mail',
-          url: x.url,
-          act: { label: 'Done', kind: 'done' },
-        });
-      const [gh] = await Promise.all([within(this.connections.githubWork(ownerId), [])]);
-      const reviews = gh.filter((w) => w.kind === 'review');
-      if (reviews.length)
-        items.push({
-          id: 'reviews',
-          kind: 'review',
-          title:
-            reviews.length === 1
-              ? `Review: ${reviews[0]!.title}`
-              : `${reviews.length} pull requests wait for your review`,
-          line:
-            reviews.length === 1
-              ? `${reviews[0]!.repo} #${reviews[0]!.number}`
-              : reviews
-                  .slice(0, 3)
-                  .map((r) => r.repo)
-                  .join(', '),
-          urgency: 1,
-          href: '/prs',
-          url: reviews.length === 1 ? reviews[0]!.url : null,
-          act: { label: 'Open', kind: 'open' },
-        });
-      const overdue = (await this.overdue(ownerId, c)).length;
-      if (overdue)
-        items.push({
-          id: 'overdue',
-          kind: 'overdue',
-          title: `${overdue} ${overdue === 1 ? 'task is' : 'tasks are'} overdue`,
-          line: 'Move them to today, or let them go',
-          urgency: 0,
-          href: '/today',
-          act: { label: 'Open', kind: 'open' },
-        });
-    }
-    let ipos: HomeView['ipos'] = [];
-    if (has('ipo')) {
-      const t = await this.ipo.today(ownerId, c.today).catch(() => []);
-      for (const i of t)
-        if (i.today === 'closes' && i.decision !== 'skipped' && i.decision !== 'applied')
-          items.push({
-            id: `ipo:${i.id}`,
-            kind: 'ipo',
-            title: `Last day: ${i.name} IPO`,
-            line: [
-              i.gmpPct !== null ? `GMP ${i.gmpPct.toFixed(0)}%` : null,
-              i.lotAmount ? `1 lot ${formatMoney(Math.round(i.lotAmount * 100))}` : null,
-              'bids close at 5 pm',
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            urgency: 0,
-            href: `/ipo/${i.id}`,
-            act:
-              i.decision === 'applying'
-                ? { label: 'Applied ✓', kind: 'done' }
-                : { label: 'I’ll apply', kind: 'apply' },
-          });
-      ipos = (await this.ipo.open(ownerId).catch(() => [])).slice(0, 4).map((i) => ({
-        id: i.id,
-        name: i.name,
-        logo: null,
-        closeDate: i.closeDate,
-        gmpPct: null,
-        decision: null,
-        status: 'open',
-      }));
-      for (const x of ipos) {
-        const full = t.find((y) => y.id === x.id);
-        if (full) Object.assign(x, { logo: full.logo, gmpPct: full.gmpPct, decision: full.decision });
-      }
-    }
-    if (has('money')) {
-      const m = await this.moneyMore(ownerId, c);
-      for (const d of m.dues.filter((d) => d.on <= addDays(c.today, 2)))
-        items.push({
-          id: `due:${d.title}:${d.on}`,
-          kind: 'due',
-          title: d.kind === 'pay' ? `Pay: ${d.title}` : d.title,
-          line: `${formatMoney(d.amountMinor)} · ${d.on === c.today ? 'today' : d.on === addDays(c.today, 1) ? 'tomorrow' : d.on}`,
-          urgency: d.on <= addDays(c.today, 1) ? 0 : 1,
-          href: '/money',
-        });
-      const review = await this.toReview(ownerId);
-      if (review)
-        items.push({
-          id: 'payments',
-          kind: 'payments',
-          title: `${review} ${review === 1 ? 'payment' : 'payments'} to look at`,
-          line: 'Confirm what they were for, in a tap each',
-          urgency: 2,
-          href: '/money',
-          act: { label: 'Open', kind: 'open' },
-        });
-    }
-    if (has('library')) {
-      const docs = await this.db
-        .select({ id: libraryDocs.id, title: libraryDocs.title, expiresOn: libraryDocs.expiresOn })
-        .from(libraryDocs)
-        .where(
-          and(
-            eq(libraryDocs.ownerId, ownerId),
-            isNull(libraryDocs.deletedAt),
-            gte(libraryDocs.expiresOn, c.today),
-            lte(libraryDocs.expiresOn, addDays(c.today, 7)),
-          ),
-        )
-        .limit(3);
-      for (const d of docs)
-        items.push({
-          id: `doc:${d.id}`,
-          kind: 'expiring',
-          title: `${d.title || 'A document'} runs out`,
-          line: d.expiresOn === c.today ? 'today' : `on ${d.expiresOn}`,
-          urgency: d.expiresOn! <= addDays(c.today, 2) ? 1 : 2,
-          href: '/library',
-        });
-    }
-    if (has('drop')) {
-      const waiting = await this.dropWaiting(ownerId);
-      if (waiting)
-        items.push({
-          id: 'drop',
-          kind: 'drop',
-          title: `${waiting} ${waiting === 1 ? 'thing waits' : 'things wait'} in Drop`,
-          line: 'Each one is a suggestion to confirm',
-          urgency: 2,
-          href: '/drop',
-          act: { label: 'Open', kind: 'open' },
-        });
-    }
-    // urgent first; within the same urgency, mail and money before the rest
-    const order: AttentionItem['kind'][] = [
-      'ipo',
-      'due',
-      'mail',
-      'overdue',
-      'review',
-      'expiring',
-      'payments',
-      'drop',
-    ];
-    items.sort((x, y) => x.urgency - y.urgency || order.indexOf(x.kind) - order.indexOf(y.kind));
-    const markets =
-      has('brief') || has('ipo') ? ((await within(this.outside.markets(), null))?.items ?? []) : [];
-    return {
-      needsYou: items.slice(0, 8),
-      more: Math.max(0, items.length - 8),
-      brief: b
-        ? {
-            greeting: b.greeting ?? null,
-            line: b.story ? (/^.*?[.!?](\s|$)/.exec(b.story)?.[0]?.trim() ?? b.story) : b.headline,
-            weather:
-              weather?.kind === 'weather'
-                ? {
-                    now: weather.now,
-                    sky: weather.sky,
-                    code: weather.code,
-                    high: weather.high,
-                    low: weather.low,
-                    place: weather.place,
-                  }
-                : null,
-          }
-        : null,
-      inbox,
-      ipos,
-      markets,
     };
   }
 
@@ -865,7 +667,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     return this.outside.places(q.trim());
   }
 
-  private async openTasks(ownerId: string) {
+  async openTasks(ownerId: string) {
     return this.db
       .select()
       .from(todayTasks)
@@ -925,7 +727,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async spent(ownerId: string, from: Date, to: Date, categoryId?: string | null): Promise<number> {
+  async spent(ownerId: string, from: Date, to: Date, categoryId?: string | null): Promise<number> {
     const [r] = await this.db
       .select({ s: sql<string>`coalesce(sum(${moneyTransactions.amountMinor}), 0)` })
       .from(moneyTransactions)
@@ -945,7 +747,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Budgets this month with what went against them (the latest budget per category that has started). */
-  private async budgets(ownerId: string, c: ReturnType<BriefService['clock']>) {
+  async budgets(ownerId: string, c: ReturnType<BriefService['clock']>) {
     const rows = await this.db
       .select({
         id: moneyBudgets.id,
@@ -978,7 +780,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
-  private async toReview(ownerId: string, before?: Date): Promise<number> {
+  async toReview(ownerId: string, before?: Date): Promise<number> {
     const [r] = await this.db
       .select({ n: sql<string>`count(*)` })
       .from(moneyTransactions)
@@ -1006,7 +808,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async dropWaiting(ownerId: string, before?: Date): Promise<number> {
+  async dropWaiting(ownerId: string, before?: Date): Promise<number> {
     const [r] = await this.db
       .select({ n: sql<string>`count(*)` })
       .from(dropItems)
@@ -1213,7 +1015,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     return sent;
   }
 
-  private async overdue(ownerId: string, c: ReturnType<BriefService['clock']>) {
+  async overdue(ownerId: string, c: ReturnType<BriefService['clock']>) {
     const tasks = await this.openTasks(ownerId);
     return tasks
       .filter((t) => {
@@ -1236,14 +1038,19 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
   async onAction(e: NotifyAction): Promise<void> {
     if (e.notification.module !== 'brief' || !e.notification.ref?.startsWith('brief.nudge:slipped:')) return;
     if (e.actionId !== 'move_today') return;
-    const p = await this.access.principal(e.ownerId);
-    if (!p?.entitlements.has('today')) return;
-    const c = this.clock(await this.tz(e.ownerId));
-    const late = await this.overdue(e.ownerId, c);
-    if (!late.length) return;
+    await this.moveOverdueToToday(e.ownerId);
+  }
+
+  /** Every overdue task gets today's date (a time keeps its hour), through sync. Returns how many moved. */
+  async moveOverdueToToday(ownerId: string): Promise<number> {
+    const p = await this.access.principal(ownerId);
+    if (!p?.entitlements.has('today')) return 0;
+    const c = this.clock(await this.tz(ownerId));
+    const late = await this.overdue(ownerId, c);
+    if (!late.length) return 0;
     const [y, m, d] = c.today.split('-').map(Number) as [number, number, number];
     const auth: AuthContext = {
-      userId: e.ownerId,
+      userId: ownerId,
       deviceId: SERVER_DEVICE,
       role: p.role,
       entitlements: p.entitlements,
@@ -1266,6 +1073,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
         };
       }),
     );
+    return late.length;
   }
 
   /** Tests: nothing else should touch these. */

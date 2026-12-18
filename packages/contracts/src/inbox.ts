@@ -101,47 +101,4 @@ export const InboxSettings = z.object({
 });
 export type InboxSettings = z.infer<typeof InboxSettings>;
 
-// ------------------------------------------------------------------ Home (spec 0017 A)
-
-/** One thing waiting on me, from any module, with one tap to act. */
-export interface AttentionItem {
-  id: string;
-  kind: 'mail' | 'ipo' | 'review' | 'due' | 'payments' | 'overdue' | 'expiring' | 'drop';
-  title: string;
-  line: string;
-  /** 0 now/today, 1 soon, 2 when you can */
-  urgency: 0 | 1 | 2;
-  href: string;
-  /** an outside link (mail, PR) */
-  url?: string | null;
-  /** what the tap does in place */
-  act?: { label: string; kind: 'apply' | 'done' | 'task' | 'open' };
-}
-
-export interface HomeView {
-  needsYou: AttentionItem[];
-  more: number;
-  brief: {
-    greeting: string | null;
-    line: string | null;
-    weather: {
-      now: number | null;
-      sky: string;
-      code: number | null;
-      high: number | null;
-      low: number | null;
-      place: string;
-    } | null;
-  } | null;
-  inbox: { important: number; top: InboxItemView[]; catchUp: string | null } | null;
-  ipos: {
-    id: string;
-    name: string;
-    logo: string | null;
-    closeDate: string | null;
-    gmpPct: number | null;
-    decision: string | null;
-    status: string;
-  }[];
-  markets: { name: string; last: number; changePct: number }[];
-}
+// Home (spec 0017 A, 0029) lives in ./home

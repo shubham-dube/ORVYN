@@ -126,6 +126,14 @@ export interface BriefWeather {
   sunrise: string | null;
   sunset: string | null;
   advice: string | null;
+  /** tomorrow's forecast, when it was asked for (Home's evening, spec 0029) */
+  tomorrow?: {
+    high: number | null;
+    low: number | null;
+    rain: number | null;
+    code: number | null;
+    sky: string;
+  } | null;
 }
 export interface BriefFocus {
   kind: 'focus';

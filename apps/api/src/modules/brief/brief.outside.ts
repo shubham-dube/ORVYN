@@ -54,7 +54,7 @@ export class BriefOutside {
       `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
         '&current=temperature_2m,apparent_temperature,weather_code' +
         '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset' +
-        `&hourly=precipitation_probability&timezone=${encodeURIComponent(tz)}&forecast_days=1`,
+        `&hourly=precipitation_probability&timezone=${encodeURIComponent(tz)}&forecast_days=2`,
     );
     if (!r?.current && !r?.daily) return null;
     return weatherFrom(place.name.split(',')[0]!, r);
@@ -144,7 +144,10 @@ export function weatherFrom(
   // the first hour from now on with a real chance of rain
   const times = r.hourly?.time ?? [];
   const probs = r.hourly?.precipitation_probability ?? [];
-  const wetAt = times.findIndex((t, i) => (probs[i] ?? 0) >= 50 && t.slice(11, 13) >= '06');
+  const first = times[0]?.slice(0, 10);
+  const wetAt = times.findIndex(
+    (t, i) => t.slice(0, 10) === first && (probs[i] ?? 0) >= 50 && t.slice(11, 13) >= '06',
+  );
   const hour = wetAt >= 0 ? Number(times[wetAt]!.slice(11, 13)) : null;
   const when =
     hour === null
@@ -177,6 +180,17 @@ export function weatherFrom(
     sunrise: hhmm(d.sunrise?.[0]),
     sunset: hhmm(d.sunset?.[0]),
     advice,
+    // the second day, when the forecast has one (Home's evening, spec 0029)
+    tomorrow:
+      (d.temperature_2m_max?.length ?? 0) > 1
+        ? {
+            high: round(d.temperature_2m_max?.[1]),
+            low: round(d.temperature_2m_min?.[1]),
+            rain: d.precipitation_probability_max?.[1] ?? null,
+            code: d.weather_code?.[1] ?? null,
+            sky: skyOf(d.weather_code?.[1]),
+          }
+        : null,
   };
 }
 

@@ -359,6 +359,56 @@ export class ReviewService {
     if (e.actionId === 'reply' && e.text) await this.answer(e.ownerId, t, name, cats, e.text);
   }
 
+  // ------------------------------------------------------------------ for Home (spec 0029 §B)
+
+  /** The oldest payment still waiting for a look, with its likely categories (as the notification would offer). */
+  async topToCheck(
+    ownerId: string,
+  ): Promise<{ tx: Tx; name: string; suggestions: { categoryId: string; name: string }[] } | null> {
+    const [t] = await this.db
+      .select()
+      .from(moneyTransactions)
+      .where(
+        and(
+          eq(moneyTransactions.ownerId, ownerId),
+          isNull(moneyTransactions.deletedAt),
+          eq(moneyTransactions.reviewed, false),
+        ),
+      )
+      .orderBy(desc(moneyTransactions.occurredAt))
+      .limit(1);
+    if (!t) return null;
+    const cats = await this.categories(ownerId);
+    const name = t.merchant || cleanMerchant(t.rawMerchant).merchant;
+    let sugg = suggestCategories(
+      {
+        merchant: name,
+        direction: t.direction,
+        guessSlug: cleanMerchant(t.rawMerchant || t.merchant).category,
+      },
+      cats,
+      await this.history(ownerId),
+      3,
+    );
+    const phone = cats.find((c) => c.id === t.categoryId);
+    if (phone) sugg = [phone, ...sugg.filter((c) => c.id !== phone.id)].slice(0, 3);
+    // nothing to go on yet: the person's own first categories of the right kind, so there is always a chip to tap
+    if (!sugg.length)
+      sugg = cats.filter((c) => c.kind === (t.direction === 'credit' ? 'income' : 'expense')).slice(0, 3);
+    return { tx: t, name, suggestions: sugg.map((c) => ({ categoryId: c.id, name: c.name })) };
+  }
+
+  /** File a payment under one of the person's categories, from Home's chips: the person's tap is the answer. */
+  async file(ownerId: string, txId: string, categoryId: string): Promise<boolean> {
+    const t = await this.tx(ownerId, txId);
+    if (!t || t.deletedAt) return false;
+    const cat = (await this.categories(ownerId)).find((c) => c.id === categoryId);
+    if (!cat) return false;
+    await this.write(ownerId, t.id, { categoryId: cat.id, reviewed: true, counted: true });
+    await this.learn(ownerId, t.merchant || cleanMerchant(t.rawMerchant).merchant, 'category', cat.id, false);
+    return true;
+  }
+
   private async answer(
     ownerId: string,
     t: Tx,

@@ -15,6 +15,7 @@ export * from './ipo';
 export * from './chat';
 export * from './split';
 export * from './inbox';
+export * from './home';
 export * from './activity';
 export * from './fill';
 export * from './pc';

@@ -393,6 +393,31 @@ export class BillsService implements OnModuleInit, OnModuleDestroy {
     return sent;
   }
 
+  /** "Mark paid" by hand (a notification's button, or Home's). False when the bill isn't the person's. */
+  async paidByHand(ownerId: string, billId: string): Promise<boolean> {
+    const b = await this.bill(ownerId, billId);
+    if (!b) return false;
+    if (b.status === 'paid') return true;
+    const ok = await this.write(ownerId, b.id, { status: 'paid' });
+    for (const d of ['3', '1', 'r']) await this.notify.dismissByKey(ownerId, dayKey(b.id, d));
+    return ok;
+  }
+
+  /** "Remind tomorrow": the reminder comes again tomorrow (from 9 am). Returns tomorrow's date, or null. */
+  async remindTomorrow(ownerId: string, billId: string): Promise<string | null> {
+    const b = await this.bill(ownerId, billId);
+    if (!b) return null;
+    const tz = await this.tz(ownerId);
+    const w = wallIn(new Date(this.now()), tz);
+    const today = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
+    const on = addDays(today, 1);
+    await this.db
+      .update(moneyBills)
+      .set({ remindOn: on })
+      .where(and(eq(moneyBills.id, b.id), eq(moneyBills.ownerId, ownerId)));
+    return on;
+  }
+
   @OnEvent('notify.action', { async: true, promisify: true })
   async onAction(e: NotifyAction): Promise<void> {
     if (e.notification.module !== 'money' || !e.notification.ref?.startsWith(REF)) return;
@@ -402,14 +427,6 @@ export class BillsService implements OnModuleInit, OnModuleDestroy {
       await this.write(e.ownerId, b.id, { status: 'paid' });
       return; // pressing an action clears the notification
     }
-    if (e.actionId === 'bill.tomorrow') {
-      const tz = await this.tz(e.ownerId);
-      const w = wallIn(new Date(this.now()), tz);
-      const today = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
-      await this.db
-        .update(moneyBills)
-        .set({ remindOn: addDays(today, 1) })
-        .where(and(eq(moneyBills.id, b.id), eq(moneyBills.ownerId, e.ownerId)));
-    }
+    if (e.actionId === 'bill.tomorrow') await this.remindTomorrow(e.ownerId, b.id);
   }
 }
