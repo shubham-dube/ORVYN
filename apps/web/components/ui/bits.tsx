@@ -143,7 +143,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       className={cn(
         'shrink-0 gap-0.5 rounded-[calc(var(--orv-radius-sm)+3px)] bg-orv-sunken p-[3px] ring-1 ring-inset ring-orv-line',
-        fullOnPhone ? 'flex w-full md:inline-flex md:w-auto' : 'inline-flex',
+        fullOnPhone ? 'flex w-full md:inline-flex md:w-auto' : 'inline-flex max-w-full flex-wrap',
       )}
     >
       {options.map((o) => {

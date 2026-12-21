@@ -18,6 +18,7 @@ import {
   type HomeView,
   type HomeWeekDay,
   TODAY_TASK,
+  meetingLink,
 } from '@orvyn/contracts';
 import { addDays, instantAt, wallIn } from '@orvyn/today-parse';
 import { expandEvents, occurrences, taskDayIn } from '@orvyn/today-plan';
@@ -92,8 +93,6 @@ const ORDER: AttentionItem['kind'][] = [
   'payments',
   'drop',
 ];
-const JOIN =
-  /https?:\/\/(?:meet\.google\.com|[\w.-]*zoom\.us|teams\.microsoft\.com|teams\.live\.com)\/[^\s<>"')]+/i;
 const ITEM_ID = /^[a-z]+(?::[A-Za-z0-9-]{1,64}){0,3}$/;
 
 const kindOf = (id: string): AttentionItem['kind'] | null => {
@@ -646,6 +645,7 @@ export class HomeService {
           and(
             eq(todayTasks.ownerId, ownerId),
             isNull(todayTasks.deletedAt),
+            eq(todayTasks.skipped, false),
             or(
               and(gte(todayTasks.completedAt, c.dayStart), lt(todayTasks.completedAt, c.dayEnd)),
               and(gte(todayTasks.lastDoneAt, c.dayStart), lt(todayTasks.lastDoneAt, c.dayEnd)),
@@ -677,9 +677,7 @@ export class HomeService {
         .from(todayCalendars)
         .where(and(eq(todayCalendars.ownerId, ownerId), eq(todayCalendars.visible, false))),
     ]);
-    const links = new Map(
-      events.map((e) => [e.id, JOIN.exec(`${e.location}\n${e.notes}`)?.[0] ?? null] as const),
-    );
+    const links = new Map(events.map((e) => [e.id, meetingLink(e)] as const));
     return expandEvents(
       events.map((e) => ({
         ...e,

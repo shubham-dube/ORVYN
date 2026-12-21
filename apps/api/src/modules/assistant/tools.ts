@@ -93,6 +93,7 @@ export function assistantTools(
             dueDate: todayTasks.dueDate,
             dueAt: todayTasks.dueAt,
             done: todayTasks.completedAt,
+            skipped: todayTasks.skipped,
           })
           .from(todayTasks)
           .where(
@@ -114,7 +115,8 @@ export function assistantTools(
             id: t.id,
             title: t.title,
             due: t.dueAt ? local(t.dueAt) : t.dueDate,
-            done: !!t.done,
+            done: !!t.done && !t.skipped,
+            ...(t.done && t.skipped ? { skipped: true } : {}),
           })),
         };
       },

@@ -8,8 +8,7 @@ import {
   workingRangesOn,
 } from '@orvyn/contracts';
 import { describeRepeat, expandEvents, type Instance, type Plan, planFromRecords } from '@orvyn/today-plan';
-import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Sparkles, Wand2 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Sparkles } from 'lucide-react';
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Glass, Label, Segmented, Sheet, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
@@ -28,11 +27,13 @@ import {
   shiftDay,
   snapAt,
   taskBlocks,
+  toMin as minutesFrom,
   weekOf,
 } from '@/lib/calendar';
 import { cn } from '@/lib/cn';
-import { spring } from '@/lib/motion';
 import { localDay, taskDay, useToday } from '@/lib/today';
+import { useTaskActions } from './task-row';
+import { colourOf as projectColour } from './task-views';
 
 type View = 'day' | 'week' | 'month';
 const DRAG_TASK = 'application/x-orvyn-task';
@@ -72,21 +73,20 @@ const allDayOn = (i: Instance, day: string) => i.allDay && i.startDate! <= day &
 
 export function CalendarViews({
   onOpenTask,
-  day: shownDay,
-  onDayChange,
+  day,
+  onDayChange: setDay,
 }: {
   onOpenTask(t: Task): void;
-  /** with these, the calendar follows (and moves) the day picked on Today's week strip */
-  day?: string;
-  onDayChange?(d: string): void;
+  /** the day picked in Today's header; the calendar follows and moves it */
+  day: string;
+  onDayChange(d: string): void;
 }) {
   const { settings } = useToday();
-  const [view, setView] = useState<View>('day');
-  const [ownDay, setOwnDay] = useState(() => localDay(new Date()));
-  const day = shownDay ?? ownDay;
-  const setDay = (d: string) => (onDayChange ? onDayChange(d) : setOwnDay(d));
+  const [view, setView] = useState<View>('week');
+  useEffect(() => {
+    if (window.innerWidth < 768) setView('day');
+  }, []);
   const [editing, setEditing] = useState<EventDraft | null>(null);
-  const [plan, setPlan] = useState<Plan | null>(null);
   const today = localDay(new Date());
   const step = view === 'day' ? 1 : view === 'week' ? 7 : 0;
   const move = (dir: number) => {
@@ -129,17 +129,15 @@ export function CalendarViews({
           {title}
         </h2>
         <div className="ml-auto flex gap-2">
-          {view === 'day' && !onDayChange ? <PlanButton day={day} onPlan={setPlan} /> : null}
           <Button size="sm" variant="secondary" onClick={() => setEditing(newDraft(day, 10 * 60, settings))}>
             <CalendarPlus size={14} /> Event
           </Button>
         </div>
       </div>
 
-      {view === 'day' ? (
-        <DayRiver day={day} onOpenTask={onOpenTask} onEdit={setEditing} />
-      ) : view === 'week' ? (
-        <WeekView
+      {view !== 'month' ? (
+        <TimeGrid
+          days={view === 'day' ? [day] : weekOf(day)}
           day={day}
           onOpenTask={onOpenTask}
           onEdit={setEditing}
@@ -159,387 +157,406 @@ export function CalendarViews({
       )}
 
       <EventSheet draft={editing} onClose={() => setEditing(null)} />
-      <PlanSheet plan={plan} onClose={() => setPlan(null)} />
     </section>
   );
 }
 
-// ================================================================== the Time River (one day)
+// ================================================================== the time grid (one day, or the week)
 
-function DayRiver({
-  day,
-  onOpenTask,
-  onEdit,
-}: {
-  day: string;
-  onOpenTask(t: Task): void;
-  onEdit(d: EventDraft): void;
-}) {
-  const { tasks, events, calendars, settings, updateTask, updateEvent } = useToday();
-  const toast = useToast();
-  const instances = useInstances(day, shiftDay(day, 1));
-  const scroller = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => new Date());
-  const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  const isToday = localDay(now) === day;
-  const working = settings ? workingRangesOn(settings, day) : [];
-  const colourOf = (calendarId: string | null) => calendars.find((c) => c.id === calendarId)?.colour ?? 'sky';
+const tint = (colour: string) => ({
+  background: `color-mix(in srgb, ${colour} 14%, var(--orv-surface))`,
+  color: `color-mix(in srgb, ${colour} 70%, var(--orv-text))`,
+});
 
-  const blocks = useMemo(() => {
-    const ev: Block[] = instances.flatMap((i) => {
-      const span = onDay(i, day);
-      return span
-        ? [
-            {
-              key: `e-${i.eventId}-${i.occurrence ?? ''}`,
-              kind: 'event' as const,
-              id: i.eventId,
-              title: i.title,
-              ...span,
-              colour: colourOf(i.calendarId),
-            },
-          ]
-        : [];
-    });
-    return layout([...ev, ...taskBlocks(tasks, day)]);
-  }, [instances, tasks, day, calendars]);
-  const allDay = instances.filter((i) => allDayOn(i, day));
-  const free = freeRanges(
-    working,
-    blocks,
-    isToday ? Math.ceil(minutesOf(now) / 5) * 5 : day < localDay(now) ? 24 * 60 : 0,
-  );
-  const unplaced = tasks.filter((t) => {
-    if (t.completedAt || t.scheduledStart || t.dueAt) return false;
-    const d = taskDay(t);
-    return d !== null && d <= day;
-  });
-
-  // open near the start of the working day (or now)
-  useEffect(() => {
-    const first = isToday
-      ? minutesOf(new Date()) - 60
-      : working[0]
-        ? Number(working[0].start.slice(0, 2)) * 60 - 60
-        : 8 * 60;
-    scroller.current?.scrollTo({ top: Math.max(0, (first / 60) * HOUR_PX) });
-  }, [day]);
-
-  const minutesAt = (e: DragEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return snapAt(e.clientY - r.top);
-  };
-  const drop = async (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setHover(null);
-    const start = atLocal(day, minutesAt(e));
-    const taskId = e.dataTransfer.getData(DRAG_TASK);
-    if (taskId) {
-      const t = tasks.find((x) => x.id === taskId);
-      if (!t) return;
-      await updateTask(taskId, {
-        scheduledStart: start.toISOString(),
-        durationMin: t.durationMin ?? 30,
-        // a date-only task placed on another day moves to that day
-        ...(t.dueDate && !t.dueAt ? { dueDate: day } : {}),
-      });
-      toast({ title: `${t.title} · ${timeLabel(start)}`, tone: 'success' });
-      return;
-    }
-    const eventId = e.dataTransfer.getData(DRAG_EVENT);
-    const ev = events.find((x) => x.id === eventId);
-    if (ev && !ev.rrule && ev.start && ev.end) {
-      const len = Date.parse(ev.end) - Date.parse(ev.start);
-      await updateEvent(ev.id, {
-        start: start.toISOString(),
-        end: new Date(start.getTime() + len).toISOString(),
-      });
-    }
-  };
-
-  return (
-    <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
-      <Glass className="overflow-hidden p-0">
-        {allDay.length ? (
-          <div className="flex flex-wrap gap-1.5 border-b border-orv-line px-3 py-2" aria-label="All day">
-            {allDay.map((i) => (
-              <button
-                key={`${i.eventId}-${i.occurrence ?? ''}`}
-                onClick={() => onEdit(draftFrom(events, i))}
-                className="inline-flex h-7 items-center gap-1.5 rounded-orv-sm border border-orv-line bg-orv-surface px-2.5 text-caption"
-              >
-                <span
-                  aria-hidden
-                  className="size-2 rounded-full"
-                  style={{ background: labelColour(colourOf(i.calendarId)) }}
-                />
-                {i.title}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <div ref={scroller} className="relative max-h-[640px] overflow-y-auto">
-          <div className="relative ml-14 mr-2" style={{ height: 24 * HOUR_PX }}>
-            {Array.from({ length: 24 }, (_, h) => (
-              <div
-                key={h}
-                aria-hidden
-                className="absolute inset-x-0 border-t border-orv-line"
-                style={{ top: h * HOUR_PX }}
-              >
-                <span className="tabular absolute -left-12 -top-2 w-10 text-right text-caption text-orv-text3">
-                  {h === 0 ? '' : timeLabel(atLocal(day, h * 60)).replace(':00', '')}
-                </span>
-              </div>
-            ))}
-
-            {free.map((f) => (
-              <div
-                key={`free-${f.start}`}
-                data-testid="free-time"
-                className="absolute inset-x-1 rounded-orv-sm border border-dashed border-orv-line-strong"
-                style={{
-                  top: (f.start / 60) * HOUR_PX,
-                  height: ((f.end - f.start) / 60) * HOUR_PX,
-                }}
-              >
-                {((f.end - f.start) / 60) * HOUR_PX >= 24 ? (
-                  <span className="tabular absolute right-2 top-1 text-caption text-orv-text2">
-                    Free · {durationLabel(f.end - f.start)}
-                  </span>
-                ) : null}
-              </div>
-            ))}
-
-            {/* the drop surface: drag a task here to give it a time; click to add an event */}
-            <div
-              role="presentation"
-              data-testid="river"
-              className="absolute inset-0"
-              onDragOver={(e) => {
-                e.preventDefault();
-                setHover(minutesAt(e));
-              }}
-              onDragLeave={() => setHover(null)}
-              onDrop={(e) => void drop(e)}
-              onDoubleClick={(e) => onEdit(newDraft(day, minutesAt(e), settings))}
-            />
-            {hover !== null ? (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-1 rounded-orv-sm border-2 border-orv-accent-fill bg-orv-accent-soft"
-                style={{ top: (hover / 60) * HOUR_PX, height: HOUR_PX / 2 }}
-              >
-                <span className="tabular ml-2 text-caption font-semibold text-orv-accent-ink">
-                  {timeLabel(atLocal(day, hover))}
-                </span>
-              </div>
-            ) : null}
-
-            {blocks.map((b) => {
-              const task = b.kind === 'task' ? tasks.find((t) => t.id === b.id) : undefined;
-              const ev =
-                b.kind === 'event'
-                  ? instances.find((i) => `e-${i.eventId}-${i.occurrence ?? ''}` === b.key)
-                  : undefined;
-              const width = 100 / (b.cols ?? 1);
-              const colour = b.kind === 'event' ? labelColour(b.colour) : 'var(--orv-accent-fill)';
-              const height = Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2);
-              /** too short for two lines: title and time share one */
-              const short = height < 36;
-              return (
-                <motion.button
-                  key={b.key}
-                  layout
-                  transition={spring.smooth}
-                  draggable={b.kind === 'task' || !ev?.seriesId}
-                  onDragStart={(e) =>
-                    (e as unknown as DragEvent).dataTransfer.setData(
-                      b.kind === 'task' ? DRAG_TASK : DRAG_EVENT,
-                      b.id,
-                    )
-                  }
-                  onClick={() => (task ? onOpenTask(task) : ev ? onEdit(draftFrom(events, ev)) : undefined)}
-                  aria-label={`${b.title}, ${timeLabel(atLocal(day, b.start))} to ${timeLabel(atLocal(day, b.end))}${b.kind === 'task' ? ', task' : ''}`}
-                  className={cn(
-                    'absolute overflow-hidden rounded-orv-sm border px-2 text-left text-caption leading-tight',
-                    short ? 'flex items-center gap-1.5' : 'py-1',
-                    b.kind === 'task' ? 'border-dashed' : 'border-transparent',
-                  )}
-                  style={{
-                    top: (b.start / 60) * HOUR_PX + 1,
-                    height,
-                    left: `calc(${(b.col ?? 0) * width}% + 4px)`,
-                    width: `calc(${width}% - 8px)`,
-                    color: 'var(--orv-text)',
-                    borderColor: b.kind === 'task' ? colour : undefined,
-                    background:
-                      b.kind === 'task'
-                        ? 'var(--orv-surface)'
-                        : `color-mix(in srgb, ${colour} var(--orv-tile-mix), var(--orv-surface))`,
-                    boxShadow: b.kind === 'event' ? `inset 3px 0 0 ${colour}` : undefined,
-                  }}
-                >
-                  <span className={cn('truncate font-semibold', short ? 'min-w-0' : 'block')}>{b.title}</span>
-                  <span className="tabular shrink-0 text-orv-text2">
-                    {timeLabel(atLocal(day, b.start))}
-                    {b.end - b.start >= 45 ? ` – ${timeLabel(atLocal(day, b.end))}` : ''}
-                  </span>
-                </motion.button>
-              );
-            })}
-
-            {isToday ? (
-              <div
-                aria-label={`Now, ${timeLabel(now)}`}
-                className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
-                style={{ top: (minutesOf(now) / 60) * HOUR_PX }}
-              >
-                <span className="-ml-1 size-2 rounded-full bg-orv-accent-fill" />
-                <span className="h-[1.5px] flex-1 bg-orv-accent-fill" />
-              </div>
-            ) : null}
-          </div>
-        </div>
-        {!settings ? (
-          <p className="border-t border-orv-line px-4 py-2 text-callout text-orv-text2">
-            Set your working hours in Today settings to see your free time here.
-          </p>
-        ) : null}
-      </Glass>
-
-      <Glass className="flex flex-col gap-2 p-3" aria-label="To place">
-        <Label>To place {unplaced.length ? `· ${unplaced.length}` : ''}</Label>
-        {unplaced.length ? (
-          <p className="text-caption text-orv-text2">
-            Drag onto the day, or use Place for the first free slot.
-          </p>
-        ) : (
-          <p className="text-callout text-orv-text2">Everything for this day has a time.</p>
-        )}
-        <ul className="flex flex-col gap-1.5">
-          {unplaced.map((t) => {
-            const len = t.durationMin ?? 30;
-            const slot = free.find((f) => f.end - f.start >= len);
-            return (
-              <li
-                key={t.id}
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData(DRAG_TASK, t.id)}
-                className="flex cursor-grab items-center gap-2 rounded-orv-md border border-orv-line bg-orv-raised p-2"
-              >
-                <GripVertical size={14} aria-hidden className="shrink-0 text-orv-text3" />
-                <button className="min-w-0 flex-1 text-left" onClick={() => onOpenTask(t)}>
-                  <span className="block truncate text-[13px] font-medium">{t.title}</span>
-                  <span className="tabular text-caption text-orv-text2">
-                    {durationLabel(len)}
-                    {t.dueDate && t.dueDate < day ? ' · overdue' : ''}
-                  </span>
-                </button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={!slot}
-                  aria-label={`Place ${t.title}`}
-                  onClick={() =>
-                    slot &&
-                    void updateTask(t.id, {
-                      scheduledStart: atLocal(day, slot.start).toISOString(),
-                      durationMin: len,
-                    })
-                  }
-                >
-                  Place
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      </Glass>
-    </div>
-  );
-}
-
-// ================================================================== week and month
-
-function WeekView({
+/** The tray of tasks without a time beside a day or a week to drop them on (spec 0033 §3). */
+function TimeGrid({
+  days,
   day,
   onOpenTask,
   onEdit,
   onPickDay,
 }: {
+  /** one day, or Monday to Sunday */
+  days: string[];
+  /** the day picked: where "first free time" looks */
   day: string;
   onOpenTask(t: Task): void;
   onEdit(d: EventDraft): void;
   onPickDay(d: string): void;
 }) {
-  const { tasks, events, calendars } = useToday();
-  const days = weekOf(day);
-  const instances = useInstances(days[0]!, shiftDay(days[6]!, 1));
-  const today = localDay(new Date());
-  const colourOf = (id: string | null) => calendars.find((c) => c.id === id)?.colour ?? 'sky';
+  const { tasks, projects, events, calendars, settings, updateEvent } = useToday();
+  const { place, anyTime } = useTaskActions();
+  const week = days.length > 1;
+  const instances = useInstances(days[0]!, shiftDay(days.at(-1)!, 1));
+  const scroller = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState(() => new Date());
+  const [hover, setHover] = useState<{ day: string; min: number | null } | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const today = localDay(now);
+  const calendarColour = (id: string | null) => labelColour(calendars.find((c) => c.id === id)?.colour);
+  const taskColour = (t: Task | undefined) => projectColour(projects.find((p) => p.id === t?.projectId));
+
+  const columns = useMemo(
+    () =>
+      days.map((d) => ({
+        day: d,
+        blocks: layout([
+          ...instances.flatMap((i): Block[] => {
+            const span = onDay(i, d);
+            return span
+              ? [
+                  {
+                    key: `e-${i.eventId}-${i.occurrence ?? ''}`,
+                    kind: 'event',
+                    id: i.eventId,
+                    title: i.title,
+                    ...span,
+                  },
+                ]
+              : [];
+          }),
+          ...taskBlocks(tasks, d, true),
+        ]),
+        allDay: instances.filter((i) => allDayOn(i, d)),
+        anyTime: tasks.filter((t) => !t.completedAt && taskDay(t) === d && !t.scheduledStart && !t.dueAt),
+      })),
+    [instances, tasks, days.join()],
+  );
+  const freeOn = (d: string) =>
+    freeRanges(
+      settings ? workingRangesOn(settings, d) : [],
+      columns.find((c) => c.day === d)?.blocks.filter((b) => !b.done) ?? [],
+      d === today ? Math.ceil(minutesOf(now) / 5) * 5 : d < today ? 24 * 60 : 0,
+    );
+  const open = tasks.filter((t) => !t.completedAt);
+  const tray = [
+    { name: 'Overdue', tasks: open.filter((t) => (taskDay(t) ?? today) < today), overdue: true },
+    // in the week these sit under their own day
+    { name: 'Any time', tasks: week ? [] : (columns[0]?.anyTime.filter((t) => taskDay(t)! >= today) ?? []) },
+    { name: 'Inbox', tasks: open.filter((t) => taskDay(t) === null) },
+  ].filter((g) => g.tasks.length);
+
+  // open near now, or the start of the working day
+  const first = days[0]!;
+  useEffect(() => {
+    const working = settings ? workingRangesOn(settings, first) : [];
+    const from = days.includes(today)
+      ? minutesOf(new Date()) - 120
+      : working[0]
+        ? minutesFrom(working[0].start) - 60
+        : 8 * 60;
+    scroller.current?.scrollTo({ top: Math.max(0, (from / 60) * HOUR_PX) });
+  }, [first, week]);
+
+  const minutesAt = (e: DragEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>) =>
+    snapAt(e.clientY - e.currentTarget.getBoundingClientRect().top);
+  const drop = async (e: DragEvent<HTMLDivElement>, d: string, min: number | null) => {
+    e.preventDefault();
+    setHover(null);
+    const t = tasks.find((x) => x.id === e.dataTransfer.getData(DRAG_TASK));
+    if (t) return void (await (min === null ? anyTime(t, d) : place(t, atLocal(d, min).getTime())));
+    const ev = events.find((x) => x.id === e.dataTransfer.getData(DRAG_EVENT));
+    if (min !== null && ev && !ev.rrule && ev.start && ev.end) {
+      const start = atLocal(d, min).getTime();
+      await updateEvent(ev.id, {
+        start: new Date(start).toISOString(),
+        end: new Date(start + Date.parse(ev.end) - Date.parse(ev.start)).toISOString(),
+      });
+    }
+  };
+  const cols = { gridTemplateColumns: `62px repeat(${days.length}, minmax(${week ? 104 : 0}px, 1fr))` };
+  const hasTop = columns.some((c) => c.allDay.length || (week && c.anyTime.length));
+
   return (
-    <div className="grid gap-2 sm:grid-cols-7" role="list" aria-label="Week">
-      {days.map((d) => {
-        const items = [
-          ...instances
-            .filter((i) => allDayOn(i, d) || onDay(i, d))
-            .map((i) => ({
-              key: `e-${i.eventId}-${i.occurrence ?? ''}`,
-              at: i.allDay ? -1 : onDay(i, d)!.start,
-              title: i.title,
-              colour: labelColour(colourOf(i.calendarId)),
-              open: () => onEdit(draftFrom(events, i)),
-              time: i.allDay ? 'All day' : timeLabel(atLocal(d, onDay(i, d)!.start)),
-            })),
-          ...tasks
-            .filter((t) => !t.completedAt && taskDay(t) === d)
-            .map((t) => {
-              const at = t.scheduledStart ?? t.dueAt;
-              return {
-                key: `t-${t.id}`,
-                at: at ? minutesOf(new Date(at)) : 24 * 60,
-                title: t.title,
-                colour: 'var(--orv-accent-fill)',
-                open: () => onOpenTask(t),
-                time: at ? timeLabel(new Date(at)) : 'Task',
-              };
-            }),
-        ].sort((a, b) => a.at - b.at);
-        return (
-          <Glass key={d} className="flex min-h-40 flex-col gap-1.5 p-2" role="listitem">
-            <button
-              onClick={() => onPickDay(d)}
-              className={cn(
-                'flex items-baseline gap-1.5 rounded-orv-sm px-1 text-left',
-                d === today ? 'text-orv-accent-ink' : '',
-              )}
-              aria-label={`Open ${dayTitle(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}
-            >
-              <span className="text-label uppercase">{dayTitle(d, { weekday: 'short' })}</span>
-              <span className="tabular text-[17px] font-semibold">{Number(d.slice(8))}</span>
-            </button>
-            {items.map((it) => (
-              <button
-                key={it.key}
-                onClick={it.open}
-                className="rounded-orv-sm px-1.5 py-1 text-left text-[12px] leading-tight hover:bg-orv-fill"
-                style={{ boxShadow: `inset 2px 0 0 ${it.colour}` }}
+    <div className="grid items-start gap-5 md:grid-cols-[268px_minmax(0,1fr)]">
+      <section aria-label="To place" className="flex min-w-0 flex-col gap-2.5 max-md:order-2">
+        <h2 className="px-1 text-[15px] font-semibold">
+          {tray.length ? `Drag one onto the ${week ? 'week' : 'day'}` : 'Everything has a time'}
+        </h2>
+        {tray.map((g) => (
+          <div key={g.name} className="flex flex-col gap-2.5">
+            <h3 className="px-1 text-callout text-orv-text2">{g.name}</h3>
+            <ul className="flex flex-col gap-2.5">
+              {g.tasks.map((t) => {
+                const len = t.durationMin ?? 30;
+                const slot = freeOn(day).find((f) => f.end - f.start >= len);
+                return (
+                  <li
+                    key={t.id}
+                    draggable
+                    onDragStart={(e) => e.dataTransfer.setData(DRAG_TASK, t.id)}
+                    className={cn(
+                      'group flex min-h-[42px] cursor-grab items-center gap-2.5 rounded-orv-md bg-orv-surface pl-3 pr-1 transition-shadow hover:shadow-orv active:cursor-grabbing',
+                      g.overdue ? 'border-[1.5px] border-orv-warning-line' : 'border border-orv-line',
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className="size-[7px] shrink-0 rounded-full"
+                      style={{ background: taskColour(t) }}
+                    />
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 break-words py-2 text-left text-[14px] font-medium leading-snug"
+                      onClick={() => onOpenTask(t)}
+                    >
+                      {t.title}
+                    </button>
+                    <span className="relative grid size-8 shrink-0 place-items-center">
+                      <GripVertical
+                        size={15}
+                        aria-hidden
+                        className="text-orv-text3 group-focus-within:opacity-0 group-hover:opacity-0 [@media(hover:none)]:opacity-0"
+                      />
+                      <button
+                        type="button"
+                        disabled={!slot}
+                        aria-label={`Place ${t.title}`}
+                        title={
+                          slot
+                            ? `First free time: ${timeLabel(atLocal(day, slot.start))}`
+                            : 'No free time left in your working hours that day'
+                        }
+                        onClick={() => slot && void place(t, atLocal(day, slot.start).getTime())}
+                        className="absolute inset-0 grid place-items-center rounded-orv-sm text-orv-text2 opacity-0 hover:bg-orv-fill hover:text-orv-text focus:opacity-100 disabled:hover:bg-transparent group-hover:opacity-100 group-hover:disabled:opacity-40 [@media(hover:none)]:opacity-100 [@media(hover:none)]:disabled:opacity-40"
+                      >
+                        <CalendarPlus size={16} aria-hidden />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      <div className="min-w-0 overflow-hidden rounded-[22px] border border-orv-line bg-orv-surface">
+        <div ref={scroller} className="relative max-h-[max(420px,calc(100dvh-190px))] overflow-auto">
+          <div className="sticky top-0 z-20 min-w-fit border-b border-orv-line bg-orv-surface">
+            {week ? (
+              <div className="grid" style={cols} role="list" aria-label="Week">
+                <span />
+                {days.map((d) => (
+                  <button
+                    key={d}
+                    role="listitem"
+                    type="button"
+                    onClick={() => onPickDay(d)}
+                    aria-label={`Open ${dayTitle(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}
+                    className="flex flex-col items-center gap-1 py-2.5 hover:bg-orv-raised"
+                  >
+                    <span className="text-callout text-orv-text2">{dayTitle(d, { weekday: 'short' })}</span>
+                    <span
+                      className={cn(
+                        'tabular grid size-[34px] place-items-center rounded-orv-md text-[16px] font-semibold',
+                        d === today && 'bg-orv-inverse text-orv-on-inverse',
+                      )}
+                    >
+                      {Number(d.slice(8))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {hasTop ? (
+              <div
+                className={cn('grid', week && 'border-t border-orv-line')}
+                style={cols}
+                aria-label="All day"
               >
-                <span className="tabular block text-caption text-orv-text2">{it.time}</span>
-                <span className="block truncate font-medium">{it.title}</span>
-              </button>
+                <span className="py-2 pr-2.5 text-right text-caption text-orv-text2">All day</span>
+                {columns.map((c) => (
+                  <div
+                    key={c.day}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setHover({ day: c.day, min: null });
+                    }}
+                    onDragLeave={() => setHover(null)}
+                    onDrop={(e) => void drop(e, c.day, null)}
+                    className={cn(
+                      'flex min-w-0 gap-1 p-1',
+                      week ? 'flex-col border-l border-orv-line' : 'flex-wrap',
+                      hover?.day === c.day && hover.min === null && 'bg-orv-selected',
+                    )}
+                  >
+                    {c.allDay.map((i) => (
+                      <button
+                        key={`${i.eventId}-${i.occurrence ?? ''}`}
+                        type="button"
+                        onClick={() => onEdit(draftFrom(events, i))}
+                        className="min-h-6 max-w-full truncate rounded-orv-xs px-2 text-left text-caption"
+                        style={tint(calendarColour(i.calendarId))}
+                      >
+                        {i.title}
+                      </button>
+                    ))}
+                    {(week ? c.anyTime : []).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        draggable
+                        onDragStart={(e) => e.dataTransfer.setData(DRAG_TASK, t.id)}
+                        onClick={() => onOpenTask(t)}
+                        className="min-h-6 max-w-full truncate rounded-orv-xs border border-orv-line px-2 text-left text-caption"
+                      >
+                        {t.title}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="relative grid min-w-fit" style={{ ...cols, height: 24 * HOUR_PX }}>
+            <div aria-hidden className="relative">
+              {Array.from({ length: 23 }, (_, h) => (
+                <span
+                  key={h}
+                  className="tabular absolute right-2.5 -translate-y-1/2 whitespace-nowrap text-caption text-orv-text2"
+                  style={{ top: (h + 1) * HOUR_PX }}
+                >
+                  {timeLabel(atLocal(first, (h + 1) * 60)).replace(':00', '')}
+                </span>
+              ))}
+            </div>
+            {columns.map((c) => (
+              <div key={c.day} className="relative border-l border-orv-line" data-day={c.day}>
+                {Array.from({ length: 23 }, (_, h) => (
+                  <div
+                    key={h}
+                    aria-hidden
+                    className="absolute inset-x-0 border-t border-orv-line"
+                    style={{ top: (h + 1) * HOUR_PX }}
+                  />
+                ))}
+                {!week
+                  ? freeOn(c.day).map((f) => (
+                      <div
+                        key={`free-${f.start}`}
+                        data-testid="free-time"
+                        className="absolute inset-x-1 rounded-orv-md border border-dashed border-orv-line-strong"
+                        style={{
+                          top: (f.start / 60) * HOUR_PX + 1,
+                          height: ((f.end - f.start) / 60) * HOUR_PX - 2,
+                        }}
+                      >
+                        {((f.end - f.start) / 60) * HOUR_PX >= 24 ? (
+                          <span className="tabular absolute right-2.5 top-1 text-caption text-orv-text2">
+                            Free, {durationLabel(f.end - f.start)}
+                          </span>
+                        ) : null}
+                      </div>
+                    ))
+                  : null}
+
+                {/* the drop surface: drag a task here to give it a time; double-click to add an event */}
+                <div
+                  role="presentation"
+                  data-testid="river"
+                  className="absolute inset-0"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setHover({ day: c.day, min: minutesAt(e) });
+                  }}
+                  onDragLeave={() => setHover(null)}
+                  onDrop={(e) => void drop(e, c.day, minutesAt(e))}
+                  onDoubleClick={(e) => onEdit(newDraft(c.day, minutesAt(e), settings))}
+                />
+                {hover?.day === c.day && hover.min !== null ? (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-1 z-10 rounded-orv-sm border-2 border-orv-accent-fill bg-orv-accent-soft"
+                    style={{ top: (hover.min / 60) * HOUR_PX, height: HOUR_PX / 2 }}
+                  >
+                    <span className="tabular ml-2 text-caption font-semibold text-orv-accent-ink">
+                      {timeLabel(atLocal(c.day, hover.min))}
+                    </span>
+                  </div>
+                ) : null}
+
+                {c.blocks.map((b) => {
+                  const task = b.kind === 'task' ? tasks.find((t) => t.id === b.id) : undefined;
+                  const ev =
+                    b.kind === 'event'
+                      ? instances.find((i) => `e-${i.eventId}-${i.occurrence ?? ''}` === b.key)
+                      : undefined;
+                  const width = 100 / (b.cols ?? 1);
+                  const height = Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2);
+                  const lines = Math.max(1, Math.floor((height - 6) / 16));
+                  const past = c.day < today || (c.day === today && b.end <= minutesOf(now));
+                  return (
+                    <button
+                      key={b.key}
+                      type="button"
+                      draggable={b.kind === 'task' ? !b.done : !ev?.seriesId}
+                      onDragStart={(e) =>
+                        e.dataTransfer.setData(b.kind === 'task' ? DRAG_TASK : DRAG_EVENT, b.id)
+                      }
+                      onClick={() =>
+                        task ? onOpenTask(task) : ev ? onEdit(draftFrom(events, ev)) : undefined
+                      }
+                      aria-label={`${b.title}, ${timeLabel(atLocal(c.day, b.start))} to ${timeLabel(atLocal(c.day, b.end))}${b.kind === 'task' ? ', task' : ''}${b.done ? ', done' : ''}`}
+                      className={cn(
+                        'absolute overflow-hidden rounded-[9px] px-2.5 py-[3px] text-left text-caption font-medium leading-4 transition-shadow hover:shadow-orv',
+                        (b.done || past) && 'opacity-60',
+                      )}
+                      style={{
+                        ...tint(
+                          b.kind === 'event' ? calendarColour(ev?.calendarId ?? null) : taskColour(task),
+                        ),
+                        top: (b.start / 60) * HOUR_PX + 1,
+                        height,
+                        left: `calc(${(b.col ?? 0) * width}% + 3px)`,
+                        width: `calc(${width}% - 6px)`,
+                      }}
+                    >
+                      <span
+                        className={cn('line-clamp-(--lines) break-words', b.done && 'line-through')}
+                        style={{ '--lines': week ? lines : Math.max(1, lines - 1) } as React.CSSProperties}
+                      >
+                        {b.title}
+                        {!week && lines === 1 ? `, ${timeLabel(atLocal(c.day, b.start))}` : ''}
+                      </span>
+                      {!week && lines > 1 ? (
+                        <span className="tabular block font-normal">
+                          {timeLabel(atLocal(c.day, b.start))} to {timeLabel(atLocal(c.day, b.end))}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+
+                {c.day === today ? (
+                  <div
+                    aria-label={`Now, ${timeLabel(now)}`}
+                    className="pointer-events-none absolute inset-x-0 z-10 flex -translate-y-1/2 items-center"
+                    style={{ top: (minutesOf(now) / 60) * HOUR_PX }}
+                  >
+                    <span className="-ml-1 size-2 rounded-full bg-orv-danger" />
+                    <span className="h-0.5 flex-1 bg-orv-danger" />
+                  </div>
+                ) : null}
+              </div>
             ))}
-          </Glass>
-        );
-      })}
+          </div>
+        </div>
+        {!settings && !week ? (
+          <p className="border-t border-orv-line px-4 py-2 text-callout text-orv-text2">
+            Set your working hours in Today settings to see your free time here.
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
+
+// ================================================================== the month
 
 function MonthView({ day, onPickDay }: { day: string; onPickDay(d: string): void }) {
   const { tasks, calendars } = useToday();
@@ -616,7 +633,11 @@ export function usePlanDay() {
   const toast = useToast();
   return (day: string): Plan | null => {
     if (!settings) {
-      toast({ title: 'Set your working hours first', body: 'Today settings → Working hours.', tone: 'danger' });
+      toast({
+        title: 'Set your working hours first',
+        body: 'Today settings → Working hours.',
+        tone: 'danger',
+      });
       return null;
     }
     return planFromRecords({
@@ -628,38 +649,6 @@ export function usePlanDay() {
       tasks,
     });
   };
-}
-
-function PlanButton({ day, onPlan }: { day: string; onPlan(p: Plan): void }) {
-  const { settings, events, calendars, tasks } = useToday();
-  const toast = useToast();
-  return (
-    <Button
-      size="sm"
-      onClick={() => {
-        if (!settings) {
-          toast({
-            title: 'Set your working hours first',
-            body: 'Today settings → Working hours.',
-            tone: 'danger',
-          });
-          return;
-        }
-        onPlan(
-          planFromRecords({
-            date: day,
-            now: new Date(),
-            settings,
-            events,
-            hiddenCalendars: new Set(calendars.filter((c) => !c.visible).map((c) => c.id)),
-            tasks,
-          }),
-        );
-      }}
-    >
-      <Wand2 size={14} /> Plan my day
-    </Button>
-  );
 }
 
 export function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): void }) {
@@ -695,7 +684,10 @@ export function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose(): voi
           {plan.placed.length ? (
             <ol className="flex flex-col gap-2" aria-label="Placed">
               {plan.placed.map((p) => (
-                <li key={p.taskId} className="flex gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-3">
+                <li
+                  key={p.taskId}
+                  className="flex gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-3"
+                >
                   <span className="tabular w-16 shrink-0 text-[13px] font-semibold text-orv-accent-ink">
                     {timeLabel(new Date(p.start))}
                   </span>

@@ -44,9 +44,6 @@ Future<FakeSyncBackend> openToday(WidgetTester tester, AppHarness h, [void Funct
   addTearDown(tester.view.reset);
   await tester.tap(find.bySemanticsLabel('Today'));
   await settle(tester, 20);
-  // these cover the grouped List (Day is the default view since spec 0026)
-  await tester.tap(find.bySemanticsLabel('List'));
-  await settle(tester);
   return b;
 }
 
@@ -78,20 +75,25 @@ void main() {
     });
   });
 
-  testWidgets('the Done tab shows each day with when every task was done', (tester) async {
+  testWidgets('Earlier days shows each day with when every task was done, and how it ended', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     await openToday(tester, h, (b) {
       seed(b, 'today.task', 'a', {'title': 'Send invoice', 'completedAt': iso(DateTime(2026, 11, 16, 8, 15))});
       seed(b, 'today.task', 'b', {'title': 'Fix the tap', 'completedAt': iso(DateTime(2026, 11, 15, 18, 10))});
-      seed(b, 'today.task', 'c', {'title': 'Book flights', 'completedAt': iso(DateTime(2026, 11, 11, 10))});
+      seed(b, 'today.task', 'c', {
+        'title': 'Book flights',
+        'dueDate': '2026-11-11',
+        'completedAt': iso(DateTime(2026, 11, 11, 10)),
+        'skipped': true,
+        'skipReason': 'waiting',
+      });
     });
-    await tapIt(tester, find.text('Done'));
-    expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('YESTERDAY'), findsOneWidget);
-    expect(find.text('WED 11 NOV'), findsOneWidget);
-    expect(find.text('Done 8:15 am'), findsOneWidget);
-    expect(find.text('Done yesterday, 6:10 pm'), findsOneWidget);
-    expect(find.text('Done Wed, 10:00 am'), findsOneWidget);
+    await tapIt(tester, find.text('Earlier days'));
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Wed 11 Nov'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^On time, 8:15\sAM$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^On time, 6:10\sPM$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Skipped, waiting on someone, 10:00\sAM$')), findsOneWidget);
     await finish(tester);
   });
 
@@ -216,16 +218,14 @@ void main() {
         'calendarId': 'cal',
       });
     });
-    expect(find.text('SCHEDULE'), findsOneWidget);
-    expect(find.text('Design review'), findsOneWidget);
-    expect(find.text('45m'), findsOneWidget);
-    expect(find.text('In 5 min'), findsOneWidget, reason: 'starting soon');
-    expect(find.text('Join'), findsOneWidget);
-    // the standup ended at 9:15: folded under "Earlier today"
+    expect(find.text('in 5 min'), findsOneWidget, reason: 'the arc says what is next');
+    expect(find.text('Design review'), findsNWidgets(2), reason: 'on the arc, and in the list');
+    expect(find.textContaining(RegExp(r'^9:35\sAM, 45m, Google Meet$')), findsOneWidget);
+    expect(find.text('Join'), findsNWidgets(2));
+    // the standup ended at 9:15: folded away
     expect(find.text('Standup'), findsNothing);
-    await tapIt(tester, find.text('Earlier today (1)'));
+    await tapIt(tester, find.text('1 earlier'));
     expect(find.text('Standup'), findsOneWidget);
-    expect(find.text('Ended'), findsOneWidget);
     await finish(tester);
   });
 

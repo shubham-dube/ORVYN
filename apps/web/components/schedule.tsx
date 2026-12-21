@@ -2,21 +2,11 @@
 
 import type { CalEvent } from '@orvyn/contracts';
 import { expandEvents, type Instance } from '@orvyn/today-plan';
-import {
-  CalendarClock,
-  ChevronDown,
-  ChevronUp,
-  EllipsisVertical,
-  EyeOff,
-  PartyPopper,
-  Video,
-} from 'lucide-react';
+import { EllipsisVertical, EyeOff, PartyPopper, Video } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Glass, Label, useToast } from '@/components/ui/bits';
+import { useToast } from '@/components/ui/bits';
 import { cn } from '@/lib/cn';
 import { localDay, useToday } from '@/lib/today';
-import { hm, joinLink } from '@/lib/work';
-import { draftFrom, type EventDraft, EventSheet } from './today-calendar';
 
 /**
  * Meetings in the list and the board (spec 0012 M). The state comes from the clock, never stored: upcoming →
@@ -47,7 +37,8 @@ export const rel = (ms: number) => {
         ? `${Math.floor(m / 60)} h ${m % 60} min`
         : `${m / 60} h`;
 };
-export const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+export const time = (t: number) =>
+  new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 export function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => Date.now());
@@ -149,68 +140,6 @@ export function AllDayChips({
   );
 }
 
-export function ScheduleGroup({ onFollowUp, day }: { onFollowUp(title: string): void; day?: string }) {
-  const { timed, allDay } = useDayMeetings(day ?? localDay(new Date()));
-  const { events } = useToday();
-  const { holiday, hide } = useHideHolidays();
-  const now = useNow();
-  const [showEnded, setShowEnded] = useState(false);
-  const [draft, setDraft] = useState<EventDraft | null>(null);
-  if (!timed.length && !allDay.length) return null;
-  const ended = timed.filter((m) => stateAt(m, now) === 'ended');
-  const ahead = timed.filter((m) => stateAt(m, now) !== 'ended');
-  return (
-    <Glass as="section" className="p-3 sm:p-4" aria-label="Schedule">
-      <div className="mb-2 flex items-center gap-2 px-1">
-        <CalendarClock size={14} className="text-orv-text2" aria-hidden />
-        <Label>Schedule</Label>
-        {ahead.length ? <span className="tabular text-caption text-orv-text2">{ahead.length}</span> : null}
-        {!ahead.length && ended.length ? (
-          <span className="text-caption text-orv-text2">That’s every meeting for the day.</span>
-        ) : null}
-      </div>
-      <div className="px-1">
-        <AllDayChips allDay={allDay} holiday={holiday} onHide={() => void hide()} />
-      </div>
-      <ul className="flex flex-col gap-0.5">
-        {ahead.map((m) => (
-          <MeetingRow
-            key={`${m.i.eventId}-${m.i.occurrence}`}
-            m={m}
-            now={now}
-            onOpen={() => setDraft(draftFrom(events, m.i))}
-            onFollowUp={onFollowUp}
-          />
-        ))}
-      </ul>
-      {ended.length ? (
-        <button
-          type="button"
-          aria-expanded={showEnded}
-          onClick={() => setShowEnded((v) => !v)}
-          className="mt-1 flex items-center gap-1.5 px-1 py-1 text-callout font-medium text-orv-text2 hover:text-orv-text"
-        >
-          {showEnded ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Earlier ({ended.length})
-        </button>
-      ) : null}
-      {showEnded ? (
-        <ul className="flex flex-col gap-0.5">
-          {ended.map((m) => (
-            <MeetingRow
-              key={`${m.i.eventId}-${m.i.occurrence}`}
-              m={m}
-              now={now}
-              onOpen={() => setDraft(draftFrom(events, m.i))}
-              onFollowUp={onFollowUp}
-            />
-          ))}
-        </ul>
-      ) : null}
-      <EventSheet draft={draft} onClose={() => setDraft(null)} />
-    </Glass>
-  );
-}
-
 /** The words under a meeting's title: its state when it matters, else its length and calendar. */
 export function meetingStatus(m: Meeting, now: number): string | null {
   const st = stateAt(m, now);
@@ -303,66 +232,6 @@ export function RowMenu({
   );
 }
 
-function MeetingRow({
-  m,
-  now,
-  onOpen,
-  onFollowUp,
-}: {
-  m: Meeting;
-  now: number;
-  onOpen(): void;
-  onFollowUp(t: string): void;
-}) {
-  const st = stateAt(m, now);
-  const join = m.event ? joinLink(m.event.location, m.event.notes) : joinLink(m.i.location ?? '', '');
-  const status = meetingStatus(m, now);
-  const live = st === 'soon' || st === 'now';
-  return (
-    <li
-      className={cn(
-        'relative flex items-center gap-3 rounded-orv-md border px-2 py-2 transition-colors',
-        live ? 'border-orv-line bg-orv-raised' : 'border-transparent hover:bg-orv-fill',
-        st === 'ended' && 'opacity-55',
-      )}
-    >
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="flex w-16 shrink-0 flex-col whitespace-nowrap">
-          <span className="tabular text-callout font-medium">{time(m.start)}</span>
-          <span className="tabular text-caption text-orv-text2">{hm(Math.round((m.end - m.start) / 60_000))}</span>
-        </span>
-        <span aria-hidden className="h-9 w-1 shrink-0 rounded-full" style={{ background: m.colour }} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn('truncate text-[14px] font-medium', st === 'ended' && 'line-through')}>
-            {m.i.title}
-          </span>
-          {status ? (
-            <span
-              className={cn(
-                'flex items-center gap-1.5 text-callout',
-                live ? 'font-medium text-orv-accent-ink' : 'text-orv-text2',
-              )}
-            >
-              {st === 'now' ? <LiveDot /> : null}
-              {status}
-            </span>
-          ) : m.event?.location && !join ? (
-            <span className="truncate text-callout text-orv-text2">{m.event.location}</span>
-          ) : null}
-          {st === 'now' ? <MeetingProgress m={m} now={now} /> : null}
-        </span>
-      </button>
-      {join && st !== 'ended' ? <JoinButton href={join} strong={st !== 'upcoming'} /> : null}
-      <RowMenu
-        items={[
-          { label: 'Make a follow-up task', run: () => onFollowUp(`Follow up: ${m.i.title}`) },
-          { label: 'Open the event', run: onOpen },
-        ]}
-      />
-    </li>
-  );
-}
-
 /** A small pulsing dot for "now" (still under reduce-motion). */
 export function LiveDot() {
   return (
@@ -385,33 +254,5 @@ export function MeetingProgress({ m, now }: { m: Pick<Meeting, 'start' | 'end' |
         }}
       />
     </span>
-  );
-}
-
-/** On the board: what's on now and the next two. */
-export function ScheduleStrip({ day }: { day?: string }) {
-  const { timed } = useDayMeetings(day ?? localDay(new Date()));
-  const now = useNow();
-  const ahead = timed.filter((m) => stateAt(m, now) !== 'ended').slice(0, 3);
-  if (!ahead.length) return null;
-  return (
-    <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Schedule">
-      {ahead.map((m) => (
-        <div
-          key={`${m.i.eventId}-${m.i.occurrence}`}
-          className="flex shrink-0 items-center gap-2.5 rounded-orv-md border border-orv-line bg-orv-surface px-3 py-2 shadow-orv-sm"
-        >
-          <span aria-hidden className="h-7 w-1 rounded-full" style={{ background: m.colour }} />
-          <span className="flex flex-col">
-            <span className="max-w-48 truncate text-[13px] font-medium">{m.i.title}</span>
-            <span className="tabular text-caption text-orv-text2">
-              {stateAt(m, now) === 'now'
-                ? `Now · ${rel(m.end - now)} left`
-                : `${time(m.start)} · ${hm(Math.round((m.end - m.start) / 60_000))}`}
-            </span>
-          </span>
-        </div>
-      ))}
-    </div>
   );
 }

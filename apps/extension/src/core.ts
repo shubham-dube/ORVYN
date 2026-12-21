@@ -397,10 +397,13 @@ export interface Status {
   saved?: string;
 }
 
+export const isLink = (url: string) => /^https?:\/\//.test(url);
+
 /** Buttons for a desktop notification: the notification's own (Done, Snooze…) when it has them, else Open/Dismiss. */
 export function notificationButtons(n: Pick<NotificationView, 'actions'>): { id: string; title: string }[] {
   // Chrome has no box to type in: a reply opens ORVYN instead
-  const own = n.actions.filter((a) => !a.open && !a.reply).slice(0, 2); // Chrome shows at most two
+  // a link out (a meeting's Join) is a button too; a page of ORVYN is what a click on the notification opens
+  const own = n.actions.filter((a) => (!a.open || isLink(a.open)) && !a.reply).slice(0, 2); // Chrome shows at most two
   return own.length
     ? own.map((a) => ({ id: a.id, title: a.label }))
     : [
@@ -534,7 +537,11 @@ export function routedMutations(
           note: s.spend.note,
           categoryId: s.categoryId,
           accountId: s.accountId,
-          occurredAt: occurredAtFor({ date: s.spend.date, time: s.spend.time }, o.now, o.timeZone).toISOString(),
+          occurredAt: occurredAtFor(
+            { date: s.spend.date, time: s.spend.time },
+            o.now,
+            o.timeZone,
+          ).toISOString(),
           source: 'manual',
         }),
       ];

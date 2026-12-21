@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +18,7 @@ import 'capture.dart';
 import 'launcher.dart';
 import 'share_sheet.dart';
 import 'sheets.dart';
+import 'today_header.dart';
 
 /// The signed-in frame: content, the floating dock in thumb reach with Capture in the middle, a bell up top.
 class Shell extends ConsumerStatefulWidget {
@@ -136,6 +137,14 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (loc.startsWith('/today'))
+              const Positioned(
+                top: 0,
+                left: 18,
+                right: 10 + 2 * OrvTokens.sizeTouch,
+                height: _topBand,
+                child: Align(alignment: Alignment.centerLeft, child: TodayTitle()),
+              ),
             Positioned(
               top: (_topBand - OrvTokens.sizeTouch) / 2,
               right: 10,
@@ -145,6 +154,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
                     icon: LucideIcons.bell,
                     label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
                     badge: unread,
+                    bare: loc.startsWith('/today'),
                     onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet()),
                   ),
                   Semantics(
@@ -186,10 +196,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 active: loc.startsWith('/today'),
                 onTap: () => context.go('/today'),
               ),
-            CaptureButton(
-              onTap: _openCapture,
-              onHold: () => _openCapture(listen: true),
-            ),
+            CaptureButton(onTap: _openCapture, onHold: () => _openCapture(listen: true)),
             if (canMoney)
               DockItem(
                 icon: LucideIcons.wallet,

@@ -62,7 +62,7 @@ test('a reminder fires, arrives live with its actions, and Done completes the ta
     .catch(() => undefined);
 
   // the server completed it; the change synced back here
-  await expect(page.getByRole('list', { name: 'Done today' }).getByText('Take the cake out')).toBeVisible({
+  await expect(page.getByRole('list', { name: 'Closed today' }).getByText('Take the cake out')).toBeVisible({
     timeout: 10_000,
   });
 });

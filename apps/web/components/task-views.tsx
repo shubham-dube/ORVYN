@@ -1,7 +1,7 @@
 'use client';
 
 import type { Project, SavedFilter, Task } from '@orvyn/contracts';
-import { doneLabel } from '@orvyn/contracts';
+import { REOPEN_FIELDS, skipFields } from '@orvyn/contracts';
 import {
   allTags,
   checklistProgress,
@@ -15,29 +15,28 @@ import {
   Bookmark,
   CalendarDays,
   Check,
-  Circle,
-  CircleCheck,
-  CircleDashed,
   EllipsisVertical,
   Flag,
   Folder,
-  FolderOpen,
   ListChecks,
   Search,
+  SkipForward,
   Trash2,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
-import { Label, useToast } from '@/components/ui/bits';
+import { useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { localDay, taskDay, taskMoment, useToday } from '@/lib/today';
-import { dayWords, deadlineTone, hm } from '@/lib/work';
-import { FactPill, usePick } from './pick';
-import { ScheduleStrip } from './schedule';
+import { onDay, SOMEDAY } from '@/lib/task-moves';
+import { dayWords, hm } from '@/lib/work';
+import { usePick } from './pick';
+import { howEnded, useTaskActions } from './task-row';
+import { SkipButton } from './today/move-skip';
 
 const sel = 'field-ring h-[34px] rounded-orv-sm px-2.5 text-[13px] text-orv-text outline-none';
 
@@ -238,7 +237,7 @@ export const toQuery = (f: SavedFilter): TaskQuery => ({
   when: f.when as When,
 });
 
-/** The floating bar while selecting (spec 0012 A7): Done · When · Project · Priority · Delete. */
+/** The floating bar while selecting (spec 0012 A7): Done · Skip · When · Project · Priority · Delete. */
 export function SelectBar({
   picked,
   clear,
@@ -285,7 +284,27 @@ export function SelectBar({
       {act(
         <Check size={18} />,
         'Done',
-        () => void each((t) => updateTask(t.id, { completedAt: new Date().toISOString() }), 'Done:'),
+        () =>
+          void each(
+            (t) =>
+              t.completedAt
+                ? Promise.resolve()
+                : updateTask(t.id, {
+                    completedAt: new Date().toISOString(),
+                    skipped: false,
+                    skipReason: null,
+                  }),
+            'Done:',
+          ),
+      )}
+      {act(
+        <SkipForward size={18} />,
+        'Skip',
+        () =>
+          void each(
+            (t) => (t.completedAt ? Promise.resolve() : updateTask(t.id, skipFields(new Date(), null))),
+            'Skipped',
+          ),
       )}
       {act(<CalendarDays size={18} />, 'When', async () => {
         const v = await ask<string>(`Move ${picked.length} to…`, [
@@ -294,11 +313,7 @@ export function SelectBar({
           { value: plus(7), label: 'In a week' },
           { value: '', label: 'No day (Inbox)' },
         ]);
-        if (v !== null)
-          await each(
-            (t) => updateTask(t.id, { dueDate: v || null, dueAt: null, scheduledStart: null }),
-            'Moved',
-          );
+        if (v !== null) await each((t) => updateTask(t.id, v ? onDay(t, v, new Date()) : SOMEDAY), 'Moved');
       })}
       {act(<Folder size={18} />, 'Project', async () => {
         const v = await ask<string>('Move to project', [
@@ -316,32 +331,26 @@ export function SelectBar({
         ]);
         if (v !== null) await each((t) => updateTask(t.id, { priority: v }), 'Updated');
       })}
-      {act(
-        <Trash2 size={18} />,
-        'Delete',
-        () => {
-          if (confirm(`Delete ${picked.length} ${picked.length === 1 ? 'task' : 'tasks'}?`))
-            void each((t) => removeTask(t.id), 'Deleted');
-        },
-      )}
+      {act(<Trash2 size={18} />, 'Delete', () => {
+        if (confirm(`Delete ${picked.length} ${picked.length === 1 ? 'task' : 'tasks'}?`))
+          void each((t) => removeTask(t.id), 'Deleted');
+      })}
       {picker}
     </motion.div>
   );
 }
 
 const COLUMNS = [
-  { key: 'todo', name: 'To do', icon: <Circle size={14} aria-hidden />, tone: 'var(--orv-text2)' },
-  { key: 'doing', name: 'Doing', icon: <CircleDashed size={14} aria-hidden />, tone: 'var(--orv-accent-ink)' },
-  {
-    key: 'done',
-    name: 'Done today',
-    icon: <CircleCheck size={14} aria-hidden />,
-    tone: 'var(--orv-success)',
-  },
+  { key: 'todo', name: 'To do', empty: 'All clear.' },
+  { key: 'doing', name: 'Doing', empty: 'Drop what you’re on here.' },
+  { key: 'done', name: 'Done', empty: 'Nothing finished yet.' },
+  { key: 'skipped', name: 'Skipped', empty: 'Nothing skipped.' },
 ] as const;
 type Col = (typeof COLUMNS)[number]['key'];
 
-/** The board (spec 0012 A8): To do · Doing · Done today, a project pill, drag a card to another column. */
+const columnOf = (t: Task): Col => (t.completedAt ? (t.skipped ? 'skipped' : 'done') : (t.status ?? 'todo'));
+
+/** The board (spec 0033 §3): To do, Doing, and what was closed that day: Done and Skipped. Drag a card to move it. */
 export function Board({
   tasks,
   projects,
@@ -351,110 +360,73 @@ export function Board({
   tasks: Task[];
   projects: Project[];
   onOpen(t: Task): void;
-  /** the day picked on Today: Done shows what was finished that day */
+  /** the day picked on Today: Done and Skipped show what was closed that day */
   day?: string;
 }) {
   const { updateTask } = useToday();
-  const toast = useToast();
-  const { ask, picker } = usePick();
-  const [project, setProject] = useState<string | null>(null); // null all, '' none
+  const { finish, skip } = useTaskActions();
   const [over, setOver] = useState<Col | null>(null);
   const today = day ?? localDay(new Date());
-  const shown = tasks.filter((t) => project === null || (t.projectId ?? '') === project);
   const col = (k: Col) =>
-    (k === 'done'
-      ? shown.filter((t) => t.completedAt && localDay(new Date(t.completedAt)) === today)
-      : shown.filter((t) => !t.completedAt && (t.status ?? 'todo') === k)
-    ).sort((a, b) =>
-      k === 'done'
-        ? (b.completedAt ?? '').localeCompare(a.completedAt ?? '')
-        : (taskDay(a) ?? '9999').localeCompare(taskDay(b) ?? '9999') ||
-          (taskMoment(a) ?? Infinity) - (taskMoment(b) ?? Infinity) ||
-          b.priority - a.priority,
-    );
+    tasks
+      .filter((t) => columnOf(t) === k && (!t.completedAt || localDay(new Date(t.completedAt)) === today))
+      .sort((a, b) =>
+        a.completedAt
+          ? b.completedAt!.localeCompare(a.completedAt)
+          : (taskDay(a) ?? '9999').localeCompare(taskDay(b) ?? '9999') ||
+            (taskMoment(a) ?? Infinity) - (taskMoment(b) ?? Infinity) ||
+            b.priority - a.priority,
+      );
   const move = async (t: Task, k: Col) => {
-    if (k === 'done') {
-      if (!t.completedAt) await updateTask(t.id, { completedAt: new Date().toISOString() });
-    } else await updateTask(t.id, { status: k, ...(t.completedAt ? { completedAt: null } : {}) });
-    toast({ title: `Moved to ${COLUMNS.find((c) => c.key === k)!.name}`, body: t.title, tone: 'success' });
+    if (columnOf(t) === k) return;
+    if (k === 'done') await finish(t);
+    else if (k === 'skipped') await skip(t, null);
+    else await updateTask(t.id, { status: k, ...(t.completedAt ? REOPEN_FIELDS : {}) });
   };
-  const current = projects.find((p) => p.id === project);
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <FactPill
-          icon={<FolderOpen size={13} />}
-          label={project === null ? 'All projects' : (current?.name ?? 'No project')}
-          tone={current ? colourOf(current) : undefined}
-          onClick={async () => {
-            const v = await ask<string>('Show on the board', [
-              { value: '*', label: 'All projects', selected: project === null },
-              ...projects.map((p) => ({
-                value: p.id,
-                label: p.name,
-                colour: colourOf(p),
-                selected: project === p.id,
-              })),
-              { value: '', label: 'No project', selected: project === '' },
-            ]);
-            if (v !== null) setProject(v === '*' ? null : v);
-          }}
-        />
-        <span className="text-caption text-orv-text2">Drag a card to move it</span>
-      </div>
-      <ScheduleStrip day={day} />
-      <div className="grid snap-x grid-flow-col auto-cols-[minmax(17rem,1fr)] gap-3 overflow-x-auto pb-2">
-        {COLUMNS.map((c) => {
-          const items = col(c.key);
-          return (
-            <section
-              key={c.key}
-              aria-label={`${c.name}, ${items.length} tasks`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setOver(c.key);
-              }}
-              onDragLeave={() => setOver(null)}
-              onDrop={(e) => {
-                setOver(null);
-                const id = e.dataTransfer.getData('application/x-orvyn-card');
-                const t = tasks.find((x) => x.id === id);
-                if (t) void move(t, c.key);
-              }}
-              className={cn(
-                'flex min-h-72 snap-start flex-col gap-2 rounded-orv-lg border bg-orv-sunken p-2.5 transition-colors',
-                over === c.key ? 'border-orv-accent-fill bg-orv-selected' : 'border-orv-line',
-              )}
-            >
-              <div className="flex items-center gap-2 px-1" style={{ color: c.tone }}>
-                {c.icon}
-                <Label className="!text-current">{c.name}</Label>
-                <span className="tabular text-caption text-orv-text2">{items.length}</span>
-              </div>
-              {items.map((t) => (
-                <BoardCard
-                  key={t.id}
-                  task={t}
-                  project={project === null ? projects.find((p) => p.id === t.projectId) : undefined}
-                  onOpen={onOpen}
-                  column={c.key}
-                  onMove={(k) => void move(t, k)}
-                />
-              ))}
-              {!items.length ? (
-                <p className="px-1 py-6 text-center text-callout text-orv-text2">
-                  {c.key === 'doing'
-                    ? 'Drop what you’re on here.'
-                    : c.key === 'done'
-                      ? 'Nothing finished today yet.'
-                      : 'All clear.'}
-                </p>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
-      {picker}
+    <div className="grid snap-x grid-cols-[repeat(4,minmax(min(14.5rem,80vw),1fr))] gap-4 overflow-x-auto pb-2">
+      {COLUMNS.map((c) => {
+        const items = col(c.key);
+        return (
+          <section
+            key={c.key}
+            aria-label={`${c.name}, ${items.length} tasks`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(c.key);
+            }}
+            onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}
+            onDrop={(e) => {
+              setOver(null);
+              const id = e.dataTransfer.getData('application/x-orvyn-card');
+              const t = tasks.find((x) => x.id === id);
+              if (t) void move(t, c.key);
+            }}
+            className={cn(
+              'flex min-h-72 min-w-0 snap-start flex-col gap-2.5 rounded-[18px] transition-[background-color,box-shadow]',
+              over === c.key && 'bg-orv-selected ring-2 ring-inset ring-orv-accent-fill',
+            )}
+          >
+            <h2 className="flex items-center gap-2 px-1 text-[15px] font-semibold">
+              {c.name} <span className="tabular text-callout font-normal text-orv-text2">{items.length}</span>
+            </h2>
+            {items.map((t) => (
+              <BoardCard
+                key={t.id}
+                task={t}
+                project={projects.find((p) => p.id === t.projectId)}
+                onOpen={onOpen}
+                onMove={(k) => void move(t, k)}
+              />
+            ))}
+            {!items.length ? (
+              <p className="rounded-[18px] border border-dashed border-orv-line-strong px-4 py-6 text-center text-callout text-orv-text2">
+                {c.empty}
+              </p>
+            ) : null}
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -463,85 +435,103 @@ function BoardCard({
   task,
   project,
   onOpen,
-  column,
   onMove,
 }: {
   task: Task;
   project?: Project;
   onOpen(t: Task): void;
-  column: Col;
   onMove(k: Col): void;
 }) {
+  const { finish } = useTaskActions();
   const [menu, setMenu] = useState(false);
   const prog = checklistProgress(task);
   const day = taskDay(task);
   const today = localDay(new Date());
-  const dl = deadlineTone(task.deadline);
   const moment = taskMoment(task);
+  const overdue = !task.completedAt && !!day && day < today;
+  const clock = moment
+    ? new Date(moment).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : null;
+  const facts = task.completedAt
+    ? [howEnded(task), project?.name]
+    : [
+        day && day !== today ? dayWords(day) : null,
+        clock ?? (day === today ? 'Any time' : null),
+        task.durationMin ? hm(task.durationMin) : null,
+        project?.name,
+        task.deadline ? `by ${dayWords(task.deadline)}` : null,
+        prog.total ? `${prog.done}/${prog.total} steps` : null,
+      ];
+  const words = facts.filter(Boolean).join(', ');
   return (
     <div
       draggable
+      data-row-id={task.id}
       onDragStart={(e) => e.dataTransfer.setData('application/x-orvyn-card', task.id)}
-      className="group relative cursor-grab rounded-orv-md border border-orv-line bg-orv-surface p-3 shadow-orv-sm transition-[box-shadow,border-color] hover:border-orv-line-strong hover:shadow-orv active:cursor-grabbing"
-      style={project ? { boxShadow: `inset 3px 0 0 ${colourOf(project)}` } : undefined}
+      className={cn(
+        'group relative cursor-grab rounded-[18px] bg-orv-surface px-4 pb-2 pt-3.5 transition-shadow hover:shadow-orv active:cursor-grabbing',
+        overdue ? 'border-[1.5px] border-orv-warning-line' : 'border border-orv-line',
+        task.completedAt && 'pb-3.5',
+      )}
     >
       <button
         type="button"
+        data-row-open
         onClick={() => onOpen(task)}
         className="flex w-full flex-col items-start gap-1 text-left"
       >
-        <span
-          className={cn(
-            'line-clamp-3 pr-6 text-[14px] font-medium',
-            task.completedAt && 'text-orv-text2 line-through',
-          )}
-        >
+        <span className="line-clamp-3 break-words pr-6 text-[15px] font-medium leading-snug">
           {task.title}
         </span>
-        <span className="tabular flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption font-normal text-orv-text2">
-          {task.completedAt ? (
-            <span className="text-orv-success">
-              {doneLabel(task.completedAt, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)}
-            </span>
-          ) : moment ? (
-            <span className={cn(moment < Date.now() && 'text-orv-danger')}>
-              {day !== today && day ? `${dayWords(day)}, ` : ''}
-              {new Date(moment).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-            </span>
-          ) : day ? (
-            <span className={cn(day < today && 'text-orv-danger')}>{dayWords(day)}</span>
-          ) : null}
-          {task.durationMin ? <span>{hm(task.durationMin)}</span> : null}
-          {task.deadline && !task.completedAt ? (
-            <span className={cn(dl === 'past' ? 'text-orv-danger' : dl === 'near' ? 'text-orv-warning' : '')}>
-              by {dayWords(task.deadline)}
-            </span>
-          ) : null}
-          {prog.total ? (
-            <span>
-              {prog.done}/{prog.total}
-            </span>
-          ) : null}
-          {project ? <span style={{ color: colourOf(project) }}>{project.name}</span> : null}
-          {task.priority >= 2 ? <PriorityFlag p={task.priority} /> : null}
-        </span>
+        {words ? (
+          <span
+            className={cn(
+              'tabular flex items-baseline gap-1.5 text-callout',
+              overdue ? 'text-orv-warning' : 'text-orv-text2',
+            )}
+          >
+            {project ? (
+              <span
+                aria-hidden
+                className="size-[7px] shrink-0 -translate-y-px rounded-full"
+                style={{ background: colourOf(project) }}
+              />
+            ) : null}
+            {words}
+            {task.priority >= 2 ? <PriorityFlag p={task.priority} /> : null}
+          </span>
+        ) : null}
       </button>
+      {!task.completedAt ? (
+        <div className="-ml-2.5 flex gap-1 pt-1.5">
+          <button
+            type="button"
+            aria-label={`Complete ${task.title}`}
+            onClick={() => void finish(task)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-orv-sm px-2.5 text-[13px] font-medium transition-colors hover:bg-orv-fill"
+          >
+            <Check size={15} aria-hidden /> Done
+          </button>
+          <SkipButton task={task} className="px-2.5" />
+        </div>
+      ) : null}
       <button
         type="button"
-        aria-label="Move to"
+        aria-label={`Move ${task.title} to`}
+        aria-haspopup="menu"
         aria-expanded={menu}
         onClick={() => setMenu((v) => !v)}
-        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-orv-xs text-orv-text2 opacity-0 transition-opacity hover:bg-orv-fill group-hover:opacity-100 focus:opacity-100"
+        className="absolute right-2 top-2.5 grid size-8 place-items-center rounded-orv-xs text-orv-text2 opacity-0 transition-opacity hover:bg-orv-fill focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
       >
-        <EllipsisVertical size={14} />
+        <EllipsisVertical size={15} />
       </button>
       {menu ? (
         <div
           role="menu"
-          className="glass-float absolute right-1 top-9 z-20 flex w-44 flex-col p-1"
+          className="glass-float absolute right-1 top-10 z-20 flex w-44 flex-col p-1"
           onMouseLeave={() => setMenu(false)}
         >
-          {COLUMNS.filter((c) => c.key !== column).map((c) => (
+          {COLUMNS.filter((c) => c.key !== columnOf(task)).map((c) => (
             <button
               key={c.key}
               role="menuitem"

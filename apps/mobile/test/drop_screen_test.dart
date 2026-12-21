@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orvyn/design/controls.dart';
 import 'package:orvyn/drop/drop.dart';
 
-import 'calendar_screen_test.dart' show sem, tapIt;
+import 'calendar_screen_test.dart' show tapIt;
 import 'support/fake_server.dart';
 import 'support/harness.dart';
 

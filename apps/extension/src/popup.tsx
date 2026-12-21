@@ -39,7 +39,15 @@ import {
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WEB_URL } from './config';
-import { type FoundDoc, type Glance, type Request, sourceMarks, type Status, toCheckCount } from './core';
+import {
+  type FoundDoc,
+  type Glance,
+  isLink,
+  type Request,
+  sourceMarks,
+  type Status,
+  toCheckCount,
+} from './core';
 import { clock, dayPlan, type GlanceTask, type Row, span } from './day';
 import { DayTab, FillTab, get, PageTab, RecallTab, VaultTab } from './tabs';
 import { Btn, Card, Empty, IconBtn, bare, searchBox, Skeleton } from './ui';
@@ -358,8 +366,7 @@ function Capture({
   const features = useMemo(() => featuresFor(s.me), [s.me]);
   const routed = useMemo(() => route(text, { features, categories }), [text, features, categories]);
   const items = routed.items.filter((i) => i.candidates.length && !removed.includes(i.text));
-  const pickOf = (i: CaptureItem) =>
-    i.candidates.find((c) => c.kind === picked[i.text]) ?? i.candidates[0]!;
+  const pickOf = (i: CaptureItem) => i.candidates.find((c) => c.kind === picked[i.text]) ?? i.candidates[0]!;
   const picks = items.map(pickOf);
   const first = items[0];
   const chips = first && pickOf(first).kind === 'task' ? understood(first.text) : [];
@@ -484,7 +491,10 @@ function Capture({
             </ul>
           </>
         ) : items.length > 1 ? (
-          <ul aria-label={`${items.length} things`} className="mt-2 flex flex-col divide-y divide-orv-line rounded-orv-md border border-orv-line bg-orv-surface">
+          <ul
+            aria-label={`${items.length} things`}
+            className="mt-2 flex flex-col divide-y divide-orv-line rounded-orv-md border border-orv-line bg-orv-surface"
+          >
             {items.map((i) => {
               const c = pickOf(i);
               return (
@@ -498,8 +508,14 @@ function Capture({
                     {KIND_ICON[c.kind]} {KIND_LABEL[c.kind]}
                   </button>
                   <span className="min-w-0 flex-1 truncate text-callout">{rowTitle(i, c)}</span>
-                  <span className="tabular shrink-0 text-caption text-orv-text2">{detail(c, { categories })}</span>
-                  <IconBtn label={`Remove ${i.text}`} size="xs" onClick={() => setRemoved((r) => [...r, i.text])}>
+                  <span className="tabular shrink-0 text-caption text-orv-text2">
+                    {detail(c, { categories })}
+                  </span>
+                  <IconBtn
+                    label={`Remove ${i.text}`}
+                    size="xs"
+                    onClick={() => setRemoved((r) => [...r, i.text])}
+                  >
                     <X size={14} aria-hidden />
                   </IconBtn>
                 </li>
@@ -925,21 +941,25 @@ function Inbox({ s, unread, onChange }: { s: Status; unread: number; onChange(s:
                   </p>
                   {n.body ? <p className="line-clamp-2 text-callout text-orv-text2">{n.body}</p> : null}
                 </a>
-                {n.actions.some((a) => !a.open) ? (
+                {n.actions.some((a) => !a.open || isLink(a.open)) ? (
                   <div
                     className="mt-2 flex flex-wrap gap-1.5"
                     role="group"
                     aria-label={`Actions for ${n.title}`}
                   >
                     {n.actions
-                      .filter((a) => !a.open)
+                      .filter((a) => !a.open || isLink(a.open))
                       .map((a) => (
                         <button
                           key={a.id}
                           type="button"
-                          onClick={() => void ask({ type: 'act', id: n.id, action: a.id }).then(onChange)}
+                          onClick={() =>
+                            a.open
+                              ? void chrome.tabs.create({ url: a.open })
+                              : void ask({ type: 'act', id: n.id, action: a.id }).then(onChange)
+                          }
                           className={`h-(--orv-size-xs) rounded-orv-sm px-2.5 text-callout ${
-                            a.id === 'done'
+                            a.id === 'done' || a.id === 'join'
                               ? 'bg-orv-accent-fill font-semibold text-orv-on-accent hover:brightness-110'
                               : 'border border-orv-line-strong bg-orv-surface font-medium hover:bg-orv-sunken'
                           }`}

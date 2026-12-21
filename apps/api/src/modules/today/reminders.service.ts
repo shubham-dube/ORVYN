@@ -4,8 +4,10 @@ import {
   type ReminderDefaults,
   type ReminderWay,
   reminderPlan,
+  skipFields,
   waysOf,
   type CalEvent,
+  meetingLink,
   TODAY_EVENT,
   TODAY_SETTINGS,
   TODAY_TASK,
@@ -41,16 +43,18 @@ const QUEUE = 'today';
 const ACTIONS = [
   { id: 'done', label: 'Done' },
   { id: 'snooze_10m', label: 'Snooze 10 min' },
+  { id: 'skip', label: 'Skip' },
   { id: 'later_today', label: 'Later today' },
   { id: 'tomorrow', label: 'Tomorrow' },
 ];
+const EVENT_SNOOZE_MIN = 5;
 type Task = typeof todayTasks.$inferSelect;
 type Settings = typeof todaySettings.$inferSelect;
 
 /**
  * Reminders (spec 0002 M3) from the person's own settings (D17): nothing fires from defaults until they have saved
  * settings; a task's own reminders always fire. One live notification per task (dedupe) with Done / Snooze 10 min
- * / Later today / Tomorrow; date-only tasks go to a morning summary or a ping at the time they chose.
+ * / Skip / Later today / Tomorrow; a meeting's reminder carries its link and a Join button (spec 0033); date-only tasks go to a morning summary or a ping at the time they chose.
  */
 @Injectable()
 export class RemindersService implements OnModuleInit, OnModuleDestroy {
@@ -286,19 +290,36 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
     if (!e || (await this.nextStart(ownerId, eventId, startMs - 1)) !== startMs) return;
     const tz = (await this.settings(ownerId))?.timeZone ?? e.timeZone;
     const mins = Math.round((startMs - this.now()) / 60_000);
+    const unit = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
     const when =
-      mins > 1
-        ? `In ${mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`} · ${this.fmtTime(startMs, tz)}`
-        : `Now · ${this.fmtTime(startMs, tz)}`;
+      mins >= 2880
+        ? `in ${unit(Math.round(mins / 1440), 'day')}`
+        : mins >= 120
+          ? `in ${unit(Math.round(mins / 60), 'hour')}`
+          : mins > 1
+            ? `in ${mins} minutes`
+            : mins >= -1
+              ? 'is starting now'
+              : `started ${unit(-mins, 'minute')} ago`;
+    const link = meetingLink(e);
+    const place = link ? e.location.replace(link, '').trim() : e.location;
+    const length = e.start && e.end ? e.end.getTime() - e.start.getTime() : 0;
+    const span = length
+      ? `${this.fmtTime(startMs, tz)} to ${this.fmtTime(startMs + length, tz)}`
+      : this.fmtTime(startMs, tz);
     await this.notify.send({
       userId: ownerId,
       module: 'today',
       kind: 'reminder',
       type: 'today.event_reminder',
       own: true,
-      title: e.title,
-      body: e.location ? `${when} · ${e.location}` : when,
+      title: `${e.title} ${when}`,
+      body: [place ? `${span} · ${place}` : span, link].filter(Boolean).join('\n'),
       url: '/today',
+      actions: [
+        ...(link ? [{ id: 'join', label: 'Join', open: link }] : []),
+        { id: 'snooze_5m', label: `Snooze ${EVENT_SNOOZE_MIN} min` },
+      ],
       dedupeKey: `today:event:${eventId}:${startMs}`,
       ref: `today.event:${eventId}`,
       ...deliveryFor(((await this.settings(ownerId))?.reminders as ReminderDefaults | undefined)?.via),
@@ -424,8 +445,24 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------------ actions from any device
 
+  /** Snooze on a meeting: the same reminder again in five minutes, unless it is moved or cancelled meanwhile. */
+  private async onEventAction(e: NotifyAction): Promise<void> {
+    if (e.actionId !== 'snooze_5m') return;
+    const eventId = e.notification.ref!.slice('today.event:'.length);
+    const startMs = Number(e.notification.dedupeKey?.split(':').at(-1));
+    if (!Number.isFinite(startMs)) return;
+    const jobId = `erem-${eventId}-${startMs}-${this.now()}-snooze`;
+    await this.queue.add(
+      'remind',
+      { kind: 'event', ownerId: e.ownerId, eventId, startMs },
+      { jobId, delay: EVENT_SNOOZE_MIN * 60_000 },
+    );
+    await this.redis.sadd(`today:erem:${eventId}`, jobId);
+  }
+
   @OnEvent('notify.action', { async: true, promisify: true })
   async onAction(e: NotifyAction): Promise<void> {
+    if (e.notification.ref?.startsWith('today.event:')) return this.onEventAction(e);
     if (!e.notification.ref?.startsWith('today.task:')) return;
     const taskId = e.notification.ref.slice('today.task:'.length);
     const t = await this.task(e.ownerId, taskId);
@@ -445,6 +482,9 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
     switch (e.actionId) {
       case 'done':
         await set({ completedAt: new Date(this.now()).toISOString() });
+        return;
+      case 'skip':
+        await set(skipFields(new Date(this.now()), null));
         return;
       case 'snooze_10m': {
         // the task itself doesn't move; the reminder comes back in 10 minutes
@@ -479,12 +519,13 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
       }
       case 'tomorrow': {
         if (t.dueAt) {
-          await set({ dueAt: new Date(t.dueAt.getTime() + 86_400_000).toISOString() });
+          await set({ dueAt: new Date(t.dueAt.getTime() + 86_400_000).toISOString(), moves: t.moves + 1 });
         } else {
           const w = wallIn(new Date(this.now() + 86_400_000), tz);
           await set({
             dueDate: `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`,
             dueAt: null,
+            moves: t.moves + 1,
           });
         }
         return;

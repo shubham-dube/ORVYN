@@ -29,7 +29,18 @@ class TaskItem {
 
   /// 'todo' or 'doing'; done is [completedAt]
   String get status => (data['status'] as String?) == 'doing' ? 'doing' : 'todo';
+
+  /// closed: finished, or skipped (spec 0033)
   bool get done => completedAt != null;
+
+  /// closed without doing it
+  bool get skipped => done && data['skipped'] == true;
+
+  /// 'no_time' | 'not_needed' | 'waiting' | 'forgot', or null when no reason was given
+  String? get skipReason => data['skipReason'] as String?;
+
+  /// how many times it went to a later day (the server counts)
+  int get moves => (data['moves'] as num?)?.toInt() ?? 0;
   bool get repeats => data['rrule'] != null;
   String? get rrule => data['rrule'] as String?;
   int? get durationMin => (data['durationMin'] as num?)?.toInt();
@@ -58,6 +69,8 @@ class TaskGroups {
   final today = <TaskItem>[];
   final upcoming = <TaskItem>[];
   final inbox = <TaskItem>[];
+
+  /// closed today: finished and skipped
   final doneToday = <TaskItem>[];
 }
 
@@ -165,8 +178,17 @@ class TodayActions {
     return _then(sync.upsert(todayTask, f));
   }
 
-  Future<void> complete(String id, bool done) =>
-      _then(sync.upsert(todayTask, {'completedAt': done ? now().toUtc().toIso8601String() : null}, id: id));
+  /// Finishes it, or opens it again (also a skipped one).
+  Future<void> complete(String id, bool done) => _then(
+    sync.upsert(todayTask, {
+      'completedAt': done ? now().toUtc().toIso8601String() : null,
+      'skipped': false,
+      'skipReason': null,
+    }, id: id),
+  );
+
+  /// Closes it without doing it (spec 0033 §4).
+  Future<void> skip(String id, String? reason) => update(id, skipFields(now(), reason));
 
   Future<void> update(String id, Map<String, dynamic> fields) => _then(sync.upsert(todayTask, fields, id: id));
 
@@ -182,6 +204,38 @@ class TodayActions {
     unawaited(sync.sync().catchError((Object _) {})); // offline: the outbox waits for the next sync
     return r;
   }
+}
+
+// ------------------------------------------------------------------ skipping (spec 0033; packages/contracts)
+
+const skipLabels = {
+  'no_time': 'No time',
+  'not_needed': 'Not needed',
+  'waiting': 'Waiting on someone',
+  'forgot': 'Forgot',
+};
+
+Map<String, dynamic> skipFields(DateTime at, String? reason) => {
+  'completedAt': at.toUtc().toIso8601String(),
+  'skipped': true,
+  'skipReason': reason,
+};
+
+/// "On time", "Late", "Skipped", "Skipped, no time". On time is any time on its day, or before it.
+String howEnded(TaskItem t) {
+  if (t.skipped) {
+    final r = skipLabels[t.skipReason];
+    return r == null ? 'Skipped' : 'Skipped, ${r.toLowerCase()}';
+  }
+  final day = t.day ?? t.deadline;
+  return day != null && t.completedAt != null && dayKey(t.completedAt!).compareTo(day) > 0 ? 'Late' : 'On time';
+}
+
+/// [doneLabel] for any closed task: a skipped one says so.
+String closedLabel(TaskItem t, DateTime now, {bool long = false}) {
+  if (t.completedAt == null) return '';
+  final s = doneLabel(t.completedAt!, now, long: long);
+  return t.skipped ? s.replaceFirst('Done', 'Skipped') : s;
 }
 
 // ------------------------------------------------------------------ when it was done (spec 0012 A1)

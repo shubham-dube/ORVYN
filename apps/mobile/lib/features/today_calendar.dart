@@ -1,10 +1,11 @@
-import 'dart:async';
-
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/calendar.dart';
+import '../app/day_timeline.dart' show tasksPerDay, weekDays;
 import '../app/state.dart';
 import '../app/today.dart';
 import '../app/today_settings.dart';
@@ -13,10 +14,14 @@ import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
+import 'connections.dart' show openMeetingSheet;
+import 'schedule.dart';
 import 'sheets.dart';
 import 'today_kit.dart';
+import 'today_rows.dart';
 
-const hourPx = 56.0;
+/// one hour on the day grid
+const hourPx = 54.0;
 
 Color labelColour(OrvLook l, String? key) {
   final c = OrvTokens.labels[key ?? 'sky'] ?? OrvTokens.labels['sky']!;
@@ -35,111 +40,146 @@ String _shift(String day, int n) {
   return dayKey(DateTime(d.year, d.month, d.day + n));
 }
 
-String _dur(int min) {
-  final h = min ~/ 60, m = min % 60;
-  return h == 0 ? '$m min' : (m == 0 ? '$h h' : '$h h $m min');
-}
-
-enum CalView { day, week }
-
-/// Today's calendar on the phone: the picked day as a river (events, timed tasks, free time, now) or its week as
-/// an agenda; events with repeats and per-occurrence changes (spec 0002 M4/M5). The day comes from Today's week
-/// strip; "Plan my day" lives in Today's header (spec 0026).
+/// Today's calendar on the phone (spec 0033 §5): the week to pick a day from, the day by the hour under it, then what
+/// still needs a time. Tap a free hour to write a task there; hold it for an event.
 class TodayCalendar extends ConsumerStatefulWidget {
-  const TodayCalendar({super.key, required this.day, required this.onDay, required this.onOpenTask});
+  const TodayCalendar({
+    super.key,
+    required this.day,
+    required this.onDay,
+    required this.onOpenTask,
+    required this.onPlanAt,
+  });
   final String day;
   final ValueChanged<String> onDay;
   final void Function(TaskItem) onOpenTask;
+
+  /// a free moment was tapped: quick add starts there
+  final void Function(DateTime) onPlanAt;
   @override
   ConsumerState<TodayCalendar> createState() => _TodayCalendarState();
 }
 
 class _TodayCalendarState extends ConsumerState<TodayCalendar> {
-  CalView _view = CalView.day;
+  /// a day inside the week shown, when swiped away from the picked day's week
+  String? _week;
 
   @override
-  Widget build(BuildContext context) {
+  void didUpdateWidget(TodayCalendar old) {
+    super.didUpdateWidget(old);
+    if (old.day != widget.day) _week = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _WeekStrip(
+        week: _week ?? widget.day,
+        picked: widget.day,
+        onPick: widget.onDay,
+        onWeek: (n) => setState(() => _week = _shift(_week ?? widget.day, 7 * n)),
+      ),
+      const SizedBox(height: 12),
+      DayGrid(day: widget.day, onOpenTask: widget.onOpenTask, onPlanAt: widget.onPlanAt),
+    ],
+  );
+}
+
+/// Seven days, Monday first; the picked one is ink. Swipe for another week.
+class _WeekStrip extends ConsumerWidget {
+  const _WeekStrip({required this.week, required this.picked, required this.onPick, required this.onWeek});
+  final String week;
+  final String picked;
+  final ValueChanged<String> onPick;
+  final ValueChanged<int> onWeek;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
+    final c = l.c;
     final loc = MaterialLocalizations.of(context);
-    final day = widget.day;
-    final step = _view == CalView.day ? 1 : 7;
-    final week = _weekOf(day);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Segmented<CalView>(
-              value: _view,
-              options: const [(CalView.day, 'Day', null), (CalView.week, 'Week', null)],
-              onChanged: (v) => setState(() => _view = v),
-            ),
-            const Spacer(),
-            Tooltip(
-              message: 'Previous',
-              child: OrvIconButton(
-                icon: LucideIcons.chevronLeft,
-                label: 'Previous',
-                bare: true,
-                onTap: () => widget.onDay(_shift(day, -step)),
-              ),
-            ),
-            Tooltip(
-              message: 'Next',
-              child: OrvIconButton(
-                icon: LucideIcons.chevronRight,
-                label: 'Next',
-                bare: true,
-                onTap: () => widget.onDay(_shift(day, step)),
-              ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+    final today = dayKey(ref.watch(clockProvider)());
+    final planned = tasksPerDay(ref.watch(tasksProvider).value ?? const []);
+    return Semantics(
+      container: true,
+      label: 'Week of ${loc.formatShortMonthDay(DateTime.parse(weekDays(week).first))}',
+      explicitChildNodes: true,
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Previous week'): () => onWeek(-1),
+        const CustomSemanticsAction(label: 'Next week'): () => onWeek(1),
+      },
+      child: GestureDetector(
+        onHorizontalDragEnd: (e) {
+          final v = e.primaryVelocity ?? 0;
+          if (v.abs() < 200) return;
+          HapticFeedback.selectionClick();
+          onWeek(v < 0 ? 1 : -1);
+        },
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
           child: Row(
+            spacing: 2,
             children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    _view == CalView.day
-                        ? loc.formatFullDate(DateTime.parse(day))
-                        : 'Week of ${loc.formatShortMonthDay(DateTime.parse(week.first))}',
-                    style: OrvText.heading(l),
+              for (final d in weekDays(week))
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final date = DateTime.parse(d);
+                      final on = d == picked;
+                      return Semantics(
+                        container: true,
+                        button: true,
+                        selected: on,
+                        label:
+                            '${loc.formatFullDate(date)}${d == today ? ', today' : ''}, '
+                            '${(planned[d] ?? 0) == 0 ? 'nothing planned' : '${planned[d]} planned'}',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            onPick(d);
+                          },
+                          child: AnimatedContainer(
+                            duration: context.reduceMotion ? Duration.zero : OrvTokens.durationFast,
+                            height: 58,
+                            decoration: ShapeDecoration(
+                              color: on ? c.inverse : c.inverse.withValues(alpha: 0),
+                              shape: smoothShape(OrvTokens.radiusMd),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][date.weekday - 1],
+                                  style: OrvText.caption(l).copyWith(
+                                    fontWeight: FontWeight.w400,
+                                    color: on ? c.onInverse.withValues(alpha: 0.72) : c.text2,
+                                  ),
+                                ),
+                                Text(
+                                  '${date.day}',
+                                  style: OrvText.body(l).copyWith(
+                                    fontSize: 16,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w600,
+                                    color: on ? c.onInverse : (d == today ? c.accentInk : c.text),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-              OrvButton(
-                label: 'Event',
-                small: true,
-                variant: ButtonVariant.secondary,
-                icon: LucideIcons.calendarPlus,
-                onPressed: () =>
-                    showGlassSheet<void>(context, (_) => EventSheet(draft: EventDraft.blank(day, 10 * 60))),
-              ),
             ],
           ),
         ),
-        if (_view == CalView.day)
-          DayRiver(day: day, onOpenTask: widget.onOpenTask)
-        else
-          _WeekAgenda(
-            days: week,
-            onOpenTask: widget.onOpenTask,
-            onPickDay: (d) {
-              setState(() => _view = CalView.day);
-              widget.onDay(d);
-            },
-          ),
-      ],
+      ),
     );
-  }
-
-  List<String> _weekOf(String day) {
-    final d = DateTime.parse(day);
-    final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
-    return [for (var i = 0; i < 7; i++) dayKey(DateTime(monday.year, monday.month, monday.day + i))];
   }
 }
 
@@ -162,27 +202,32 @@ Future<void> planDay(BuildContext context, WidgetRef ref, String day) async {
   }
 }
 
-// ================================================================== the river
+// ================================================================== the day by the hour
 
-class DayRiver extends ConsumerStatefulWidget {
-  const DayRiver({super.key, required this.day, required this.onOpenTask});
+class DayGrid extends ConsumerStatefulWidget {
+  const DayGrid({super.key, required this.day, required this.onOpenTask, required this.onPlanAt});
   final String day;
   final void Function(TaskItem) onOpenTask;
+  final void Function(DateTime) onPlanAt;
   @override
-  ConsumerState<DayRiver> createState() => _DayRiverState();
+  ConsumerState<DayGrid> createState() => _DayGridState();
 }
 
 class _Block {
-  _Block(this.key, this.title, this.start, this.end, {this.task, this.instance, this.colour});
+  _Block(this.key, this.title, this.start, this.end, this.colour, {this.task, this.instance, this.join});
   final String key;
   final String title;
   final int start;
   final int end;
+  final Color colour;
   final TaskItem? task;
   final Instance? instance;
-  final Color? colour;
+  final String? join;
   int col = 0;
   int cols = 1;
+
+  /// the least room a block takes on the grid, so two short ones after each other don't overlap
+  int get drawnEnd => end - start < 34 ? start + 34 : end;
 }
 
 List<_Block> _layout(List<_Block> blocks) {
@@ -194,10 +239,10 @@ List<_Block> _layout(List<_Block> blocks) {
     for (final b in cluster) {
       var col = ends.indexWhere((e) => e <= b.start);
       if (col == -1) {
-        ends.add(b.end);
+        ends.add(b.drawnEnd);
         col = ends.length - 1;
       } else {
-        ends[col] = b.end;
+        ends[col] = b.drawnEnd;
       }
       b.col = col;
     }
@@ -210,310 +255,299 @@ List<_Block> _layout(List<_Block> blocks) {
   for (final b in blocks) {
     if (b.start >= clusterEnd && cluster.isNotEmpty) flush();
     cluster.add(b);
-    if (b.end > clusterEnd) clusterEnd = b.end;
+    if (b.drawnEnd > clusterEnd) clusterEnd = b.drawnEnd;
   }
   if (cluster.isNotEmpty) flush();
   return blocks;
 }
 
-class _DayRiverState extends ConsumerState<DayRiver> {
-  final _scroll = ScrollController();
-  final _riverKey = GlobalKey();
+/// The free stretch the grid offers: after the last thing of the day, else the first gap of an hour.
+({int start, int end})? offerIn(List<({int start, int end})> busy, int from, int until) {
+  final last = busy.fold(from, (m, b) => b.end > m ? b.end : m);
+  // on the half hour, so the box starts clear of a short task's block
+  final start = (last + 29) ~/ 30 * 30;
+  if (until - start >= 60) return (start: start, end: start + 90 > until ? until : start + 90);
+  final gap = freeRanges([(start: from, end: until)], busy, from: from).where((f) => f.end - f.start >= 60).firstOrNull;
+  return gap == null ? null : (start: gap.start, end: gap.start + 90 > gap.end ? gap.end : gap.start + 90);
+}
+
+const _gutter = 52.0;
+
+class _DayGridState extends ConsumerState<DayGrid> with Ticking {
+  final _grid = GlobalKey();
+  bool _whole = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
-  }
-
-  @override
-  void didUpdateWidget(DayRiver old) {
+  void didUpdateWidget(DayGrid old) {
     super.didUpdateWidget(old);
-    if (old.day != widget.day) WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
-  }
-
-  void _scrollToStart() {
-    if (!_scroll.hasClients) return;
-    final now = ref.read(clockProvider)();
-    final working = workingOn(ref.read(todaySettingsProvider).value, widget.day);
-    final first = dayKey(now) == widget.day
-        ? now.hour * 60 + now.minute - 60
-        : (working.isNotEmpty ? working.first.start - 60 : 8 * 60);
-    _scroll.jumpTo(((first < 0 ? 0 : first) / 60 * hourPx).clamp(0, _scroll.position.maxScrollExtent));
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
+    if (old.day != widget.day) _whole = false;
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final c = l.c;
     final day = widget.day;
     final now = ref.watch(clockProvider)();
     final tasks = ref.watch(tasksProvider).value ?? const <TaskItem>[];
+    final projects = ref.watch(projectsProvider).value ?? const <ProjectItem>[];
     final events = ref.watch(eventsProvider).value ?? const <EventItem>[];
-    final calendars = ref.watch(calendarsProvider).value ?? const <CalendarItem>[];
-    final settings = ref.watch(todaySettingsProvider).value;
-    final colourOf = {for (final c in calendars) c.id: c.colour};
-    final hidden = {
-      for (final c in calendars)
-        if (!c.visible) c.id,
+    final meetings = ref.watch(dayMeetingsProvider(day));
+    final holidayIds = {
+      for (final x in ref.watch(calendarsProvider).value ?? const <CalendarItem>[])
+        if (x.holiday) x.id,
     };
-    final d0 = DateTime.parse(day);
-    final instances = expandEvents(events, d0, DateTime(d0.year, d0.month, d0.day + 1), hidden: hidden);
+    final isToday = dayKey(now) == day;
+    final past = day.compareTo(dayKey(now)) < 0;
+    final minute = now.hour * 60 + now.minute;
     final blocks = _layout([
-      for (final i in instances)
-        if (spanOn(i, day) case final s?)
+      for (final m in meetings.timed)
+        if (spanOn(m.instance, day) case final s?)
           _Block(
-            'e-${i.eventId}-${i.occurrence}',
-            i.title,
+            'e-${m.instance.eventId}-${m.instance.occurrence}',
+            m.instance.title,
             s.start,
             s.end,
-            instance: i,
-            colour: labelColour(l, colourOf[i.calendarId]),
+            m.join != null ? c.onTime : labelColour(l, m.colour),
+            instance: m.instance,
+            join: m.join,
           ),
       for (final t in tasks)
-        if (t.completedAt == null && t.moment != null && dayKey(t.moment!) == day)
+        if (!t.done && t.moment != null && t.day == day)
           _Block(
             't-${t.id}',
             t.title,
             t.moment!.hour * 60 + t.moment!.minute,
-            (t.moment!.hour * 60 + t.moment!.minute + ((t.data['durationMin'] as num?)?.toInt() ?? 30)).clamp(
-              0,
-              24 * 60,
-            ),
+            (t.moment!.hour * 60 + t.moment!.minute + (t.durationMin ?? 30)).clamp(0, 24 * 60),
+            labelColour(l, projects.where((p) => p.id == t.projectId).firstOrNull?.colour ?? 'slate'),
             task: t,
           ),
     ]);
-    final allDay = instances.where((i) => allDayOn(i, day)).toList();
-    final isToday = dayKey(now) == day;
-    final from = isToday ? ((now.hour * 60 + now.minute + 4) ~/ 5) * 5 : (day.compareTo(dayKey(now)) < 0 ? 24 * 60 : 0);
-    final free = freeRanges(workingOn(settings, day), [
-      for (final b in blocks) (start: b.start, end: b.end),
-    ], from: from);
+    final busy = [for (final b in blocks) (start: b.start, end: b.end)];
+    // today starts at the hour that is on (or at what is still going on); the morning is one tap away
+    final first = blocks.fold(isToday ? 24 * 60 : 7 * 60, (m, b) => b.start < m ? b.start : m) ~/ 60;
+    final running = blocks
+        .where((b) => b.end > minute && b.start < minute)
+        .fold(minute, (m, b) => b.start < m ? b.start : m);
+    final from = isToday && !_whole ? running ~/ 60 : (first < 7 ? first : 7);
+    final folded = isToday && !_whole && now.hour > 7;
+    final last = blocks.fold(23 * 60, (m, b) => b.drawnEnd > m ? b.drawnEnd : m);
+    final to = ((last + 59) ~/ 60).clamp(from + 1, 24);
+    final offer = past ? null : offerIn(busy, isToday ? minute : 9 * 60, to * 60);
     final unplaced = [
       for (final t in tasks)
-        if (t.completedAt == null && t.moment == null && t.day != null && t.day!.compareTo(day) <= 0) t,
+        if (!t.done && t.moment == null && t.day != null && t.day!.compareTo(day) <= 0) t,
     ];
-
-    Future<void> place(TaskItem t, int minutes) async {
-      final len = (t.data['durationMin'] as num?)?.toInt() ?? 30;
-      await ref.read(todayActionsProvider).update(t.id, {
-        'scheduledStart': _at(day, minutes).toUtc().toIso8601String(),
-        'durationMin': len,
-        if (t.dueDate != null) 'dueDate': day,
-      });
-    }
+    double y(num m) => (m / 60 - from) * hourPx;
+    int minuteAt(double dy) => ((dy / hourPx + from) * 60 ~/ 15 * 15).clamp(0, 24 * 60 - 15);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (allDay.isNotEmpty)
+        if (meetings.allDay.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 10),
             child: Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final i in allDay)
-                  ActionChip(
-                    label: Text(i.title),
-                    onPressed: () => _openEvent(events, i),
-                    side: BorderSide(color: labelColour(l, colourOf[i.calendarId])),
-                    backgroundColor: Colors.transparent,
-                    labelStyle: OrvText.muted(l).copyWith(color: labelColour(l, colourOf[i.calendarId])),
+                for (final a in meetings.allDay)
+                  GestureDetector(
+                    onTap: () => _openEvent(events, a),
+                    child: AllDayChip(a, holiday: holidayIds.contains(a.calendarId)),
                   ),
               ],
             ),
           ),
-        Glass(
-          padding: EdgeInsets.zero,
-          child: FitAboveNav(
-            min: 300,
-            builder: (height) => SizedBox(
-              height: height,
-              child: SingleChildScrollView(
-                controller: _scroll,
-                child: SizedBox(
-                  height: 24 * hourPx,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 48,
-                        child: Stack(
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+          decoration: ShapeDecoration(
+            color: c.surface,
+            shape: smoothShape(OrvTokens.radiusLg, side: BorderSide(color: c.line)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (folded)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SectionButton(
+                    label: 'Earlier today',
+                    icon: LucideIcons.chevronUp,
+                    onTap: () => setState(() => _whole = true),
+                  ),
+                )
+              else
+                const SizedBox(height: 10),
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2,
+                child: DragTarget<TaskItem>(
+                  onAcceptWithDetails: (d) {
+                    HapticFeedback.mediumImpact();
+                    final box = _grid.currentContext!.findRenderObject()! as RenderBox;
+                    TaskActs(context, ref).place(d.data, _at(day, minuteAt(box.globalToLocal(d.offset).dy)));
+                  },
+                  builder: (context, hover, _) => GestureDetector(
+                    key: _grid,
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) => widget.onPlanAt(_at(day, minuteAt(d.localPosition.dy))),
+                    onLongPressStart: (d) {
+                      HapticFeedback.mediumImpact();
+                      showGlassSheet<void>(
+                        context,
+                        (_) => EventSheet(draft: EventDraft.blank(day, minuteAt(d.localPosition.dy))),
+                      );
+                    },
+                    child: SizedBox(
+                      height: (to - from) * hourPx + 12,
+                      child: LayoutBuilder(
+                        builder: (context, box) => Stack(
+                          clipBehavior: Clip.none,
                           children: [
-                            for (var h = 1; h < 24; h++)
+                            for (var h = from; h <= to; h++) ...[
                               Positioned(
-                                top: h * hourPx - 7,
-                                right: 6,
-                                child: Text(
-                                  _hm(context, _at(day, h * 60)).replaceAll(':00', ''),
-                                  style: OrvText.muted(l).copyWith(fontSize: 10, color: l.c.text3),
+                                top: y(h * 60),
+                                left: _gutter - 14,
+                                right: 0,
+                                child: Container(height: 1, color: c.line),
+                              ),
+                              if (h < 24)
+                                Positioned(
+                                  top: y(h * 60) - 9,
+                                  left: 0,
+                                  child: Container(
+                                    color: c.surface,
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Text(
+                                      hourWords(context, _at(day, h * 60)),
+                                      style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400, height: 1.5),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            if (offer != null)
+                              Positioned(
+                                top: y(offer.start) + 2,
+                                height: (offer.end - offer.start) / 60 * hourPx - 4,
+                                left: _gutter,
+                                right: 0,
+                                child: _Offer(
+                                  words:
+                                      'Free from ${clockWords(context, _at(day, offer.start))}. Tap to plan something.',
+                                  hover: hover.isNotEmpty,
+                                  onTap: () => widget.onPlanAt(_at(day, offer.start)),
+                                ),
+                              ),
+                            for (final b in blocks)
+                              if (b.drawnEnd > from * 60)
+                                Positioned(
+                                  top: y(b.start),
+                                  height: (b.drawnEnd - b.start) / 60 * hourPx - 3,
+                                  left: _gutter + b.col * (box.maxWidth - _gutter) / b.cols,
+                                  width: (box.maxWidth - _gutter) / b.cols - (b.col < b.cols - 1 ? 4 : 0),
+                                  child: _BlockTile(
+                                    block: b,
+                                    day: day,
+                                    onTap: () =>
+                                        b.task != null ? widget.onOpenTask(b.task!) : _openEvent(events, b.instance!),
+                                  ),
+                                ),
+                            if (isToday)
+                              Positioned(
+                                top: y(minute) - 1,
+                                left: _gutter - 6,
+                                right: 0,
+                                child: IgnorePointer(
+                                  child: Semantics(
+                                    label: 'Now, ${clockWords(context, now)}',
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Container(height: 2, color: c.danger),
+                                        Positioned(
+                                          left: -4,
+                                          top: -3,
+                                          child: Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(shape: BoxShape.circle, color: c.danger),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                           ],
                         ),
                       ),
-                      Expanded(
-                        child: DragTarget<TaskItem>(
-                          onAcceptWithDetails: (d) {
-                            final box = _riverKey.currentContext!.findRenderObject()! as RenderBox;
-                            final y = box.globalToLocal(d.offset).dy;
-                            final m = ((y / hourPx * 60) ~/ 15 * 15).clamp(0, 24 * 60 - 15);
-                            unawaited(place(d.data, m));
-                          },
-                          builder: (context, candidates, _) => LayoutBuilder(
-                            key: _riverKey,
-                            builder: (context, box) => GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onLongPressStart: (d) => showGlassSheet<void>(
-                                context,
-                                (_) => EventSheet(
-                                  draft: EventDraft.blank(
-                                    day,
-                                    ((d.localPosition.dy / hourPx * 60) ~/ 15 * 15).clamp(0, 23 * 60),
-                                  ),
-                                ),
-                              ),
-                              child: Stack(
-                                children: [
-                                  for (var h = 0; h < 24; h++)
-                                    Positioned(
-                                      top: h * hourPx,
-                                      left: 0,
-                                      right: 0,
-                                      child: Container(height: 1, color: l.c.line),
-                                    ),
-                                  for (final f in free)
-                                    Positioned(
-                                      top: f.start / 60 * hourPx,
-                                      height: (f.end - f.start) / 60 * hourPx,
-                                      left: 2,
-                                      right: 6,
-                                      child: Semantics(
-                                        label: 'Free, ${_dur(f.end - f.start)}',
-                                        excludeSemantics: true,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: candidates.isNotEmpty ? l.c.accentSoft : l.c.sunken,
-                                            borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                                            border: Border.all(color: l.c.line),
-                                          ),
-                                          alignment: Alignment.topRight,
-                                          padding: const EdgeInsets.all(4),
-                                          child: Text(
-                                            'Free · ${_dur(f.end - f.start)}',
-                                            style: OrvText.muted(l).copyWith(fontSize: 10, color: l.c.text3),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  for (final b in blocks)
-                                    Positioned(
-                                      top: b.start / 60 * hourPx + 1,
-                                      height: ((b.end - b.start) / 60 * hourPx - 2).clamp(20, double.infinity),
-                                      left: b.col * (box.maxWidth - 6) / b.cols + 2,
-                                      width: (box.maxWidth - 6) / b.cols - 4,
-                                      child: _BlockTile(
-                                        block: b,
-                                        day: day,
-                                        onTap: () => b.task != null
-                                            ? widget.onOpenTask(b.task!)
-                                            : _openEvent(events, b.instance!),
-                                      ),
-                                    ),
-                                  if (isToday)
-                                    Positioned(
-                                      top: (now.hour * 60 + now.minute) / 60 * hourPx - 1,
-                                      left: 0,
-                                      right: 0,
-                                      child: Semantics(
-                                        label: 'Now, ${_hm(context, now)}',
-                                        child: Container(height: 2, decoration: BoxDecoration(color: l.c.accentFill)),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (unplaced.isNotEmpty)
+          DaySection(
+            title: 'Needs a time',
+            icon: LucideIcons.clock,
+            count: unplaced.length,
+            children: [
+              for (final t in unplaced)
+                LongPressDraggable<TaskItem>(
+                  data: t,
+                  hapticFeedbackOnStart: true,
+                  feedback: _Lifted(t.title),
+                  child: _Unplaced(
+                    task: t,
+                    now: now,
+                    onOpen: () => widget.onOpenTask(t),
+                    onPlace: () {
+                      final len = t.durationMin ?? 30;
+                      final gap = freeRanges(
+                        [(start: isToday ? (minute + 14) ~/ 15 * 15 : 9 * 60, end: 23 * 60)],
+                        busy,
+                        from: 0,
+                      ).where((f) => f.end - f.start >= len).firstOrNull;
+                      if (gap == null) {
+                        Toaster.of(context).show('No free time left that day', low: true);
+                      } else {
+                        TaskActs(context, ref).place(t, _at(day, gap.start));
+                      }
+                    },
+                  ),
+                ),
+            ],
+          ),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: OrvButton(
+                label: 'New event',
+                variant: ButtonVariant.secondary,
+                icon: LucideIcons.calendarPlus,
+                onPressed: () => showGlassSheet<void>(
+                  context,
+                  (_) => EventSheet(
+                    draft: EventDraft.blank(day, isToday ? (minute ~/ 60 + 1).clamp(0, 23) * 60 : 10 * 60),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-        if (settings == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('Set your working hours in Settings to see your free time here.', style: OrvText.muted(l)),
-          ),
-        const SizedBox(height: 12),
-        Text(
-          unplaced.isEmpty ? 'Everything for this day has a time.' : 'To place · ${unplaced.length}',
-          style: OrvText.label(l),
-        ),
-        if (unplaced.isNotEmpty)
-          Text('Hold and drag onto the day, or tap Place for the first free time.', style: OrvText.muted(l)),
-        const SizedBox(height: 6),
-        for (final t in unplaced)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: LongPressDraggable<TaskItem>(
-              data: t,
-              feedback: Material(
-                type: MaterialType.transparency,
-                child: Glass(
-                  padding: const EdgeInsets.all(10),
-                  child: Text(t.title, style: OrvText.body(l)),
-                ),
-              ),
-              child: Glass(
-                padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.gripVertical, size: 16, color: l.c.text3),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => widget.onOpenTask(t),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(t.title, style: OrvText.body(l)),
-                            Text(
-                              '${_dur((t.data['durationMin'] as num?)?.toInt() ?? 30)}'
-                              '${t.day!.compareTo(day) < 0 ? ' · overdue' : ''}',
-                              style: OrvText.muted(l).copyWith(fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Builder(
-                      builder: (context) {
-                        final len = (t.data['durationMin'] as num?)?.toInt() ?? 30;
-                        final slot = free.where((f) => f.end - f.start >= len).firstOrNull;
-                        return OrvButton(
-                          label: 'Place',
-                          semanticLabel: 'Place ${t.title}',
-                          small: true,
-                          variant: ButtonVariant.ghost,
-                          onPressed: slot == null ? null : () => place(t, slot.start),
-                        );
-                      },
-                    ),
-                  ],
-                ),
+            Expanded(
+              child: OrvButton(
+                label: 'New meeting',
+                semanticLabel: 'Schedule a meeting',
+                variant: ButtonVariant.secondary,
+                icon: LucideIcons.video,
+                onPressed: () => openMeetingSheet(context),
               ),
             ),
-          ),
+          ],
+        ),
       ],
     );
   }
@@ -522,44 +556,35 @@ class _DayRiverState extends ConsumerState<DayRiver> {
       showGlassSheet<void>(context, (_) => EventSheet(draft: EventDraft.from(events, i)));
 }
 
-class _BlockTile extends StatelessWidget {
-  const _BlockTile({required this.block, required this.day, required this.onTap});
-  final _Block block;
-  final String day;
+/// A dashed free stretch that says what a tap does.
+class _Offer extends StatelessWidget {
+  const _Offer({required this.words, required this.hover, required this.onTap});
+  final String words;
+  final bool hover;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final b = block;
-    final colour = b.colour ?? l.accent;
-    final isTask = b.task != null;
-    final s = _hm(context, _at(day, b.start));
-    final e = _hm(context, _at(day, b.end));
     return Semantics(
       button: true,
-      label: '${b.title}, $s to $e${isTask ? ', task' : ''}',
+      label: words,
       excludeSemantics: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 3, 6, 3),
-          decoration: BoxDecoration(
-            color: Color.alphaBlend(colour.withValues(alpha: isTask ? 0.10 : 0.20), l.c.surface),
-            borderRadius: BorderRadius.circular(OrvTokens.radiusSm),
-            border: isTask ? Border.all(color: colour) : Border(left: BorderSide(color: colour, width: 3)),
-          ),
-          // one paragraph clips to the block instead of overflowing it
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: b.title,
-                  style: OrvText.body(l).copyWith(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                if (b.end - b.start >= 40) TextSpan(text: '\n$s – $e', style: OrvText.muted(l).copyWith(fontSize: 11)),
-              ],
+        child: CustomPaint(
+          painter: _Dashed(hover ? l.c.accentFill : l.c.lineStrong, l.c.surface),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                words,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: OrvText.callout(l).copyWith(color: l.c.text2),
+              ),
             ),
-            overflow: TextOverflow.clip,
           ),
         ),
       ),
@@ -567,96 +592,174 @@ class _BlockTile extends StatelessWidget {
   }
 }
 
-// ================================================================== week agenda
+class _Dashed extends CustomPainter {
+  _Dashed(this.colour, this.fill);
+  final Color colour;
 
-class _WeekAgenda extends ConsumerWidget {
-  const _WeekAgenda({required this.days, required this.onOpenTask, required this.onPickDay});
-  final List<String> days;
-  final void Function(TaskItem) onOpenTask;
-  final void Function(String) onPickDay;
+  /// covers the hour lines, so they don't run through the words
+  final Color fill;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = colour
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(0.75), const Radius.circular(12)));
+    canvas.drawPath(path, Paint()..color = fill);
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 8) {
+        canvas.drawPath(m.extractPath(d, d + 4.5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashed old) => old.colour != colour;
+}
+
+/// What a task looks like under a finger.
+class _Lifted extends StatelessWidget {
+  const _Lifted(this.title);
+  final String title;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 260),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: ShapeDecoration(
+          color: l.dark ? l.c.raised : l.c.surface,
+          shape: smoothShape(12, side: BorderSide(color: l.c.lineStrong)),
+          shadows: OrvDepth.float(l),
+        ),
+        child: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w500),
+        ),
+      ),
+    );
+  }
+}
+
+class _Unplaced extends StatelessWidget {
+  const _Unplaced({required this.task, required this.now, required this.onOpen, required this.onPlace});
+  final TaskItem task;
+  final DateTime now;
+  final VoidCallback onOpen;
+  final VoidCallback onPlace;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    return InkWell(
+      onTap: onOpen,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Row(
+          children: [
+            const SizedBox(width: 16),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: OrvText.body(l).copyWith(fontWeight: FontWeight.w500, height: 1.35),
+                    ),
+                    TaskMeta(task: task, now: now),
+                  ],
+                ),
+              ),
+            ),
+            Semantics(
+              container: true,
+              button: true,
+              label: 'Place ${task.title}',
+              excludeSemantics: true,
+              child: SectionButton(label: 'Place', tone: l.c.accentInk, onTap: onPlace),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BlockTile extends ConsumerWidget {
+  const _BlockTile({required this.block, required this.day, required this.onTap});
+  final _Block block;
+  final String day;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
-    final loc = MaterialLocalizations.of(context);
-    final tasks = ref.watch(tasksProvider).value ?? const <TaskItem>[];
-    final events = ref.watch(eventsProvider).value ?? const <EventItem>[];
-    final calendars = ref.watch(calendarsProvider).value ?? const <CalendarItem>[];
-    final colourOf = {for (final c in calendars) c.id: c.colour};
-    final first = DateTime.parse(days.first);
-    final instances = expandEvents(
-      events,
-      first,
-      DateTime(first.year, first.month, first.day + 7),
-      hidden: {
-        for (final c in calendars)
-          if (!c.visible) c.id,
-      },
-    );
-    final today = dayKey(ref.watch(clockProvider)());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final d in days)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Glass(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GestureDetector(
-                    onTap: () => onPickDay(d),
-                    child: Text(
-                      loc.formatMediumDate(DateTime.parse(d)),
-                      style: OrvText.label(l).copyWith(color: d == today ? l.accent : l.c.text2),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  ...() {
-                    final items = <(int, String, String, Color, VoidCallback)>[
-                      for (final i in instances)
-                        if (allDayOn(i, d) || spanOn(i, d) != null)
-                          (
-                            i.allDay ? -1 : spanOn(i, d)!.start,
-                            i.allDay ? 'All day' : _hm(context, _at(d, spanOn(i, d)!.start)),
-                            i.title,
-                            labelColour(l, colourOf[i.calendarId]),
-                            () => showGlassSheet<void>(context, (_) => EventSheet(draft: EventDraft.from(events, i))),
-                          ),
-                      for (final t in tasks)
-                        if (t.completedAt == null && t.day == d)
-                          (
-                            t.moment == null ? 24 * 60 : t.moment!.hour * 60 + t.moment!.minute,
-                            t.moment == null ? 'Task' : _hm(context, t.moment!),
-                            t.title,
-                            l.accent,
-                            () => onOpenTask(t),
-                          ),
-                    ]..sort((a, b) => a.$1.compareTo(b.$1));
-                    if (items.isEmpty) return [Text('Nothing yet', style: OrvText.muted(l))];
-                    return [
-                      for (final it in items)
-                        InkWell(
-                          onTap: it.$5,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: [
-                                Container(width: 3, height: 18, color: it.$4),
-                                const SizedBox(width: 8),
-                                SizedBox(width: 64, child: Text(it.$2, style: OrvText.muted(l))),
-                                Expanded(child: Text(it.$3, style: OrvText.body(l))),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ];
-                  }(),
-                ],
+    final b = block;
+    final s = _hm(context, _at(day, b.start));
+    final e = _hm(context, _at(day, b.end));
+    final style = OrvText.callout(l).copyWith(color: b.colour, fontWeight: FontWeight.w500, height: 1.3);
+    final tall = b.drawnEnd - b.start >= 55;
+    final tile = Material(
+      color: Color.alphaBlend(b.colour.withValues(alpha: l.dark ? 0.2 : 0.13), l.c.surface),
+      shape: smoothShape(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, tall ? 8 : 0, 12, tall ? 6 : 0),
+          child: Row(
+            crossAxisAlignment: tall ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(b.title, maxLines: tall ? 2 : 1, overflow: TextOverflow.ellipsis, style: style),
               ),
-            ),
+              if (b.cols < 3) ...[
+                const SizedBox(width: 8),
+                if (b.join != null)
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: 'Join ${b.title}',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => ref.read(urlOpenerProvider)(Uri.parse(b.join!)),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 14, top: 4, bottom: 4),
+                        child: Text('Join', style: style.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  )
+                else
+                  Text(hm(b.end - b.start), style: style.copyWith(fontSize: 13, fontWeight: FontWeight.w400)),
+              ],
+            ],
           ),
-      ],
+        ),
+      ),
+    );
+    final said = Semantics(
+      container: true,
+      button: true,
+      label: '${b.title}, $s to $e${b.task != null ? ', task' : ''}',
+      excludeSemantics: b.join == null,
+      child: tile,
+    );
+    if (b.task == null) return said;
+    // hold a task and drag it to another time
+    return LongPressDraggable<TaskItem>(
+      data: b.task,
+      hapticFeedbackOnStart: true,
+      feedback: OrvTheme(look: l, child: _Lifted(b.title)),
+      childWhenDragging: Opacity(opacity: 0.4, child: said),
+      child: said,
     );
   }
 }

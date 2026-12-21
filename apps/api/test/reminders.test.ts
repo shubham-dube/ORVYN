@@ -71,13 +71,14 @@ describe('reminders follow the person’s own settings (D17)', () => {
     await push(laptop, 'today.task', task, { reminders: null });
   });
 
-  it('a firing reminder is one live notification with the four actions', async () => {
+  it('a firing reminder is one live notification with its actions', async () => {
     await rem.process({ kind: 'remind', ownerId: phone.user.id, taskId: task, momentMs: NOW + 300 * 60_000 });
     const n = (await notifications(phone)).find((x) => x.title === 'Call the bank');
     expect(n.body).toMatch(/^In 5 h · 2:30 pm$/i);
     expect(n.actions.map((a: { id: string }) => a.id)).toEqual([
       'done',
       'snooze_10m',
+      'skip',
       'later_today',
       'tomorrow',
     ]);
@@ -129,6 +130,19 @@ describe('actions work from any device and reach every device', () => {
     await call(h, 'POST', `/notifications/${n.id}/actions/snooze_10m`, { token: phone.accessToken });
     expect((await pullTask(laptop, id)).dueAt).toBe(before.dueAt); // the task doesn't move
     expect(await delayed(id)).toContain(10);
+  });
+
+  it('Skip closes the task without doing it', async () => {
+    const id = v7();
+    await push(phone, 'today.task', id, { title: 'Tidy up', dueAt: at(30) });
+    await rem.process({ kind: 'remind', ownerId: phone.user.id, taskId: id, momentMs: NOW + 30 * 60_000 });
+    const n = (await notifications(phone)).find((x) => x.title === 'Tidy up');
+    await call(h, 'POST', `/notifications/${n.id}/actions/skip`, { token: phone.accessToken });
+    expect(await pullTask(laptop, id)).toMatchObject({
+      completedAt: new Date(NOW).toISOString(),
+      skipped: true,
+      skipReason: null,
+    });
   });
 
   it('refuses unknown actions and other people’s notifications', async () => {
@@ -232,10 +246,62 @@ describe('events remind with the person’s own lead times (D17)', () => {
     rem.now = () => today - 10 * 60_000;
     await rem.remindEvent(phone.user.id, id, today);
     rem.now = () => NOW;
-    const n = (await notifications(phone)).find((x) => x.title === 'Standup');
-    expect(n.body).toMatch(/^In 10 min · /);
-    expect(n.actions).toEqual([]);
+    const n = (await notifications(phone)).find((x) => x.title === 'Standup in 10 minutes');
+    expect(n.body).toMatch(/^\d+:\d\d [ap]m to \d+:\d\d [ap]m$/i);
+    expect(n.actions.map((a: { id: string }) => a.id)).toEqual(['snooze_5m']);
     expect(await eventJobs(id)).toContain(`${today + 86_400_000} 60`);
+  });
+
+  it('a meeting’s reminder has its link and a Join button; Snooze brings it back in 5 minutes', async () => {
+    const id = v7();
+    const link = 'https://meet.google.com/abc-defg-hij';
+    await push(phone, 'today.event', id, {
+      title: 'Design sync',
+      location: link,
+      start: at(10),
+      end: at(40),
+    });
+    await rem.remindEvent(phone.user.id, id, Date.parse(at(10)));
+    const n = (await notifications(phone)).find((x) => x.title.startsWith('Design sync'));
+    expect(n.title).toBe('Design sync in 10 minutes');
+    expect(n.body).toMatch(/^9:40 am to 10:10 am\nhttps:\/\/meet\.google\.com\/abc-defg-hij$/i);
+    expect(n.actions).toEqual([
+      { id: 'join', label: 'Join', open: link },
+      { id: 'snooze_5m', label: 'Snooze 5 min' },
+    ]);
+    await call(h, 'POST', `/notifications/${n.id}/actions/snooze_5m`, { token: phone.accessToken });
+    const jobs = (
+      (await (rem as any).queue.getDelayed()) as { id: string; delay: number; data: any }[]
+    ).filter((j) => j.id.startsWith(`erem-${id}-`) && j.id.endsWith('-snooze'));
+    expect(jobs.map((j) => j.delay)).toEqual([5 * 60_000]);
+    // it rings again, unless the meeting is gone by then
+    await rem.process(jobs[0]!.data);
+    expect((await notifications(phone)).filter((x) => x.title.startsWith('Design sync'))).toHaveLength(1);
+    await push(phone, 'today.event', id, {}, 'delete');
+    expect(await eventJobs(id)).toEqual([]);
+  });
+
+  it('a link in the notes counts; without one there is no Join, and a place is shown', async () => {
+    const [a, b] = [v7(), v7()];
+    const zoom = 'https://us02web.zoom.us/j/123?pwd=x';
+    await push(phone, 'today.event', a, {
+      title: 'Zoom one',
+      location: 'Room 4',
+      notes: `Join: ${zoom}`,
+      start: at(10),
+      end: at(40),
+    });
+    await push(phone, 'today.event', b, { title: 'Lunch', location: 'Cafe', start: at(0), end: at(30) });
+    await rem.remindEvent(phone.user.id, a, Date.parse(at(10)));
+    await rem.remindEvent(phone.user.id, b, Date.parse(at(0)));
+    const all = await notifications(phone);
+    const z = all.find((x) => x.title.startsWith('Zoom one'));
+    expect(z.body).toContain('Room 4');
+    expect(z.actions[0]).toEqual({ id: 'join', label: 'Join', open: zoom });
+    const l = all.find((x) => x.title.startsWith('Lunch'));
+    expect(l.title).toBe('Lunch is starting now');
+    expect(l.body).toContain('Cafe');
+    expect(l.actions.map((x: { id: string }) => x.id)).toEqual(['snooze_5m']);
   });
 
   it('a stale reminder for a moved event says nothing', async () => {

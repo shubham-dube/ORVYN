@@ -17,3 +17,4 @@
 | [0022](0022-pocket-cockpit/spec.md)                                    | Pocket Cockpit: PC from the phone, phone from the PC                                 | Approved, after the terminal    |
 | [0023-notifications-end-to-end](0023-notifications-end-to-end/spec.md) | Every notification, end to end                                                       | Built, not deployed             |
 | [0024-every-device](0024-every-device/spec.md)                         | My Day on every device, at once                                                      | Built                           |
+| [0033-today-v3](0033-today-v3/spec.md)                                 | Today v3: the day arc, skipping, settling overdue, and the Review                    | Building                        |

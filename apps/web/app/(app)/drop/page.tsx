@@ -1,33 +1,18 @@
 'use client';
 
-import { type DropItem, type DropProposal, formatMoney } from '@orvyn/contracts';
-import {
-  CalendarDays,
-  CheckCircle2,
-  FileText,
-  Link2,
-  Mic,
-  MicOff,
-  Paperclip,
-  Receipt,
-  Send,
-  StickyNote,
-  X,
-} from 'lucide-react';
+import { type DropItem, formatMoney } from '@orvyn/contracts';
+import { CheckCircle2, FileText, Link2, Mic, MicOff, Paperclip, Send, StickyNote, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
-import { Badge, Glass, Label, Segmented, SkeletonRows, useToast } from '@/components/ui/bits';
+import { useRef, useState } from 'react';
+import { Badge, Glass, Label, SkeletonRows, useToast } from '@/components/ui/bits';
 import { Button, Spinner } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useDrop } from '@/lib/drop';
 import { useVoice } from '@/lib/voice';
 import { FileViewer } from '@/components/file-viewer';
 import { Proposal } from '@/components/drop-proposal';
 import { mimeFromName } from '@/lib/files';
-import { useMoneyMaybe } from '@/lib/money';
 import { spring } from '@/lib/motion';
-import { useSession } from '@/lib/session';
 
 export default function DropPage() {
   return (
@@ -212,8 +197,6 @@ function Composer() {
 }
 
 // ------------------------------------------------------------------ what came of it
-
-
 
 function Items() {
   const { ready, items } = useDrop();

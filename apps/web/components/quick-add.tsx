@@ -29,13 +29,10 @@ const PLACEHOLDERS = [
 export function QuickAdd({
   onExpand,
   defaultDay,
-  seed,
 }: {
   onExpand(t: NewTask): void;
   /** the day picked on Today: a task with no day written lands there (not in the Inbox) when it isn't today */
   defaultDay?: string;
-  /** text to start from (a free gap's + gives "at 3pm"); the caret goes to the start so the title comes first */
-  seed?: { text: string; n: number };
 }) {
   const { addTask, addProject, projects, settings } = useToday();
   const toast = useToast();
@@ -51,14 +48,6 @@ export function QuickAdd({
     const t = setInterval(() => setHint((h) => (h + 1) % PLACEHOLDERS.length), 4500);
     return () => clearInterval(t);
   }, [title, focused]);
-  useEffect(() => {
-    if (!seed) return;
-    setTitle(` ${seed.text}`);
-    setTimeout(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(0, 0);
-    }, 30);
-  }, [seed]);
   const otherDay = defaultDay && defaultDay !== localDay(new Date()) ? defaultDay : null;
   const liveKey = JSON.stringify(
     literal.filter((l) => title.slice(l.range[0], l.range[1]) === l.text).map((l) => l.range),
@@ -129,12 +118,7 @@ export function QuickAdd({
   };
 
   return (
-    <div
-      className={cn(
-        'field-ring flex flex-col rounded-orv-md shadow-orv-sm',
-        focused && 'shadow-none',
-      )}
-    >
+    <div className={cn('field-ring flex flex-col rounded-orv-md shadow-orv-sm', focused && 'shadow-none')}>
       <form
         className="flex h-12 items-center gap-1.5 pl-3.5 pr-1.5"
         onSubmit={(e) => {

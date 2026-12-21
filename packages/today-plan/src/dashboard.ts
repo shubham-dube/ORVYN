@@ -53,7 +53,9 @@ export function dayShape(
       const c = wallIn(new Date(t.completedAt), timeZone);
       if (
         `${String(c.y).padStart(4, '0')}-${String(c.m).padStart(2, '0')}-${String(c.d).padStart(2, '0')}` ===
-        today
+          today &&
+        // skipped is closed, not done (spec 0033)
+        !t.skipped
       )
         doneToday++;
       continue;

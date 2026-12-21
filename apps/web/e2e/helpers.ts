@@ -30,9 +30,22 @@ export async function signInWithEmail(page: Page, email: string, path = '/sign-i
   ).toBeVisible();
 }
 
-/** Today opens on the Day view (spec 0026); these tests read the grouped List (Today, Inbox, Upcoming…). */
+/** Today opens on the List (spec 0033) unless another view was picked before. */
 export async function showList(page: Page) {
   await page.getByRole('radio', { name: 'List', exact: true }).click();
+}
+
+/** Opens a task from its row. A row just added is still sliding into place, and a robot can press while it moves. */
+export async function openTask(page: Page, title: string) {
+  const sheet = page.getByRole('dialog', { name: 'Task' });
+  await expect(async () => {
+    await page
+      .getByRole('button', { name: new RegExp(`^${title}`) })
+      .first()
+      .click();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  return sheet;
 }
 
 /** Money has three views (spec 0027 §E); the choice is remembered, so tests pick the one they read. */

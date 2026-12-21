@@ -207,6 +207,7 @@ class SessionController extends Notifier<SessionState> {
     await store.write('orvyn.me', null);
     await store.write('orvyn.device', null);
     await store.write('orvyn.pcs', null);
+    await store.write('orvyn.today.review', null);
     // My Day on this phone stops with the session (spec 0024)
     await store.write('orvyn.activity.phoneOn', null);
     await store.write('orvyn.activity.phoneSince', null);

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/notifications.dart';
 import '../app/state.dart';
+import '../core/models.dart' show NotificationAction;
 import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
@@ -13,9 +14,13 @@ import '../design/toast.dart';
 import 'common.dart';
 import 'notification_host.dart' show openNotificationUrl;
 
+/// Shown as a button in the list: it does something, or opens a link out (a meeting's Join).
+bool _button(NotificationAction a) => a.reply == null && (a.open == null || a.open!.startsWith('http'));
+
 /// A bottom sheet on the current look (spec 0025 rule 2): attached to the bottom edge, radius 26 on top, the
 /// big shadow over the scrim. Light: paper (`bg`) so white cards sit on it; dark: `surface` with its highlight.
-Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext) builder) {
+/// [color]: the sheet's own surface when it isn't paper.
+Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext) builder, {Color? color}) {
   final look = context.orv;
   return showModalBottomSheet<T>(
     context: context,
@@ -29,6 +34,7 @@ Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext)
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: SheetSurface(
+          color: color,
           // list tiles and ripples paint on a transparent Material inside the sheet
           child: Material(
             type: MaterialType.transparency,
@@ -42,15 +48,16 @@ Future<T?> showGlassSheet<T>(BuildContext context, Widget Function(BuildContext)
 
 /// The sheet's own surface (also used by full-height sheets that are not opened through [showGlassSheet]).
 class SheetSurface extends StatelessWidget {
-  const SheetSurface({super.key, required this.child});
+  const SheetSurface({super.key, required this.child, this.color});
   final Widget child;
+  final Color? color;
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
     const top = BorderRadius.vertical(top: Radius.circular(OrvTokens.radiusXl));
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: l.dark ? l.c.surface : l.c.bg,
+        color: color ?? (l.dark ? l.c.surface : l.c.bg),
         shape: RoundedSuperellipseBorder(
           borderRadius: top,
           side: l.dark ? BorderSide(color: l.c.line) : BorderSide.none,
@@ -148,7 +155,7 @@ class NotificationsSheet extends ConsumerWidget {
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () {
-                                  ctl.markRead(n.id).catchError((Object _) {});
+                                  unawaited(ctl.markRead(n.id).catchError((Object _) {}));
                                   if (n.url != null) {
                                     Navigator.of(context).pop();
                                     unawaited(openNotificationUrl(ref, n.url!));
@@ -164,21 +171,25 @@ class NotificationsSheet extends ConsumerWidget {
                                       timeAgo(n.createdAt, now),
                                       style: OrvText.caption(l).copyWith(color: l.c.text3),
                                     ),
-                                    if (n.actions.any((a) => a.open == null && a.reply == null))
+                                    if (n.actions.any(_button))
                                       Padding(
                                         padding: const EdgeInsets.only(top: 6),
                                         child: Wrap(
                                           spacing: 6,
                                           runSpacing: 6,
                                           children: [
-                                            for (final a in n.actions.where((a) => a.open == null && a.reply == null))
+                                            for (final a in n.actions.where(_button))
                                               OrvButton(
                                                 label: a.label,
                                                 small: true,
-                                                variant: a.id == 'done'
+                                                variant: a.id == 'done' || a.id == 'join'
                                                     ? ButtonVariant.primary
                                                     : ButtonVariant.secondary,
                                                 onPressed: () async {
+                                                  if (a.open != null) {
+                                                    unawaited(ctl.markRead(n.id).catchError((Object _) {}));
+                                                    return openNotificationUrl(ref, a.open!);
+                                                  }
                                                   final toaster = Toaster.of(context);
                                                   final ok = await ctl.act(n.id, a.id);
                                                   if (!ok) toaster.show('That didn’t work', tone: ToastTone.danger);

@@ -18,9 +18,6 @@ Future<FakeSyncBackend> openToday(WidgetTester tester, AppHarness h, void Functi
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await settle(tester);
-  // the grouped List (Day is the default view since spec 0026)
-  await tester.tap(find.bySemanticsLabel('List'));
-  await settle(tester);
   return b;
 }
 
@@ -48,7 +45,7 @@ void main() {
     expect(find.textContaining('#urgent'), findsWidgets);
 
     // words: found through the steps too
-    await tester.tap(find.bySemanticsLabel('Search tasks'));
+    await tester.tap(find.bySemanticsLabel('Search and filter'));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('task-search')), 'review');
     await settle(tester);
@@ -121,14 +118,14 @@ void main() {
     expect(row('a')['rrule'], 'FREQ=WEEKLY;BYDAY=MO');
     expect((row('a')['checklist'] as List).single, containsPair('done', true));
 
-    // the board has a column per status; ⋯ on a card moves it (long-press drags it)
+    // the board: a tile per status, and Start on a card
     await tapIt(tester, find.bySemanticsLabel('Board'));
-    expect(find.text('TO DO'), findsOneWidget);
-    expect(find.text('DOING'), findsOneWidget);
-    final card = find.ancestor(of: find.text('Buy bread'), matching: find.byType(Row)).first;
-    await tapIt(tester, find.descendant(of: card, matching: find.byTooltip('Move to')));
-    await tapIt(tester, find.text('Move to Doing'));
+    expect(find.bySemanticsLabel(RegExp('^To do, 3')), findsOneWidget);
+    await tapIt(tester, find.bySemanticsLabel('Start Buy bread'));
     expect(row('c')['status'], 'doing');
+    expect(find.text('Buy bread'), findsNothing);
+    await tapIt(tester, find.bySemanticsLabel(RegExp('^Doing, 1')));
+    expect(find.text('Buy bread'), findsOneWidget);
 
     // select: hold a row (or tap Select), tick two, move them with the floating bar
     await tapIt(tester, find.bySemanticsLabel('List'));

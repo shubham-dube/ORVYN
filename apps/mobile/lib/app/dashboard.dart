@@ -39,7 +39,7 @@ DayShape dayShape(List<TaskItem> tasks, List<Instance> events, DateTime now, {St
   for (final t in tasks) {
     final c = t.completedAt;
     if (c != null) {
-      if (dayKey(c) == today) {
+      if (dayKey(c) == today && !t.skipped) {
         done++;
       }
       continue;

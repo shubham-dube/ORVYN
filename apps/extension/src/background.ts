@@ -33,6 +33,7 @@ import {
   type FoundDoc,
   type Glance,
   type MoneyGlance,
+  isLink,
   notificationButtons,
   type PageView,
   pkce,
@@ -461,7 +462,10 @@ async function addRouted(items: { text: string; save: ToSave }[]): Promise<strin
   return `${said.length === 1 ? said[0] : `Added ${said.length}: ${said.join(' · ')}`}${later}`;
 }
 
-function savedWord(s: ToSave, parsed: { title: string; dueDate: string | null; dueAt: string | null } | null): string {
+function savedWord(
+  s: ToSave,
+  parsed: { title: string; dueDate: string | null; dueAt: string | null } | null,
+): string {
   const rupee = (m: number) => `₹${(m / 100).toLocaleString('en-IN')}`;
   switch (s.kind) {
     case 'task': {
@@ -1293,6 +1297,12 @@ chrome.notifications.onButtonClicked.addListener((id, button) => {
   if (!n) return;
   const b = notificationButtons(n)[button];
   if (!b) return;
+  const link = n.actions.find((a) => a.id === b.id)?.open;
+  if (link && isLink(link)) {
+    void chrome.tabs.create({ url: link });
+    chrome.notifications.clear(id);
+    return;
+  }
   void (b.id === 'orvyn:open' ? open(id) : b.id === 'orvyn:dismiss' ? dismiss(id) : act(id, b.id));
 });
 chrome.notifications.onClicked.addListener((id) => {

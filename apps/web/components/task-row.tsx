@@ -1,19 +1,25 @@
 'use client';
 
-import { doneLabel, type Task } from '@orvyn/contracts';
-import { checklistProgress } from '@orvyn/today-plan';
-import { Check, ChevronsRight, FlagTriangleRight, ListChecks, Repeat, StickyNote, Timer } from 'lucide-react';
+import {
+  closedLabel,
+  REOPEN_FIELDS,
+  SKIP_LABEL,
+  skipFields,
+  type SkipReason,
+  type Task,
+} from '@orvyn/contracts';
+import { checklistProgress, describeRepeat } from '@orvyn/today-plan';
+import { Check, FlagTriangleRight, ListChecks, Repeat, SkipForward, StickyNote } from 'lucide-react';
 import { motion } from 'motion/react';
-import { type DragEvent, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useToast } from '@/components/ui/bits';
 import { cn } from '@/lib/cn';
 import { addDays } from '@/lib/day-timeline';
+import { atTime, onDay, placeAt, SOMEDAY } from '@/lib/task-moves';
 import { localDay, taskDay, taskMoment, useToday } from '@/lib/today';
 import { dayWords, deadlineTone, hm } from '@/lib/work';
-import { RowMenu } from './schedule';
 import { colourOf, PriorityFlag } from './task-views';
-
-export const DRAG_TASK = 'application/x-orvyn-task';
+import { SkipButton } from './today/move-skip';
 
 export interface RowCtx {
   now: Date;
@@ -26,28 +32,70 @@ export interface RowCtx {
 export const clockWords = (ms: number) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-/** Done / not done, and "tomorrow" with an Undo (spec 0026 §4). */
-export function useTaskActions() {
+const OUTCOME_WORDS = (t: Task, now: Date) => {
+  const day = taskDay(t) ?? t.deadline;
+  return day && day < localDay(now) ? 'Done, a little late' : 'Done on time';
+};
+
+/**
+ * Finishing, moving and skipping (spec 0033 §3–4). Each one is a tap with an Undo, in a toast, or handed back to a
+ * `quiet` caller that shows its own.
+ */
+export function useTaskActions({ quiet }: { quiet?: boolean } = {}) {
   const { updateTask } = useToday();
   const toast = useToast();
-  const toggleDone = (t: Task) =>
-    updateTask(t.id, { completedAt: t.completedAt ? null : new Date().toISOString() });
-  const tomorrow = async (t: Task) => {
-    const before = { dueDate: t.dueDate, dueAt: t.dueAt, scheduledStart: t.scheduledStart };
-    const next = addDays(localDay(new Date()), 1);
-    // a timed task keeps its time of day
-    const at = t.dueAt ? new Date(t.dueAt) : null;
-    const dueAt = at
-      ? new Date(`${next}T${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`).toISOString()
-      : null;
-    await updateTask(t.id, { dueDate: dueAt ? null : next, dueAt, scheduledStart: null });
-    toast({
-      title: 'Moved to tomorrow',
-      body: t.title,
-      action: { label: 'Undo', run: () => void updateTask(t.id, before) },
-    });
+  /** Undo puts back everything these touch; for a repeating task that also brings this occurrence back. */
+  const change = async (t: Task, fields: Partial<Task>, said: string) => {
+    const before: Partial<Task> = {
+      dueDate: t.dueDate,
+      dueAt: t.dueAt,
+      scheduledStart: t.scheduledStart,
+      moves: t.moves,
+      completedAt: t.completedAt,
+      skipped: t.skipped,
+      skipReason: t.skipReason,
+      ...(t.rrule ? { checklist: t.checklist } : {}),
+      ...('durationMin' in fields ? { durationMin: t.durationMin } : {}),
+    };
+    const undo = () => void updateTask(t.id, before);
+    await updateTask(t.id, fields);
+    if (!quiet) toast({ title: said, body: t.title, action: { label: 'Undo', run: undo } });
+    return undo;
   };
-  return { toggleDone, tomorrow };
+  const words = (day: string, now: Date) => {
+    const w = dayWords(day, now);
+    return `Moved to ${/^(Today|Tomorrow)$/.test(w) ? w.toLowerCase() : w}`;
+  };
+  const finish = (t: Task) => {
+    const now = new Date();
+    return change(
+      t,
+      { completedAt: now.toISOString(), skipped: false, skipReason: null },
+      OUTCOME_WORDS(t, now),
+    );
+  };
+  const reopen = (t: Task) => updateTask(t.id, REOPEN_FIELDS);
+  const moveTo = (t: Task, day: string) => {
+    const now = new Date();
+    return change(t, onDay(t, day, now), words(day, now));
+  };
+  const moveAt = (t: Task, ms: number) => change(t, atTime(ms), `Moved to ${clockWords(ms)}`);
+  return {
+    finish,
+    reopen,
+    toggleDone: async (t: Task) => void (await (t.completedAt ? reopen(t) : finish(t))),
+    moveTo,
+    moveAt,
+    tomorrow: (t: Task) => moveTo(t, addDays(localDay(new Date()), 1)),
+    /** dropped on the calendar */
+    place: (t: Task, ms: number) =>
+      change(t, { ...placeAt(t, ms), durationMin: t.durationMin ?? 30 }, `Moved to ${clockWords(ms)}`),
+    anyTime: (t: Task, day: string) =>
+      change(t, { dueDate: day, dueAt: null, scheduledStart: null }, words(day, new Date())),
+    someday: (t: Task) => change(t, SOMEDAY, 'Waiting in your Inbox'),
+    skip: (t: Task, reason: SkipReason | null) =>
+      change(t, skipFields(new Date(), reason), 'Skipped. It counts in Review.'),
+  };
 }
 
 /** The 20 px square checkbox: line-strong border; done fills ink-grey with a check (spec 0026 §4). */
@@ -105,74 +153,34 @@ export function TaskCheck({
   );
 }
 
-/**
- * One task, the same in every view (spec 0026 §4): checkbox, title, a meta line joined by " · ", the priority flag on
- * the right; hover shows Tomorrow and ⋯. With `timeCol` it gets the timeline's 52 px time column.
- */
-export function TaskRow({
-  task,
-  row,
-  day,
-  timeCol,
-  tone,
-  draggable,
-}: {
-  task: Task;
-  row: RowCtx;
-  /** the day being shown; the row only names a day when it differs */
-  day?: string;
-  /** the timeline: a time (or blank) column on the left */
-  timeCol?: boolean;
-  tone?: 'warning';
-  /** Anytime rows can be dragged onto the timeline */
-  draggable?: boolean;
-}) {
-  const { projects, settings, removeTask } = useToday();
-  const { toggleDone, tomorrow } = useTaskActions();
-  const tz = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const done = !!task.completedAt;
-  const selected = row.picked.includes(task.id);
+/** The words after the title, joined by commas; quiet facts follow with a gap. */
+function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: string; timeCol?: boolean }) {
+  const { projects } = useToday();
   const project = projects.find((p) => p.id === task.projectId);
   const moment = taskMoment(task);
-  const tday = taskDay(task);
-  const shown = day ?? localDay(row.now);
+  const tday = taskDay(task) ?? null;
+  const today = localDay(row.now);
+  const late = !!tday && tday < today;
   const dl = deadlineTone(task.deadline, row.now);
   const prog = checklistProgress(task);
-  const past = !done && moment !== null && moment + (task.durationMin ?? 0) * 60_000 < row.now.getTime();
-  const [press, setPress] = useState<ReturnType<typeof setTimeout> | null>(null);
-  const cancelPress = () => {
-    if (press) clearTimeout(press);
-    setPress(null);
-  };
-  const meta: React.ReactNode[] = [];
-  if (done) meta.push(<span key="done">{doneLabel(task.completedAt!, row.now, tz)}</span>);
-  if (!done && task.status === 'doing')
-    meta.push(
-      <span key="doing" className="font-medium text-orv-accent-ink">
-        Doing
+  const when = [
+    tday && tday !== (day ?? today) ? dayWords(tday, row.now) : null,
+    moment && !timeCol ? clockWords(moment) : null,
+  ].filter(Boolean);
+  const main = [...when, task.durationMin ? hm(task.durationMin) : null, project?.name ?? null].filter(
+    Boolean,
+  );
+  const quiet: ReactNode[] = [];
+  if (task.status === 'doing') quiet.push(<span key="doing">Doing</span>);
+  if (task.rrule)
+    quiet.push(
+      <span key="r" className="inline-flex items-center gap-1">
+        <Repeat size={12} aria-label="Repeats" /> {describeRepeat(task.rrule)}
       </span>,
     );
-  if (!done && moment && !timeCol)
-    meta.push(
-      <span key="when" className={cn('tabular', moment < row.now.getTime() && 'text-orv-danger')}>
-        {tday && tday !== shown ? `${dayWords(tday, row.now)}, ` : ''}
-        {clockWords(moment)}
-      </span>,
-    );
-  else if (!done && !moment && tday && tday !== shown)
-    meta.push(
-      <span key="day" className={cn(tday < localDay(row.now) && 'font-medium text-orv-warning')}>
-        {dayWords(tday, row.now)}
-      </span>,
-    );
-  if (task.durationMin)
-    meta.push(
-      <span key="dur" className="tabular inline-flex items-center gap-1">
-        <Timer size={12} aria-hidden /> {hm(task.durationMin)}
-      </span>,
-    );
-  if (task.deadline && !done)
-    meta.push(
+  if (task.moves) quiet.push(<span key="mv">Moved {task.moves === 1 ? 'once' : `${task.moves} times`}</span>);
+  if (task.deadline)
+    quiet.push(
       <span
         key="dl"
         className={cn(
@@ -183,45 +191,78 @@ export function TaskRow({
         <FlagTriangleRight size={12} aria-hidden /> by {dayWords(task.deadline, row.now)}
       </span>,
     );
-  if (project)
-    meta.push(
-      <span key="p" className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="size-[7px] rounded-full" style={{ background: colourOf(project) }} />
-        {project.name}
-      </span>,
-    );
   if (prog.total)
-    meta.push(
+    quiet.push(
       <span
         key="cl"
-        className="tabular inline-flex items-center gap-1"
+        className="inline-flex items-center gap-1"
         aria-label={`${prog.done} of ${prog.total} steps done`}
       >
         <ListChecks size={12} aria-hidden /> {prog.done}/{prog.total}
       </span>,
     );
-  if (task.rrule) meta.push(<Repeat key="r" size={12} aria-label="Repeats" />);
-  if (task.notes.trim()) meta.push(<StickyNote key="n" size={12} aria-label="Has notes" />);
-  for (const tag of task.tags.slice(0, 2))
-    meta.push(
-      <span key={`#${tag}`} className="text-orv-text3">
-        #{tag}
-      </span>,
-    );
+  if (task.notes.trim()) quiet.push(<StickyNote key="n" size={12} aria-label="Has notes" />);
+  for (const tag of task.tags.slice(0, 2)) quiet.push(<span key={`#${tag}`}>#{tag}</span>);
+  if (!main.length && !quiet.length && !(timeCol && moment)) return null;
+  return (
+    <span className="tabular flex flex-wrap items-center gap-x-2 gap-y-0.5 text-callout text-orv-text2">
+      {main.length || (timeCol && moment) ? (
+        <span className={cn('inline-flex min-w-0 items-center gap-1.5', late && 'text-orv-warning')}>
+          {project ? (
+            <span
+              aria-hidden
+              className="size-[7px] shrink-0 rounded-full"
+              style={{ background: colourOf(project) }}
+            />
+          ) : null}
+          <span className="min-w-0 break-words">
+            {timeCol && moment ? (
+              // the time column is hidden on a phone
+              <span className="sm:hidden">{[clockWords(moment), ''].join(main.length ? ', ' : '')}</span>
+            ) : null}
+            {main.join(', ')}
+          </span>
+        </span>
+      ) : null}
+      {quiet}
+    </span>
+  );
+}
 
+/**
+ * One open task, the same in every list (spec 0033 §3): checkbox, title, facts, and what to do with it on the right:
+ * Do today or Tomorrow, and Skip. `narrow` keeps only the Move or skip icon.
+ */
+export function TaskRow({
+  task,
+  row,
+  day,
+  timeCol,
+  tone,
+  narrow,
+}: {
+  task: Task;
+  row: RowCtx;
+  /** the day being shown; the row only names a day when it differs */
+  day?: string;
+  /** a time (or "Any time") column on the left */
+  timeCol?: boolean;
+  tone?: 'warning';
+  narrow?: boolean;
+}) {
+  const { finish, moveTo, tomorrow } = useTaskActions();
+  const selected = row.picked.includes(task.id);
+  const moment = taskMoment(task);
+  const today = localDay(row.now);
+  const [press, setPress] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPress = () => {
+    if (press) clearTimeout(press);
+    setPress(null);
+  };
   return (
     <div
       data-row-id={task.id}
       aria-selected={row.selecting ? selected : undefined}
-      draggable={draggable && !row.selecting}
-      onDragStart={
-        draggable
-          ? (e: DragEvent) => {
-              e.dataTransfer.setData(DRAG_TASK, task.id);
-              e.dataTransfer.effectAllowed = 'move';
-            }
-          : undefined
-      }
       onPointerDown={(e) => {
         if (e.pointerType === 'touch') setPress(setTimeout(() => row.onHold(task), 500));
       }}
@@ -229,15 +270,13 @@ export function TaskRow({
       onPointerLeave={cancelPress}
       onPointerCancel={cancelPress}
       className={cn(
-        'group relative flex min-h-11 items-center gap-3 rounded-orv-md px-2 py-1.5 transition-colors',
-        selected ? 'bg-orv-selected ring-1 ring-inset ring-orv-accent-fill' : 'hover:bg-orv-fill',
-        draggable && 'cursor-grab active:cursor-grabbing',
-        (past || done) && !selected && 'opacity-55 hover:opacity-100',
+        'relative flex min-h-14 items-center gap-3.5 py-1.5 pl-[18px] pr-2.5 transition-colors',
+        selected ? 'bg-orv-selected' : 'hover:bg-orv-raised',
       )}
     >
       {timeCol ? (
-        <span className="tabular w-16 shrink-0 whitespace-nowrap text-callout text-orv-text2">
-          {moment ? clockWords(moment) : ''}
+        <span className="tabular w-[74px] shrink-0 whitespace-nowrap text-[14px] font-medium max-sm:hidden">
+          {moment ? clockWords(moment) : 'Any time'}
         </span>
       ) : null}
       {row.selecting ? (
@@ -252,14 +291,16 @@ export function TaskRow({
           <span
             className={cn(
               'grid size-5 place-items-center rounded-orv-xs border-[1.75px] transition-colors',
-              selected ? 'border-transparent bg-orv-accent-fill text-orv-on-accent' : 'border-orv-line-strong',
+              selected
+                ? 'border-transparent bg-orv-accent-fill text-orv-on-accent'
+                : 'border-orv-line-strong',
             )}
           >
             {selected ? <Check size={13} strokeWidth={3.2} /> : null}
           </span>
         </button>
       ) : (
-        <TaskCheck task={task} tone={tone} onToggle={() => toggleDone(task)} />
+        <TaskCheck task={task} tone={tone} onToggle={async () => void (await finish(task))} />
       )}
       <button
         type="button"
@@ -271,57 +312,80 @@ export function TaskRow({
           row.onHold(task);
         }}
       >
-        <span
-          className={cn(
-            'line-clamp-2 text-[14px] leading-snug',
-            done ? 'text-orv-text2 line-through' : 'font-medium text-orv-text',
-          )}
-        >
+        <span className="line-clamp-2 break-words text-[15px] font-medium leading-snug text-orv-text">
           {task.title}
         </span>
-        {meta.length ? (
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-callout text-orv-text2">
-            {meta.flatMap((m, i) =>
-              i
-                ? [
-                    <span key={`s${i}`} aria-hidden className="text-orv-text3">
-                      ·
-                    </span>,
-                    m,
-                  ]
-                : [m],
-            )}
-          </span>
-        ) : null}
+        <Meta task={task} row={row} day={day} timeCol={timeCol} />
       </button>
-      {!row.selecting && !done ? (
-        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-md:hidden">
-          <button
-            type="button"
-            aria-label="Move to tomorrow"
-            title="Tomorrow (T)"
-            onClick={() => void tomorrow(task)}
-            className="grid size-8 place-items-center rounded-orv-sm text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
-          >
-            <ChevronsRight size={16} />
-          </button>
-          <RowMenu
-            label="More"
-            items={[
-              { label: 'Open', run: () => row.onOpen(task) },
-              { label: 'Select', run: () => row.onHold(task) },
-              {
-                label: 'Delete',
-                danger: true,
-                run: () => {
-                  if (confirm(`Delete “${task.title}”?`)) void removeTask(task.id);
-                },
-              },
-            ]}
-          />
-        </div>
+      {task.priority >= 1 ? <PriorityFlag p={task.priority} /> : null}
+      {!row.selecting ? (
+        <span className="flex shrink-0 items-center gap-1">
+          {!narrow ? (
+            <button
+              type="button"
+              onClick={() => void (tone === 'warning' ? moveTo(task, today) : tomorrow(task))}
+              title={tone === 'warning' ? undefined : 'Tomorrow (T)'}
+              className={cn(
+                'h-9 rounded-orv-sm px-3 text-[13px] font-medium transition-colors hover:bg-orv-fill hover:text-orv-text max-sm:hidden',
+                tone === 'warning' ? 'text-orv-text' : 'text-orv-text2',
+              )}
+            >
+              {tone === 'warning' ? 'Do today' : 'Tomorrow'}
+            </button>
+          ) : null}
+          <SkipButton task={task} icon={narrow} fold />
+        </span>
       ) : null}
-      {task.priority >= 1 && !done ? <PriorityFlag p={task.priority} /> : null}
+    </div>
+  );
+}
+
+/** "On time", "Late", or "Skipped, no time" for a closed task. */
+export function howEnded(t: Task): string {
+  if (t.skipped) return t.skipReason ? `Skipped, ${SKIP_LABEL[t.skipReason].toLowerCase()}` : 'Skipped';
+  const day = taskDay(t) ?? t.deadline;
+  return day && t.completedAt && localDay(new Date(t.completedAt)) > day ? 'Late' : 'On time';
+}
+
+/** A task that is closed: how it ended, and Reopen. */
+export function ClosedRow({ task, row }: { task: Task; row: RowCtx }) {
+  const { reopen } = useTaskActions();
+  const { settings } = useToday();
+  const tz = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const how = howEnded(task);
+  const late = how === 'Late';
+  return (
+    <div
+      data-row-id={task.id}
+      className="flex min-h-[46px] items-center gap-3.5 py-1 pl-[18px] pr-2.5 transition-colors hover:bg-orv-raised"
+    >
+      {task.skipped ? (
+        <SkipForward size={19} aria-hidden className="shrink-0 text-orv-skipped" />
+      ) : (
+        <Check
+          size={19}
+          aria-hidden
+          className={cn('shrink-0', late ? 'text-orv-late' : 'text-orv-on-time')}
+        />
+      )}
+      <button
+        type="button"
+        data-row-open
+        onClick={() => row.onOpen(task)}
+        title={closedLabel(task, row.now, tz, true)}
+        className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-left"
+      >
+        <span className="min-w-0 max-w-full flex-[1_1_9rem] break-words text-[14px]">{task.title}</span>
+        <span className="text-callout text-orv-text2">{how}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Reopen ${task.title}`}
+        onClick={() => void reopen(task)}
+        className="h-9 shrink-0 rounded-orv-sm px-2.5 text-[13px] font-medium text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
+      >
+        Reopen
+      </button>
     </div>
   );
 }

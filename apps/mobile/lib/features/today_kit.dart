@@ -6,9 +6,6 @@ import '../design/glass.dart';
 import '../design/theme.dart';
 import 'sheets.dart';
 
-/// The width of the time column on the Day timeline and the Schedule (spec 0026 §3; 60 so `10:30 am` fits).
-const timeColumn = 60.0;
-
 /// A time for a narrow column: `13:00` when the phone uses 24 hours, else `1:00 pm` (lower case, as Home writes it).
 String shortClock(BuildContext context, DateTime d) {
   if (MediaQuery.alwaysUse24HourFormatOf(context)) {
@@ -340,37 +337,4 @@ String? joinLinkIn(String place, String notes) {
     r'https://(?:meet\.google\.com|[\w.-]*zoom\.us|teams\.microsoft\.com|teams\.live\.com|[\w.-]*webex\.com)/[^\s<>")]+',
   ).firstMatch('$place\n$notes');
   return m?.group(0);
-}
-
-/// Gives its child the height left between where it starts (with the page scrolled to the top) and the bottom nav,
-/// so a board or a day river with its own scrolling never sits under the nav (spec 0012 follow-up). Inside the
-/// shell, `MediaQuery.padding.bottom` already includes the nav (the scaffold extends its body behind it).
-class FitAboveNav extends StatefulWidget {
-  const FitAboveNav({super.key, required this.builder, this.min = 320, this.max = 900});
-  final Widget Function(double height) builder;
-  final double min;
-  final double max;
-  @override
-  State<FitAboveNav> createState() => _FitAboveNavState();
-}
-
-class _FitAboveNavState extends State<FitAboveNav> {
-  double? _h;
-
-  void _measure() {
-    if (!mounted) return;
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize || !box.attached) return;
-    final scrolled = Scrollable.maybeOf(context)?.position.pixels ?? 0;
-    final top = box.localToGlobal(Offset.zero).dy + scrolled;
-    final mq = MediaQuery.of(context);
-    final h = (mq.size.height - mq.padding.bottom - top - 12).clamp(widget.min, widget.max);
-    if (_h == null || (h - _h!).abs() > 1) setState(() => _h = h);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    return widget.builder(_h ?? widget.min);
-  }
 }

@@ -22,6 +22,9 @@ const base: Task = {
   source: 'typed',
   deadline: null,
   status: 'todo',
+  skipped: false,
+  skipReason: null,
+  moves: 0,
 };
 const t = (id: string, f: Partial<Task>): Task => ({ ...base, id, title: id, ...f });
 const now = new Date(2026, 10, 16, 9, 0); // 16 Nov 2026, 09:00 local

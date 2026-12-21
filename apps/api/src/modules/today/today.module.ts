@@ -14,8 +14,9 @@ import {
   TODAY_TASK,
   TodaySettingsFields,
 } from '@orvyn/contracts';
+import { taskDayIn } from '@orvyn/today-plan';
 import { and, eq, isNull } from 'drizzle-orm';
-import { Rejected, SyncRegistry } from '../sync/sync.registry';
+import { Rejected, SyncRegistry, type Tx } from '../sync/sync.registry';
 import { serverOrigin } from '../sync/sync.service';
 import { tableEntity } from '../sync/table-entity';
 
@@ -27,6 +28,7 @@ const serverWrite = {
 import { SyncModule } from '../sync/sync.module';
 import { RecurrenceService } from './recurrence.service';
 import { RemindersService } from './reminders.service';
+import { ReviewService } from './review.service';
 import { TodayController } from './today.controller';
 import {
   todayCalendars,
@@ -36,6 +38,33 @@ import {
   todaySettings,
   todayTasks,
 } from './today.schema';
+
+const isoOf = (v: unknown) =>
+  v instanceof Date ? v.toISOString() : ((v as string | null | undefined) ?? null);
+
+/** One more move when an open task's day goes later; undoing one (back to an earlier day) gives it back. */
+async function countMove(
+  tx: Tx,
+  ownerId: string,
+  f: Record<string, unknown>,
+  id: string,
+  undoTo: number | null,
+): Promise<void> {
+  const [t] = await tx
+    .select()
+    .from(todayTasks)
+    .where(and(eq(todayTasks.id, id), eq(todayTasks.ownerId, ownerId)));
+  if (!t || t.completedAt || f.completedAt) return;
+  const dayWith = (x: Record<string, unknown>) =>
+    taskDayIn(
+      { ...x, dueAt: isoOf(x.dueAt), scheduledStart: isoOf(x.scheduledStart), completedAt: null } as never,
+      t.timeZone,
+    );
+  const from = dayWith(t);
+  const to = dayWith({ ...t, ...f });
+  if (from && to && to > from) f.moves = t.moves + 1;
+  else if (undoTo !== null && undoTo < t.moves && to !== from) f.moves = undoTo;
+}
 
 /** Today (spec 0002): projects and tasks as synced entities behind the `today` feature switch. */
 @Injectable()
@@ -135,7 +164,16 @@ class TodayEntities implements OnModuleInit {
         table: todayTasks,
         schema: TaskFields,
         timestamps: ['dueAt', 'scheduledStart', 'completedAt', 'lastDoneAt'],
-        validate: async (tx, ownerId, f) => {
+        validate: async (tx, ownerId, f, id, isNew) => {
+          // opening or doing a task clears a skip, also from a device that doesn't know about skipping yet
+          if ('completedAt' in f && !('skipped' in f)) Object.assign(f, { skipped: false, skipReason: null });
+          // the server counts how often a task is pushed to a later day (spec 0033), whichever device did it
+          if (!serverWrite.active) {
+            const asked = f.moves;
+            delete f.moves;
+            if (!isNew && ('dueDate' in f || 'dueAt' in f || 'scheduledStart' in f))
+              await countMove(tx, ownerId, f, id, typeof asked === 'number' ? asked : null);
+          }
           if (typeof f.projectId !== 'string') return;
           const [p] = await tx
             .select({ id: todayProjects.id })
@@ -156,7 +194,7 @@ class TodayEntities implements OnModuleInit {
 
 @Module({
   imports: [SyncModule],
-  providers: [TodayEntities, RemindersService, RecurrenceService],
+  providers: [TodayEntities, RemindersService, RecurrenceService, ReviewService],
   controllers: [TodayController],
   exports: [RemindersService],
 })

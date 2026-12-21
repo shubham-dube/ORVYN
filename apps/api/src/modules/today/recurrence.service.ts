@@ -7,6 +7,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { DB, type Db } from '../../db/db.module';
 import { AccessService } from '../access/access.service';
 import { SERVER_DEVICE, type SyncApplied, SyncService } from '../sync/sync.service';
+import { ReviewService } from './review.service';
 import { todaySettings, todayTasks } from './today.schema';
 
 const day = (d: Date, tz: string) => {
@@ -29,12 +30,15 @@ export class RecurrenceService {
     @Inject(DB) private readonly db: Db,
     private readonly sync: SyncService,
     private readonly access: AccessService,
+    private readonly review: ReviewService,
   ) {}
 
   @OnEvent('sync.applied', { async: true, promisify: true })
   async onSync(e: SyncApplied): Promise<void> {
     if (e.entity !== TODAY_TASK || e.op !== 'upsert') return;
     try {
+      // before rolling: how this occurrence ended would be gone afterwards (spec 0033)
+      await this.review.record(e.ownerId, e.entityId);
       await this.roll(e.ownerId, e.entityId);
     } catch (err) {
       this.log.warn(`roll forward failed: ${(err as Error).message}`);
@@ -58,7 +62,14 @@ export class RecurrenceService {
     const next = nextOccurrence(t.rrule, current, now);
     if (!next) return null; // the repeat has ended: it stays done
 
-    const fields: Record<string, unknown> = { completedAt: null, lastDoneAt: t.completedAt.toISOString() };
+    const fields: Record<string, unknown> = {
+      completedAt: null,
+      skipped: false,
+      skipReason: null,
+      moves: 0,
+      // a skipped occurrence was not done
+      ...(t.skipped ? {} : { lastDoneAt: t.completedAt.toISOString() }),
+    };
     if (next.at) {
       const shift = Date.parse(next.at) - moment!.getTime();
       if (t.dueAt) fields.dueAt = new Date(t.dueAt.getTime() + shift).toISOString();

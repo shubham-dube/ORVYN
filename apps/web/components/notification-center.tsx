@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { spring } from '@/lib/motion';
 import { useNotifications } from '@/lib/notifications';
 
+const isLink = (url: string) => /^https?:/.test(url);
+
 export function NotificationCenter({ open, onClose }: { open: boolean; onClose(): void }) {
   const n = useNotifications();
   const router = useRouter();
@@ -67,13 +69,17 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose()
                         if (item.url) {
                           onClose();
                           // a pull request, an IPO’s registrar…
-                          if (/^https?:/.test(item.url)) window.open(item.url, '_blank', 'noopener');
+                          if (isLink(item.url)) window.open(item.url, '_blank', 'noopener');
                           else router.push(item.url);
                         }
                       }}
                     >
                       <p className="text-[14px] font-semibold">{item.title}</p>
-                      {item.body ? <p className="text-small text-orv-text2">{item.body}</p> : null}
+                      {item.body ? (
+                        <p className="whitespace-pre-line break-words text-small text-orv-text2">
+                          {item.body}
+                        </p>
+                      ) : null}
                       <p className="tabular mt-1 text-caption text-orv-text3">
                         {new Date(item.createdAt).toLocaleString()}
                       </p>
@@ -85,24 +91,30 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose()
                     >
                       <X size={16} className="mx-auto" />
                     </button>
-                    {item.actions.some((a) => !a.open && !a.reply) ? (
+                    {item.actions.some((a) => (!a.open || isLink(a.open)) && !a.reply) ? (
                       <div
                         className="flex basis-full flex-wrap gap-1.5 pl-5"
                         role="group"
                         aria-label={`Actions for ${item.title}`}
                       >
                         {item.actions
-                          .filter((a) => !a.open && !a.reply)
+                          .filter((a) => (!a.open || isLink(a.open)) && !a.reply)
                           .map((a) => (
                             <Button
                               key={a.id}
                               size="sm"
-                              variant={a.id === 'done' ? 'primary' : 'secondary'}
-                              onClick={() =>
+                              variant={a.id === 'done' || a.id === 'join' ? 'primary' : 'secondary'}
+                              onClick={() => {
+                                // a meeting's Join, a registrar's site: straight there
+                                if (a.open) {
+                                  window.open(a.open, '_blank', 'noopener');
+                                  void n.markRead(item.id);
+                                  return;
+                                }
                                 void n
                                   .act(item.id, a.id)
-                                  .catch(() => toast({ title: 'That didn’t work', tone: 'danger' }))
-                              }
+                                  .catch(() => toast({ title: 'That didn’t work', tone: 'danger' }));
+                              }}
                             >
                               {a.label}
                             </Button>

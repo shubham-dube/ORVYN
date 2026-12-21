@@ -34,7 +34,7 @@ describe('calendar maths', () => {
   });
 
   it('snaps to quarter hours', () => {
-    expect(snapAt(56 * 9 + 20)).toBe(9 * 60 + 15);
+    expect(snapAt(48 * 9 + 20)).toBe(9 * 60 + 15);
     expect(snapAt(-10)).toBe(0);
   });
 
@@ -61,5 +61,11 @@ describe('calendar maths', () => {
       { start: 900, end: 990 },
     ]);
     expect(taskBlocks([t({ dueAt: at })], '2026-11-17')).toEqual([]);
+    // done stays on the grid when asked for; skipped never does
+    const closed = { dueAt: at, completedAt: at };
+    expect(taskBlocks([t(closed)], '2026-11-16')).toEqual([]);
+    expect(taskBlocks([t(closed), t({ ...closed, skipped: true })], '2026-11-16', true)).toMatchObject([
+      { start: 900, done: true },
+    ]);
   });
 });

@@ -67,6 +67,33 @@ export const TASK_STATUSES = ['todo', 'doing'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 /**
+ * Why a task was let go (spec 0033). Skipping closes a task without doing it: `completedAt` is set, so everything that
+ * looks for open tasks leaves it alone, and `skipped` says it was not done.
+ */
+export const SKIP_REASONS = ['no_time', 'not_needed', 'waiting', 'forgot'] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+export const SKIP_LABEL: Record<SkipReason, string> = {
+  no_time: 'No time',
+  not_needed: 'Not needed',
+  waiting: 'Waiting on someone',
+  forgot: 'Forgot',
+};
+
+/** The fields that skip a task, and the ones that open it again. */
+export const skipFields = (at: Date, reason: SkipReason | null) => ({
+  completedAt: at.toISOString(),
+  skipped: true,
+  skipReason: reason,
+});
+export const REOPEN_FIELDS = { completedAt: null, skipped: false, skipReason: null } as const;
+
+const MEETING =
+  /https?:\/\/(?:meet\.google\.com|[\w.-]*zoom\.us|teams\.microsoft\.com|teams\.live\.com)\/[^\s<>"')]+/i;
+/** The call link of an event, from its place or its notes; null when it has none. */
+export const meetingLink = (e: { location?: string | null; notes?: string | null }): string | null =>
+  MEETING.exec(`${e.location ?? ''}\n${e.notes ?? ''}`)?.[0] ?? null;
+
+/**
  * "Done 3:40 pm", "Done yesterday, 6:10 pm", "Done Mon, 6:10 pm", "Done 18 Nov", "Done 18 Nov 2025" (spec 0012 A1),
  * in the person's zone. `long` gives the sheet's wording: "Done on Mon 18 Nov, 6:10 pm".
  */
@@ -97,6 +124,18 @@ export function doneLabel(completedAt: string, now: Date, timeZone: string, long
   if (days < 7) return `Done ${fmt(at, { weekday: 'short' })}, ${time}`;
   return `Done ${date(false)}`;
 }
+
+/** `doneLabel` for any closed task: a skipped one says so. */
+export const closedLabel = (
+  t: { completedAt: string | null; skipped?: boolean },
+  now: Date,
+  timeZone: string,
+  long = false,
+): string => {
+  if (!t.completedAt) return '';
+  const label = doneLabel(t.completedAt, now, timeZone, long);
+  return t.skipped ? label.replace(/^Done/, 'Skipped') : label;
+};
 
 /** The day header a done task sits under: "Today", "Yesterday", "Mon 18 Nov", "18 Nov 2025" (spec 0012 A1). */
 export function doneDayHeader(completedAt: string, now: Date, timeZone: string): string {
@@ -144,6 +183,11 @@ export const TaskFields = z.object({
   deadline: isoDate.nullable().default(null),
   /** where an open task stands; done is `completedAt` (so the two can never disagree) */
   status: z.enum(TASK_STATUSES).default('todo'),
+  /** closed without doing it (spec 0033); only means something while `completedAt` is set */
+  skipped: z.boolean().default(false),
+  skipReason: z.enum(SKIP_REASONS).nullable().default(null),
+  /** how many times it was pushed to a later day; counted by the server, reset when a repeat comes round again */
+  moves: z.number().int().min(0).max(10_000).default(0),
 });
 export type TaskFields = z.infer<typeof TaskFields>;
 

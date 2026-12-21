@@ -98,7 +98,9 @@ void main() {
     ]);
     await tester.pump(const Duration(seconds: 5));
 
-    await tester.tap(find.byTooltip('Schedule a meeting'));
+    await tester.tap(find.bySemanticsLabel('Calendar'));
+    await settle(tester);
+    await tapIt(tester, find.bySemanticsLabel('Schedule a meeting'));
     await settle(tester);
     await tester.enterText(
       find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).first,

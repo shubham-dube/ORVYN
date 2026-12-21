@@ -3,7 +3,7 @@ import { localDay } from './today';
 
 /** Calendar maths for the web views (pure, unit-tested). Everything here is in the browser's local time. */
 
-export const HOUR_PX = 56;
+export const HOUR_PX = 48;
 export const SNAP_MIN = 15;
 
 export const atLocal = (day: string, minutes: number) => {
@@ -33,7 +33,8 @@ export interface Block {
   title: string;
   start: number;
   end: number;
-  colour?: string;
+  /** a task already done, kept on the grid */
+  done?: boolean;
   /** set by layout: which column of how many it shares the time with */
   col?: number;
   cols?: number;
@@ -103,10 +104,10 @@ export function weekOf(day: string): string[] {
 }
 
 /** Tasks with a time on that day become blocks (a due moment without a length shows as 30 minutes). */
-export function taskBlocks(tasks: Task[], day: string): Block[] {
+export function taskBlocks(tasks: Task[], day: string, withDone = false): Block[] {
   const out: Block[] = [];
   for (const t of tasks) {
-    if (t.completedAt) continue;
+    if (t.completedAt && (!withDone || t.skipped)) continue;
     const at = t.scheduledStart ?? t.dueAt;
     if (!at) continue;
     const d = new Date(at);
@@ -119,6 +120,7 @@ export function taskBlocks(tasks: Task[], day: string): Block[] {
       title: t.title,
       start,
       end: Math.min(24 * 60, start + (t.durationMin ?? 30)),
+      ...(t.completedAt ? { done: true } : {}),
     });
   }
   return out;

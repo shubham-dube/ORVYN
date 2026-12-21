@@ -28,6 +28,14 @@ Future<void> tapIt(WidgetTester tester, Finder f) async {
   await settle(tester);
 }
 
+/// Plan my day sits on the arc, over the List.
+Future<void> planFromList(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('List'));
+  await settle(tester);
+  await tester.tap(find.bySemanticsLabel('Plan my day'));
+  await settle(tester);
+}
+
 Future<FakeSyncBackend> openCalendar(WidgetTester tester, AppHarness h, {bool settings = true}) async {
   final b = FakeSyncBackend()..attach(h.server);
   if (settings) seed(b, todaySettingsEntity, ownerId, startingSettings('Asia/Kolkata'));
@@ -47,34 +55,37 @@ Future<FakeSyncBackend> openCalendar(WidgetTester tester, AppHarness h, {bool se
 }
 
 void main() {
-  testWidgets('the river shows repeats, free time from my hours, and Place gives a task the first free time', (
+  testWidgets('the day grid shows repeats and the free stretch, and Place gives a task the first free time', (
     tester,
   ) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     final b = await openCalendar(tester, h);
+    expect(sem(RegExp(r'^Team standup')), findsNothing, reason: 'over: today starts at the hour that is on');
+    await tapIt(tester, find.text('Earlier today'));
     expect(sem(RegExp(r'^Team standup, 7:00\sAM to 7:30\sAM$')), findsOneWidget);
-    expect(sem(RegExp(r'^Free, 9 h$')), findsOneWidget, reason: '10:00–19:00, from 9:30 now');
-    expect(find.text('To place · 1'), findsOneWidget);
+    expect(sem(RegExp(r'^Free from 9:30\sAM')), findsOneWidget);
+    expect(find.text('Needs a time'), findsOneWidget);
 
     await tapIt(tester, sem('Place Draft the newsletter'));
-    expect(b.rows['today.task/news']!['scheduledStart'], iso(DateTime(2026, 11, 16, 10)));
+    expect(b.rows['today.task/news']!['scheduledStart'], iso(DateTime(2026, 11, 16, 9, 30)));
     expect(b.rows['today.task/news']!['durationMin'], 45);
-    expect(find.text('Everything for this day has a time.'), findsOneWidget);
-    expect(sem(RegExp(r'^Draft the newsletter, 10:00\sAM to 10:45\sAM, task$')), findsOneWidget);
+    expect(find.text('Needs a time'), findsNothing);
+    expect(sem(RegExp(r'^Draft the newsletter, 9:30\sAM to 10:15\sAM, task$')), findsOneWidget);
+    expect(sem(RegExp(r'^Free from 10:30\sAM')), findsOneWidget, reason: 'the free box starts clear of the task');
     await finish(tester);
   });
 
   testWidgets('cancel only tomorrow’s standup; the series carries on', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     final b = await openCalendar(tester, h);
-    await tester.tap(find.byTooltip('Next'));
+    await tester.tap(find.text('17'));
     await settle(tester);
     await tapIt(tester, sem(RegExp(r'^Team standup, 7:00')));
     expect(find.text('Only this one'), findsOneWidget);
     await tapIt(tester, find.text('Delete'));
     expect(b.rows['today.event/standup']!['exdates'], [iso(DateTime(2026, 11, 17, 7))]);
     expect(sem(RegExp(r'^Team standup')), findsNothing);
-    await tapIt(tester, find.byTooltip('Next'));
+    await tapIt(tester, find.text('18'));
     expect(sem(RegExp(r'^Team standup, 7:00')), findsOneWidget);
     await finish(tester);
   });
@@ -82,8 +93,7 @@ void main() {
   testWidgets('a new event from the sheet', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     final b = await openCalendar(tester, h);
-    await tester.tap(find.text('Event'));
-    await settle(tester);
+    await tapIt(tester, find.text('New event'));
     await tester.enterText(
       find.descendant(of: find.widgetWithText(OrvField, 'Title'), matching: find.byType(TextField)),
       'Dentist',
@@ -121,8 +131,7 @@ void main() {
       },
     );
     final b = await openCalendar(tester, h);
-    await tester.tap(find.text('Plan my day'));
-    await settle(tester);
+    await planFromList(tester);
     expect(find.text('due today · 45 min · first free time from 10:00 am'), findsOneWidget);
     expect(find.textContaining('Big thing — needs 600 min'), findsOneWidget);
     await tapIt(tester, find.text('Accept plan'));
@@ -140,9 +149,7 @@ void main() {
       }),
     );
     await openCalendar(tester, h, settings: false);
-    expect(find.text('Set your working hours in Settings to see your free time here.'), findsOneWidget);
-    await tester.tap(find.text('Plan my day'));
-    await settle(tester);
+    await planFromList(tester);
     expect(find.text('Set your working hours first'), findsOneWidget);
     await finish(tester);
   });

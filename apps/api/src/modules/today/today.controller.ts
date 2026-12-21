@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
 import { type CalEvent, ParseRequest, PlanRequest, type TodaySettingsFields } from '@orvyn/contracts';
-import { type Plan, planFromRecords } from '@orvyn/today-plan';
+import { type Plan, planFromRecords, type TodayReview } from '@orvyn/today-plan';
 import { instantAt, looksUnread, type Parsed, parseTask, wallIn } from '@orvyn/today-parse';
 import { z } from 'zod';
 import { AiService } from '../ai/ai.service';
@@ -10,6 +10,7 @@ import { AppError } from '../../common/errors';
 import { ZodPipe } from '../../common/zod.pipe';
 import { DB, type Db } from '../../db/db.module';
 import { Auth, type AuthContext, RequireEntitlement } from '../auth/auth.decorators';
+import { ReviewService } from './review.service';
 import { todayCalendars, todayEvents, todayProjects, todaySettings, todayTasks } from './today.schema';
 
 @Controller('today')
@@ -18,6 +19,7 @@ export class TodayController {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly ai: AiService,
+    private readonly reviews: ReviewService,
   ) {}
 
   /**
@@ -91,6 +93,12 @@ export class TodayController {
         .sort((x, y) => (x.start?.getTime() ?? 0) - (y.start?.getTime() ?? 0))
         .map((e) => ({ ...e, start: e.start?.toISOString() ?? null, end: e.end?.toISOString() ?? null })),
     };
+  }
+
+  /** How tasks ended: on time, late or skipped, over 7, 28 and 56 days (spec 0033). */
+  @Get('review')
+  review(@Auth() a: AuthContext): Promise<TodayReview> {
+    return this.reviews.review(a.userId);
   }
 
   /** For clients without the parser package (Android): same rules, the person's zone and projects. */

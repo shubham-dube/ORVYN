@@ -140,6 +140,15 @@ it("desktop notification buttons: the reminder's own first two, else Open/Dismis
     { id: 'done', title: 'Done' },
     { id: 'snooze_10m', title: 'Snooze 10 min' },
   ]);
+  // a meeting's Join opens its link, so it is a button even though it "opens"
+  expect(
+    notificationButtons({
+      actions: [
+        { id: 'join', label: 'Join', open: 'https://meet.google.com/abc' },
+        { id: 'snooze_5m', label: 'Snooze 5 min' },
+      ],
+    }).map((b) => b.title),
+  ).toEqual(['Join', 'Snooze 5 min']);
   expect(notificationButtons({ actions: [] }).map((b) => b.title)).toEqual(['Open', 'Dismiss']);
   expect(
     notificationButtons({ actions: [{ id: 'see', label: 'See', open: '/today' }] }).map((b) => b.title),

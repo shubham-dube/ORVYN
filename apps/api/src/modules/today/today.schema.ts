@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, ts, updatedAt } from '../../db/columns';
 
 /** Today (spec 0002). Rows are written only through the sync engine; every query is owner-scoped. */
@@ -68,6 +68,9 @@ export const todayTasks = pgTable(
     source: text('source').notNull().default('typed'),
     deadline: text('deadline'),
     status: text('status').notNull().default('todo'),
+    skipped: boolean('skipped').notNull().default(false),
+    skipReason: text('skip_reason'),
+    moves: integer('moves').notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -77,6 +80,37 @@ export const todayTasks = pgTable(
     // the reminder scheduler and "today" queries
     index('today_tasks_owner_due_idx').on(t.ownerId, t.dueAt),
     index('today_tasks_owner_sched_idx').on(t.ownerId, t.scheduledStart),
+  ],
+);
+
+/**
+ * How each task ended (spec 0033): one row per closed task, and one per occurrence of a repeating one, so its history
+ * survives rolling forward. Written only by the server from the task itself; reopening removes the row.
+ */
+export const todayOutcomes = pgTable(
+  'today_outcomes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    /** '' for a one-off task; the day it was due for a repeating one */
+    occurrence: text('occurrence').notNull().default(''),
+    outcome: text('outcome').$type<'on_time' | 'late' | 'skipped'>().notNull(),
+    reason: text('reason'),
+    closedAt: ts('closed_at').notNull(),
+    /** in the person's zone when it was closed */
+    closedDay: text('closed_day').notNull(),
+    dueDay: text('due_day'),
+    /** minute of the day it was meant for, or was closed at when it had no time */
+    minute: integer('minute').notNull(),
+    moves: integer('moves').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [
+    uniqueIndex('today_outcomes_task_uq').on(t.ownerId, t.taskId, t.occurrence),
+    index('today_outcomes_owner_day_idx').on(t.ownerId, t.closedDay),
   ],
 );
 

@@ -3,8 +3,8 @@ import { z } from 'zod';
 export const NotificationAction = z.object({
   id: z.string().regex(/^[a-z0-9_.-]{1,40}$/),
   label: z.string().max(30),
-  /** Opens the app at this path instead of running in the background. */
-  open: z.string().max(300).optional(),
+  /** Opens this instead of running in the background: a path in the app, or an https link (a meeting). */
+  open: z.string().max(2000).optional(),
   /** Asks for a short typed answer (Android inline reply, a text box in the app); sent with the action. */
   reply: z.object({ placeholder: z.string().max(80) }).optional(),
 });

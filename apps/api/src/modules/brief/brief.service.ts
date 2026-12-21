@@ -608,13 +608,19 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
   async yesterday(ownerId: string, c: ReturnType<BriefService['clock']>, money: boolean) {
     const from = new Date(c.dayStart.getTime() - 31 * 86_400_000);
     const done = await this.db
-      .select({ at: todayTasks.completedAt, last: todayTasks.lastDoneAt })
+      // a skipped task was closed, not done; a repeating one still counts for when it was last done
+      .select({
+        at: sql<Date | null>`case when ${todayTasks.skipped} then null else ${todayTasks.completedAt} end`.mapWith(
+          todayTasks.completedAt,
+        ),
+        last: todayTasks.lastDoneAt,
+      })
       .from(todayTasks)
       .where(
         and(
           eq(todayTasks.ownerId, ownerId),
           isNull(todayTasks.deletedAt),
-          sql`coalesce(${todayTasks.completedAt}, ${todayTasks.lastDoneAt}) >= ${from.toISOString()}::timestamptz`,
+          sql`coalesce(case when ${todayTasks.skipped} then null else ${todayTasks.completedAt} end, ${todayTasks.lastDoneAt}) >= ${from.toISOString()}::timestamptz`,
         ),
       );
     const days = new Set<string>();
@@ -1068,8 +1074,9 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
                 dueAt: instantAt(y, m, d, at.h, at.mi, c.tz).toISOString(),
                 dueDate: null,
                 scheduledStart: null,
+                moves: t.moves + 1,
               }
-            : { dueDate: c.today, scheduledStart: null },
+            : { dueDate: c.today, scheduledStart: null, moves: t.moves + 1 },
         };
       }),
     );

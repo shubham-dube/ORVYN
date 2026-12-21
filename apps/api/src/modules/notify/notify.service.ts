@@ -65,6 +65,7 @@ export interface NotifyAction {
     module: string;
     kind: string;
     ref: string | null;
+    dedupeKey: string | null;
     alarm: boolean;
     priority: string;
   };
@@ -531,6 +532,7 @@ export class NotifyService implements OnModuleInit, OnModuleDestroy {
       ...(action.reply ? { text: typed } : {}),
       notification: {
         id: n.id,
+        dedupeKey: n.dedupeKey,
         module: n.module,
         kind: n.kind,
         ref: n.ref,

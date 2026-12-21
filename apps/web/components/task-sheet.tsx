@@ -1,6 +1,6 @@
 'use client';
 
-import { doneLabel, type ReminderWay, type Task } from '@orvyn/contracts';
+import { closedLabel, type ReminderWay, type Task } from '@orvyn/contracts';
 import { allTags } from '@orvyn/today-plan';
 import {
   BellRing,
@@ -112,7 +112,14 @@ export function TaskSheet({
     rrule: d.rrule ?? null,
     reminders: d.reminders ?? null,
     ...(d.rrule && !day ? { dueDate: today } : {}),
-    ...(task ? { completedAt: d.completedAt ?? null } : {}),
+    // editing the words of a skipped task leaves it skipped
+    ...(task
+      ? {
+          completedAt: d.completedAt ?? null,
+          skipped: d.completedAt ? !!d.skipped : false,
+          skipReason: d.completedAt ? (d.skipReason ?? null) : null,
+        }
+      : {}),
   });
 
   const save = async () => {
@@ -169,7 +176,7 @@ export function TaskSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={isNew ? 'New task' : done ? 'Done' : 'Task'}
+      title={isNew ? 'New task' : done ? (d.skipped ? 'Skipped' : 'Done') : 'Task'}
       footer={
         <>
           {!isNew ? (
@@ -211,7 +218,9 @@ export function TaskSheet({
               role="checkbox"
               aria-checked={done}
               aria-label={done ? 'Mark not done' : 'Complete'}
-              onClick={() => set({ completedAt: done ? null : new Date().toISOString() })}
+              onClick={() =>
+                set({ completedAt: done ? null : new Date().toISOString(), skipped: false, skipReason: null })
+              }
               className={cn(
                 'mt-2.5 grid size-6 shrink-0 place-items-center rounded-[7px] border-[1.75px] transition-colors',
                 done
@@ -243,9 +252,19 @@ export function TaskSheet({
           />
         </div>
         {done && task?.completedAt ? (
-          <p className="-mt-2 flex items-center gap-1.5 pl-9 text-callout font-medium text-orv-success">
+          <p
+            className={cn(
+              '-mt-2 flex items-center gap-1.5 pl-9 text-callout font-medium',
+              d.skipped ? 'text-orv-skipped-ink' : 'text-orv-success',
+            )}
+          >
             <CircleCheck size={14} aria-hidden />{' '}
-            {doneLabel(task.completedAt, now, Intl.DateTimeFormat().resolvedOptions().timeZone, true)}
+            {closedLabel(
+              { completedAt: task.completedAt, skipped: d.skipped },
+              now,
+              Intl.DateTimeFormat().resolvedOptions().timeZone,
+              true,
+            )}
           </p>
         ) : null}
         {!done ? (

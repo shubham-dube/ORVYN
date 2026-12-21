@@ -1,9 +1,7 @@
 'use client';
 
-import { smartParse, taskFields } from '@/lib/smart-task';
-
 import { formatMoney, type Transaction } from '@orvyn/contracts';
-import { budgetProgress, dailySpend, monthOf, parseSpend, summarise } from '@orvyn/money';
+import { budgetProgress, dailySpend, monthOf, summarise } from '@orvyn/money';
 import { expiringSoon, expiry, expiryLabel } from '@orvyn/library';
 import { dayShape, expandEvents, type NextItem, weekAhead } from '@orvyn/today-plan';
 import {
@@ -23,8 +21,8 @@ import { rowLine } from '@/components/capture/preview';
 import { becomes, cycleKind, KIND_LABEL, makes, pickOf } from '@/lib/capture';
 import { useCaptureMaker, useRouteContext } from '@/lib/capture-make';
 import { motion } from 'motion/react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Badge, Glass, Label, Segmented, useToast } from '@/components/ui/bits';
+import { type ReactNode, useMemo, useState } from 'react';
+import { Badge, Glass, Label } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useDropMaybe } from '@/lib/drop';
@@ -256,7 +254,13 @@ export function WeekCard({ now }: { now: Date }) {
   if (!today) return null;
   const max = Math.max(1, ...week.map((d) => d.count));
   return (
-    <Card title="Week ahead" module="today" icon={<CalendarDays size={15} aria-hidden />} href="/today" action="Plan">
+    <Card
+      title="Week ahead"
+      module="today"
+      icon={<CalendarDays size={15} aria-hidden />}
+      href="/today"
+      action="Plan"
+    >
       <div
         className="flex h-24 items-end gap-2"
         role="img"
@@ -266,10 +270,7 @@ export function WeekCard({ now }: { now: Date }) {
           <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
             <span className="text-[11px] tabular-nums text-orv-text2">{d.count || ''}</span>
             <motion.div
-              className={cn(
-                'w-full rounded-t-md',
-                i === 0 ? 'bg-orv-accent-fill' : 'bg-orv-fill',
-              )}
+              className={cn('w-full rounded-t-md', i === 0 ? 'bg-orv-accent-fill' : 'bg-orv-fill')}
               initial={{ height: 4 }}
               animate={{ height: 6 + (d.count / max) * 52 }}
               transition={spring.smooth}
@@ -298,7 +299,13 @@ export function MoneyCard({ now }: { now: Date }) {
   }, [money, now, tz]);
   if (!money) return null;
   return (
-    <Card title="Money" module="money" icon={<CircleDollarSign size={15} aria-hidden />} href="/money" testId="dash-money">
+    <Card
+      title="Money"
+      module="money"
+      icon={<CircleDollarSign size={15} aria-hidden />}
+      href="/money"
+      testId="dash-money"
+    >
       {!data ? (
         <div className="skeleton h-24 rounded-orv-md" />
       ) : (

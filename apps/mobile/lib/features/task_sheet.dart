@@ -334,7 +334,7 @@ class _TaskSheetState extends ConsumerState<TaskSheet> {
     }
 
     return StickySheet(
-      title: _isNew ? 'New task' : (_done ? 'Done' : 'Task'),
+      title: _isNew ? 'New task' : (_done ? (widget.task!.skipped ? 'Skipped' : 'Done') : 'Task'),
       trailing: _isNew
           ? null
           : IconButton(
@@ -410,11 +410,17 @@ class _TaskSheetState extends ConsumerState<TaskSheet> {
             padding: const EdgeInsets.only(left: 38, bottom: 4),
             child: Row(
               children: [
-                Icon(LucideIcons.circleCheck, size: 14, color: l.c.success),
+                Icon(
+                  widget.task!.skipped ? LucideIcons.skipForward : LucideIcons.circleCheck,
+                  size: 14,
+                  color: widget.task!.skipped ? l.c.skipped : l.c.success,
+                ),
                 const SizedBox(width: 6),
                 Text(
-                  doneLabel(widget.task!.completedAt!, now, long: true),
-                  style: OrvText.muted(l).copyWith(color: l.c.success, fontWeight: FontWeight.w600),
+                  closedLabel(widget.task!, now, long: true),
+                  style: OrvText.muted(
+                    l,
+                  ).copyWith(color: widget.task!.skipped ? l.c.skippedInk : l.c.success, fontWeight: FontWeight.w600),
                 ),
               ],
             ),

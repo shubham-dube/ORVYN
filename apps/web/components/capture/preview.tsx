@@ -62,8 +62,13 @@ export const KIND_MODULE: Record<CandidateKind, string> = {
   go: 'core',
 };
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0] ?? u;
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const hostOf = (u: string) =>
+  u
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .split(/[/?#]/)[0] ?? u;
 
 /** The "Becomes" row (spec 0028 §B2): the router's pick selected, every other reading one click (or Tab) away. */
 export function BecomesRow({
@@ -186,7 +191,17 @@ const SPAN_ICON: Partial<Record<string, LucideIcon>> = {
   notes: StickyNote,
 };
 
-function TaskChips({ p, inbox, edits, onEdit }: { p: Parsed; inbox: boolean; edits: Edits; onEdit(e: Edits): void }) {
+function TaskChips({
+  p,
+  inbox,
+  edits,
+  onEdit,
+}: {
+  p: Parsed;
+  inbox: boolean;
+  edits: Edits;
+  onEdit(e: Edits): void;
+}) {
   const today = useTodayMaybe();
   const projects = today?.projects ?? [];
   const day = p.dueAt ? localDay(new Date(p.dueAt)) : p.dueDate;
@@ -210,7 +225,9 @@ function TaskChips({ p, inbox, edits, onEdit }: { p: Parsed; inbox: boolean; edi
               onClick={() => onEdit({ ...edits, today: v })}
               className={cn(
                 'inline-flex items-center gap-1.5 px-2 transition-colors',
-                !!edits.today === v ? 'bg-orv-accent-soft text-orv-accent-ink' : 'text-orv-text2 hover:bg-orv-fill',
+                !!edits.today === v
+                  ? 'bg-orv-accent-soft text-orv-accent-ink'
+                  : 'text-orv-text2 hover:bg-orv-fill',
               )}
             >
               <Icon size={13} aria-hidden /> {label}
@@ -240,7 +257,7 @@ function TaskChips({ p, inbox, edits, onEdit }: { p: Parsed; inbox: boolean; edi
 
 /** Exactly what Add will make (spec 0028 §B3). */
 export function PreviewCard({
-  item,
+  item: _item,
   pick,
   edits,
   onEdit,
@@ -276,7 +293,9 @@ export function PreviewCard({
         <>
           <TaskChips p={pick.task} inbox={pick.inbox} edits={edits} onEdit={onEdit} />
           {pick.unread ? (
-            <p className="text-caption text-orv-text3">ORVYN will read the rest of the words when you add it.</p>
+            <p className="text-caption text-orv-text3">
+              ORVYN will read the rest of the words when you add it.
+            </p>
           ) : null}
         </>,
         pick.inbox && !edits.today ? 'Inbox' : 'Today',
@@ -292,7 +311,11 @@ export function PreviewCard({
           <Chip icon={Clock} tone="accent">
             {time(pick.start)} – {time(pick.end)}
           </Chip>
-          <Chip icon={Timer}>{pick.durationMin >= 60 && pick.durationMin % 60 === 0 ? `${pick.durationMin / 60} h` : `${pick.durationMin} min`}</Chip>
+          <Chip icon={Timer}>
+            {pick.durationMin >= 60 && pick.durationMin % 60 === 0
+              ? `${pick.durationMin / 60} h`
+              : `${pick.durationMin} min`}
+          </Chip>
         </div>,
         'Calendar',
       );
@@ -310,11 +333,18 @@ export function PreviewCard({
       const sameDay = localDay(when) === localDay(new Date());
       return shell(
         <span className="flex items-baseline gap-2">
-          <span className={cn('tabular text-[22px] font-semibold tracking-tight', pick.kind === 'income' && 'text-orv-success')}>
+          <span
+            className={cn(
+              'tabular text-[22px] font-semibold tracking-tight',
+              pick.kind === 'income' && 'text-orv-success',
+            )}
+          >
             {pick.kind === 'income' ? '+' : ''}
             {formatMoney(s.amountMinor)}
           </span>
-          {s.merchant ? <span className="truncate text-[15px] font-medium text-orv-text2">{s.merchant}</span> : null}
+          {s.merchant ? (
+            <span className="truncate text-[15px] font-medium text-orv-text2">{s.merchant}</span>
+          ) : null}
         </span>,
         <div className="flex flex-wrap items-center gap-1.5">
           {cats.length ? (
@@ -323,7 +353,10 @@ export function PreviewCard({
               icon={<CatTile c={cat} size="sm" />}
               label={cat?.name ?? 'No category'}
               value={catId ?? ''}
-              options={[{ value: '', label: 'No category' }, ...cats.map((c) => ({ value: c.id, label: c.name }))]}
+              options={[
+                { value: '', label: 'No category' },
+                ...cats.map((c) => ({ value: c.id, label: c.name })),
+              ]}
               onChange={(v) => onEdit({ ...edits, categoryId: v || null })}
             />
           ) : null}
@@ -335,7 +368,10 @@ export function PreviewCard({
               value={accId ?? ''}
               options={[
                 { value: '', label: 'No account' },
-                ...accounts.map((a) => ({ value: a.id, label: `${a.name}${a.last4 ? ` ••${a.last4}` : ''}` })),
+                ...accounts.map((a) => ({
+                  value: a.id,
+                  label: `${a.name}${a.last4 ? ` ••${a.last4}` : ''}`,
+                })),
               ]}
               onChange={(v) => onEdit({ ...edits, accountId: v || null })}
             />
@@ -344,7 +380,9 @@ export function PreviewCard({
             {sameDay ? 'Today' : dayWords(localDay(when))}
             {s.time ? ` · ${time(when.toISOString())}` : ''}
           </Chip>
-          {s.note ? <Chip icon={StickyNote}>{s.note.length > 28 ? `${s.note.slice(0, 27)}…` : s.note}</Chip> : null}
+          {s.note ? (
+            <Chip icon={StickyNote}>{s.note.length > 28 ? `${s.note.slice(0, 27)}…` : s.note}</Chip>
+          ) : null}
         </div>,
         pick.kind === 'income' ? 'Money · in' : 'Money',
         <span className="mt-0.5">
@@ -378,7 +416,9 @@ export function PreviewCard({
     case 'ask':
       return shell(
         <span className="break-words">{pick.question}</span>,
-        <p className="text-caption text-orv-text3">Answered right here from your own things. Nothing changes until you confirm.</p>,
+        <p className="text-caption text-orv-text3">
+          Answered right here from your own things. Nothing changes until you confirm.
+        </p>,
         'Assistant',
       );
     case 'find':
@@ -406,7 +446,10 @@ export function rowLine(item: CaptureItem, c: Candidate): { title: string; detai
       return { title: c.title, detail: `${time(c.start)}–${time(c.end)}` };
     case 'expense':
     case 'income':
-      return { title: c.spend.merchant || c.spend.note || item.text, detail: formatMoney(c.spend.amountMinor) };
+      return {
+        title: c.spend.merchant || c.spend.note || item.text,
+        detail: formatMoney(c.spend.amountMinor),
+      };
     case 'note':
       return { title: c.title, detail: 'Library' };
     case 'link':
@@ -437,7 +480,11 @@ export function ManyList({
   onActive(i: number): void;
 }) {
   return (
-    <ul aria-label={`${items.length} things to add`} className="card flex flex-col divide-y divide-orv-line overflow-hidden" data-testid="capture-many">
+    <ul
+      aria-label={`${items.length} things to add`}
+      className="card flex flex-col divide-y divide-orv-line overflow-hidden"
+      data-testid="capture-many"
+    >
       {items.map((item, i) => {
         const c = pickOf(item, picked[item.text])!;
         const Icon = KIND_ICON[c.kind];

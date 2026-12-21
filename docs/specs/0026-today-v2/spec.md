@@ -1,6 +1,6 @@
 # 0026 — Today v2: the day as one timeline
 
-Status: **Building** · 2026-12-18 · builds on 0002, 0012, 0024 · design system ADR-0020 / spec 0025
+Status: **Superseded in part by [0033](../0033-today-v3/spec.md)** (header, week strip, Day view) · 2026-12-18 · builds on 0002, 0012, 0024 · design system ADR-0020 / spec 0025
 Surfaces: web, Android (app + home widget), Chrome extension (Today tab), Windows companion (quick add).
 Tasks: [tasks.md](tasks.md)
 
@@ -76,7 +76,7 @@ As 0012 / 0002, restyled. The board's schedule strip stays.
 
 - Height ≥ 48 on the phone, 44 on the web. Checkbox 20 px, radius 6, `lineStrong` border; done: filled `text2`
   with a white check, title struck and faded.
-- Meta line in `callout`/`text2`, joined by ` · `. Priority: a small flag in warning/danger colour, never a coloured
+- Meta line in `callout`/`text2`, joined by `·`. Priority: a small flag in warning/danger colour, never a coloured
   row. Project: a 7 px dot in the project's label colour + its name.
 - Phone gestures (unchanged): swipe right = done (green reveal with a check), swipe left = tomorrow (accent reveal),
   long-press = select mode. Web: hover shows inline actions (done, tomorrow, ⋯).
@@ -95,7 +95,7 @@ As 0012 / 0002, restyled. The board's schedule strip stays.
 ## 6. Web layout (≥ 1024 px)
 
 Three columns inside the app shell: the **day** (centre, max 760) and a **right panel** (340): when nothing is
-open it shows *Up next* (the next three items), a small month calendar (picks the day), and the Inbox count with
+open it shows _Up next_ (the next three items), a small month calendar (picks the day), and the Inbox count with
 **Plan from Inbox**; when a task or event is open, the panel is its sheet (the existing task sheet as a side panel).
 Below 1024 the panel becomes a sheet.
 

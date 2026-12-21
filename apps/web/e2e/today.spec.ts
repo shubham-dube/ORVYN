@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail, showList } from './helpers';
+import { OWNER, openTask, signInWithEmail, showList } from './helpers';
 
 test('Today: add, complete, and the task follows you to another device — live, and offline-first', async ({
   page,
@@ -41,21 +41,22 @@ test('Today: add, complete, and the task follows you to another device — live,
     timeout: 10_000,
   });
 
-  // complete on the second device → it settles into "Done today" on both
+  // complete on the second device → it settles into "Closed today" on both
   await other.getByRole('checkbox', { name: 'Complete Pay electricity bill' }).click();
   await expect(
-    other.getByRole('list', { name: 'Done today' }).getByText('Pay electricity bill'),
+    other.getByRole('list', { name: 'Closed today' }).getByText('Pay electricity bill'),
   ).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Done today' }).getByText('Pay electricity bill')).toBeVisible({
+  await expect(
+    page.getByRole('list', { name: 'Closed today' }).getByText('Pay electricity bill'),
+  ).toBeVisible({
     timeout: 10_000,
   });
 
   // edit in the sheet: give it a time and high priority
-  await page.getByRole('button', { name: 'Call the plumber' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Task' });
+  const sheet = await openTask(page, 'Call the plumber');
   await sheet.getByRole('button', { name: 'When' }).click();
-  await sheet.getByLabel('Day', { exact: true }).fill(new Date().toISOString().slice(0, 10));
-  await sheet.getByLabel('Time', { exact: true }).fill('23:30');
+  await sheet.getByLabel('Day', { exact: true }).fill(new Date().toLocaleDateString('en-CA'));
+  await sheet.locator('input[aria-label="Time"]').fill('23:30');
   await sheet.getByRole('button', { name: 'Priority' }).click();
   await page.getByRole('option', { name: 'High' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
@@ -72,12 +73,15 @@ test('the command bar turns anything typed into a task, from any page', async ({
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Security' })).toBeVisible();
   await page.getByRole('button', { name: /Search or ask/ }).click(); // same bar as Ctrl/⌘-K
-  await page.getByRole('combobox', { name: 'Command' }).fill('Renew passport');
-  await page.getByRole('option', { name: /Add “Renew passport” to Today/ }).click();
-  await expect(page.getByText('Added to Today')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Capture' }).fill('Renew passport');
+  await expect(page.getByTestId('capture-preview')).toContainText('Renew passport');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Capture' })).toHaveValue('');
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Today' }).first().click();
   await showList(page);
-  await expect(page.getByRole('list', { name: 'Today' }).getByText('Renew passport')).toBeVisible();
+  // no day written: it waits in the Inbox
+  await expect(page.getByRole('list', { name: 'Inbox' }).getByText('Renew passport')).toBeVisible();
 });
 
 test('type naturally: chips show what was understood, and removing one keeps the words', async ({ page }) => {
@@ -93,7 +97,7 @@ test('type naturally: chips show what was understood, and removing one keeps the
   await expect(chips.getByText(/Fri/)).toBeVisible();
   await expect(page.getByText('Dentist', { exact: true })).toBeVisible(); // the title it will get
   await add.press('Enter');
-  await expect(page.getByRole('button', { name: 'Dentist' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible();
   await expect(page.getByLabel('Medium priority')).toBeVisible();
 
   // "Friday" here is part of the name, not a date
@@ -110,9 +114,9 @@ test('type naturally: chips show what was understood, and removing one keeps the
   await expect(chips.getByText('garden (new project)')).toBeVisible();
   await expect(chips.getByText('every Sat')).toBeVisible();
   await add.press('Enter');
-  await page.getByRole('button', { name: 'Plan beds' }).click();
+  await openTask(page, 'Plan beds');
   await expect(
-    page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'garden' }),
+    page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'garden', exact: true }),
   ).toBeVisible();
 });
 
@@ -121,10 +125,11 @@ test('the command bar reads naturally too', async ({ page }) => {
   await page.goto('/today');
   await showList(page);
   await page.getByRole('button', { name: /Search or ask/ }).click();
-  await page.getByRole('combobox', { name: 'Command' }).fill('pay rent every 1st');
-  const option = page.getByRole('option', { name: /Add “Pay rent”/ });
-  await expect(option).toContainText('every month on the 1st');
-  await option.click();
+  await page.getByRole('combobox', { name: 'Capture' }).fill('pay rent every 1st');
+  await expect(page.getByTestId('capture-preview')).toContainText(/month on the 1st/i);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Capture' })).toHaveValue('');
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('list', { name: 'Upcoming' }).getByText('Pay rent')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Pay rent .* repeats/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Upcoming' }).getByLabel('Repeats').first()).toBeVisible();
 });

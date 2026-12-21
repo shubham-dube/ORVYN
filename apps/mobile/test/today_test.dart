@@ -51,11 +51,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Today'));
     await settle(tester);
-    // Day, the default view, says so calmly; the grouped List has the Inbox this test needs
-    expect(find.text('Nothing planned.'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('List'));
-    await settle(tester);
-    expect(find.text('Nothing planned for today. Add something below, or enjoy it.'), findsOneWidget);
+    expect(find.text('Nothing left today. Add something below, or enjoy it.'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('quick-add')), 'Pay electricity bill');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -77,10 +73,10 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(backend.rows.values.where((r) => r['title'] == 'Call the plumber'), isEmpty);
 
-    // complete → it settles into "Done today"
+    // complete → it settles into "Closed today"
     await tester.tap(find.bySemanticsLabel('Complete Pay electricity bill'));
     await settle(tester, 20);
-    expect(find.text('DONE TODAY'), findsOneWidget);
+    expect(find.text('Closed today'), findsOneWidget);
 
     // back online: everything waiting goes up, merged
     h.server.on('POST /sync/push', push);

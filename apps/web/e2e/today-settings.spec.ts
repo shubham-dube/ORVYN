@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail, showList } from './helpers';
+import { OWNER, signInWithEmail, openTask, showList } from './helpers';
 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -59,15 +59,17 @@ test('a task can have its own reminders, or none', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
   await showList(page);
-  await page.getByLabel('New task', { exact: true }).fill('Team call');
+  await page.getByLabel('New task', { exact: true }).fill('Team call today');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Team call' }).click();
-  await page.getByLabel('Time', { exact: true }).fill('18:00');
+  await openTask(page, 'Team call');
+  await page.getByRole('button', { name: 'Time', exact: true }).click();
+  await page.locator('input[aria-label="Time"]').fill('18:00');
+  await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Reminders' }).click();
   await expect(page.getByText(/1 day before, 10 min before/)).toBeVisible(); // my defaults from the previous test
   await page.getByRole('radio', { name: 'Just for this task' }).click();
   await page.getByRole('button', { name: 'Remove 1 day before' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: 'Team call' }).click();
+  await openTask(page, 'Team call');
   await expect(page.getByRole('radio', { name: 'Just for this task' })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -80,12 +82,12 @@ test('with working hours set, the river shows free time and plans the day with r
   await signInWithEmail(page, OWNER);
   await page.goto('/today');
   await showList(page);
-  await page.getByLabel('New task', { exact: true }).fill('Prepare slides 45 min');
+  await page.getByLabel('New task', { exact: true }).fill('Prepare slides today 45 min');
   await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'Calendar' }).click();
   const cal = page.getByRole('region', { name: 'Calendar' });
   await expect(page.getByText('Set your working hours in Today settings')).toHaveCount(0);
-  await cal.getByRole('button', { name: 'Plan my day' }).click();
+  await page.getByRole('button', { name: 'Plan my day' }).click();
   const plan = page.getByRole('dialog', { name: 'Your plan' });
   await expect(plan.getByText('Prepare slides')).toBeVisible();
   // depending on the day and the hour this runs, it is placed with a reason or explained
@@ -121,6 +123,7 @@ test('reminders can come any way: my defaults, a task of its own, and "try it no
   await signInWithEmail(page, OWNER);
   await page.goto('/settings');
   const today = page.locator('section', { has: page.getByRole('heading', { name: 'Today', exact: true }) });
+  await page.waitForLoadState('networkidle'); // my saved settings are in before the first tick
   // defaults: an alarm and an email as well
   const ways = today.getByRole('group', { name: 'Remind me by' });
   await ways.getByRole('checkbox', { name: 'Alarm' }).click();
@@ -132,10 +135,12 @@ test('reminders can come any way: my defaults, a task of its own, and "try it no
   // a task of its own: hard notification only
   await page.goto('/today');
   await showList(page);
-  await page.getByLabel('New task', { exact: true }).fill('Pick up the parcel');
+  await page.getByLabel('New task', { exact: true }).fill('Pick up the parcel today');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Pick up the parcel' }).click();
-  await page.getByLabel('Time', { exact: true }).fill('17:00');
+  await openTask(page, 'Pick up the parcel');
+  await page.getByRole('button', { name: 'Time', exact: true }).click();
+  await page.locator('input[aria-label="Time"]').fill('17:00');
+  await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Reminders' }).click();
   await expect(page.getByText(/· Notification, Alarm and Email/)).toBeVisible();
   await page.getByRole('radio', { name: 'Just for this task' }).click();
   const own = page.getByRole('group', { name: 'By' });
@@ -143,7 +148,7 @@ test('reminders can come any way: my defaults, a task of its own, and "try it no
   await own.getByRole('checkbox', { name: 'Alarm' }).click();
   await own.getByRole('checkbox', { name: 'Email' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: 'Pick up the parcel' }).click();
+  await openTask(page, 'Pick up the parcel');
   await expect(
     page.getByRole('group', { name: 'By' }).getByRole('checkbox', { name: 'Hard notification' }),
   ).toHaveAttribute('aria-checked', 'true');

@@ -11,6 +11,7 @@ export interface TaskLike {
   dueAt: string | null;
   scheduledStart: string | null;
   completedAt: string | null;
+  skipped?: boolean;
   checklist: { text: string; done: boolean }[];
 }
 

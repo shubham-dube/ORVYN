@@ -144,7 +144,14 @@ const PLACES: Place[] = [
   { href: '/drop', label: 'Drop', icon: ArrowDownToLine, module: 'drop', group: 'Daily', needs: 'drop' },
   { href: '/mail', label: 'Mail', icon: Mail, module: 'mail', group: 'Daily', needs: 'today' },
   { href: '/chat', label: 'Chat', icon: MessagesSquare, module: 'chat', group: 'Daily', needs: 'chat' },
-  { href: '/assistant', label: 'Assistant', icon: Sparkles, module: 'assistant', group: 'Daily', needs: 'assistant' },
+  {
+    href: '/assistant',
+    label: 'Assistant',
+    icon: Sparkles,
+    module: 'assistant',
+    group: 'Daily',
+    needs: 'assistant',
+  },
   { href: '/money', label: 'Money', icon: Wallet, module: 'money', group: 'Money', needs: 'money' },
   { href: '/split', label: 'Split', icon: Receipt, module: 'split', group: 'Money', needs: 'split' },
   { href: '/ipo', label: 'IPO desk', icon: TrendingUp, module: 'ipo', group: 'Money', needs: 'ipo' },
@@ -241,8 +248,8 @@ function Shell({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const places = PLACES.filter(
-    (p) => (p.owner ? me?.role === 'owner' : !p.needs || me?.role === 'owner' || me?.entitlements.includes(p.needs)),
+  const places = PLACES.filter((p) =>
+    p.owner ? me?.role === 'owner' : !p.needs || me?.role === 'owner' || me?.entitlements.includes(p.needs),
   );
   const has = (href: string) => places.some((p) => p.href === href);
   const mailCount = useMailCount(has('/mail'));
@@ -253,7 +260,8 @@ function Shell({ children }: { children: ReactNode }) {
     return g.overdue.length + g.today.length;
   }, [today?.ready, today?.tasks]);
   const counts: Record<string, number> = { '/today': todayCount, '/mail': mailCount };
-  const active = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`));
+  const active = (href: string) =>
+    href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <div className="flex min-h-dvh">
@@ -330,7 +338,10 @@ function Shell({ children }: { children: ReactNode }) {
           <Search size={18} />
         </button>
         <CaptureButton size={40} onClick={() => setCommand(true)} className="!shadow-orv-sm" />
-        <nav aria-label="Main" className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto">
+        <nav
+          aria-label="Main"
+          className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto"
+        >
           {places
             .filter((p) => p.group !== 'You')
             .map((p) => (
@@ -354,7 +365,13 @@ function Shell({ children }: { children: ReactNode }) {
           <span className="flex-1 text-[15px] font-semibold tracking-[0.06em]">ORVYN</span>
           <BellButton count={n.unread} onClick={() => setBell(true)} />
         </div>
-        <main className="mx-auto w-full min-w-0 max-w-[1320px] flex-1 px-4 pb-32 pt-3 md:px-8 md:pb-10 md:pt-8 xl:px-10">
+        <main
+          className={cn(
+            'mx-auto w-full min-w-0 flex-1 px-4 pb-32 pt-3 md:px-8 md:pb-10 md:pt-8 xl:px-10',
+            // Today uses the whole screen (spec 0033)
+            pathname !== '/today' && 'max-w-[1320px]',
+          )}
+        >
           {children}
         </main>
       </div>
@@ -438,7 +455,10 @@ function SideLink({
       ) : (
         <span
           data-module={p.module}
-          className={cn('tile size-[26px] !rounded-[8px]', active && '!bg-orv-accent-soft !text-orv-accent-ink')}
+          className={cn(
+            'tile size-[26px] !rounded-[8px]',
+            active && '!bg-orv-accent-soft !text-orv-accent-ink',
+          )}
         >
           <Icon size={15} strokeWidth={2} aria-hidden />
         </span>
@@ -469,7 +489,10 @@ function RailLink({ place: p, active, count }: { place: Place; active: boolean; 
         active ? 'bg-orv-surface shadow-orv-sm ring-1 ring-orv-line' : 'hover:bg-orv-fill',
       )}
     >
-      <span data-module={p.module} className={cn('tile size-[30px]', active && '!bg-orv-accent-soft !text-orv-accent-ink')}>
+      <span
+        data-module={p.module}
+        className={cn('tile size-[30px]', active && '!bg-orv-accent-soft !text-orv-accent-ink')}
+      >
         <Icon size={16} strokeWidth={2} aria-hidden />
       </span>
       {count ? (

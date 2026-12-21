@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail, showList } from './helpers';
+import { OWNER, openTask, signInWithEmail, showList } from './helpers';
 
 const day = () => {
   const d = new Date();
@@ -18,8 +18,7 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   // a task with everything on it: the sheet stays short, each thing opens from its pill or "+" row (spec 0012 A3)
   await page.getByLabel('New task', { exact: true }).fill('Plan offsite');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Plan offsite' }).first().click();
-  const sheet = page.getByRole('dialog', { name: 'Task' });
+  const sheet = await openTask(page, 'Plan offsite');
   await sheet.getByRole('button', { name: 'When' }).click();
   await sheet.getByLabel('Day', { exact: true }).fill(day());
   await sheet.getByRole('button', { name: 'Tags' }).click();
@@ -41,7 +40,7 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   page.once('dialog', (d) => void d.accept('Offsite'));
   await sheet.getByRole('button', { name: 'Project' }).click();
   await page.getByRole('option', { name: 'New project…' }).click();
-  await expect(sheet.getByRole('button', { name: 'Offsite' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Offsite', exact: true })).toBeVisible();
   // a repeat: every week, with the words and the next dates
   await sheet.getByRole('button', { name: 'Repeat' }).click();
   await sheet.getByRole('radio', { name: 'Weekly' }).click();
@@ -58,12 +57,12 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await expect(row).toBeVisible();
   await expect(row.getByText('#work')).toBeVisible();
   await expect(row.getByText('1/2')).toBeVisible();
-  await expect(row.getByText('Offsite')).toBeVisible();
-  await expect(row.getByText('1h')).toBeVisible();
+  await expect(row.getByText('1h, Offsite')).toBeVisible();
   await expect(row.getByLabel('Repeats')).toBeVisible();
   await expect(row.getByLabel('High priority')).toBeVisible();
 
   // search and filters
+  await page.getByRole('button', { name: 'Search and filter' }).click();
   await page.getByLabel('Search tasks').fill('invite');
   await expect(row).toBeVisible(); // found through its steps
   await page.getByLabel('Search tasks').fill('no such thing');
@@ -81,6 +80,7 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await expect(saved.getByRole('button', { name: 'Urgent work', exact: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.reload();
+  await page.getByRole('button', { name: 'Search and filter' }).click();
   await expect(
     page
       .getByRole('group', { name: 'Saved filters' })
@@ -97,12 +97,13 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
     .click(); // off again
   await expect(page.getByLabel('Tag filter')).toHaveValue('');
 
-  // the board: a column per status; the project pill narrows it
+  // the board: a column per status; the project filter narrows it
   await page.getByRole('radio', { name: 'Board' }).click();
   await expect(
     page.getByRole('region', { name: /^To do, \d+ tasks?$/ }).getByText('Plan offsite'),
   ).toBeVisible();
   await expect(page.getByRole('region', { name: /^Doing, 0 tasks$/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Skipped, 0 tasks$/ })).toBeVisible();
 
   // select: two tasks into the project at once, from the floating bar
   await page.getByRole('radio', { name: 'List' }).click();
@@ -119,9 +120,9 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await bar.getByRole('button', { name: 'Project' }).click();
   await page.getByRole('option', { name: 'Offsite' }).click();
   await page.getByRole('radio', { name: 'Board' }).click();
-  await page.getByRole('button', { name: 'All projects' }).click();
-  await page.getByRole('option', { name: 'Offsite' }).click();
+  await page.getByLabel('List filter').selectOption({ label: 'Offsite' });
   await expect(page.getByRole('region', { name: /^To do, 3 tasks$/ })).toBeVisible();
+  await page.getByLabel('List filter').selectOption({ label: 'All projects' });
 
   // clean up: delete all three in one go
   await page.getByRole('radio', { name: 'List' }).click();

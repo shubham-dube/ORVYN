@@ -2,31 +2,42 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-22 (spec 0033, Today v3, by the founder)
+
+| #        | Topic    | Decision                                                                                                                                                         |
+| -------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-0033-1 | On time  | A task is on time when it is done any time on its day, not by its exact time.                                                                                    |
+| D-0033-2 | Skipping | "I didn't do it" closes a task and counts on its own, with an optional reason. A repeating task's next occurrence still comes.                                   |
+| D-0033-3 | Moving   | Moving a task to a later day never lowers the on-time share; moves are counted separately.                                                                       |
+| D-0033-4 | Views    | Today has List, Board, Calendar and Review. The Day view and the week strip are gone; the day arc shows the day. Quick add and the task sheet keep their design. |
+
 ## Decided — 2026-12-18 (specs 0028–0030, Capture, Home and Mail v2 — chosen for you under the founder's "approve everything"; change any)
 
-| #        | Topic          | Decision                                                                                                                              |
-| -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| D-0028-1 | Capture        | One router on every device; undated tasks go to the Inbox everywhere; rule-certain text is created at once with Undo.               |
-| D-0028-2 | Drop notes     | A confirmed note or file goes to the Library, as the Assistant's notes do.                                                            |
-| D-0029-1 | Home           | `/home` runs sources in parallel with a 4 s budget and returns stale values rather than waiting; the line is computed live, no AI.   |
-| D-0029-2 | Evening        | From 18:00 (changeable) Home turns to tomorrow.                                                                                       |
-| D-0030-1 | Mail actions   | Acting on mail (read, archive, snooze, trash, send) is an opt-in "Allow actions" per account (Gmail modify + send; IMAP + SMTP).      |
-| D-0030-2 | Mail AI        | Besides triage, the AI reads a thread only when the person taps Draft a reply; nothing is sent without the person's Send press.     |
-| D-0030-3 | Mail bodies    | Opened mail is fetched on demand and never stored; remote images are blocked until the person shows them.                            |
+| #        | Topic          | Decision                                                                                                                           |
+| -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| D-0028-1 | Capture        | One router on every device; undated tasks go to the Inbox everywhere; rule-certain text is created at once with Undo.              |
+| D-0028-2 | Drop notes     | A confirmed note or file goes to the Library, as the Assistant's notes do.                                                         |
+| D-0029-1 | Home           | `/home` runs sources in parallel with a 4 s budget and returns stale values rather than waiting; the line is computed live, no AI. |
+| D-0029-2 | Evening        | From 18:00 (changeable) Home turns to tomorrow.                                                                                    |
+| D-0030-1 | Mail actions   | Acting on mail (read, archive, snooze, trash, send) is an opt-in "Allow actions" per account (Gmail modify + send; IMAP + SMTP).   |
+| D-0030-2 | Mail AI        | Besides triage, the AI reads a thread only when the person taps Draft a reply; nothing is sent without the person's Send press.    |
+| D-0030-3 | Mail bodies    | Opened mail is fetched on demand and never stored; remote images are blocked until the person shows them.                          |
 | D-0031-1 | Library search | Full text in chunks with Postgres full-text + trigram; "Ask the Library" answers only from retrieved chunks, with sources.         |
-| D-0031-2 | Library share  | View-only links that expire (1/7/30 days), revocable, optional PIN.                                                                 |
-| D-0032-1 | Vault sharing  | Item sharing and emergency access with sealed keys (ADR-0022); the server never holds anything it can open.                       |
-| D-0032-2 | Vault health   | Breach check from the device with HIBP k-anonymity (5-char hash prefix only).                                                       |
+| D-0031-2 | Library share  | View-only links that expire (1/7/30 days), revocable, optional PIN.                                                                |
+| D-0032-1 | Vault sharing  | Item sharing and emergency access with sealed keys (ADR-0022); the server never holds anything it can open.                        |
+| D-0032-2 | Vault health   | Breach check from the device with HIBP k-anonymity (5-char hash prefix only).                                                      |
 | D-0032-3 | Vault autofill | Android Autofill service for apps and browsers; extension fills cards/addresses on click only.                                     |
+
 ## Decided — 2026-12-18 (spec 0027, Money v2 — the founder asked for mail capture; the rest chosen for you; change any)
 
-| #        | Topic         | Decision                                                                                                                                       |
-| -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-0027-1 | Mail capture  | Bank alert mails become payments (ADR-0021). Off until the person turns on "Payments from mail" with one tap; then every connected mailbox. |
-| D-0027-2 | Mail privacy  | Only known bank/payment-app sender domains are read in full; rules only, no AI; the body is never stored or logged.                            |
-| D-0027-3 | One payment   | SMS, notification, mail, statement and recurring sightings of one payment merge into one row (`seenIn`); different refs never merge.          |
-| D-0027-4 | Bills         | Card statements and bills from mail (or the inbox) become bills with a due date, reminded 3 and 1 days before, marked paid by the payment.     |
-| D-0027-5 | Refunds       | A refund is proposed, never assumed; once confirmed it reduces the original category's spending.                                               |
+| #        | Topic        | Decision                                                                                                                                    |
+| -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-0027-1 | Mail capture | Bank alert mails become payments (ADR-0021). Off until the person turns on "Payments from mail" with one tap; then every connected mailbox. |
+| D-0027-2 | Mail privacy | Only known bank/payment-app sender domains are read in full; rules only, no AI; the body is never stored or logged.                         |
+| D-0027-3 | One payment  | SMS, notification, mail, statement and recurring sightings of one payment merge into one row (`seenIn`); different refs never merge.        |
+| D-0027-4 | Bills        | Card statements and bills from mail (or the inbox) become bills with a due date, reminded 3 and 1 days before, marked paid by the payment.  |
+| D-0027-5 | Refunds      | A refund is proposed, never assumed; once confirmed it reduces the original category's spending.                                            |
+
 ## Decided — 2026-11-25 (specs 0020 and 0021 — the founder's words)
 
 | #        | Topic      | Decision                                                                                                                                                 |
@@ -218,7 +229,7 @@ Decided by me from your request, recorded so you can change any of it:
 | D4  | Documents & AI | **Everything in the Library is AI-readable** (encrypted at rest on the server; the AI can read, categorise and search it). **Secrets go to the Vault**, which is zero-knowledge: unreadable to the server and to the AI.                                                                |
 | D5  | First feature  | Foundation, then **Tasks + Calendar**.                                                                                                                                                                                                                                                  |
 | D6  | Hosting        | **Cheapest setup that still includes everything production needs** (backups, monitoring, TLS, push, file storage). See `architecture/hosting-and-cost.md`.                                                                                                                              |
-| D7  | Design         | **Ink & Paper** (ADR-0020, 2026-12-18; replaced Aurora Glass): calm paper and ink, one indigo accent, Geist, compact, light **and** dark designed separately, mobile first. See `design/principles.md`.                                                                                                                                                         |
+| D7  | Design         | **Ink & Paper** (ADR-0020, 2026-12-18; replaced Aurora Glass): calm paper and ink, one indigo accent, Geist, compact, light **and** dark designed separately, mobile first. See `design/principles.md`.                                                                                 |
 | D8  | App stores     | Play Store first. No Apple developer account yet.                                                                                                                                                                                                                                       |
 | D9  | Users          | The founder plus **5–50 friends**, with features enabled per person by the founder.                                                                                                                                                                                                     |
 
