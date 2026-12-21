@@ -21,7 +21,7 @@ import {
   usePlanDay,
 } from '@/components/today-calendar';
 import { DayArc } from '@/components/today/day-arc';
-import { ClosedHistory, ClosedOn, DayList, OtherTasks } from '@/components/today/list';
+import { ClosedHistory, ClosedOn, ClosedToday, DayList, OtherTasks } from '@/components/today/list';
 import { Review, SkipTrendCard } from '@/components/today/review';
 import { Settle } from '@/components/today/settle';
 import { DockSheets, Segmented, SkeletonRows } from '@/components/ui/bits';
@@ -223,6 +223,7 @@ function TodayView() {
     </>
   );
   const arc = <DayArc day={day} left={left} onOpen={openTask} />;
+  const closedToday = <ClosedToday tasks={g.doneToday} row={row} onHistory={() => setHistory(true)} />;
   const followUp = (title: string) => create({ title, dueDate: isToday ? today : day });
 
   return (
@@ -367,13 +368,23 @@ function TodayView() {
               onOpenEvent={openEvent}
               onFollowUp={followUp}
             />
-            {!isToday ? <ClosedOn tasks={filtered} day={day} row={row} /> : null}
+            {isToday ? (
+              <>
+                <OtherTasks g={g} row={row} />
+                {!panel || docked ? closedToday : null}
+                {!filtering ? (
+                  <>
+                    <WorkingOn />
+                    <GitHubCard />
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <ClosedOn tasks={filtered} day={day} row={row} />
+            )}
           </div>
           {panel ? (
-            <aside
-              aria-label="Day panel"
-              className={cn('col-start-2 row-start-1 min-w-0', docked && 'row-end-3')}
-            >
+            <aside aria-label="Day panel" className="min-w-0">
               {docked ? (
                 // an open task stays in view while the list beside it scrolls
                 <div className="sticky top-8 flex max-h-[calc(100dvh-4rem)] flex-col">
@@ -383,20 +394,10 @@ function TodayView() {
                 <div className="flex flex-col gap-4">
                   {arc}
                   <SkipTrendCard />
+                  {isToday ? closedToday : null}
                 </div>
               )}
             </aside>
-          ) : null}
-          {isToday ? (
-            <div className={cn('flex min-w-0 flex-col gap-4', panel && !docked && 'col-span-full')}>
-              <OtherTasks g={g} filtering={filtering} row={row} onHistory={() => setHistory(true)} />
-              {!filtering ? (
-                <>
-                  <WorkingOn />
-                  <GitHubCard />
-                </>
-              ) : null}
-            </div>
           ) : null}
         </div>
       )}

@@ -44,8 +44,8 @@ with what's next below it.
 ## 3. List
 
 Overdue (a warning **border**, no fill, same rows as everything else), Today (meetings with Join, then tasks), then
-Upcoming, Inbox and Closed today. Web: these three sit side by side under Today, and everything uses the full width.
-Working on and From your tools stay, at the end.
+Upcoming, Inbox and Closed today. Web: one stack of cards at one width; Closed today sits last in the side
+panel (in the list when there is no panel, or a task is open in it). Working on and From your tools stay, at the end.
 
 - Phone: swipe right = done, swipe left = Move or skip. Every row also has a button for it.
 - Web: `Tomorrow` / `Do today` and `Skip` on every row; keyboard `S` opens Move or skip.

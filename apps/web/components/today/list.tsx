@@ -357,55 +357,45 @@ function More({ tasks, label, row }: { tasks: Task[]; label: string; row(t: Task
   );
 }
 
-/** Everything else, side by side under today: Upcoming, Inbox, Closed today. */
-export function OtherTasks({
-  g,
-  filtering,
-  row,
-  onHistory,
-}: {
-  g: Groups;
-  filtering: boolean;
-  row: RowCtx;
-  onHistory(): void;
-}) {
-  const compact = (t: Task) => <TaskRow task={t} row={row} narrow />;
+/** Upcoming, then Inbox: the same cards and rows as Today, at the same width. An empty one isn't shown. */
+export function OtherTasks({ g, row }: { g: Pick<Groups, 'upcoming' | 'inbox'>; row: RowCtx }) {
+  const line = (t: Task) => <TaskRow task={t} row={row} pull />;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-4">
-      <Section
-        title="Upcoming"
-        icon={<CalendarDays size={17} aria-hidden />}
-        count={g.upcoming.length}
-        empty={filtering ? 'Nothing matches.' : 'Nothing coming up.'}
-      >
-        <More label="Upcoming" tasks={g.upcoming} row={compact} />
-      </Section>
-      <Section
-        title="Inbox"
-        icon={<Inbox size={17} aria-hidden />}
-        count={g.inbox.length}
-        empty={filtering ? 'Nothing matches in the Inbox.' : 'Everything has a day.'}
-      >
-        <More label="Inbox" tasks={g.inbox} row={compact} />
-      </Section>
-      <Section
-        title="Closed today"
-        icon={<CheckCheck size={17} aria-hidden />}
-        count={g.doneToday.length}
-        empty="Finished and skipped tasks land here."
-        extra={
-          <button
-            type="button"
-            onClick={onHistory}
-            className="inline-flex h-9 items-center gap-1.5 rounded-orv-sm px-3 text-[13px] font-medium text-orv-text2 hover:bg-orv-fill"
-          >
-            <History size={14} aria-hidden /> Earlier days
-          </button>
-        }
-      >
-        <More label="Closed today" tasks={g.doneToday} row={(t) => <ClosedRow task={t} row={row} />} />
-      </Section>
-    </div>
+    <>
+      {g.upcoming.length ? (
+        <Section title="Upcoming" icon={<CalendarDays size={17} aria-hidden />} count={g.upcoming.length}>
+          <More label="Upcoming" tasks={g.upcoming} row={line} />
+        </Section>
+      ) : null}
+      {g.inbox.length ? (
+        <Section title="Inbox" icon={<Inbox size={17} aria-hidden />} count={g.inbox.length}>
+          <More label="Inbox" tasks={g.inbox} row={line} />
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** What was closed today: in the side panel, or last in the list when there is none. */
+export function ClosedToday({ tasks, row, onHistory }: { tasks: Task[]; row: RowCtx; onHistory(): void }) {
+  return (
+    <Section
+      title="Closed today"
+      icon={<CheckCheck size={17} aria-hidden />}
+      count={tasks.length}
+      empty="Finished and skipped tasks land here."
+      extra={
+        <button
+          type="button"
+          onClick={onHistory}
+          className="inline-flex h-9 items-center gap-1.5 rounded-orv-sm px-3 text-[13px] font-medium text-orv-text2 hover:bg-orv-fill"
+        >
+          <History size={14} aria-hidden /> Earlier days
+        </button>
+      }
+    >
+      <More label="Closed today" tasks={tasks} row={(t) => <ClosedRow task={t} row={row} />} />
+    </Section>
   );
 }
 

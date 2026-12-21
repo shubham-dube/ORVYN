@@ -231,7 +231,7 @@ function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: stri
 
 /**
  * One open task, the same in every list (spec 0033 §3): checkbox, title, facts, and what to do with it on the right:
- * Do today or Tomorrow, and Skip. `narrow` keeps only the Move or skip icon.
+ * Do today or Tomorrow, and Skip.
  */
 export function TaskRow({
   task,
@@ -239,7 +239,7 @@ export function TaskRow({
   day,
   timeCol,
   tone,
-  narrow,
+  pull,
 }: {
   task: Task;
   row: RowCtx;
@@ -248,12 +248,14 @@ export function TaskRow({
   /** a time (or "Any time") column on the left */
   timeCol?: boolean;
   tone?: 'warning';
-  narrow?: boolean;
+  /** not planned for today: the button brings it here */
+  pull?: boolean;
 }) {
   const { finish, moveTo, tomorrow } = useTaskActions();
   const selected = row.picked.includes(task.id);
   const moment = taskMoment(task);
   const today = localDay(row.now);
+  const toToday = pull || tone === 'warning';
   const [press, setPress] = useState<ReturnType<typeof setTimeout> | null>(null);
   const cancelPress = () => {
     if (press) clearTimeout(press);
@@ -320,20 +322,18 @@ export function TaskRow({
       {task.priority >= 1 ? <PriorityFlag p={task.priority} /> : null}
       {!row.selecting ? (
         <span className="flex shrink-0 items-center gap-1">
-          {!narrow ? (
-            <button
-              type="button"
-              onClick={() => void (tone === 'warning' ? moveTo(task, today) : tomorrow(task))}
-              title={tone === 'warning' ? undefined : 'Tomorrow (T)'}
-              className={cn(
-                'h-9 rounded-orv-sm px-3 text-[13px] font-medium transition-colors hover:bg-orv-fill hover:text-orv-text max-sm:hidden',
-                tone === 'warning' ? 'text-orv-text' : 'text-orv-text2',
-              )}
-            >
-              {tone === 'warning' ? 'Do today' : 'Tomorrow'}
-            </button>
-          ) : null}
-          <SkipButton task={task} icon={narrow} fold />
+          <button
+            type="button"
+            onClick={() => void (toToday ? moveTo(task, today) : tomorrow(task))}
+            title={toToday ? undefined : 'Tomorrow (T)'}
+            className={cn(
+              'h-9 rounded-orv-sm px-3 text-[13px] font-medium transition-colors hover:bg-orv-fill hover:text-orv-text max-sm:hidden',
+              tone === 'warning' ? 'text-orv-text' : 'text-orv-text2',
+            )}
+          >
+            {toToday ? 'Do today' : 'Tomorrow'}
+          </button>
+          <SkipButton task={task} fold />
         </span>
       ) : null}
     </div>
