@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { JoinCard, WhichAccount } from '@/components/money-accounts';
 import { ActivityView } from '@/components/money-activity';
 import { zone } from '@/components/money-bits';
 import { InsightCards } from '@/components/money-brain';
@@ -221,6 +222,8 @@ function MoneyView() {
   const overview = (
     <>
       <MonthSummary month={month} onHand={() => setHandOpen(true)} />
+      <WhichAccount />
+      <JoinCard />
       <ToCheck items={toCheck} review={review} onOpen={setEditing} onAll={showToCheck} />
       <InsightCards
         month={month}

@@ -12,3 +12,4 @@ export * from './mail-senders';
 export * from './parse-mail';
 export * from './match';
 export * from './search';
+export * from './accounts';

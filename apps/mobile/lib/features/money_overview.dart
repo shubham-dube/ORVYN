@@ -13,6 +13,7 @@ import '../design/toast.dart';
 import '../money/brain.dart';
 import '../money/hand.dart';
 import '../money/money.dart';
+import 'money_accounts.dart';
 import 'money_activity.dart';
 import 'money_brain.dart' show InsightCard, J, moneyInsightsProvider;
 import 'money_filters.dart' show BudgetSheet;
@@ -64,6 +65,8 @@ class MoneyOverview extends ConsumerWidget {
         _MonthCard(month: month),
         const _Gap(),
         const CaptureCard(compact: true),
+        const WhichAccountCard(),
+        const JoinAccountsCard(),
         if (fresh.isNotEmpty) ...[
           const _Gap(),
           GroupHeader(

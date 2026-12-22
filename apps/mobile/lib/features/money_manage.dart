@@ -10,6 +10,7 @@ import '../design/controls.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
 import '../money/brain.dart';
+import '../money/accounts.dart';
 import '../money/money.dart';
 import 'payment_sheet.dart';
 
@@ -232,7 +233,7 @@ class _AccountsState extends ConsumerState<_Accounts> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (live.isEmpty)
-          Text('No accounts yet. They’re also created when a bank message is read.', style: OrvText.muted(l)),
+          Text('No accounts yet. Add your banks and cards; bank messages then find them.', style: OrvText.muted(l)),
         for (final a in live)
           Row(
             children: [
@@ -242,9 +243,34 @@ class _AccountsState extends ConsumerState<_Accounts> {
                   children: [
                     Text(a.name, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600)),
                     Text(
-                      '${kinds[a.kind] ?? a.kind}${a.last4 == null ? '' : ' ··${a.last4}'}',
+                      [kinds[a.kind] ?? a.kind, ?bankOf(a.ref), if (a.last4 != null) '··${a.last4}'].join(' · '),
                       style: OrvText.muted(l).copyWith(fontSize: 12),
                     ),
+                    // spec 0034 §2: the other numbers and apps messages name it by; tap one to forget it
+                    if (a.identities.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            for (final i in a.identities)
+                              InputChip(
+                                label: Text(i.t == 'digits' ? '··${i.v}' : i.v),
+                                tooltip: 'Forget ${i.v}',
+                                onDeleted: () => ref.read(moneyActionsProvider).saveAccount(a.id, {
+                                  'identities': [
+                                    for (final x in a.identities)
+                                      if (x != i) x.toJson(),
+                                  ],
+                                }),
+                                visualDensity: VisualDensity.compact,
+                                side: BorderSide(color: l.c.line),
+                                backgroundColor: Colors.transparent,
+                              ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -287,6 +313,8 @@ class _AccountsState extends ConsumerState<_Accounts> {
                 'name': _name.text.trim(),
                 'kind': _kind,
                 'last4': RegExp(r'^\d{3,6}$').hasMatch(_last4.text) ? _last4.text : null,
+                // the bank its name says ("HDFC savings" → HDFC), so its messages find it (spec 0034 §2)
+                'institution': _kind == 'bank' || _kind == 'card' ? institutionOf(_name.text) : null,
               });
               _name.clear();
               _last4.clear();

@@ -646,6 +646,42 @@
       "title": "Rewards",
       "text": "You won ₹10 cashback! Scratch your card",
       "expect": null
+    },
+    {
+      "id": "kotak-debit-card",
+      "source": "sms",
+      "app": null,
+      "title": null,
+      "text": "Rs.540.00 spent on Kotak Bank Debit Card XX7734 at BLINKIT on 22-12-2026. Not you? Call 18602662666",
+      "expect": {
+        "amountMinor": 54000,
+        "direction": "debit",
+        "rawMerchant": "BLINKIT",
+        "merchant": "Blinkit",
+        "category": "groceries",
+        "last4": "7734",
+        "refNo": null,
+        "institution": "Kotak",
+        "accountKind": "bank"
+      }
+    },
+    {
+      "id": "sbi-card-credit",
+      "source": "sms",
+      "app": null,
+      "title": null,
+      "text": "Rs.1,899.00 spent on your SBI Credit Card ending 2290 at AMAZON on 20/12/26. Trxn. not done by you? Report at https://sbicard.com/Dispute",
+      "expect": {
+        "amountMinor": 189900,
+        "direction": "debit",
+        "rawMerchant": "AMAZON",
+        "merchant": "Amazon",
+        "category": "shopping",
+        "last4": "2290",
+        "refNo": null,
+        "institution": "SBI",
+        "accountKind": "card"
+      }
     }
   ]
 }

@@ -1,0 +1,232 @@
+{
+  "$comment": "Made-up accounts (no real data). Shared by packages/money (accounts.ts) and the phone (accounts.dart), spec 0034 §2.",
+  "institutions": [
+    ["HDFC Bank", "HDFC"],
+    ["SBI Card", "SBI"],
+    ["State Bank of India", "SBI"],
+    ["IDFC First", "IDFC"],
+    ["ICICI Bank Credit Card", "ICICI"],
+    ["American Express", "Amex"],
+    ["Kotak Mahindra Bank", "Kotak"],
+    ["Yesbank", "Yes Bank"],
+    ["My savings", null],
+    ["HDFC savings", "HDFC"],
+    ["Indian Overseas Bank", "Indian Overseas Bank"],
+    ["Indian Bank", "Indian Bank"]
+  ],
+  "accounts": [
+    {
+      "id": "hdfc",
+      "name": "HDFC savings",
+      "kind": "bank",
+      "last4": "4417",
+      "institution": null,
+      "identities": []
+    },
+    {
+      "id": "kotak",
+      "name": "Kotak Savings",
+      "kind": "bank",
+      "last4": null,
+      "institution": "Kotak",
+      "identities": []
+    },
+    {
+      "id": "sbi-sal",
+      "name": "SBI Salary",
+      "kind": "bank",
+      "last4": "3371",
+      "institution": "SBI",
+      "identities": []
+    },
+    {
+      "id": "sbi-home",
+      "name": "SBI Home",
+      "kind": "bank",
+      "last4": "8810",
+      "institution": "SBI",
+      "identities": []
+    },
+    {
+      "id": "coral",
+      "name": "ICICI Coral",
+      "kind": "card",
+      "last4": "7719",
+      "institution": "ICICI",
+      "identities": []
+    },
+    {
+      "id": "amazon",
+      "name": "ICICI Amazon Pay",
+      "kind": "card",
+      "last4": null,
+      "institution": "ICICI",
+      "identities": [{ "t": "digits", "v": "1006", "by": "you" }]
+    },
+    {
+      "id": "regalia",
+      "name": "Regalia",
+      "kind": "card",
+      "last4": "5582",
+      "institution": "HDFC",
+      "identities": []
+    },
+    {
+      "id": "axis",
+      "name": "Axis",
+      "kind": "bank",
+      "last4": null,
+      "institution": "Axis",
+      "identities": [{ "t": "app", "v": "PhonePe", "by": "answer" }]
+    },
+    { "id": "cash", "name": "Cash", "kind": "cash", "last4": null, "institution": null, "identities": [] },
+    {
+      "id": "old",
+      "name": "Yes Bank",
+      "kind": "bank",
+      "last4": "1111",
+      "institution": "Yes Bank",
+      "archived": true,
+      "identities": []
+    }
+  ],
+  "resolve": [
+    {
+      "id": "exact digits",
+      "hint": { "institution": "HDFC", "last4": "4417", "kind": "bank" },
+      "expect": { "to": "account", "id": "hdfc", "learn": null }
+    },
+    {
+      "id": "three digits match four",
+      "hint": { "institution": "HDFC", "last4": "417", "kind": "bank" },
+      "expect": { "to": "account", "id": "hdfc", "learn": null }
+    },
+    {
+      "id": "debit card digits on the only HDFC bank account are learned",
+      "hint": { "institution": "HDFC", "last4": "3308", "kind": "bank" },
+      "expect": { "to": "account", "id": "hdfc", "learn": { "t": "digits", "v": "3308", "by": "learned" } }
+    },
+    {
+      "id": "a card SMS goes to the card, by digits, even named by the bank",
+      "hint": { "institution": "HDFC", "last4": "5582", "kind": "card" },
+      "expect": { "to": "account", "id": "regalia", "learn": null }
+    },
+    {
+      "id": "a bank without digits on the account learns them",
+      "hint": { "institution": "Kotak", "last4": "902", "kind": "bank" },
+      "expect": { "to": "account", "id": "kotak", "learn": { "t": "digits", "v": "902", "by": "learned" } }
+    },
+    {
+      "id": "two SBI accounts and new digits: ask",
+      "hint": { "institution": "SBI", "last4": "7000", "kind": "bank" },
+      "expect": { "to": "ask", "ids": ["sbi-sal", "sbi-home"] }
+    },
+    {
+      "id": "SBI Card mail names the bank SBI",
+      "hint": { "institution": "SBI Card", "last4": "3371", "kind": "bank" },
+      "expect": { "to": "account", "id": "sbi-sal", "learn": null }
+    },
+    {
+      "id": "identity digits",
+      "hint": { "institution": "ICICI", "last4": "1006", "kind": "card" },
+      "expect": { "to": "account", "id": "amazon", "learn": null }
+    },
+    {
+      "id": "two ICICI cards, unknown digits: ask",
+      "hint": { "institution": "ICICI", "last4": "2201", "kind": "card" },
+      "expect": { "to": "ask", "ids": ["coral", "amazon"] }
+    },
+    {
+      "id": "one HDFC card with other digits: ask, maybe a new card",
+      "hint": { "institution": "HDFC", "last4": "9001", "kind": "card" },
+      "expect": { "to": "ask", "ids": ["regalia"] }
+    },
+    {
+      "id": "no bank named, unique digits",
+      "hint": { "institution": null, "last4": "7719", "kind": "card" },
+      "expect": { "to": "account", "id": "coral", "learn": null }
+    },
+    {
+      "id": "no bank named, unknown digits",
+      "hint": { "institution": null, "last4": "4242", "kind": null },
+      "expect": { "to": "none" }
+    },
+    {
+      "id": "a bank the person doesn't have",
+      "hint": { "institution": "Federal", "last4": "1234", "kind": "bank" },
+      "expect": { "to": "none" }
+    },
+    {
+      "id": "a UPI app is never an account",
+      "hint": { "institution": "GPay", "last4": null, "kind": "upi" },
+      "expect": { "to": "none" }
+    },
+    {
+      "id": "a UPI app learned for an account",
+      "hint": { "institution": "PhonePe", "last4": null, "kind": "upi" },
+      "expect": { "to": "account", "id": "axis", "learn": null }
+    },
+    {
+      "id": "archived accounts are not chosen",
+      "hint": { "institution": "Yes Bank", "last4": "1111", "kind": "bank" },
+      "expect": { "to": "none" }
+    },
+    {
+      "id": "bank named, no digits, one account",
+      "hint": { "institution": "Axis", "last4": null, "kind": "bank" },
+      "expect": { "to": "account", "id": "axis", "learn": null }
+    },
+    {
+      "id": "card word without credit: either kind of that bank",
+      "hint": { "institution": "Kotak", "last4": null, "kind": null },
+      "expect": { "to": "account", "id": "kotak", "learn": null }
+    }
+  ],
+  "keys": [
+    [{ "institution": "HDFC Bank", "last4": "7734", "kind": "bank" }, "HDFC|7734"],
+    [{ "institution": "GPay", "last4": null, "kind": "upi" }, "upi:GPay"],
+    [{ "institution": null, "last4": null, "kind": null }, null],
+    [{ "institution": "SBI Card", "last4": null, "kind": "card" }, "SBI|"]
+  ],
+  "names": [
+    [{ "institution": "HDFC", "last4": "7734", "kind": "bank" }, "HDFC ··7734"],
+    [{ "institution": "HDFC", "last4": "5582", "kind": "card" }, "HDFC card ··5582"],
+    [{ "institution": "GPay", "last4": null, "kind": "upi" }, "GPay"]
+  ],
+  "joins": {
+    "accounts": [
+      {
+        "id": "mine",
+        "name": "HDFC savings",
+        "kind": "bank",
+        "last4": "4417",
+        "institution": null,
+        "identities": []
+      },
+      {
+        "id": "a1",
+        "name": "HDFC ··417",
+        "kind": "bank",
+        "last4": "417",
+        "institution": "HDFC",
+        "identities": []
+      },
+      {
+        "id": "a2",
+        "name": "HDFC card ··3308",
+        "kind": "card",
+        "last4": "3308",
+        "institution": "HDFC",
+        "identities": []
+      },
+      { "id": "a3", "name": "GPay", "kind": "upi", "last4": null, "institution": "GPay", "identities": [] },
+      { "id": "a4", "name": "HDFC", "kind": "bank", "last4": null, "institution": "HDFC", "identities": [] }
+    ],
+    "expect": [{ "bank": "HDFC", "keep": "mine", "others": ["a1", "a4", "a3"], "maybe": ["a2"] }],
+    "identities": [
+      { "t": "digits", "v": "417", "by": "learned" },
+      { "t": "digits", "v": "3308", "by": "learned" },
+      { "t": "app", "v": "GPay", "by": "learned" }
+    ]
+  }
+}

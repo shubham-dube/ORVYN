@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/state.dart';
 import '../sync/sync_client.dart';
+import 'accounts.dart';
 import 'match.dart';
 import 'parse.dart';
 import 'spend_date.dart';
@@ -102,6 +103,21 @@ class AccountItem {
   int? get balanceMinor => (data['balanceMinor'] as num?)?.toInt();
   DateTime? get balanceAt => data['balanceAt'] == null ? null : DateTime.parse(data['balanceAt'] as String);
   int? get creditLimitMinor => (data['creditLimitMinor'] as num?)?.toInt();
+
+  /// other ways messages name it: more digits, a UPI app (spec 0034 §2)
+  List<Identity> get identities => [
+    for (final i in (data['identities'] as List? ?? const []))
+      if (i is Map) Identity.fromJson(i.cast<String, dynamic>()),
+  ];
+  AccountRef get ref => AccountRef(
+    id: id,
+    name: name,
+    kind: kind,
+    last4: last4,
+    institution: institution,
+    archived: archived,
+    identities: identities,
+  );
 }
 
 /// Who owes whom (spec 0014): money owed to me, or that I owe (borrowed, or holding someone's money).

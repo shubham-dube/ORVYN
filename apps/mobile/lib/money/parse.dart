@@ -1,3 +1,4 @@
+import 'accounts.dart' show institutionOf;
 import 'merchants.g.dart' as table;
 
 /// Reading bank SMS and UPI/card app notifications on the phone (spec 0003 AC1, ADR-0012). The same rules as
@@ -53,24 +54,6 @@ final _ignore = [
   _i(r'\bkyc\b'),
 ];
 
-final _institutions = <(RegExp, String)>[
-  (_i(r'\bhdfc\b'), 'HDFC'),
-  (_i(r'\bicici\b'), 'ICICI'),
-  (_i(r'\bsbi\b|state bank'), 'SBI'),
-  (_i(r'\baxis\b'), 'Axis'),
-  (_i(r'\bkotak\b'), 'Kotak'),
-  (_i(r'\bamex\b|american express'), 'Amex'),
-  (_i(r'\bidfc\b'), 'IDFC'),
-  (_i(r'\byes bank\b'), 'Yes Bank'),
-  (_i(r'\bindusind\b'), 'IndusInd'),
-  (_i(r'\bau (?:small finance )?bank\b'), 'AU'),
-  (_i(r'\brbl\b'), 'RBL'),
-  (_i(r'\bfederal\b'), 'Federal'),
-  (_i(r'\bbob\b|bank of baroda'), 'Bank of Baroda'),
-  (_i(r'\bpnb\b|punjab national'), 'PNB'),
-  (_i(r'\bcanara\b'), 'Canara'),
-  (_i(r'\bunion bank\b'), 'Union Bank'),
-];
 const _apps = {'gpay': 'GPay', 'phonepe': 'PhonePe', 'paytm': 'Paytm'};
 
 int _minor(String s) => (double.parse(s.replaceAll(',', '')) * 100).round();
@@ -181,16 +164,9 @@ ParsedMessage? parseMessage({required String source, String? app, String? title,
   final direction = _directionOf(t);
   if (amount == null || direction == null) return null;
   final fromApp = source == 'notification' ? app : null;
-  final isCard = fromApp == null && _i(r'\bcard\b').hasMatch(t);
-  String? institution = fromApp != null ? _apps[fromApp] : null;
-  if (fromApp == null) {
-    for (final (re, name) in _institutions) {
-      if (re.hasMatch(t)) {
-        institution = name;
-        break;
-      }
-    }
-  }
+  // a debit card spends from the bank account (spec 0034 §2)
+  final isCard = fromApp == null && _i(r'\bcard\b').hasMatch(t) && !_i(r'\bdebit card\b').hasMatch(t);
+  final institution = fromApp != null ? _apps[fromApp] : institutionOf(t);
   final raw = _payeeOf(t);
   var (:merchant, :category) = cleanMerchant(raw);
   if (_i(r'\brefund\b').hasMatch(t)) {

@@ -23,6 +23,7 @@ import { SyncModule } from '../sync/sync.module';
 import { AccessService } from '../access/access.service';
 import { ConnectionsModule } from '../connections/connections.module';
 import { InboxModule } from '../inbox/inbox.module';
+import { AccountsService } from './accounts.service';
 import { BillsService } from './bills.service';
 import { MailCaptureService } from './mail.service';
 import { findRecorded, last4Of, mergeTargetOf } from './sightings';
@@ -212,8 +213,15 @@ class MoneyEntities implements OnModuleInit {
 
 @Module({
   imports: [SyncModule, ConnectionsModule, InboxModule],
-  providers: [MoneyEntities, RecurringService, ReviewService, BillsService, MailCaptureService],
+  providers: [
+    MoneyEntities,
+    AccountsService,
+    RecurringService,
+    ReviewService,
+    BillsService,
+    MailCaptureService,
+  ],
   controllers: [MoneyController],
-  exports: [ReviewService, BillsService],
+  exports: [ReviewService, BillsService, AccountsService],
 })
 export class MoneyModule {}

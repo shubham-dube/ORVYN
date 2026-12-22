@@ -20,6 +20,28 @@ export const SpendRequest = z
   .strict();
 export type SpendRequest = z.infer<typeof SpendRequest>;
 
+/** Something a message can name an account by (spec 0034 §2): last digits, a UPI app, a name on statements. */
+export const AccountIdentity = z.object({
+  t: z.enum(['digits', 'app', 'name']),
+  v: z.string().trim().min(1).max(80),
+  /** typed by the person, learned by ORVYN, or from an answer to "Which account?" */
+  by: z.enum(['you', 'learned', 'answer']).default('you'),
+});
+export type AccountIdentity = z.infer<typeof AccountIdentity>;
+
+/** What a captured message said about its account, kept while no account is chosen (spec 0034 §2). */
+export const AccountHint = z.object({
+  institution: z.string().max(40).nullable().default(null),
+  last4: z
+    .string()
+    .regex(/^\d{3,6}$/)
+    .nullable()
+    .default(null),
+  /** 'card' only for a credit card; for 'upi' the app's name is in institution */
+  kind: z.enum(['bank', 'card', 'upi']).nullable().default(null),
+});
+export type AccountHint = z.infer<typeof AccountHint>;
+
 export const AccountFields = z.object({
   name: z.string().trim().min(1).max(80),
   /** card and loan accounts hold what you owe; the others hold what you have */
@@ -41,6 +63,8 @@ export const AccountFields = z.object({
   balanceAt: isoDateTime.nullable().default(null),
   /** a card's credit limit, for what's still available */
   creditLimitMinor: z.number().int().min(0).max(1_000_000_000_00).nullable().default(null),
+  /** every other way messages name it: more digits (a debit card, a 3-digit form), a UPI app (spec 0034 §2) */
+  identities: z.array(AccountIdentity).max(40).default([]),
 });
 export type AccountFields = z.infer<typeof AccountFields>;
 export type Account = AccountFields & { id: string };
@@ -114,6 +138,8 @@ export const TransactionFields = z.object({
   seenIn: z.array(z.string().min(1).max(20)).max(12).default([]),
   /** a refund: the debit it gives money back for (its category's total goes down by this amount) */
   refundOf: z.string().uuid().nullable().default(null),
+  /** no account chosen yet: what the message said, so "Which account?" asks once (spec 0034 §2) */
+  accountHint: AccountHint.nullable().default(null),
 });
 export type TransactionFields = z.infer<typeof TransactionFields>;
 export type Transaction = TransactionFields & { id: string };
@@ -292,4 +318,51 @@ export function formatMoney(minor: number, currency = 'INR', opts: { sign?: bool
     minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
   }).format(Math.abs(minor) / 100);
   return opts.sign && minor < 0 ? `−${f}` : f;
+}
+
+/** "Which account?" answered (spec 0034 §2): every waiting payment with this hint moves there, and it learns the hint. */
+export const ClaimRequest = z
+  .object({
+    hint: AccountHint,
+    /** one of the person's accounts; or null with `create` to add one */
+    accountId: z.string().uuid().nullable().default(null),
+    create: z
+      .object({ name: z.string().trim().min(1).max(80), kind: z.enum(['bank', 'card', 'wallet', 'loan']) })
+      .nullable()
+      .default(null),
+  })
+  .strict()
+  .refine((r) => !!r.accountId !== !!r.create, 'an account, or a new one');
+export type ClaimRequest = z.infer<typeof ClaimRequest>;
+export interface ClaimResult {
+  accountId: string;
+  moved: number;
+}
+
+/** Joining accounts capture split (spec 0034 §2): the others' payments move to `keep`; doubles become one. */
+export const JoinRequest = z
+  .object({ keep: z.string().uuid(), others: z.array(z.string().uuid()).min(1).max(20) })
+  .strict()
+  .refine((r) => !r.others.includes(r.keep), 'the kept account is not one of the others');
+export type JoinRequest = z.infer<typeof JoinRequest>;
+export interface JoinPreview {
+  /** payments that move to the kept account */
+  moving: number;
+  /** pairs that were one payment counted twice: one of each goes */
+  doubles: number;
+  doublesMinor: number;
+}
+export interface JoinResult extends JoinPreview {
+  id: string;
+  undoUntil: string;
+}
+export interface JoinRecord {
+  id: string;
+  keep: string;
+  names: string[];
+  moving: number;
+  doubles: number;
+  at: string;
+  undoUntil: string;
+  undone: boolean;
 }

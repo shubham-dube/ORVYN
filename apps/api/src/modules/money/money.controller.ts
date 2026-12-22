@@ -11,7 +11,14 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { DEFAULT_CATEGORIES, MONEY_CATEGORY, MoneySettings, SpendRequest } from '@orvyn/contracts';
+import {
+  ClaimRequest,
+  DEFAULT_CATEGORIES,
+  JoinRequest,
+  MONEY_CATEGORY,
+  MoneySettings,
+  SpendRequest,
+} from '@orvyn/contracts';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { instantAt, wallIn } from '@orvyn/today-parse';
 import { v5 } from 'uuid';
@@ -22,6 +29,7 @@ import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import { type BillIn, moneyInsights, occurredAtFor, parseSpend, type Upcoming } from '@orvyn/money';
 import { occurrences } from '@orvyn/today-plan';
 import { moneyBills, moneyBudgets, moneyCategories, moneyRecurring, moneyTransactions } from './money.schema';
+import { AccountsService } from './accounts.service';
 import { BillsService } from './bills.service';
 import { MailCaptureService } from './mail.service';
 import { todaySettings } from '../today/today.schema';
@@ -39,7 +47,40 @@ export class MoneyController {
     private readonly review: ReviewService,
     private readonly mail: MailCaptureService,
     private readonly bills: BillsService,
+    private readonly accounts: AccountsService,
   ) {}
+
+  /** "Which account?" answered (spec 0034 §2): the account learns the hint and takes every payment waiting on it. */
+  @Post('accounts/claim')
+  @HttpCode(200)
+  claim(@Auth() a: AuthContext, @Body(new ZodPipe(ClaimRequest)) b: ClaimRequest) {
+    return this.accounts.claim(a, b);
+  }
+
+  /** What joining these accounts would do: payments moving, doubles becoming one. Nothing is changed. */
+  @Post('accounts/join/preview')
+  @HttpCode(200)
+  joinPreview(@Auth() a: AuthContext, @Body(new ZodPipe(JoinRequest)) b: JoinRequest) {
+    return this.accounts.preview(a.userId, b);
+  }
+
+  @Post('accounts/join')
+  @HttpCode(200)
+  join(@Auth() a: AuthContext, @Body(new ZodPipe(JoinRequest)) b: JoinRequest) {
+    return this.accounts.join(a, b);
+  }
+
+  /** Joins of the last 30 days, for Undo. */
+  @Get('accounts/joins')
+  joins(@Auth() a: AuthContext) {
+    return this.accounts.joins(a.userId);
+  }
+
+  @Post('accounts/joins/:id/undo')
+  @HttpCode(204)
+  async undoJoin(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.accounts.undo(a, id);
+  }
 
   /** "Payments from mail" (spec 0027 §A): the switch, how the last run went, and the mailboxes there are. */
   @Get('settings')

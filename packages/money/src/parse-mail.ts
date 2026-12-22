@@ -359,7 +359,11 @@ export function parseMail(mail: MailIn): MailParse {
     last4: last4Of(alert),
     refNo: refOf(alert) ?? mailRef(alert),
     institution: sender.institution,
-    accountKind: app ? 'upi' : /\bcard\b/i.test(alert) || sender.kind === 'card' ? 'card' : 'bank',
+    accountKind: app
+      ? 'upi'
+      : (/\bcard\b/i.test(alert) && !/\bdebit card\b/i.test(alert)) || sender.kind === 'card'
+        ? 'card'
+        : 'bank',
     occurredAt: occurredAtOf(alert, body, mail.at),
   };
   if (refund) payment.refund = true;

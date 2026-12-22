@@ -2,6 +2,18 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-22 (spec 0034, Money v3, by the founder: "it's final")
+
+| #        | Topic              | Decision                                                                                                                    |
+| -------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| D-0034-1 | The design         | The Money v3 design (canvas "ORVYN Money redesign") and spec 0034 are final. Built in the order of spec 0034 §15.           |
+| D-0034-2 | Accounts           | ORVYN never makes an account by itself. A payment it can't place waits as "Which account?", answered once (ADR-0023).       |
+| D-0034-3 | Spreadsheet column | "CC Pending (Ex)" is debt that will come. It is not part of In hand and needs nothing now.                                  |
+| D-0034-4 | Statements         | Read on the server, in memory, by rules, then dropped (ADR-0024). Left to Claude: "whatever is ideal".                      |
+| D-0034-5 | Card reminders     | Yes: a pay-by reminder per card, one switch each, off until turned on. Bills and repeating transactions still go.           |
+| D-0034-6 | Sharing cards      | WhatsApp message, and a secure link that opens with a password and the founder's OK on the phone for every view (ADR-0025). |
+| D-0034-7 | Owe                | Not touched now; built later as its own feature.                                                                            |
+
 ## Decided — 2026-12-22 (spec 0033, Today v3, by the founder)
 
 | #        | Topic    | Decision                                                                                                                                                         |

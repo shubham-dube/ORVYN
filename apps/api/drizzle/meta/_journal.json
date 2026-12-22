@@ -267,6 +267,13 @@
       "when": 1797880642382,
       "tag": "0037_today_review",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797956249434,
+      "tag": "0038_money_identity",
+      "breakpoints": true
     }
   ]
 }

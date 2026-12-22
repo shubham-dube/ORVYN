@@ -100,7 +100,10 @@ void main() {
     expect(tx, containsPair('dedupeKey', 'ref:432112345678'));
     expect(tx, containsPair('reviewed', false));
     expect(tx, containsPair('source', 'sms'));
-    expect(only(b, 'money.account'), containsPair('name', 'HDFC ··1234'));
+    // ORVYN never makes an account by itself: the payment waits with its hint for "Which account?" (ADR-0023)
+    expect(b.rows.keys.where((k) => k.startsWith('money.account/')), isEmpty);
+    expect(tx['accountId'], isNull);
+    expect(tx['accountHint'], containsPair('last4', '1234'));
     expect(h.capture.items, isEmpty, reason: 'the queue is cleared once saved');
     expect(
       b.rows.values.any((r) => r.values.any((v) => '$v'.contains('Not You'))),

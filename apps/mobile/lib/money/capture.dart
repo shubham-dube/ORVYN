@@ -16,6 +16,7 @@ import '../core/push_android.dart';
 import '../core/session_store.dart';
 import '../sync/db.dart';
 import '../sync/sync_client.dart';
+import 'accounts.dart';
 import 'match.dart';
 import 'money.dart';
 import 'parse.dart';
@@ -116,7 +117,7 @@ final captureChannelProvider = Provider<CaptureChannel>((_) => AndroidCaptureCha
 /// Turns captured notifications into transactions: parse on the phone, skip what isn't a payment, merge another
 /// sighting of a payment already recorded (bank SMS + app, or the alert mail the server read first; spec 0027 §B:
 /// matchPayment, then mergeSighting adds the source to `seenIn` and fills what the row lacked), file it under the
-/// account it names (made on first sight) and the starting category, mark it "new" (D20). Returns how many
+/// account the rules find (never a new one: spec 0034 §2) and the starting category, mark it "new" (D20). Returns how many
 /// transactions were added.
 Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAfter = true}) async {
   if (items.isEmpty) return 0;
@@ -154,6 +155,11 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
         'merchant': m.merchant,
         'accountId': accountId,
       });
+      // no account yet: keep what this message said, so "Which account?" can ask once
+      if (had['accountId'] == null && accountId == null && had['accountHint'] == null && hintKey(_hint(m)) != null) {
+        patch['accountHint'] = _hint(m).toJson();
+      }
+      if (patch['accountId'] != null) patch['accountHint'] = null;
       if (patch.isNotEmpty) {
         await sync.upsert(moneyTransaction, patch, id: dup);
         rows[dup] = {...had, ...patch};
@@ -172,6 +178,7 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
       'rawMerchant': m.rawMerchant,
       'categoryId': category?.id,
       'accountId': accountId,
+      'accountHint': accountId == null && hintKey(_hint(m)) != null ? _hint(m).toJson() : null,
       'source': source,
       'seenIn': [source],
       'dedupeKey': m.dedupeKey,
@@ -189,27 +196,20 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
   return added;
 }
 
-/// The account a message names ("HDFC ··1234", "HDFC card ··5678", "GPay"), made the first time it's seen.
+AccountHint _hint(ParsedMessage m) => AccountHint(institution: m.institution, last4: m.last4, kind: m.accountKind);
+
+/// The account a message belongs to, by the account rules (spec 0034 §2, ADR-0023): its digits learned where they
+/// say so; null when it can't tell (the payment keeps its hint and is asked about). Never makes an account.
 Future<String?> _account(SyncClient sync, List<AccountItem> accounts, ParsedMessage m) async {
-  if (m.institution == null && m.last4 == null) return null;
-  final kind = m.accountKind;
-  final found = accounts
-      .where(
-        (a) =>
-            a.kind == kind &&
-            (m.last4 != null ? a.last4 == m.last4 : a.institution == m.institution && a.last4 == null),
-      )
-      .firstOrNull;
-  if (found != null) return found.id;
-  final name = [m.institution ?? 'Bank', if (kind == 'card') 'card', if (m.last4 != null) '··${m.last4}'].join(' ');
-  final id = await sync.upsert(moneyAccount, {
-    'name': name,
-    'kind': kind,
-    'last4': m.last4,
-    'institution': m.institution,
-  });
-  accounts.add(AccountItem(id, {'name': name, 'kind': kind, 'last4': m.last4, 'institution': m.institution}));
-  return id;
+  final r = resolveAccount(_hint(m), [for (final a in accounts) a.ref]);
+  if (r.to != 'account') return null;
+  if (r.learn != null) {
+    final i = accounts.indexWhere((a) => a.id == r.id);
+    final identities = [for (final x in withIdentity(accounts[i].identities, r.learn)) x.toJson()];
+    await sync.upsert(moneyAccount, {'identities': identities}, id: r.id);
+    accounts[i] = AccountItem(r.id!, {...accounts[i].data, 'identities': identities});
+  }
+  return r.id;
 }
 
 /// While ORVYN runs: take the queue when the app opens, comes back, or the listener says something arrived.

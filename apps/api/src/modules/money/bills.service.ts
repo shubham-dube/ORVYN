@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { formatMoney, MONEY_ACCOUNT, MONEY_BILL, MONEY_TRANSACTION } from '@orvyn/contracts';
+import { formatMoney, MONEY_BILL, MONEY_TRANSACTION } from '@orvyn/contracts';
 import { type MailBill, merchantKey } from '@orvyn/money';
 import { wallIn } from '@orvyn/today-parse';
 import { Queue, Worker } from 'bullmq';
@@ -15,6 +15,7 @@ import { InboxService } from '../inbox/inbox.service';
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, serverOrigin, type SyncApplied, SyncService } from '../sync/sync.service';
 import { todaySettings } from '../today/today.schema';
+import { AccountsService } from './accounts.service';
 import { moneyAccounts, moneyBills, moneyCategories, moneyTransactions } from './money.schema';
 
 const QUEUE = 'money-bills';
@@ -61,6 +62,7 @@ export class BillsService implements OnModuleInit, OnModuleDestroy {
     private readonly access: AccessService,
     private readonly notify: NotifyService,
     private readonly inbox: InboxService,
+    private readonly accounts: AccountsService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -106,33 +108,11 @@ export class BillsService implements OnModuleInit, OnModuleDestroy {
     return b ?? null;
   }
 
-  /** The person's card account a statement is for (by institution and last digits), made the first time. */
+  /** The person's card account a statement is for, found by the account rules (spec 0034 §2); never made. */
   async cardAccount(ownerId: string, institution: string, last4: string | undefined): Promise<string | null> {
-    if (!last4) return null;
-    const [found] = await this.db
-      .select({ id: moneyAccounts.id })
-      .from(moneyAccounts)
-      .where(
-        and(
-          eq(moneyAccounts.ownerId, ownerId),
-          isNull(moneyAccounts.deletedAt),
-          eq(moneyAccounts.kind, 'card'),
-          eq(moneyAccounts.last4, last4),
-        ),
-      );
-    if (found) return found.id;
     const a = await this.auth(ownerId);
     if (!a) return null;
-    const id = crypto.randomUUID();
-    await this.sync.pushAsServer(a, [
-      {
-        entity: MONEY_ACCOUNT,
-        entityId: id,
-        op: 'upsert',
-        fields: { name: `${institution} card ··${last4}`, kind: 'card', last4, institution },
-      },
-    ]);
-    return id;
+    return this.accounts.resolve(a, { institution, last4: last4 ?? null, kind: 'card' });
   }
 
   /**

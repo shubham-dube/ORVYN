@@ -11,6 +11,7 @@ import '../design/controls.dart';
 import '../design/glass.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
+import '../money/accounts.dart' show institutionOf;
 import '../money/hand.dart';
 import '../money/money.dart';
 import 'money_manage.dart' show toMinor;
@@ -329,6 +330,9 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
       if (bal != null && changed) 'balanceMinor': bal,
       if (bal != null && changed) 'balanceAt': _iso(ref.read(clockProvider)()),
       'creditLimitMinor': _kind == 'card' ? toMinor(_limit.text) : null,
+      // the bank its name says, unless one is set already: how bank messages find it (spec 0034 §2)
+      if (widget.account?.institution == null && (_kind == 'bank' || _kind == 'card' || _kind == 'loan'))
+        'institution': institutionOf(name),
     });
     if (mounted) Navigator.of(context).pop();
   }

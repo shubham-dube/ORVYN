@@ -1,12 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { MONEY_TRANSACTION, type MoneySettings, type MoneySettingsView } from '@orvyn/contracts';
 import {
-  MONEY_ACCOUNT,
-  MONEY_TRANSACTION,
-  type MoneySettings,
-  type MoneySettingsView,
-} from '@orvyn/contracts';
-import {
+  hintKey,
   mailAddressOf,
   mailQueryDomains,
   type MailParse,
@@ -25,7 +21,8 @@ import { ConnectionsService } from '../connections/connections.service';
 import type { BankMail } from '../connections/mailbox';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import { BillsService } from './bills.service';
-import { moneyAccounts, moneyCategories, moneyMailSeen, moneySettings } from './money.schema';
+import { AccountsService } from './accounts.service';
+import { moneyCategories, moneyMailSeen, moneySettings } from './money.schema';
 import { ReviewService } from './review.service';
 import { findRecorded, mergeTargetOf } from './sightings';
 
@@ -70,6 +67,7 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     private readonly access: AccessService,
     private readonly connections: ConnectionsService,
     private readonly review: ReviewService,
+    private readonly accounts: AccountsService,
     private readonly bills: BillsService,
   ) {}
 
@@ -284,7 +282,10 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
       merchant: m.merchant || m.rawMerchant || null,
       seenIn: ['email'],
     });
-    const accountId = await this.account(ownerId, auth, m);
+    // spec 0034 §2: the account the rules find, never a new one; otherwise the payment keeps what the mail said
+    const hint = { institution: m.institution, last4: m.last4, kind: m.accountKind };
+    const accountId = await this.accounts.resolve(auth, hint);
+    const accountHint = accountId || !hintKey(hint) ? null : hint;
     const categoryId = await this.category(ownerId, m.category);
     if (existing) {
       const patch = mergeSighting(mergeTargetOf(existing), {
@@ -297,6 +298,9 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
         accountId,
         categoryId,
       });
+      if (!existing.accountId && !accountId && accountHint && !existing.accountHint)
+        Object.assign(patch, { accountHint });
+      if (patch.accountId) Object.assign(patch, { accountHint: null });
       if (Object.keys(patch).length)
         await this.sync.pushAsServer(auth, [
           { entity: MONEY_TRANSACTION, entityId: existing.id, op: 'upsert', fields: { ...patch } },
@@ -317,6 +321,7 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
           rawMerchant: m.rawMerchant.slice(0, 160),
           categoryId,
           accountId,
+          accountHint,
           source: 'email',
           seenIn: ['email'],
           dedupeKey,
@@ -331,41 +336,6 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     await this.bills.onPayment(ownerId, id);
     await this.review.consider(ownerId, id);
     return 'payment';
-  }
-
-  /** The account an alert names ("HDFC ··1234", "HDFC card ··5678"), made the first time (as the phone does). */
-  private async account(ownerId: string, auth: AuthContext, m: ParsedMessage): Promise<string | null> {
-    if (!m.institution && !m.last4) return null;
-    const kind = m.accountKind;
-    const accounts = await this.db
-      .select()
-      .from(moneyAccounts)
-      .where(
-        and(
-          eq(moneyAccounts.ownerId, ownerId),
-          isNull(moneyAccounts.deletedAt),
-          eq(moneyAccounts.kind, kind),
-        ),
-      );
-    const found = accounts.find((a) =>
-      m.last4 ? a.last4 === m.last4 : a.institution === m.institution && a.last4 === null,
-    );
-    if (found) return found.id;
-    const id = crypto.randomUUID();
-    const name = [
-      m.institution ?? 'Bank',
-      ...(kind === 'card' ? ['card'] : []),
-      ...(m.last4 ? [`··${m.last4}`] : []),
-    ].join(' ');
-    await this.sync.pushAsServer(auth, [
-      {
-        entity: MONEY_ACCOUNT,
-        entityId: id,
-        op: 'upsert',
-        fields: { name, kind, last4: m.last4, institution: m.institution },
-      },
-    ]);
-    return id;
   }
 
   private async category(ownerId: string, slug: string | null): Promise<string | null> {

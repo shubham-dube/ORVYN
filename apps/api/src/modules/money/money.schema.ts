@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { type AccountHint, type AccountIdentity } from '@orvyn/contracts';
 import { createdAt, ts, updatedAt } from '../../db/columns';
 
 /** Money (spec 0003). Written only through the sync engine; every query is owner-scoped. Amounts in paise. */
@@ -17,6 +28,8 @@ export const moneyAccounts = pgTable(
     balanceMinor: bigint('balance_minor', { mode: 'number' }),
     balanceAt: ts('balance_at'),
     creditLimitMinor: bigint('credit_limit_minor', { mode: 'number' }),
+    /** other ways messages name it (spec 0034 §2) */
+    identities: jsonb('identities').$type<AccountIdentity[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -79,6 +92,8 @@ export const moneyTransactions = pgTable(
       .default(sql`'{}'::text[]`),
     /** a refund: the debit it gives money back for (spec 0027 §D) */
     refundOf: uuid('refund_of'),
+    /** what the message said about its account while none is chosen (spec 0034 §2) */
+    accountHint: jsonb('account_hint').$type<AccountHint>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -249,3 +264,33 @@ export const moneySettings = pgTable('money_settings', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/**
+ * Accounts joined into one (spec 0034 §2), kept 30 days so the join can be undone: the rows as they were before it.
+ * Server-only, never synced.
+ */
+export const moneyJoins = pgTable(
+  'money_joins',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    keepId: uuid('keep_id').notNull(),
+    names: text('names')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    moving: integer('moving').notNull().default(0),
+    doubles: integer('doubles').notNull().default(0),
+    /** accounts and payments as they were (sync fields), and the payments the join removed */
+    before: jsonb('before').$type<JoinBefore>().notNull(),
+    undoneAt: ts('undone_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('money_joins_owner_idx').on(t.ownerId, t.createdAt)],
+);
+export interface JoinBefore {
+  accounts: { id: string; fields: Record<string, unknown> }[];
+  payments: { id: string; fields: Record<string, unknown> }[];
+  removed: string[];
+}

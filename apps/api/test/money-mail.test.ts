@@ -213,16 +213,31 @@ describe('payments from mail (spec 0027 §A)', () => {
     });
     expect(await txByAmount(500000)).toHaveLength(0);
     expect(await txByAmount(777700)).toHaveLength(0);
-    // the card it was spent on became an account, like the phone does
+    // ORVYN never makes an account by itself (spec 0034 §2): the payment waits with what the mail said
+    expect(t!.accountId).toBeNull();
+    expect(t!.accountHint).toEqual({ institution: 'HDFC', last4: '4321', kind: 'card' });
+    expect(
+      (await api(me, 'GET', '/sync/pull?cursor=0')).body.changes.some(
+        (c: any) => c.entity === 'money.account',
+      ),
+    ).toBe(false);
+    // "Which account?" answered with a new card: it takes the payment and its digits
+    const claimed = await api(me, 'POST', '/money/accounts/claim', {
+      hint: t!.accountHint,
+      create: { name: 'HDFC Regalia', kind: 'card' },
+    });
+    expect(claimed.body).toMatchObject({ moved: 1 });
     const acct = (await api(me, 'GET', '/sync/pull?cursor=0')).body.changes.find(
-      (c: any) => c.entity === 'money.account' && c.entityId === t!.accountId,
+      (c: any) => c.entity === 'money.account' && c.entityId === claimed.body.accountId,
     );
     expect(acct.data).toMatchObject({
       kind: 'card',
       last4: '4321',
       institution: 'HDFC',
-      name: 'HDFC card ··4321',
+      name: 'HDFC Regalia',
     });
+    const [placed] = await txByAmount(149900);
+    expect(placed).toMatchObject({ accountId: claimed.body.accountId, accountHint: null });
     // asked about like an SMS payment
     expect(
       (await moneyInbox()).find((x) => x.kind === 'review' && x.title === '₹1,499 at Amazon'),
@@ -304,7 +319,9 @@ describe('one payment, many sightings (spec 0027 §B, AC2)', () => {
     const rows = await txByAmount(24000);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.seenIn.sort()).toEqual(['email', 'notification', 'sms']);
-    expect(rows[0]!.accountId).toBeTruthy(); // the mail named the account the SMS didn't
+    // the mail named an account the person hasn't added: kept as a hint, never made
+    expect(rows[0]!.accountId).toBeNull();
+    expect(rows[0]!.accountHint).toEqual({ institution: 'HDFC', last4: '9876', kind: 'bank' });
   });
 
   it('mail first, then the SMS and the notification from the phone (no reference): still one row', async () => {

@@ -5,7 +5,7 @@
  * and loan dues, minus what you owe, plus what will surely come back — and every open debt with a person.
  */
 import { type Account, formatMoney, type Iou } from '@orvyn/contracts';
-import { hand, peopleBalances } from '@orvyn/money';
+import { BANK_NAMES, hand, institutionOf, peopleBalances } from '@orvyn/money';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -16,6 +16,7 @@ import {
   Plus,
   Smartphone,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Label, Segmented, Sheet, Switch, useToast } from '@/components/ui/bits';
@@ -310,7 +311,13 @@ function AccountForm({
   const [kind, setKind] = useState<string>(account?.kind ?? 'bank');
   const [bal, setBal] = useState(nowMinor === null ? '' : rupees(nowMinor));
   const [limit, setLimit] = useState(account?.creditLimitMinor ? rupees(account.creditLimitMinor) : '');
+  // spec 0034 §2: the bank and digits are how messages find this account
+  const [bank, setBank] = useState<string>(account?.institution ?? institutionOf(account?.name) ?? '');
+  const [bankTouched, setBankTouched] = useState(!!account?.institution);
+  const [last4, setLast4] = useState(account?.last4 ?? '');
+  const [identities, setIdentities] = useState(account?.identities ?? []);
   const owed = OWED.includes(kind);
+  const banked = kind === 'bank' || kind === 'card' || kind === 'loan';
   return (
     <form
       className="flex flex-col gap-4"
@@ -322,6 +329,9 @@ function AccountForm({
         await saveAccount(account?.id ?? null, {
           name: name.trim(),
           kind: kind as Account['kind'],
+          institution: banked ? bank || null : null,
+          last4: banked && /^\d{3,6}$/.test(last4) ? last4 : null,
+          identities,
           ...(changed ? { balanceMinor: b, balanceAt: new Date().toISOString() } : {}),
           creditLimitMinor: kind === 'card' ? toMinor(limit) : null,
         });
@@ -355,12 +365,77 @@ function AccountForm({
           <Input
             id={id}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (!bankTouched) setBank(institutionOf(e.target.value) ?? '');
+            }}
             placeholder={owed ? 'ICICI Amazon card' : 'HDFC savings'}
             autoFocus
           />
         )}
       </Field>
+      {banked ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3">
+          <Field label="Bank">
+            {(id) => (
+              <select
+                id={id}
+                value={bank}
+                onChange={(e) => {
+                  setBank(e.target.value);
+                  setBankTouched(true);
+                }}
+                className="h-10 w-full rounded-orv-md border border-orv-line-strong bg-orv-surface px-3 text-[14px]"
+              >
+                <option value="">Not a bank in the list</option>
+                {BANK_NAMES.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Last digits">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                maxLength={6}
+                value={last4}
+                onChange={(e) => setLast4(e.target.value.replace(/\D/g, ''))}
+                placeholder="4417"
+              />
+            )}
+          </Field>
+        </div>
+      ) : null}
+      {identities.length ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] text-orv-text2">Messages also name it</span>
+          <div className="flex flex-wrap gap-1.5">
+            {identities.map((i) => (
+              <span
+                key={`${i.t}:${i.v}`}
+                className="flex h-8 items-center gap-1.5 rounded-full border border-orv-line bg-orv-raised pl-3 pr-1 text-[13px]"
+              >
+                {i.t === 'digits' ? `··${i.v}` : i.v}
+                <span className="text-orv-text3">
+                  {i.by === 'learned' ? 'learned' : i.by === 'answer' ? 'you said' : ''}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Forget ${i.v}`}
+                  onClick={() => setIdentities((l) => l.filter((x) => x !== i))}
+                  className="flex size-6 items-center justify-center rounded-full hover:bg-orv-fill"
+                >
+                  <X size={13} aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <Field
         label={owed ? 'Owed on it right now (₹)' : 'In it right now (₹)'}
         hint="From now on, payments on this account move it."

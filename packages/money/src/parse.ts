@@ -1,4 +1,5 @@
 import { cleanMerchant } from './merchants';
+import { institutionOf } from './accounts';
 
 /**
  * Reading bank SMS and UPI/card app notifications (spec 0003 AC1, ADR-0012). Rules only — no AI — so amounts come
@@ -39,24 +40,6 @@ const IGNORE = [
   /\bkyc\b/i,
 ];
 
-const INSTITUTIONS: [RegExp, string][] = [
-  [/\bhdfc\b/i, 'HDFC'],
-  [/\bicici\b/i, 'ICICI'],
-  [/\bsbi\b|state bank/i, 'SBI'],
-  [/\baxis\b/i, 'Axis'],
-  [/\bkotak\b/i, 'Kotak'],
-  [/\bamex\b|american express/i, 'Amex'],
-  [/\bidfc\b/i, 'IDFC'],
-  [/\byes bank\b/i, 'Yes Bank'],
-  [/\bindusind\b/i, 'IndusInd'],
-  [/\bau (?:small finance )?bank\b/i, 'AU'],
-  [/\brbl\b/i, 'RBL'],
-  [/\bfederal\b/i, 'Federal'],
-  [/\bbob\b|bank of baroda/i, 'Bank of Baroda'],
-  [/\bpnb\b|punjab national/i, 'PNB'],
-  [/\bcanara\b/i, 'Canara'],
-  [/\bunion bank\b/i, 'Union Bank'],
-];
 const APP_NAMES = { gpay: 'GPay', phonepe: 'PhonePe', paytm: 'Paytm' } as const;
 
 export const toMinor = (s: string) => Math.round(Number(s.replace(/,/g, '')) * 100);
@@ -146,8 +129,9 @@ export function parseMessage(m: MessageIn): ParsedMessage | null {
   const direction = directionOf(t);
   if (!amountMinor || !direction) return null;
   const app = m.source === 'notification' ? (m.app ?? null) : null;
-  const isCard = !app && /\bcard\b/i.test(t);
-  const institution = app ? APP_NAMES[app] : (INSTITUTIONS.find(([re]) => re.test(t))?.[1] ?? null);
+  // a debit card spends from the bank account (spec 0034 §2)
+  const isCard = !app && /\bcard\b/i.test(t) && !/\bdebit card\b/i.test(t);
+  const institution = app ? APP_NAMES[app] : institutionOf(t);
   const rawMerchant = payeeOf(t, direction);
   let { merchant, category } = cleanMerchant(rawMerchant);
   if (/\brefund\b/i.test(t)) category = 'refunds';
