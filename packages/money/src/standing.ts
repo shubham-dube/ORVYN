@@ -15,7 +15,8 @@
  * Pure; the phone runs a Dart copy held to `fixtures/standing.json`.
  */
 
-export const POINT_SOURCES = ['statement', 'person', 'sms', 'mail'] as const;
+/** 'sheet': a row of the person's old spreadsheet, brought in once (spec 0034 §8) */
+export const POINT_SOURCES = ['statement', 'person', 'sheet', 'sms', 'mail'] as const;
 export type PointSource = (typeof POINT_SOURCES)[number];
 
 export interface BalancePoint {
@@ -146,7 +147,7 @@ export interface Standing {
 
 export const STALE_DAYS = 3;
 const SAME_MOMENT_MS = 60 * 60 * 1000;
-const RANK: Record<string, number> = { statement: 0, person: 1, sms: 2, mail: 3 };
+const RANK: Record<string, number> = { statement: 0, person: 1, sheet: 1, sms: 2, mail: 3 };
 const rank = (s: string) => RANK[s] ?? 4;
 
 /** The point a figure is known from: the newest, and among points at about that moment the surest source. */
@@ -213,7 +214,9 @@ function figure(
   // not explained: each point against the one before it and the payments between them
   let prev: BalancePoint | null = null;
   for (const p of sorted) {
-    if (prev && Date.parse(p.at) - Date.parse(prev.at) > SAME_MOMENT_MS) {
+    // two rows of the old spreadsheet: the payments between them were never captured, so nothing to explain
+    const fromSheet = prev?.source === 'sheet' && p.source === 'sheet';
+    if (prev && !fromSheet && Date.parse(p.at) - Date.parse(prev.at) > SAME_MOMENT_MS) {
       const moved = move(Date.parse(prev.at), Date.parse(p.at));
       const expected = valueOf(prev, limitMinor)! + (owed ? -moved : moved);
       const diff = valueOf(p, limitMinor)! - expected;

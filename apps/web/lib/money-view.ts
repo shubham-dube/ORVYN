@@ -3,7 +3,7 @@
  * summary's figures and the Activity chips. No React here, so they are unit-tested (test/money-view.test.ts).
  */
 
-export const MONEY_VIEWS = ['overview', 'activity', 'plans'] as const;
+export const MONEY_VIEWS = ['overview', 'activity', 'plans', 'history'] as const;
 export type MoneyViewKey = (typeof MONEY_VIEWS)[number];
 export const MONEY_VIEW_KEY = 'orvyn.money.view';
 

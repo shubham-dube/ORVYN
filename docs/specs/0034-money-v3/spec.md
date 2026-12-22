@@ -1,6 +1,6 @@
 # 0034 — Money v3: what's in hand, every day
 
-Status: **Building** (steps 1–2 built) · approved 2026-12-22 (D-0034-1 to 7) · changes [0006](../0006-everywhere/spec.md),
+Status: **Building** (steps 1–3 built) · approved 2026-12-22 (D-0034-1 to 7) · changes [0006](../0006-everywhere/spec.md),
 [0027](../0027-money-v2/spec.md) and the money part of 0031 · ADRs [0023](../../adr/0023-money-account-identity.md), [0025](../../adr/0025-sharing-card-details.md) and
 [0024](../../adr/0024-reading-statements.md) (both proposed) · design system ADR-0020
 Surfaces: web, Android, desktop (web shell). Design: the "ORVYN Money redesign" canvas (22 Dec 2026).

@@ -9,10 +9,12 @@ import {
   type Expected,
   type Iou,
   IouFields,
+  type MoneyDay,
   MONEY_ACCOUNT,
   MONEY_BILL,
   MONEY_BUDGET,
   MONEY_CATEGORY,
+  MONEY_DAY,
   MONEY_IOU,
   MONEY_EXPECTED,
   MONEY_POINT,
@@ -57,6 +59,8 @@ interface MoneyCtx {
   points: Point[];
   stable: StablePart[];
   expected: Expected[];
+  /** spec 0034 step 3: one row a day, oldest first (written by the server) */
+  days: MoneyDay[];
   /** write one of the step 2 lists */
   put(
     entity: typeof MONEY_POOL | typeof MONEY_POINT | typeof MONEY_STABLE | typeof MONEY_EXPECTED,
@@ -100,11 +104,12 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [points, setPoints] = useState<Point[]>([]);
   const [stable, setStable] = useState<StablePart[]>([]);
   const [expected, setExpected] = useState<Expected[]>([]);
+  const [days, setDays] = useState<MoneyDay[]>([]);
   const [ready, setReady] = useState(false);
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, r, d, bl, po, pt, st, ex] = await Promise.all([
+    const [a, c, t, b, r, d, bl, po, pt, st, ex, dy] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
@@ -116,7 +121,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       client.list<Point>(MONEY_POINT),
       client.list<StablePart>(MONEY_STABLE),
       client.list<Expected>(MONEY_EXPECTED),
+      client.list<MoneyDay>(MONEY_DAY),
     ]);
+    setDays([...dy].sort((x, y) => x.day.localeCompare(y.day)));
     setPools(po);
     setPoints(
       pt.map((x) => ({
@@ -164,6 +171,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       points,
       stable,
       expected,
+      days,
       put: (entity, id, f) =>
         write(async (c) => (id ? (await c.upsert(entity, f, id), id) : c.upsert(entity, f))),
       drop: (entity, id) => write((c) => c.remove(entity, id)),
@@ -266,6 +274,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     points,
     stable,
     expected,
+    days,
     write,
   ]);
 

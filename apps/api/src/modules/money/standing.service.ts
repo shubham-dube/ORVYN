@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { MONEY_POINT } from '@orvyn/contracts';
-import { anchorOf, type BalancePoint, type Standing, standing } from '@orvyn/money';
+import {
+  anchorOf,
+  type BalancePoint,
+  type DayTx,
+  type Standing,
+  standing,
+  type StandingInput,
+} from '@orvyn/money';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { DB, type Db } from '../../db/db.module';
 import type { AuthContext } from '../auth/auth.decorators';
@@ -58,6 +65,17 @@ export class StandingService {
 
   /** `day`: the person's own day now (YYYY-MM-DD), for stable debt */
   async of(ownerId: string, now = new Date(), day?: string): Promise<Standing> {
+    return standing({ ...(await this.inputs(ownerId)), asOf: now.toISOString(), day });
+  }
+
+  /**
+   * Everything the rules need, owner-scoped. Only the payments after the oldest figure in use, unless `allTxs` (the
+   * days, spec 0034 §8, which also need payees and who was lent to).
+   */
+  async inputs(
+    ownerId: string,
+    opts: { allTxs?: boolean } = {},
+  ): Promise<Omit<StandingInput, 'asOf'> & { txs: (DayTx & { id: string })[] }> {
     const live = <T extends { ownerId: unknown; deletedAt: unknown }>(t: T) =>
       and(eq(t.ownerId as never, ownerId), isNull(t.deletedAt as never));
     const [accounts, pools, pointRows, stable, expected] = await Promise.all([
@@ -99,10 +117,17 @@ export class StandingService {
       ),
       ...pools.map((p) => anchorOf(points.filter((x) => x.poolId === p.id))),
     ].filter((p): p is BalancePoint => !!p);
-    const since = anchors.length ? new Date(Math.min(...anchors.map((p) => Date.parse(p.at)))) : now;
-    const txs = anchors.length
+    const since = opts.allTxs
+      ? new Date(0)
+      : anchors.length
+        ? new Date(Math.min(...anchors.map((p) => Date.parse(p.at))))
+        : null;
+    const txs = since
       ? await this.db
           .select({
+            id: moneyTransactions.id,
+            merchant: moneyTransactions.merchant,
+            iouId: moneyTransactions.iouId,
             amountMinor: moneyTransactions.amountMinor,
             direction: moneyTransactions.direction,
             occurredAt: moneyTransactions.occurredAt,
@@ -112,9 +137,7 @@ export class StandingService {
           .from(moneyTransactions)
           .where(and(live(moneyTransactions), gt(moneyTransactions.occurredAt, since)))
       : [];
-    return standing({
-      asOf: now.toISOString(),
-      day,
+    return {
       accounts: accounts.map((a) => ({
         id: a.id,
         name: a.name,
@@ -133,6 +156,6 @@ export class StandingService {
       txs: txs.map((t) => ({ ...t, occurredAt: t.occurredAt.toISOString() })),
       stable: stable.map((s) => ({ key: s.key, name: s.name, amountMinor: s.amountMinor, from: s.from })),
       expected: expected.map((e) => ({ id: e.id, name: e.name, amountMinor: e.amountMinor, by: e.by })),
-    });
+    };
   }
 }

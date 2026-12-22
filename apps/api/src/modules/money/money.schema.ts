@@ -370,3 +370,21 @@ export const moneyExpected = pgTable(
   },
   (t) => [index('money_expected_owner_idx').on(t.ownerId)],
 );
+
+/** One day, kept (spec 0034 §8): as known that night, and corrected. Written by the server only. */
+export const moneyDays = pgTable(
+  'money_days',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    day: text('day').notNull(),
+    known: jsonb('known').$type<Record<string, unknown>>().notNull(),
+    corrected: jsonb('corrected').$type<Record<string, unknown>>().notNull(),
+    correctedAt: ts('corrected_at'),
+    via: text('via').notNull().default('night'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [uniqueIndex('money_days_owner_day_idx').on(t.ownerId, t.day)],
+);

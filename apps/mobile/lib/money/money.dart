@@ -22,6 +22,9 @@ const moneyPoint = 'money.point';
 const moneyStable = 'money.stable';
 const moneyExpected = 'money.expected';
 
+/// spec 0034 step 3: one row a day, written by the server only
+const moneyDay = 'money.day';
+
 class TxItem {
   TxItem(this.id, this.data);
   final String id;
@@ -230,6 +233,7 @@ final poolsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyP
 final pointsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyPoint, MoneyRow.new));
 final stableProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyStable, MoneyRow.new));
 final expectedProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyExpected, MoneyRow.new));
+final daysRowsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyDay, MoneyRow.new));
 
 final iousProvider = StreamProvider<List<IouItem>>(
   (ref) => _watch(ref, moneyIou, IouItem.new).map((l) => l..sort((a, b) => b.startedAt.compareTo(a.startedAt))),

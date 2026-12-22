@@ -17,6 +17,7 @@ import {
   JoinRequest,
   MONEY_CATEGORY,
   MoneySettings,
+  SheetImport,
   SpendRequest,
 } from '@orvyn/contracts';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
@@ -31,6 +32,7 @@ import { occurrences } from '@orvyn/today-plan';
 import { moneyBills, moneyBudgets, moneyCategories, moneyRecurring, moneyTransactions } from './money.schema';
 import { AccountsService } from './accounts.service';
 import { BillsService } from './bills.service';
+import { DaysService } from './days.service';
 import { MailCaptureService } from './mail.service';
 import { todaySettings } from '../today/today.schema';
 import { ReviewService } from './review.service';
@@ -48,7 +50,15 @@ export class MoneyController {
     private readonly mail: MailCaptureService,
     private readonly bills: BillsService,
     private readonly accounts: AccountsService,
+    private readonly days: DaysService,
   ) {}
+
+  /** The old spreadsheet, brought in once (spec 0034 §8): figures and stable parts, then every day from its first row. */
+  @Post('sheet')
+  @HttpCode(200)
+  bringInSheet(@Auth() a: AuthContext, @Body(new ZodPipe(SheetImport)) b: SheetImport) {
+    return this.days.bringInSheet(a, b);
+  }
 
   /** "Which account?" answered (spec 0034 §2): the account learns the hint and takes every payment waiting on it. */
   @Post('accounts/claim')

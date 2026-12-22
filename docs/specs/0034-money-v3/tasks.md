@@ -22,12 +22,37 @@ Steps from spec §15. Each ships on its own.
   - [x] Home and the brief use the same sum on the server (`StandingService`)
   - [x] Web and phone: the In hand card (two bars, Short), Where it is, Check balances with In hand moving while typing,
         stable debt and expected editors, card fields (shared limit, borrowed from, statement and pay-by days)
-- [ ] 3. Every day: snapshots, History, the old spreadsheet
+- [x] **3. Every day** (§8)
+  - [x] `dayFigures`, `whyChanged` and `unusual` in `packages/money` and their Dart copy, held to
+        `fixtures/days.json`; the sum is always exact (the rest is "not explained")
+  - [x] Migration 0040: `money_days` (as known, corrected, corrected at, via); synced, written by the server only
+  - [x] `DaysService`: at 23:55 the person's time (a 5-minute job), a few seconds after figures are told (Check
+        balances), and a missed night written from what is known; the night corrects the last 35 days
+  - [x] The old spreadsheet (`readCsv`, `readSheet`, `planSheet`; `POST /money/sheet`): columns matched to accounts,
+        cards and stable parts, a preview, figures kept as points told by the sheet, every day from its first row
+  - [x] Web History (the In hand line, the days, a day's where-it-was, why it changed, unusual, both versions) and the
+        spreadsheet sheet; phone History from Where it is; owner-scope tests
 - [ ] 4. Statements: PDF, matching, review, undo; then CSV, then Excel
 - [ ] 5. Cash from card, cost of debt, dues plan; card details in the Vault; sharing (ADR-0025); pay-by reminders
 - [ ] 6. Spending fixes and insight; remove repeating transactions and bills; drop their tables a release later
 
 ## Choices made while building
+
+Step 3:
+
+- Days are written by the server only (devices are refused), so a day is kept with no phone, no internet and no SMS.
+- Until a day is over both versions are rewritten; after it, "as known" never changes and "corrected" follows edits.
+  Corrections run each night over the last 35 days, and over every day an import touches.
+- Payments that only move money (`counted: false`) still left In hand: a day counts them as spent, so the sum stays
+  exact.
+- Two rows of the spreadsheet are never compared for "not explained": the payments between them were never captured.
+  A sheet figure ranks with the person's own.
+- The spreadsheet is brought in on the web only (a file and a wide table); the phone shows what it filled in. It reads
+  CSV; Excel comes with step 4's Excel statements. The same sheet brought in twice changes nothing.
+- Unusual rules built now: not explained above ₹500, three times the usual at a payee, the same amount twice in 10
+  minutes. "Cost of debt up a quarter" comes with cost of debt (step 5). "Stable debt growing without an edit" can't
+  happen: every change to stable debt is an edit, kept by day.
+- Days and balance points sync in full: a year of days is a few hundred small rows. A window waits until it matters.
 
 Step 2:
 
@@ -35,9 +60,9 @@ Step 2:
   today's problem.
 - Owe (`money.iou`) no longer moves In hand, as §1 and §6 say; it stays on its own card until it feeds In hand later.
 - The old single balance on an account still counts, as a point the person gave, until a newer figure arrives.
-- Balance points sync in full for now; the 90-day window comes with step 3's day snapshots.
-- Left for later steps: asking when a matching credit arrives for expected money (step 5, with groups); "why it
-  changed" (step 3, needs days); the new tab row Now, Spending, Accounts, Cards, History (step 6).
+- Balance points sync in full for now (see step 3).
+- Left for later steps: asking when a matching credit arrives for expected money (step 5, with groups); the new tab
+  row Now, Spending, Accounts, Cards, History (step 6).
 
 Step 1:
 

@@ -23,6 +23,7 @@ import { JoinCard, WhichAccount } from '@/components/money-accounts';
 import { ActivityView } from '@/components/money-activity';
 import { zone } from '@/components/money-bits';
 import { InsightCards } from '@/components/money-brain';
+import { HistoryView } from '@/components/money-history';
 import { AddTransactionSheet, ManageSheet, transactionsCsv } from '@/components/money-extras';
 import { PeopleCard } from '@/components/money-hand';
 import { NowCard, NowSheet } from '@/components/money-now';
@@ -62,6 +63,7 @@ const VIEW_LABEL: Record<MoneyViewKey, string> = {
   overview: 'Overview',
   activity: 'Activity',
   plans: 'Plans',
+  history: 'History',
 };
 const monthName = (m: string) =>
   new Date(`${m}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -157,7 +159,16 @@ function MoneyView() {
       const k = e.key.toLowerCase();
       if (Date.now() - chord.current < 1200) {
         chord.current = 0;
-        const to = k === 'o' ? 'overview' : k === 'a' ? 'activity' : k === 'p' ? 'plans' : null;
+        const to =
+          k === 'o'
+            ? 'overview'
+            : k === 'a'
+              ? 'activity'
+              : k === 'p'
+                ? 'plans'
+                : k === 'h'
+                  ? 'history'
+                  : null;
         if (to) {
           e.preventDefault();
           pickView(to);
@@ -318,8 +329,9 @@ function MoneyView() {
           {wide ? (
             <span className="text-caption text-orv-text3">
               <kbd className="orv-kbd">G</kbd> then <kbd className="orv-kbd">O</kbd>{' '}
-              <kbd className="orv-kbd">A</kbd> <kbd className="orv-kbd">P</kbd> ·{' '}
-              <kbd className="orv-kbd">N</kbd> add · <kbd className="orv-kbd">/</kbd> search
+              <kbd className="orv-kbd">A</kbd> <kbd className="orv-kbd">P</kbd>{' '}
+              <kbd className="orv-kbd">H</kbd> · <kbd className="orv-kbd">N</kbd> add ·{' '}
+              <kbd className="orv-kbd">/</kbd> search
             </span>
           ) : null}
         </div>
@@ -351,8 +363,10 @@ function MoneyView() {
           setQuery={setQuery}
           onOpen={setEditing}
         />
-      ) : (
+      ) : view === 'plans' ? (
         <PlansView month={month} onBill={setBill} onRecurring={setRepeating} onTrack={track} />
+      ) : (
+        <HistoryView />
       )}
 
       <TxSheet tx={editing} onClose={() => setEditing(null)} />

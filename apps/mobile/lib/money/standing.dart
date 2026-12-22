@@ -9,7 +9,7 @@ import 'accounts.dart';
 
 const staleDays = 3;
 const _sameMomentMs = 60 * 60 * 1000;
-const _rank = {'statement': 0, 'person': 1, 'sms': 2, 'mail': 3};
+const _rank = {'statement': 0, 'person': 1, 'sheet': 1, 'sms': 2, 'mail': 3};
 int _rankOf(String s) => _rank[s] ?? 4;
 int _ms(String iso) => DateTime.parse(iso).millisecondsSinceEpoch;
 
@@ -97,8 +97,14 @@ class StandingTx {
     required this.occurredAt,
     this.accountId,
     this.toAccountId,
+    this.id = '',
+    this.merchant,
+    this.iouId,
   });
   factory StandingTx.fromJson(Map<String, dynamic> m) => StandingTx(
+    id: m['id'] as String? ?? '',
+    merchant: m['merchant'] as String?,
+    iouId: m['iouId'] as String?,
     amountMinor: (m['amountMinor'] as num).toInt(),
     direction: m['direction'] as String? ?? 'debit',
     occurredAt: m['occurredAt'] as String,
@@ -110,6 +116,11 @@ class StandingTx {
   final String occurredAt;
   final String? accountId;
   final String? toAccountId;
+
+  /// for the days (spec 0034 §8): which payment, its payee, and whether it was lent
+  final String id;
+  final String? merchant;
+  final String? iouId;
 }
 
 class StablePart {
@@ -332,7 +343,9 @@ int? _valueOf(BalancePoint p, int? limit) =>
   BalancePoint? prev;
   for (final p in sorted) {
     final apart = prev == null || _ms(p.at) - _ms(prev.at) > _sameMomentMs;
-    if (prev != null && apart) {
+    // two rows of the old spreadsheet: the payments between them were never captured, so nothing to explain
+    final fromSheet = prev?.source == 'sheet' && p.source == 'sheet';
+    if (prev != null && apart && !fromSheet) {
       final moved = move(_ms(prev.at), _ms(p.at));
       final expected = _valueOf(prev, limit)! + (owed ? -moved : moved);
       final diff = _valueOf(p, limit)! - expected;

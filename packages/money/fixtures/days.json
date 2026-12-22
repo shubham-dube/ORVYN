@@ -1,0 +1,213 @@
+{
+  "_": "Every day, kept (spec 0034 §8). Shared by packages/money (TS) and apps/mobile (Dart). The person is 5 h 30 min ahead of UTC. Invented names and amounts; amounts in paise.",
+  "offsetMinutes": 330,
+  "input": {
+    "accounts": [
+      { "id": "b1", "name": "Federal Savings", "kind": "bank" },
+      { "id": "k1", "name": "Yarra card", "kind": "card", "creditLimitMinor": 10000000 }
+    ],
+    "points": [
+      {
+        "accountId": "b1",
+        "poolId": null,
+        "at": "2026-12-20T04:00:00.000Z",
+        "kind": "balance",
+        "amountMinor": 5000000,
+        "source": "person"
+      },
+      {
+        "accountId": "k1",
+        "poolId": null,
+        "at": "2026-12-20T04:00:00.000Z",
+        "kind": "free",
+        "amountMinor": 9000000,
+        "source": "person"
+      },
+      {
+        "accountId": "b1",
+        "poolId": null,
+        "at": "2026-12-22T05:00:00.000Z",
+        "kind": "balance",
+        "amountMinor": 6400000,
+        "source": "sms"
+      }
+    ],
+    "stable": [
+      { "key": "s1", "name": "Rent deposit", "amountMinor": 2000000, "from": "2026-12-01" },
+      { "key": "s1", "name": "Rent deposit", "amountMinor": 2500000, "from": "2026-12-22" }
+    ],
+    "txs": [
+      {
+        "id": "t1",
+        "accountId": "k1",
+        "direction": "debit",
+        "amountMinor": 40000,
+        "occurredAt": "2026-12-10T07:00:00.000Z",
+        "merchant": "Cafe Nilgiri"
+      },
+      {
+        "id": "t2",
+        "accountId": "k1",
+        "direction": "debit",
+        "amountMinor": 40000,
+        "occurredAt": "2026-12-12T07:00:00.000Z",
+        "merchant": "Cafe Nilgiri"
+      },
+      {
+        "id": "t3",
+        "accountId": "k1",
+        "direction": "debit",
+        "amountMinor": 40000,
+        "occurredAt": "2026-12-15T07:00:00.000Z",
+        "merchant": "Cafe Nilgiri"
+      },
+      {
+        "id": "t4",
+        "accountId": "b1",
+        "direction": "credit",
+        "amountMinor": 3000000,
+        "occurredAt": "2026-12-21T06:00:00.000Z",
+        "merchant": "Salary"
+      },
+      {
+        "id": "t5",
+        "accountId": "k1",
+        "direction": "debit",
+        "amountMinor": 200000,
+        "occurredAt": "2026-12-21T08:00:00.000Z",
+        "merchant": "Cafe Nilgiri"
+      },
+      {
+        "id": "t6",
+        "accountId": "b1",
+        "direction": "debit",
+        "amountMinor": 500000,
+        "occurredAt": "2026-12-21T09:00:00.000Z",
+        "merchant": "Ravi",
+        "iouId": "i1"
+      },
+      {
+        "id": "t7",
+        "accountId": "b1",
+        "toAccountId": "k1",
+        "direction": "debit",
+        "amountMinor": 1000000,
+        "occurredAt": "2026-12-21T10:00:00.000Z",
+        "merchant": "Card bill"
+      },
+      {
+        "id": "t8",
+        "accountId": "k1",
+        "direction": "debit",
+        "amountMinor": 5000,
+        "occurredAt": "2026-12-22T03:00:00.000Z",
+        "merchant": "Metro card"
+      },
+      {
+        "id": "t9",
+        "accountId": "k1",
+        "direction": "debit",
+        "amountMinor": 5000,
+        "occurredAt": "2026-12-22T03:05:00.000Z",
+        "merchant": "Metro card"
+      },
+      {
+        "id": "t10",
+        "accountId": "b1",
+        "direction": "debit",
+        "amountMinor": 99900,
+        "occurredAt": "2026-12-22T09:00:00.000Z",
+        "merchant": "Moved",
+        "counted": false
+      }
+    ]
+  },
+  "days": [
+    {
+      "day": "2026-12-20",
+      "asOf": "2026-12-20T18:29:59.999Z",
+      "expect": {
+        "inHandMinor": 6000000,
+        "myMoneyMinor": 5000000,
+        "onCardsMinor": 1000000,
+        "stableDebtMinor": 2000000,
+        "cameInMinor": 0,
+        "spentMinor": 0,
+        "lentMinor": 0,
+        "costMinor": 0,
+        "notExplainedMinor": 0
+      },
+      "unusual": []
+    },
+    {
+      "day": "2026-12-21",
+      "asOf": "2026-12-21T18:29:59.999Z",
+      "expect": {
+        "inHandMinor": 8300000,
+        "myMoneyMinor": 6500000,
+        "onCardsMinor": 200000,
+        "stableDebtMinor": 2000000,
+        "cameInMinor": 3000000,
+        "spentMinor": 200000,
+        "lentMinor": 500000,
+        "costMinor": 0,
+        "notExplainedMinor": 0
+      },
+      "unusual": ["big-payment:t5"]
+    },
+    {
+      "day": "2026-12-22",
+      "asOf": "2026-12-22T18:29:59.999Z",
+      "expect": {
+        "inHandMinor": 8590100,
+        "myMoneyMinor": 6300100,
+        "onCardsMinor": 210000,
+        "stableDebtMinor": 2500000,
+        "cameInMinor": 0,
+        "spentMinor": 109900,
+        "lentMinor": 0,
+        "costMinor": 0,
+        "notExplainedMinor": -100000
+      },
+      "unusual": ["not-explained", "twice:t9"]
+    }
+  ],
+  "why": [
+    {
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "expect": {
+        "changeMinor": 2300000,
+        "cameInMinor": 3000000,
+        "spentMinor": 200000,
+        "lentMinor": 500000,
+        "stableChangeMinor": 0,
+        "notExplainedMinor": 0
+      }
+    },
+    {
+      "from": "2026-12-21",
+      "to": "2026-12-22",
+      "expect": {
+        "changeMinor": 290100,
+        "cameInMinor": 0,
+        "spentMinor": 109900,
+        "lentMinor": 0,
+        "stableChangeMinor": 500000,
+        "notExplainedMinor": -100000
+      }
+    },
+    {
+      "from": "2026-12-20",
+      "to": "2026-12-22",
+      "expect": {
+        "changeMinor": 2590100,
+        "cameInMinor": 3000000,
+        "spentMinor": 309900,
+        "lentMinor": 500000,
+        "stableChangeMinor": 500000,
+        "notExplainedMinor": -100000
+      }
+    }
+  ]
+}

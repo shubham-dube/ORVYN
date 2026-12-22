@@ -18,6 +18,8 @@ export const MONEY_POOL = 'money.pool';
 export const MONEY_POINT = 'money.point';
 export const MONEY_STABLE = 'money.stable';
 export const MONEY_EXPECTED = 'money.expected';
+/** spec 0034 step 3: one row a day, written by the server only */
+export const MONEY_DAY = 'money.day';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -396,7 +398,7 @@ export type Pool = PoolFields & { id: string };
  * mail. Only the figure: never the message. `balance` is money in it (a bank) or used on it (a card, a pool);
  * `free` is the limit still free. Exactly one of accountId and poolId.
  */
-export const POINT_SOURCES = ['statement', 'person', 'sms', 'mail'] as const;
+export const POINT_SOURCES = ['statement', 'person', 'sheet', 'sms', 'mail'] as const;
 export const PointFields = z.object({
   accountId: z.string().uuid().nullable().default(null),
   poolId: z.string().uuid().nullable().default(null),
@@ -431,3 +433,51 @@ export const ExpectedFields = z.object({
 });
 export type ExpectedFields = z.infer<typeof ExpectedFields>;
 export type Expected = ExpectedFields & { id: string };
+
+/** A day's figures (spec 0034 §8), as `dayFigures` in @orvyn/money builds them. */
+export const DayFiguresShape = z.object({ day: ymd, inHandMinor: z.number().int() }).passthrough();
+
+/** One day, kept (spec 0034 §8). Only the server writes these. */
+export const DayFields = z.object({
+  day: ymd,
+  /** as known that night: never changes once the day is over */
+  known: DayFiguresShape,
+  /** worked out again after an import or an edit */
+  corrected: DayFiguresShape,
+  correctedAt: isoDateTime.nullable().default(null),
+  /** what wrote it: the night's snapshot, Check balances, or the old spreadsheet */
+  via: z.enum(['night', 'check', 'sheet']).default('night'),
+});
+export type DayFields = z.infer<typeof DayFields>;
+export type MoneyDay = DayFields & { id: string };
+
+/** The old spreadsheet, brought in once (spec 0034 §8): its figures, matched to accounts and stable parts. */
+export const SheetImport = z.object({
+  points: z
+    .array(
+      z.object({
+        accountId: z.string().uuid().nullable().default(null),
+        poolId: z.string().uuid().nullable().default(null),
+        day: ymd,
+        kind: z.enum(['balance', 'free']).default('balance'),
+        amountMinor: z.number().int().min(-1_000_000_000_00).max(1_000_000_000_00),
+      }),
+    )
+    .max(20_000),
+  stable: z
+    .array(
+      z.object({
+        key: z.string().uuid(),
+        name: z.string().trim().min(1).max(80),
+        day: ymd,
+        amountMinor: z.number().int().min(0).max(1_000_000_000_00),
+      }),
+    )
+    .max(20_000),
+});
+export type SheetImport = z.infer<typeof SheetImport>;
+export interface SheetImportResult {
+  points: number;
+  stable: number;
+  days: number;
+}

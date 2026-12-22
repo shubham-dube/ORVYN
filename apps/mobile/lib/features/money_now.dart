@@ -11,6 +11,7 @@ import '../money/hand.dart';
 import '../money/money.dart';
 import '../money/standing.dart';
 import 'money_hand.dart' show AccountSheet;
+import 'money_history.dart';
 import 'money_manage.dart' show toMinor;
 import 'money_ui.dart';
 import 'payment_sheet.dart' show accountIcon;
@@ -315,13 +316,31 @@ class NowSheet extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: OrvButton(
-            key: const Key('check-balances'),
-            label: 'Check balances',
-            icon: LucideIcons.check,
-            variant: ButtonVariant.primary,
-            expand: true,
-            onPressed: () => showGlassSheet<void>(context, (_) => const CheckBalancesSheet()),
+          child: Row(
+            children: [
+              Expanded(
+                child: OrvButton(
+                  key: const Key('money-history'),
+                  label: 'History',
+                  icon: LucideIcons.chartLine,
+                  variant: ButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () => showGlassSheet<void>(context, (_) => const HistorySheet()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: OrvButton(
+                  key: const Key('check-balances'),
+                  label: 'Check balances',
+                  icon: LucideIcons.check,
+                  variant: ButtonVariant.primary,
+                  expand: true,
+                  onPressed: () => showGlassSheet<void>(context, (_) => const CheckBalancesSheet()),
+                ),
+              ),
+            ],
           ),
         ),
       ],
