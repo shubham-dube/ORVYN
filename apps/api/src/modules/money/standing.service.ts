@@ -16,6 +16,7 @@ import { SyncService } from '../sync/sync.service';
 import {
   moneyAccounts,
   moneyExpected,
+  moneyGroups,
   moneyPoints,
   moneyPools,
   moneyStable,
@@ -78,7 +79,7 @@ export class StandingService {
   ): Promise<Omit<StandingInput, 'asOf'> & { txs: (DayTx & { id: string })[] }> {
     const live = <T extends { ownerId: unknown; deletedAt: unknown }>(t: T) =>
       and(eq(t.ownerId as never, ownerId), isNull(t.deletedAt as never));
-    const [accounts, pools, pointRows, stable, expected] = await Promise.all([
+    const [accounts, pools, pointRows, stable, expected, groups] = await Promise.all([
       this.db.select().from(moneyAccounts).where(live(moneyAccounts)),
       this.db.select().from(moneyPools).where(live(moneyPools)),
       this.db.select().from(moneyPoints).where(live(moneyPoints)),
@@ -87,6 +88,7 @@ export class StandingService {
         .select()
         .from(moneyExpected)
         .where(and(live(moneyExpected), isNull(moneyExpected.doneAt))),
+      this.db.select().from(moneyGroups).where(live(moneyGroups)),
     ]);
     const points: BalancePoint[] = pointRows.map((p) => ({
       accountId: p.accountId,
@@ -156,6 +158,14 @@ export class StandingService {
       txs: txs.map((t) => ({ ...t, occurredAt: t.occurredAt.toISOString() })),
       stable: stable.map((s) => ({ key: s.key, name: s.name, amountMinor: s.amountMinor, from: s.from })),
       expected: expected.map((e) => ({ id: e.id, name: e.name, amountMinor: e.amountMinor, by: e.by })),
+      cash: groups.map((g) => ({
+        id: g.id,
+        chargeIds: g.chargeIds,
+        arrivalIds: g.arrivalIds,
+        chargedAt: g.chargedAt.toISOString(),
+        expectedMinor: g.expectedMinor,
+        state: g.state,
+      })),
     };
   }
 }

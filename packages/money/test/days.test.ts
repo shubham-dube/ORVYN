@@ -45,3 +45,26 @@ describe('every day, kept (spec 0034 §8)', () => {
     ]);
   });
 });
+
+describe('cash from a card, day by day (spec 0034 §5)', () => {
+  const C = (
+    JSON.parse(readFileSync(join(__dirname, '../fixtures/days.json'), 'utf8')) as {
+      cash: {
+        input: Omit<StandingInput, 'asOf'> & { txs: (DayTx & { id: string })[] };
+        days: { day: string; asOf: string; expect: Record<string, number> }[];
+        why: { from: string; to: string; expect: Record<string, number> };
+      };
+    }
+  ).cash;
+  const got = new Map(C.days.map((d) => [d.day, dayFigures({ ...C.input, asOf: d.asOf }, d.day, dayOf)]));
+  for (const d of C.days)
+    it(`the figures of ${d.day}`, () => {
+      const f = got.get(d.day)!;
+      for (const [k, v] of Object.entries(d.expect)) expect(f[k as keyof DayFigures], k).toEqual(v);
+    });
+  it('only the cost moved In hand, to the paisa', () => {
+    const between = C.days.filter((d) => d.day > C.why.from && d.day <= C.why.to).map((d) => got.get(d.day)!);
+    const y = whyChanged(got.get(C.why.from)!, got.get(C.why.to)!, between);
+    for (const [k, v] of Object.entries(C.why.expect)) expect(y[k as keyof typeof y], k).toEqual(v);
+  });
+});

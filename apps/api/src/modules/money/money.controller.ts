@@ -24,6 +24,8 @@ import {
   SheetImport,
   SpendRequest,
   BringInRequest,
+  CashArrivedRequest,
+  CashGroupRequest,
 } from '@orvyn/contracts';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { instantAt, wallIn } from '@orvyn/today-parse';
@@ -39,6 +41,7 @@ import { AccountsService } from './accounts.service';
 import { BillsService } from './bills.service';
 import { DaysService } from './days.service';
 import { StatementsService } from './statements.service';
+import { CardsService } from './cards.service';
 import { MailCaptureService } from './mail.service';
 import { todaySettings } from '../today/today.schema';
 import { ReviewService } from './review.service';
@@ -59,7 +62,45 @@ export class MoneyController {
     private readonly accounts: AccountsService,
     private readonly days: DaysService,
     private readonly statements: StatementsService,
+    private readonly cardsSvc: CardsService,
   ) {}
+
+  /** Cards (spec 0034 §4, §5): cash from a card, cost of debt, dues for 30 days with the cheapest cover. */
+  @Get('cards')
+  cardsView(@Auth() a: AuthContext, @Query('loanRateBp') loanRateBp?: string) {
+    const rate = loanRateBp && /^\d{1,5}$/.test(loanRateBp) ? Number(loanRateBp) : null;
+    return this.cardsSvc.cards(a.userId, rate);
+  }
+
+  /** "Yes, this was cash from the card" (also made by hand). */
+  @Post('cash')
+  @HttpCode(200)
+  makeCash(@Auth() a: AuthContext, @Body(new ZodPipe(CashGroupRequest)) b: CashGroupRequest) {
+    return this.cardsSvc.makeCash(a, b);
+  }
+
+  /** "No, it wasn't": the suggestion stops. */
+  @Post('cash/not/:chargeId')
+  @HttpCode(204)
+  async notCash(@Auth() a: AuthContext, @Param('chargeId', ParseUUIDPipe) chargeId: string) {
+    await this.cardsSvc.notCash(a, chargeId);
+  }
+
+  @Post('cash/:id/arrived')
+  @HttpCode(204)
+  async cashArrived(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(CashArrivedRequest)) b: CashArrivedRequest,
+  ) {
+    await this.cardsSvc.arrived(a, id, b);
+  }
+
+  @Post('cash/:id/undo')
+  @HttpCode(204)
+  async undoCash(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.cardsSvc.undo(a, id);
+  }
 
   /**
    * A statement (spec 0034 §7, ADR-0024): the file's bytes as the body, its name in `x-file-name` (URI-encoded), a

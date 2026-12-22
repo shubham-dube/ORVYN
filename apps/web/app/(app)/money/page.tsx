@@ -24,6 +24,7 @@ import { ActivityView } from '@/components/money-activity';
 import { zone } from '@/components/money-bits';
 import { InsightCards } from '@/components/money-brain';
 import { HistoryView } from '@/components/money-history';
+import { CardsView } from '@/components/money-cards';
 import { AddTransactionSheet, ManageSheet, transactionsCsv } from '@/components/money-extras';
 import { PeopleCard } from '@/components/money-hand';
 import { NowCard, NowSheet } from '@/components/money-now';
@@ -64,6 +65,7 @@ const VIEW_LABEL: Record<MoneyViewKey, string> = {
   overview: 'Overview',
   activity: 'Activity',
   plans: 'Plans',
+  cards: 'Cards',
   history: 'History',
 };
 const monthName = (m: string) =>
@@ -165,11 +167,13 @@ function MoneyView() {
             ? 'overview'
             : k === 'a'
               ? 'activity'
-              : k === 'p'
-                ? 'plans'
-                : k === 'h'
-                  ? 'history'
-                  : null;
+              : k === 'c'
+                ? 'cards'
+                : k === 'p'
+                  ? 'plans'
+                  : k === 'h'
+                    ? 'history'
+                    : null;
         if (to) {
           e.preventDefault();
           pickView(to);
@@ -364,6 +368,8 @@ function MoneyView() {
           setQuery={setQuery}
           onOpen={setEditing}
         />
+      ) : view === 'cards' ? (
+        <CardsView />
       ) : view === 'plans' ? (
         <PlansView month={month} onBill={setBill} onRecurring={setRepeating} onTrack={track} />
       ) : (

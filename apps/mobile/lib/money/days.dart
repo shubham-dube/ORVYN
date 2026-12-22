@@ -83,20 +83,52 @@ class DayFigures {
   final int notExplainedMinor;
 }
 
-/// What a day's payments did to In hand. Moves between my own accounts are zero.
-({int cameIn, int spent, int lent}) dayMoves(List<StandingTx> txs, String day, String Function(String) dayOf) {
-  var cameIn = 0, spent = 0, lent = 0;
+final _costs = [
+  RegExp(r'\b(?:[icsu]?gst|service tax)\b', caseSensitive: false),
+  RegExp(r'\blate\s*(?:payment\s*)?(?:fee|fees|charges?)\b', caseSensitive: false),
+  RegExp(r'\bcash\s*(?:advance|withdrawal)?\s*(?:fee|fees|charges?)\b', caseSensitive: false),
+  RegExp(r'\b(?:interest|finance\s*charges?)\b', caseSensitive: false),
+  RegExp(
+    r'\b(?:annual|joining|renewal|membership|over\s*limit|overlimit)\s*(?:fee|fees|charges?)\b',
+    caseSensitive: false,
+  ),
+];
+
+/// Whether a card line is a cost of debt (interest, late fee, cash charge, GST, a card's fee); packages/money cards.ts.
+bool isCostOfDebt(String text) => _costs.any((r) => r.hasMatch(text));
+
+/// What a day's payments did to In hand. Moves between my own accounts are zero. Cash from a card is neither spent
+/// nor come in: only its cost counts, on the day of the charge; interest, fees and GST on a card are cost of debt.
+({int cameIn, int spent, int lent, int cost}) dayMoves(
+  List<StandingTx> txs,
+  String day,
+  String Function(String) dayOf, {
+  List<CashGroup> cash = const [],
+  Set<String> cardIds = const {},
+}) {
+  var cameIn = 0, spent = 0, lent = 0, cost = 0;
+  final grouped = <String>{};
+  // a cancelled group is a "no": it only stops the suggestion
+  for (final g in cash.where((x) => x.state != 'cancelled')) {
+    grouped
+      ..addAll(g.chargeIds)
+      ..addAll(g.arrivalIds);
+    if (dayOf(g.chargedAt) == day) cost += cashCharged(g, txs) - cashTarget(g, txs);
+  }
   for (final t in txs) {
     if (dayOf(t.occurredAt) != day || t.accountId == null || t.toAccountId != null) continue;
+    if (t.id.isNotEmpty && grouped.contains(t.id)) continue;
     if (t.direction == 'credit') {
       cameIn += t.amountMinor;
     } else if (t.iouId != null) {
       lent += t.amountMinor;
+    } else if (cardIds.contains(t.accountId) && isCostOfDebt(t.merchant ?? '')) {
+      cost += t.amountMinor;
     } else {
       spent += t.amountMinor;
     }
   }
-  return (cameIn: cameIn, spent: spent, lent: lent);
+  return (cameIn: cameIn, spent: spent, lent: lent, cost: cost);
 }
 
 /// The day as it stood at its end (`asOf`, the last moment of `day` the person's time).
@@ -107,6 +139,7 @@ DayFigures dayFigures({
   required List<StandingTx> txs,
   List<StablePart> stable = const [],
   List<ExpectedMoney> expected = const [],
+  List<CashGroup> cash = const [],
   required String asOf,
   required String day,
   required String Function(String) dayOf,
@@ -118,10 +151,20 @@ DayFigures dayFigures({
     txs: txs,
     stable: stable,
     expected: expected,
+    cash: cash,
     asOf: asOf,
     day: day,
   );
-  final m = dayMoves(txs, day, dayOf);
+  final m = dayMoves(
+    txs,
+    day,
+    dayOf,
+    cash: cash,
+    cardIds: {
+      for (final a in accounts)
+        if (a.kind == 'card') a.id,
+    },
+  );
   return DayFigures(
     day: day,
     inHandMinor: s.inHandMinor,
@@ -145,6 +188,7 @@ DayFigures dayFigures({
     cameInMinor: m.cameIn,
     spentMinor: m.spent,
     lentMinor: m.lent,
+    costMinor: m.cost,
     notExplainedMinor: s.notExplained.where((n) => dayOf(n.at) == day).fold(0, (a, n) => a + n.amountMinor),
   );
 }

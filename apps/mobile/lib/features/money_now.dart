@@ -10,6 +10,7 @@ import '../design/toast.dart';
 import '../money/hand.dart';
 import '../money/money.dart';
 import '../money/standing.dart';
+import 'money_cards.dart';
 import 'money_hand.dart' show AccountSheet;
 import 'money_history.dart';
 import 'money_manage.dart' show toMinor;
@@ -260,7 +261,17 @@ class NowSheet extends ConsumerWidget {
                       : 'Tell ORVYN what’s in your accounts and on your cards once, with Check balances.',
                   style: OrvText.muted(l),
                 ),
-              if (mine.isNotEmpty) group('My money', s.myMoneyMinor, [for (final a in mine) row(a)]),
+              if (mine.isNotEmpty || s.onTheWayMinor > 0)
+                group('My money', s.myMoneyMinor, [
+                  for (final a in mine) row(a),
+                  if (s.onTheWayMinor > 0)
+                    SheetRow(
+                      key: const Key('on-the-way'),
+                      icon: LucideIcons.banknote,
+                      label: 'On the way',
+                      value: signedMoney(s.onTheWayMinor),
+                    ),
+                ]),
               if (s.pools.isNotEmpty || loose.isNotEmpty)
                 group('On cards', -s.onCardsMinor, [
                   for (final p in s.pools) ...[
@@ -318,6 +329,17 @@ class NowSheet extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Row(
             children: [
+              Expanded(
+                child: OrvButton(
+                  key: const Key('money-cards'),
+                  label: 'Cards',
+                  icon: LucideIcons.creditCard,
+                  variant: ButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () => showGlassSheet<void>(context, (_) => const CardsSheet()),
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: OrvButton(
                   key: const Key('money-history'),

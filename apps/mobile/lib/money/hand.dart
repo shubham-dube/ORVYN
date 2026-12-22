@@ -101,13 +101,24 @@ Hand handOf(List<AccountItem> accounts, List<TxItem> txs, List<IouItem> ious) {
 
 /// The phone's local data that In hand is worked out from (spec 0034 §1).
 class StandingData {
-  const StandingData(this.accounts, this.txs, this.pools, this.points, this.stable, this.expected);
+  const StandingData(
+    this.accounts,
+    this.txs,
+    this.pools,
+    this.points,
+    this.stable,
+    this.expected, [
+    this.groups = const [],
+  ]);
   final List<AccountItem> accounts;
   final List<TxItem> txs;
   final List<MoneyRow> pools;
   final List<MoneyRow> points;
   final List<MoneyRow> stable;
   final List<MoneyRow> expected;
+
+  /// cash taken from cards (spec 0034 §5)
+  final List<MoneyRow> groups;
 
   /// `extra`: figures being typed in Check balances
   Standing at(DateTime now, [List<BalancePoint> extra = const []]) => standing(
@@ -121,10 +132,14 @@ class StandingData {
     points: [for (final p in points) BalancePoint.fromJson(p.json), ...extra],
     txs: [
       for (final t in txs)
-        if (t.data['occurredAt'] is String) StandingTx.fromJson(t.data),
+        if (t.data['occurredAt'] is String) StandingTx.fromJson({...t.data, 'id': t.id}),
     ],
     stable: [for (final s in stable) StablePart.fromJson(s.json)],
     expected: [for (final e in expected) ExpectedMoney.fromJson(e.json)],
+    cash: [
+      for (final g in groups)
+        if (g.data['chargedAt'] is String) CashGroup.fromJson(g.json),
+    ],
   );
 }
 
@@ -136,6 +151,7 @@ final standingDataProvider = Provider<StandingData>(
     ref.watch(pointsProvider).value ?? const [],
     ref.watch(stableProvider).value ?? const [],
     ref.watch(expectedProvider).value ?? const [],
+    ref.watch(groupsProvider).value ?? const [],
   ),
 );
 

@@ -192,6 +192,14 @@ function AccountForm({
   const [holder, setHolder] = useState(account?.holder ?? '');
   const [statementDay, setStatementDay] = useState(account?.statementDay ? String(account.statementDay) : '');
   const [dueDay, setDueDay] = useState(account?.dueDay ? String(account.dueDay) : '');
+  // spec 0034 §4, §5: what taking cash costs, the yearly fee, a reminder before the pay-by day
+  const [cashPct, setCashPct] = useState(
+    account?.cashChargeBp !== null && account?.cashChargeBp !== undefined
+      ? String(account.cashChargeBp / 100)
+      : '',
+  );
+  const [fee, setFee] = useState(account?.yearlyFeeMinor ? String(account.yearlyFeeMinor / 100) : '');
+  const [remind, setRemind] = useState(account?.remindDue ?? false);
   const owed = OWED.includes(kind);
   const banked = kind === 'bank' || kind === 'card' || kind === 'loan';
   const card = kind === 'card';
@@ -222,6 +230,9 @@ function AccountForm({
           holder: card ? holder.trim() || null : null,
           statementDay: card ? dayOf(statementDay) : null,
           dueDay: card ? dayOf(dueDay) : null,
+          cashChargeBp: card && /^\d+(\.\d+)?$/.test(cashPct) ? Math.round(Number(cashPct) * 100) : null,
+          yearlyFeeMinor: card ? toMinor(fee) : null,
+          remindDue: card && remind,
         });
         // what's in it now is a figure the person checked (spec 0034 §3); payments move it from here
         const b = bal.trim() === '0' ? 0 : toMinor(bal);
@@ -418,7 +429,32 @@ function AccountForm({
                 />
               )}
             </Field>
+            <Field label="Cash charge (%)">
+              {(id) => (
+                <Input
+                  id={id}
+                  inputMode="decimal"
+                  value={cashPct}
+                  placeholder="2.5"
+                  onChange={(e) => setCashPct(e.target.value.replace(/[^\d.]/g, ''))}
+                />
+              )}
+            </Field>
+            <Field label="Yearly fee (₹)">
+              {(id) => (
+                <Input id={id} inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+              )}
+            </Field>
           </div>
+          <label className="flex items-center justify-between gap-3 text-body">
+            <span>
+              Remind me before the pay-by day
+              <span className="block text-caption text-orv-text2">
+                Three days before, and on the day, if any is left.
+              </span>
+            </span>
+            <Switch label="Remind me before the pay-by day" checked={remind} onChange={setRemind} />
+          </label>
         </>
       ) : null}
       <Field

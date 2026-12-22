@@ -11,6 +11,8 @@
  * - Between two points, the payments should explain the difference; what they don't is **not explained**. ORVYN
  *   never invents a payment to make a sum work.
  * - Stable debt is a list of named parts, each change a new row from a date. Expected money never counts in In hand.
+ * - Cash taken from a card (§5): until it reaches the bank it is **on the way** and counts as my money, so the charge
+ *   moves In hand by its cost only.
  *
  * Pure; the phone runs a Dart copy held to `fixtures/standing.json`.
  */
@@ -54,6 +56,7 @@ export interface PoolIn {
 }
 
 export interface StandingTx {
+  id?: string;
   amountMinor: number;
   direction: 'debit' | 'credit' | string;
   occurredAt: string;
@@ -76,6 +79,47 @@ export interface ExpectedIn {
   amountMinor: number;
   by?: string | null;
   doneAt?: string | null;
+}
+
+/** Cash taken from a card (spec 0034 §5): the card charges, what should arrive, and what did. */
+export interface CashGroupIn {
+  id: string;
+  chargeIds: string[];
+  arrivalIds: string[];
+  /** when the card was charged */
+  chargedAt: string;
+  /** what should arrive in the bank */
+  expectedMinor: number;
+  state: 'on_the_way' | 'arrived' | 'cancelled' | string;
+}
+
+/** What a cash group should end up as in the bank: what arrived once it's over, what's expected before. */
+export function cashTarget(g: CashGroupIn, txs: StandingTx[]): number {
+  if (g.state === 'cancelled') return 0;
+  if (g.state !== 'arrived') return g.expectedMinor;
+  return txs.filter((t) => t.id && g.arrivalIds.includes(t.id)).reduce((s, t) => s + t.amountMinor, 0);
+}
+
+/** What a cash group charged the cards. */
+export function cashCharged(g: CashGroupIn, txs: StandingTx[]): number {
+  return txs
+    .filter((t) => t.id && g.chargeIds.includes(t.id))
+    .reduce((s, t) => s + (t.direction === 'credit' ? -t.amountMinor : t.amountMinor), 0);
+}
+
+/** Money on its way to a bank at a moment: each group's target less what had arrived by then. */
+export function onTheWayAt(groups: CashGroupIn[], txs: StandingTx[], asOf: string) {
+  const at = Date.parse(asOf);
+  const out: { id: string; amountMinor: number; since: string }[] = [];
+  for (const g of groups) {
+    if (g.state === 'cancelled' || Date.parse(g.chargedAt) > at) continue;
+    const arrived = txs
+      .filter((t) => t.id && g.arrivalIds.includes(t.id) && Date.parse(t.occurredAt) <= at)
+      .reduce((s, t) => s + t.amountMinor, 0);
+    const left = cashTarget(g, txs) - arrived;
+    if (left > 0) out.push({ id: g.id, amountMinor: left, since: g.chargedAt });
+  }
+  return out;
 }
 
 export interface Known {
@@ -133,6 +177,9 @@ export interface Standing {
   expectedMinor: number;
   afterExpectedMinor: number;
   allClearedMinor: number;
+  /** cash from a card not yet in the bank; part of My money */
+  onTheWayMinor: number;
+  onTheWay: { id: string; amountMinor: number; since: string }[];
   loansMinor: number;
   accounts: AccountStanding[];
   pools: PoolStanding[];
@@ -258,6 +305,8 @@ export interface StandingInput {
   txs: StandingTx[];
   stable?: StablePartIn[];
   expected?: ExpectedIn[];
+  /** cash taken from cards (spec 0034 §5) */
+  cash?: CashGroupIn[];
   /** the moment it's worked out for (ISO) */
   asOf: string;
   /** the person's own day at that moment (YYYY-MM-DD), for stable debt; the UTC day when not given */
@@ -340,6 +389,9 @@ export function standing(input: StandingInput): Standing {
     onCards += pool.usedMinor === null ? cardsUsed : Math.max(pool.usedMinor, cardsUsed);
   }
   // borrowed cards sit outside the pools: only my part, already counted above when not pooled
+  const onTheWay = onTheWayAt(input.cash ?? [], txs, asOf);
+  const onTheWayMinor = onTheWay.reduce((s, w) => s + w.amountMinor, 0);
+  mine += onTheWayMinor;
   const day = input.day ?? asOf.slice(0, 10);
   const stable = stableOn(input.stable ?? [], day);
   const stableDebt = stable.reduce((s, p) => s + p.amountMinor, 0);
@@ -355,6 +407,8 @@ export function standing(input: StandingInput): Standing {
     expectedMinor,
     afterExpectedMinor: inHand + expectedMinor,
     allClearedMinor: mine - onCards,
+    onTheWayMinor,
+    onTheWay,
     loansMinor: loans,
     accounts,
     pools: poolsOut,
@@ -372,6 +426,7 @@ export function standing(input: StandingInput): Standing {
         .map((p) => p.name),
     ],
     anyKnown:
+      onTheWayMinor > 0 ||
       accounts.some((a) => a.nowMinor !== null) ||
       poolsOut.some((p) => p.usedMinor !== null) ||
       stable.length > 0,

@@ -17,6 +17,7 @@ void main() {
     txs: [for (final t in list(i['txs'])) StandingTx.fromJson(t)],
     stable: [for (final s in list(i['stable'])) StablePart.fromJson(s)],
     expected: [for (final e in list(i['expected'])) ExpectedMoney.fromJson(e)],
+    cash: [for (final g in list(i['cash'])) CashGroup.fromJson(g)],
   );
 
   group('where my money stands', () {
@@ -34,6 +35,7 @@ void main() {
           'afterExpectedMinor': s.afterExpectedMinor,
           'allClearedMinor': s.allClearedMinor,
           'loansMinor': s.loansMinor,
+          'onTheWayMinor': s.onTheWayMinor,
           'unknown': s.unknown,
           'anyKnown': s.anyKnown,
           'stable': [

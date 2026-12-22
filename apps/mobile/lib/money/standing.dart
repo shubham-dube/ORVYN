@@ -155,6 +155,63 @@ class ExpectedMoney {
   final String? doneAt;
 }
 
+/// Cash taken from a card (spec 0034 §5): the card charges, what should arrive, and what did.
+class CashGroup {
+  const CashGroup({
+    required this.id,
+    required this.chargeIds,
+    required this.arrivalIds,
+    required this.chargedAt,
+    required this.expectedMinor,
+    required this.state,
+  });
+  factory CashGroup.fromJson(Map<String, dynamic> m) => CashGroup(
+    id: m['id'] as String,
+    chargeIds: [for (final x in (m['chargeIds'] as List? ?? const [])) x as String],
+    arrivalIds: [for (final x in (m['arrivalIds'] as List? ?? const [])) x as String],
+    chargedAt: m['chargedAt'] as String,
+    expectedMinor: (m['expectedMinor'] as num? ?? 0).toInt(),
+    state: m['state'] as String? ?? 'on_the_way',
+  );
+  final String id;
+  final List<String> chargeIds;
+  final List<String> arrivalIds;
+  final String chargedAt;
+  final int expectedMinor;
+  final String state;
+}
+
+/// What a cash group should end up as in the bank: what arrived once it's over, what's expected before.
+int cashTarget(CashGroup g, List<StandingTx> txs) {
+  if (g.state == 'cancelled') return 0;
+  if (g.state != 'arrived') return g.expectedMinor;
+  return txs.where((t) => g.arrivalIds.contains(t.id)).fold(0, (s, t) => s + t.amountMinor);
+}
+
+/// What a cash group charged the cards.
+int cashCharged(CashGroup g, List<StandingTx> txs) => txs
+    .where((t) => g.chargeIds.contains(t.id))
+    .fold(0, (s, t) => s + (t.direction == 'credit' ? -t.amountMinor : t.amountMinor));
+
+/// Money on its way to a bank at a moment: each group's target less what had arrived by then.
+List<({String id, int amountMinor, String since})> onTheWayAt(
+  List<CashGroup> groups,
+  List<StandingTx> txs,
+  String asOf,
+) {
+  final at = _ms(asOf);
+  final out = <({String id, int amountMinor, String since})>[];
+  for (final g in groups) {
+    if (g.state == 'cancelled' || _ms(g.chargedAt) > at) continue;
+    final arrived = txs
+        .where((t) => g.arrivalIds.contains(t.id) && _ms(t.occurredAt) <= at)
+        .fold(0, (s, t) => s + t.amountMinor);
+    final left = cashTarget(g, txs) - arrived;
+    if (left > 0) out.add((id: g.id, amountMinor: left, since: g.chargedAt));
+  }
+  return out;
+}
+
 class Known {
   const Known(this.source, this.at);
   final String source;
@@ -245,8 +302,13 @@ class Standing {
     required this.notExplained,
     required this.unknown,
     required this.anyKnown,
+    this.onTheWay = const [],
   });
   final int myMoneyMinor;
+
+  /// cash from a card not yet in the bank; part of My money
+  final List<({String id, int amountMinor, String since})> onTheWay;
+  int get onTheWayMinor => onTheWay.fold(0, (s, w) => s + w.amountMinor);
   final int onCardsMinor;
   final int stableDebtMinor;
   final int expectedMinor;
@@ -386,6 +448,7 @@ Standing standing({
   required List<StandingTx> txs,
   List<StablePart> stable = const [],
   List<ExpectedMoney> expected = const [],
+  List<CashGroup> cash = const [],
   required String asOf,
 
   /// the person's own day at that moment (YYYY-MM-DD), for stable debt; the UTC day when not given
@@ -485,6 +548,8 @@ Standing standing({
     final used = pool.usedMinor;
     onCards += used == null ? cardsUsed : (used > cardsUsed ? used : cardsUsed);
   }
+  final way = onTheWayAt(cash, txs, asOf);
+  mine += way.fold(0, (s, w) => s + w.amountMinor);
   final st = stableOn(stable, day ?? asOf.substring(0, 10));
   final open = [
     for (final e in expected)
@@ -502,13 +567,18 @@ Standing standing({
     stable: st,
     expected: open,
     notExplained: notExplained,
+    onTheWay: way,
     unknown: [
       for (final a in out)
         if (a.nowMinor == null && a.poolId == null) a.name,
       for (final p in poolsOut)
         if (p.usedMinor == null && !p.cards.any((id) => out.firstWhere((a) => a.id == id).nowMinor != null)) p.name,
     ],
-    anyKnown: out.any((a) => a.nowMinor != null) || poolsOut.any((p) => p.usedMinor != null) || st.isNotEmpty,
+    anyKnown:
+        way.isNotEmpty ||
+        out.any((a) => a.nowMinor != null) ||
+        poolsOut.any((p) => p.usedMinor != null) ||
+        st.isNotEmpty,
   );
 }
 

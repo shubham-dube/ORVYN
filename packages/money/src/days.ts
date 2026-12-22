@@ -8,7 +8,15 @@
  * the caller says which day a moment falls on (the person's time zone). The phone runs a Dart copy held to
  * `fixtures/days.json`.
  */
-import { type StandingInput, type StandingTx, standing } from './standing';
+import { costKindOf } from './cards';
+import {
+  type CashGroupIn,
+  cashCharged,
+  cashTarget,
+  type StandingInput,
+  type StandingTx,
+  standing,
+} from './standing';
 
 export interface DayTx extends StandingTx {
   /** lent to someone or paid for them */
@@ -43,19 +51,37 @@ export interface DayFigures {
   notExplainedMinor: number;
 }
 
-/** What a day's payments were, by what they do to In hand. */
-export function dayMoves(txs: DayTx[], day: string, dayOf: (iso: string) => string) {
+/**
+ * What a day's payments were, by what they do to In hand. Cash from a card is neither spent nor come in: only its cost
+ * counts, on the day of the charge. Interest, late fees, cash charges and their GST on a card are cost of debt.
+ */
+export function dayMoves(
+  txs: DayTx[],
+  day: string,
+  dayOf: (iso: string) => string,
+  opts: { cash?: CashGroupIn[]; cardIds?: string[] } = {},
+) {
   let cameIn = 0;
   let spent = 0;
   let lent = 0;
+  let cost = 0;
+  const grouped = new Set<string>();
+  // a cancelled group is a "no": it only stops the suggestion
+  for (const g of (opts.cash ?? []).filter((x) => x.state !== 'cancelled')) {
+    for (const id of [...g.chargeIds, ...g.arrivalIds]) grouped.add(id);
+    if (dayOf(g.chargedAt) === day) cost += cashCharged(g, txs) - cashTarget(g, txs);
+  }
+  const cards = new Set(opts.cardIds ?? []);
   for (const t of txs) {
     // money that left for something not counted as spending (spec 0014) still left In hand, so it's spent here
     if (dayOf(t.occurredAt) !== day || !t.accountId || t.toAccountId) continue;
+    if (t.id && grouped.has(t.id)) continue;
     if (t.direction === 'credit') cameIn += t.amountMinor;
     else if (t.iouId) lent += t.amountMinor;
+    else if (cards.has(t.accountId) && costKindOf(t.merchant ?? '')) cost += t.amountMinor;
     else spent += t.amountMinor;
   }
-  return { cameInMinor: cameIn, spentMinor: spent, lentMinor: lent, costMinor: 0 };
+  return { cameInMinor: cameIn, spentMinor: spent, lentMinor: lent, costMinor: cost };
 }
 
 /**
@@ -86,7 +112,10 @@ export function dayFigures(
     })),
     pools: s.pools.map((p) => ({ id: p.id, name: p.name, usedMinor: p.usedMinor, freeMinor: p.freeMinor })),
     stable: s.stable,
-    ...dayMoves(input.txs, day, dayOf),
+    ...dayMoves(input.txs, day, dayOf, {
+      cash: input.cash,
+      cardIds: input.accounts.filter((a) => a.kind === 'card').map((a) => a.id),
+    }),
     notExplainedMinor: s.notExplained
       .filter((n) => dayOf(n.at) === day)
       .reduce((sum, n) => sum + n.amountMinor, 0),

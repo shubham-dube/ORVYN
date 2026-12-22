@@ -22,6 +22,8 @@ export const MONEY_EXPECTED = 'money.expected';
 export const MONEY_DAY = 'money.day';
 /** spec 0034 step 4: a statement brought in (never its contents), written by the server only */
 export const MONEY_IMPORT = 'money.import';
+/** spec 0034 step 5: cash taken from a card (charge, arrival, cost), written by the server only */
+export const MONEY_GROUP = 'money.group';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -82,6 +84,17 @@ export const AccountFields = z.object({
   /** day of the month the statement is made, and the day to pay by */
   statementDay: z.number().int().min(1).max(31).nullable().default(null),
   dueDay: z.number().int().min(1).max(31).nullable().default(null),
+  /** a card's usual cost of taking cash from it, in basis points (250 = 2.5 %) (spec 0034 §4) */
+  cashChargeBp: z.number().int().min(0).max(2000).nullable().default(null),
+  /** a card's yearly fee, and what spending a year waives it */
+  yearlyFeeMinor: z.number().int().min(0).max(10_000_000).nullable().default(null),
+  feeWaiverMinor: z.number().int().min(0).max(1_000_000_000_00).nullable().default(null),
+  /** the Vault item (type card) holding its number, expiry, CVV, PIN and photos; Money never sees them (§4) */
+  vaultItemId: z.string().uuid().nullable().default(null),
+  /** a reminder before its pay-by day (D-0034-5): one switch per card, off at first */
+  remindDue: z.boolean().default(false),
+  /** payees the person said "always for this payee" to: cash from this card is grouped without asking (§5) */
+  cashPayees: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
 });
 export type AccountFields = z.infer<typeof AccountFields>;
 export type Account = AccountFields & { id: string };
@@ -161,6 +174,8 @@ export const TransactionFields = z.object({
   fingerprint: z.string().max(200).nullable().default(null),
   /** the statement import that brought it in or joined it */
   importId: z.string().uuid().nullable().default(null),
+  /** cash from a card: the group this charge or arrival belongs to (spec 0034 §5) */
+  groupId: z.string().uuid().nullable().default(null),
 });
 export type TransactionFields = z.infer<typeof TransactionFields>;
 export type Transaction = TransactionFields & { id: string };
@@ -593,4 +608,78 @@ export interface SheetImportResult {
   points: number;
   stable: number;
   days: number;
+}
+
+/**
+ * Cash taken from a card (spec 0034 §5): one group of three sides, the charge on the card, the money arriving in a
+ * bank, and the difference, which is the only cost. Written by the server when the person says yes.
+ */
+export const GroupFields = z.object({
+  kind: z.enum(['cash']).default('cash'),
+  state: z.enum(['on_the_way', 'arrived', 'cancelled']).default('on_the_way'),
+  chargeIds: z.array(z.string().uuid()).min(1).max(6),
+  arrivalIds: z.array(z.string().uuid()).max(6).default([]),
+  /** the bank it should arrive in */
+  toAccountId: z.string().uuid().nullable().default(null),
+  expectedMinor: z.number().int().min(0).max(1_000_000_000_00),
+  payee: z.string().max(120).default(''),
+  chargedAt: isoDateTime,
+  /** made without asking, because the person said "always for this payee" */
+  auto: z.boolean().default(false),
+});
+export type GroupFields = z.infer<typeof GroupFields>;
+export type MoneyGroup = GroupFields & { id: string };
+
+export const CashGroupRequest = z.object({
+  chargeIds: z.array(z.string().uuid()).min(1).max(6),
+  arrivalIds: z.array(z.string().uuid()).max(6).default([]),
+  toAccountId: z.string().uuid().nullable().optional(),
+  /** what should arrive, when nothing has yet */
+  expectedMinor: z.number().int().min(0).max(1_000_000_000_00).optional(),
+  /** "always for this payee" */
+  always: z.boolean().default(false),
+});
+export type CashGroupRequest = z.infer<typeof CashGroupRequest>;
+
+export const CashArrivedRequest = z.object({ arrivalIds: z.array(z.string().uuid()).min(1).max(6) });
+export type CashArrivedRequest = z.infer<typeof CashArrivedRequest>;
+
+export interface CardsView {
+  /** suggested groups: say yes or no */
+  suggestions: {
+    chargeId: string;
+    arrivalId: string | null;
+    chargeMinor: number;
+    expectedMinor: number;
+    costMinor: number;
+    payee: string;
+    reason: 'amount' | 'payee';
+    cardId: string;
+    toAccountId: string | null;
+    day: string;
+  }[];
+  groups: (MoneyGroup & { chargeMinor: number; arrivedMinor: number; costMinor: number; late: boolean; arrivalId: string | null })[];
+  dues: {
+    dues: {
+      id: string;
+      name: string;
+      dueOn: string;
+      billedMinor: number | null;
+      paidMinor: number;
+      leftMinor: number;
+      guessed: boolean;
+    }[];
+    totalMinor: number;
+    shortMinor: number;
+    plan: { cardId: string; name: string; amountMinor: number; costMinor: number | null }[];
+    uncoveredMinor: number;
+  };
+  costs: {
+    month: string;
+    costMinor: number;
+    byKind: Partial<Record<'interest' | 'late' | 'cash' | 'gst' | 'fee', number>>;
+    avgOnCardsMinor: number | null;
+    yearRateBp: number | null;
+    loanMinor: number | null;
+  }[];
 }

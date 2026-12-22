@@ -26,6 +26,8 @@ import {
   MONEY_DAY,
   ImportFields,
   MONEY_IMPORT,
+  MONEY_GROUP,
+  GroupFields,
 } from '@orvyn/contracts';
 import { mergeSighting } from '@orvyn/money';
 import { and, eq, isNull, ne, type SQL } from 'drizzle-orm';
@@ -56,8 +58,10 @@ import {
   moneyStable,
   moneyDays,
   moneyImports,
+  moneyGroups,
 } from './money.schema';
 import { StatementsService } from './statements.service';
+import { CardsService } from './cards.service';
 import { DaysService } from './days.service';
 import { RecurringService } from './recurring.service';
 import { ReviewService } from './review.service';
@@ -186,6 +190,19 @@ class MoneyEntities implements OnModuleInit {
         },
       }),
     );
+    // cash taken from a card (spec 0034 §5): the server writes it when the person says yes
+    this.registry.register(
+      tableEntity({
+        name: MONEY_GROUP,
+        entitlement: 'money',
+        table: moneyGroups,
+        schema: GroupFields,
+        timestamps: ['chargedAt'],
+        validate: async () => {
+          if (!serverOrigin.getStore()) throw new Rejected('cash groups are written by the server');
+        },
+      }),
+    );
     // a day kept (spec 0034 §8): only the server writes one
     this.registry.register(
       tableEntity({
@@ -300,6 +317,7 @@ class MoneyEntities implements OnModuleInit {
     StandingService,
     DaysService,
     StatementsService,
+    CardsService,
     MoneyEntities,
     AccountsService,
     RecurringService,

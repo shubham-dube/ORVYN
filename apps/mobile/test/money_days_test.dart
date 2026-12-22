@@ -70,6 +70,57 @@ void main() {
       });
     }
 
+    final c = f['cash'] as Map<String, dynamic>;
+    final ci = c['input'] as Map<String, dynamic>;
+    final ctxs = [for (final t in list(ci['txs'])) StandingTx.fromJson(t)];
+    final cashDays = <String, DayFigures>{
+      for (final d in list(c['days']))
+        d['day'] as String: dayFigures(
+          accounts: [for (final a in list(ci['accounts'])) StandingAccount.fromJson(a)],
+          points: [for (final p in list(ci['points'])) BalancePoint.fromJson(p)],
+          txs: ctxs,
+          cash: [for (final g in list(ci['cash'])) CashGroup.fromJson(g)],
+          asOf: d['asOf'] as String,
+          day: d['day'] as String,
+          dayOf: dayOf,
+        ),
+    };
+    for (final d in list(c['days'])) {
+      test('cash from a card: the figures of ${d['day']}', () {
+        final g = cashDays[d['day']]!;
+        final got = <String, int>{
+          'inHandMinor': g.inHandMinor,
+          'myMoneyMinor': g.myMoneyMinor,
+          'onCardsMinor': g.onCardsMinor,
+          'cameInMinor': g.cameInMinor,
+          'spentMinor': g.spentMinor,
+          'costMinor': g.costMinor,
+          'notExplainedMinor': g.notExplainedMinor,
+        };
+        for (final e in (d['expect'] as Map<String, dynamic>).entries) {
+          expect(got[e.key], e.value, reason: e.key);
+        }
+      });
+    }
+    test('cash from a card: only the cost moved In hand', () {
+      final w = c['why'] as Map<String, dynamic>;
+      final between = [
+        for (final e in cashDays.entries)
+          if (e.key.compareTo(w['from'] as String) > 0 && e.key.compareTo(w['to'] as String) <= 0) e.value,
+      ];
+      final y = whyChanged(cashDays[w['from']]!, cashDays[w['to']]!, between);
+      final got = <String, int>{
+        'changeMinor': y.changeMinor,
+        'costMinor': y.costMinor,
+        'spentMinor': y.spentMinor,
+        'cameInMinor': y.cameInMinor,
+        'notExplainedMinor': y.notExplainedMinor,
+      };
+      for (final e in (w['expect'] as Map<String, dynamic>).entries) {
+        expect(got[e.key], e.value, reason: e.key);
+      }
+    });
+
     test('says what was unusual plainly, and reads a kept day back', () {
       final g = figures['2026-12-22']!;
       expect(

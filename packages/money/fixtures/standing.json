@@ -202,7 +202,9 @@
         "afterExpectedMinor": 5350000,
         "allClearedMinor": -20650000,
         "loansMinor": 40000000,
-        "unknown": ["Asha's card"],
+        "unknown": [
+          "Asha's card"
+        ],
         "stable": [
           {
             "key": "s1",
@@ -547,7 +549,9 @@
         "myMoneyMinor": 0,
         "inHandMinor": 0,
         "short": false,
-        "unknown": ["New bank"],
+        "unknown": [
+          "New bank"
+        ],
         "anyKnown": false
       }
     },
@@ -570,6 +574,56 @@
       "expect": {
         "stableDebtMinor": 22000000,
         "inHandMinor": 22000000
+      }
+    },
+    {
+      "name": "cash from a card still on its way counts as my money: only the cost leaves In hand",
+      "input": {
+        "asOf": "2026-12-12T00:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b1",
+            "name": "Federal Savings",
+            "kind": "bank",
+            "balanceMinor": 5000000,
+            "balanceAt": "2026-12-10T04:00:00.000Z"
+          },
+          {
+            "id": "k1",
+            "name": "Yarra card",
+            "kind": "card",
+            "creditLimitMinor": 10000000,
+            "balanceMinor": 0,
+            "balanceAt": "2026-12-10T04:00:00.000Z"
+          }
+        ],
+        "txs": [
+          {
+            "id": "c1",
+            "amountMinor": 3000000,
+            "direction": "debit",
+            "occurredAt": "2026-12-11T06:00:00.000Z",
+            "accountId": "k1"
+          }
+        ],
+        "cash": [
+          {
+            "id": "g1",
+            "chargeIds": [
+              "c1"
+            ],
+            "arrivalIds": [],
+            "chargedAt": "2026-12-11T06:00:00.000Z",
+            "expectedMinor": 2940000,
+            "state": "on_the_way"
+          }
+        ]
+      },
+      "expect": {
+        "myMoneyMinor": 7940000,
+        "onCardsMinor": 3000000,
+        "inHandMinor": 4940000,
+        "onTheWayMinor": 2940000
       }
     }
   ],
@@ -638,7 +692,13 @@
         "amountMinor": 25000075
       }
     ],
-    ["Sent Rs.240.00 From Quill Bank A/C *1234 To SWIGGY On 16/11/26", null],
-    ["Total Amt Due Rs 5000.00, Min Amt Due Rs 500.00 by 05-01-27", null]
+    [
+      "Sent Rs.240.00 From Quill Bank A/C *1234 To SWIGGY On 16/11/26",
+      null
+    ],
+    [
+      "Total Amt Due Rs 5000.00, Min Amt Due Rs 500.00 by 05-01-27",
+      null
+    ]
   ]
 }

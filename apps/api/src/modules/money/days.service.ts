@@ -105,6 +105,11 @@ export class DaysService implements OnModuleInit, OnModuleDestroy {
     return s?.tz ?? 'Asia/Kolkata';
   }
 
+  /** The person's clock: today, now, which day a moment falls on, a day's last moment. */
+  async clockOf(ownerId: string) {
+    return this.clock(await this.tz(ownerId));
+  }
+
   private clock(tz: string) {
     const memo = new Map<string, string>();
     const dayOf = (iso: string) => {

@@ -43,7 +43,7 @@ function useNow() {
 
 /** Where my money stands now, from local data (spec 0034 §1). `extra` are figures being typed in Check balances. */
 export function useStanding(extra?: BalancePoint[]) {
-  const { accounts, pools, points, transactions, stable, expected } = useMoney();
+  const { accounts, pools, points, transactions, stable, expected, groups } = useMoney();
   const now = useNow();
   return useMemo(
     () =>
@@ -61,8 +61,16 @@ export function useStanding(extra?: BalancePoint[]) {
         txs: transactions,
         stable,
         expected,
+        cash: groups.map((g) => ({
+          id: g.id,
+          chargeIds: g.chargeIds,
+          arrivalIds: g.arrivalIds,
+          chargedAt: g.chargedAt,
+          expectedMinor: g.expectedMinor,
+          state: g.state,
+        })),
       }),
-    [accounts, pools, points, transactions, stable, expected, now, extra],
+    [accounts, pools, points, transactions, stable, expected, groups, now, extra],
   );
 }
 
@@ -221,6 +229,17 @@ export function NowSheet({ open, onClose }: { open: boolean; onClose(): void }) 
               {mine.map((a) => (
                 <Row key={a.id} a={a} />
               ))}
+              {s.onTheWayMinor > 0 ? (
+                <li className="flex items-center gap-3 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body">On the way</span>
+                    <span className="block text-caption text-orv-text3">
+                      Cash from a card, not in the bank yet
+                    </span>
+                  </span>
+                  <span className="tabular text-body font-semibold">{signed(s.onTheWayMinor)}</span>
+                </li>
+              ) : null}
             </Group>
           ) : null}
           {s.pools.length || loose.length ? (

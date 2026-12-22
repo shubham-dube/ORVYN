@@ -3,8 +3,17 @@
   "offsetMinutes": 330,
   "input": {
     "accounts": [
-      { "id": "b1", "name": "Federal Savings", "kind": "bank" },
-      { "id": "k1", "name": "Yarra card", "kind": "card", "creditLimitMinor": 10000000 }
+      {
+        "id": "b1",
+        "name": "Federal Savings",
+        "kind": "bank"
+      },
+      {
+        "id": "k1",
+        "name": "Yarra card",
+        "kind": "card",
+        "creditLimitMinor": 10000000
+      }
     ],
     "points": [
       {
@@ -33,8 +42,18 @@
       }
     ],
     "stable": [
-      { "key": "s1", "name": "Rent deposit", "amountMinor": 2000000, "from": "2026-12-01" },
-      { "key": "s1", "name": "Rent deposit", "amountMinor": 2500000, "from": "2026-12-22" }
+      {
+        "key": "s1",
+        "name": "Rent deposit",
+        "amountMinor": 2000000,
+        "from": "2026-12-01"
+      },
+      {
+        "key": "s1",
+        "name": "Rent deposit",
+        "amountMinor": 2500000,
+        "from": "2026-12-22"
+      }
     ],
     "txs": [
       {
@@ -153,7 +172,9 @@
         "costMinor": 0,
         "notExplainedMinor": 0
       },
-      "unusual": ["big-payment:t5"]
+      "unusual": [
+        "big-payment:t5"
+      ]
     },
     {
       "day": "2026-12-22",
@@ -169,7 +190,10 @@
         "costMinor": 0,
         "notExplainedMinor": -100000
       },
-      "unusual": ["not-explained", "twice:t9"]
+      "unusual": [
+        "not-explained",
+        "twice:t9"
+      ]
     }
   ],
   "why": [
@@ -209,5 +233,154 @@
         "notExplainedMinor": -100000
       }
     }
-  ]
+  ],
+  "cash": {
+    "_": "Cash from a card (spec 0034 §5): the charge and the arrival are neither spent nor come in; the difference, interest and GST on it are cost of debt, on their days.",
+    "input": {
+      "accounts": [
+        {
+          "id": "b1",
+          "name": "Federal Savings",
+          "kind": "bank"
+        },
+        {
+          "id": "k1",
+          "name": "Yarra card",
+          "kind": "card",
+          "creditLimitMinor": 10000000
+        }
+      ],
+      "points": [
+        {
+          "accountId": "b1",
+          "poolId": null,
+          "at": "2026-12-10T04:00:00.000Z",
+          "kind": "balance",
+          "amountMinor": 5000000,
+          "source": "person"
+        },
+        {
+          "accountId": "k1",
+          "poolId": null,
+          "at": "2026-12-10T04:00:00.000Z",
+          "kind": "free",
+          "amountMinor": 10000000,
+          "source": "person"
+        }
+      ],
+      "txs": [
+        {
+          "id": "c1",
+          "amountMinor": 3000000,
+          "direction": "debit",
+          "occurredAt": "2026-12-11T06:00:00.000Z",
+          "accountId": "k1",
+          "merchant": "Quickpay Rent"
+        },
+        {
+          "id": "f1",
+          "amountMinor": 150000,
+          "direction": "debit",
+          "occurredAt": "2026-12-12T06:00:00.000Z",
+          "accountId": "k1",
+          "merchant": "Finance charges"
+        },
+        {
+          "id": "f2",
+          "amountMinor": 27000,
+          "direction": "debit",
+          "occurredAt": "2026-12-12T06:00:00.000Z",
+          "accountId": "k1",
+          "merchant": "IGST on finance charges"
+        },
+        {
+          "id": "a1",
+          "amountMinor": 2940000,
+          "direction": "credit",
+          "occurredAt": "2026-12-13T06:00:00.000Z",
+          "accountId": "b1",
+          "merchant": "Quickpay"
+        }
+      ],
+      "cash": [
+        {
+          "id": "g1",
+          "chargeIds": [
+            "c1"
+          ],
+          "arrivalIds": [
+            "a1"
+          ],
+          "chargedAt": "2026-12-11T06:00:00.000Z",
+          "expectedMinor": 2940000,
+          "state": "arrived"
+        }
+      ]
+    },
+    "days": [
+      {
+        "day": "2026-12-10",
+        "asOf": "2026-12-10T18:29:59.999Z",
+        "expect": {
+          "inHandMinor": 5000000,
+          "myMoneyMinor": 5000000,
+          "onCardsMinor": 0,
+          "cameInMinor": 0,
+          "spentMinor": 0,
+          "costMinor": 0,
+          "notExplainedMinor": 0
+        }
+      },
+      {
+        "day": "2026-12-11",
+        "asOf": "2026-12-11T18:29:59.999Z",
+        "expect": {
+          "inHandMinor": 4940000,
+          "myMoneyMinor": 7940000,
+          "onCardsMinor": 3000000,
+          "cameInMinor": 0,
+          "spentMinor": 0,
+          "costMinor": 60000,
+          "notExplainedMinor": 0
+        }
+      },
+      {
+        "day": "2026-12-12",
+        "asOf": "2026-12-12T18:29:59.999Z",
+        "expect": {
+          "inHandMinor": 4763000,
+          "myMoneyMinor": 7940000,
+          "onCardsMinor": 3177000,
+          "cameInMinor": 0,
+          "spentMinor": 0,
+          "costMinor": 177000,
+          "notExplainedMinor": 0
+        }
+      },
+      {
+        "day": "2026-12-13",
+        "asOf": "2026-12-13T18:29:59.999Z",
+        "expect": {
+          "inHandMinor": 4763000,
+          "myMoneyMinor": 7940000,
+          "onCardsMinor": 3177000,
+          "cameInMinor": 0,
+          "spentMinor": 0,
+          "costMinor": 0,
+          "notExplainedMinor": 0
+        }
+      }
+    ],
+    "why": {
+      "from": "2026-12-10",
+      "to": "2026-12-13",
+      "expect": {
+        "changeMinor": -237000,
+        "costMinor": 237000,
+        "spentMinor": 0,
+        "cameInMinor": 0,
+        "notExplainedMinor": 0
+      }
+    }
+  }
 }

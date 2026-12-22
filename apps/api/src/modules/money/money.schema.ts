@@ -36,6 +36,13 @@ export const moneyAccounts = pgTable(
     network: text('network'),
     statementDay: integer('statement_day'),
     dueDay: integer('due_day'),
+    /** spec 0034 §4, §5: cash charge, yearly fee and waiver, the Vault item, pay-by reminder, "always" payees */
+    cashChargeBp: integer('cash_charge_bp'),
+    yearlyFeeMinor: bigint('yearly_fee_minor', { mode: 'number' }),
+    feeWaiverMinor: bigint('fee_waiver_minor', { mode: 'number' }),
+    vaultItemId: uuid('vault_item_id'),
+    remindDue: boolean('remind_due').notNull().default(false),
+    cashPayees: jsonb('cash_payees').$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -102,6 +109,7 @@ export const moneyTransactions = pgTable(
     accountHint: jsonb('account_hint').$type<AccountHint>(),
     fingerprint: text('fingerprint'),
     importId: uuid('import_id'),
+    groupId: uuid('group_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -439,4 +447,26 @@ export const moneyDays = pgTable(
     deletedAt: ts('deleted_at'),
   },
   (t) => [uniqueIndex('money_days_owner_day_idx').on(t.ownerId, t.day)],
+);
+
+/** Cash taken from a card (spec 0034 §5): the charge, the arrival, the cost between them. Synced; server-written. */
+export const moneyGroups = pgTable(
+  'money_groups',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    kind: text('kind').notNull().default('cash'),
+    state: text('state').notNull().default('on_the_way'),
+    chargeIds: jsonb('charge_ids').$type<string[]>().notNull().default([]),
+    arrivalIds: jsonb('arrival_ids').$type<string[]>().notNull().default([]),
+    toAccountId: uuid('to_account_id'),
+    expectedMinor: bigint('expected_minor', { mode: 'number' }).notNull(),
+    payee: text('payee').notNull().default(''),
+    chargedAt: ts('charged_at').notNull(),
+    auto: boolean('auto').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_groups_owner_idx').on(t.ownerId)],
 );
