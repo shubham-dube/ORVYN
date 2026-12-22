@@ -15,149 +15,323 @@ import 'today_calendar.dart' show labelColour;
 int filterCount(TaskQuery q) =>
     (q.projectId != null ? 1 : 0) + (q.tag != null ? 1 : 0) + (q.minPriority > 0 ? 1 : 0) + (q.when != 'any' ? 1 : 0);
 
-/// Search (when open), what is filtered in plain words, and saved filters. The filter choices themselves live in
-/// [TaskFilterSheet] so the list stays calm (spec 0007 B).
-class TaskFilterBar extends ConsumerStatefulWidget {
-  const TaskFilterBar({
+const _when = [
+  ('any', 'Any time'),
+  ('overdue', 'Overdue'),
+  ('today', 'Today'),
+  ('week', 'Next 7 days'),
+  ('later', 'Later'),
+  ('none', 'No date'),
+];
+const _priority = [(0, 'Any'), (1, 'Low and up'), (2, 'Medium and up'), (3, 'High only')];
+const _priorityChip = {1: 'Low priority and up', 2: 'Medium priority and up', 3: 'High priority'};
+
+/// The search field that is always above the list (spec 0033 §3), with Filters inside it: a badge counts the filters
+/// that are on, and a tap opens [TaskFilterSheet].
+class TaskSearchField extends StatefulWidget {
+  const TaskSearchField({
     super.key,
     required this.query,
     required this.onChanged,
-    required this.tasks,
-    this.searching = false,
+    required this.onFilters,
+    this.onFocus,
   });
   final TaskQuery query;
   final ValueChanged<TaskQuery> onChanged;
-  final List<TaskItem> tasks;
-  final bool searching;
+  final VoidCallback onFilters;
+  final VoidCallback? onFocus;
   @override
-  ConsumerState<TaskFilterBar> createState() => _TaskFilterBarState();
+  State<TaskSearchField> createState() => _TaskSearchFieldState();
 }
 
-class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
-  late final _search = TextEditingController(text: widget.query.text);
-  final _name = TextEditingController();
-  bool _naming = false;
+class _TaskSearchFieldState extends State<TaskSearchField> {
+  late final _text = TextEditingController(text: widget.query.text);
+  final _focus = FocusNode();
 
   @override
-  void dispose() {
-    _search.dispose();
-    _name.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) widget.onFocus?.call();
+      setState(() {});
+    });
   }
 
   @override
-  void didUpdateWidget(TaskFilterBar old) {
+  void didUpdateWidget(TaskSearchField old) {
     super.didUpdateWidget(old);
-    if (widget.query.text != _search.text) _search.text = widget.query.text;
+    if (widget.query.text != _text.text) _text.text = widget.query.text;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final c = l.c;
     final q = widget.query;
-    final projects = ref.watch(projectsProvider).value ?? const <ProjectItem>[];
-    final saved = ref.watch(savedFiltersProvider).value ?? const <SavedFilterItem>[];
-    String? projectName(String id) => projects.where((p) => p.id == id).firstOrNull?.name;
-    TaskQuery fromSaved(SavedFilterItem f) => TaskQuery.fromJson(f.data);
-    final active = saved.where((f) => fromSaved(f) == q).firstOrNull;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.searching)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FocusRing(
-              radius: 14,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TextField(
-                key: const Key('task-search'),
-                controller: _search,
-                autofocus: q.text.isEmpty,
-                onChanged: (v) => widget.onChanged(q.copy(text: v)),
-                style: OrvText.body(l),
-                decoration:
-                    bareInput(
-                      l,
-                      hint: 'Search tasks, notes, tags',
-                      fontSize: 15,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                    ).copyWith(
-                      prefixIcon: Icon(LucideIcons.search, size: 16, color: l.c.text3),
-                      prefixIconConstraints: const BoxConstraints(minWidth: 30),
-                    ),
+    final n = filterCount(q);
+    return AnimatedContainer(
+      duration: OrvTokens.durationFast,
+      height: OrvTokens.sizeTouch,
+      decoration: ShapeDecoration(
+        color: c.surface,
+        shape: smoothShape(OrvTokens.radiusMd, side: BorderSide(color: _focus.hasFocus ? c.accentFill : c.lineStrong)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 12),
+          Icon(LucideIcons.search, size: 16, color: c.text2),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              key: const Key('task-search'),
+              controller: _text,
+              focusNode: _focus,
+              onChanged: (v) => widget.onChanged(q.copy(text: v)),
+              onTapOutside: (_) => _focus.unfocus(),
+              textInputAction: TextInputAction.search,
+              style: OrvText.body(l).copyWith(fontSize: 15),
+              decoration: bareInput(
+                l,
+                hint: 'Search tasks',
+                fontSize: 15,
+                padding: const EdgeInsets.symmetric(vertical: 11),
               ),
             ),
           ),
-        if (!q.isEmpty && active == null)
-          _naming
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: OrvField(label: 'Name this filter', controller: _name),
-                    ),
-                    const SizedBox(width: 8),
-                    OrvButton(
-                      label: 'Save',
-                      small: true,
-                      variant: ButtonVariant.primary,
-                      onPressed: () async {
-                        final n = _name.text.trim();
-                        if (n.isEmpty) return;
-                        final toaster = Toaster.of(context);
-                        await ref.read(todayActionsProvider).saveFilter(null, {
-                          ...q.toJson(),
-                          'name': n,
-                          'order': saved.length,
-                        });
-                        _name.clear();
-                        setState(() => _naming = false);
-                        toaster.show('Filter saved', body: n, tone: ToastTone.success);
-                      },
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Icon(LucideIcons.funnel, size: 13, color: l.accent),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        describeQuery(q, projectName: projectName),
-                        style: OrvText.muted(l).copyWith(fontSize: 12),
-                      ),
-                    ),
-                    TextButton(onPressed: () => setState(() => _naming = true), child: const Text('Save this filter')),
-                    TextButton(onPressed: () => widget.onChanged(TaskQuery.empty), child: const Text('Clear')),
-                  ],
-                ),
-        if (saved.isNotEmpty)
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final f in saved)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: InputChip(
-                      label: Text(f.name),
-                      avatar: Icon(LucideIcons.bookmark, size: 13, color: l.accent),
-                      selected: active?.id == f.id,
-                      showCheckmark: false,
-                      tooltip: describeQuery(fromSaved(f), projectName: projectName),
-                      onPressed: () => widget.onChanged(active?.id == f.id ? TaskQuery.empty : fromSaved(f)),
-                      onDeleted: () => ref.read(todayActionsProvider).removeFilter(f.id),
-                      deleteButtonTooltipMessage: 'Delete filter ${f.name}',
-                      selectedColor: l.c.accentSoft,
-                      side: BorderSide(color: active?.id == f.id ? l.c.accentFill : l.c.line),
-                      backgroundColor: Colors.transparent,
-                    ),
+          if (q.text.isNotEmpty)
+            OrvIconButton(
+              icon: LucideIcons.x,
+              label: 'Clear the search',
+              bare: true,
+              size: OrvTokens.sizeSm,
+              onTap: () => widget.onChanged(q.copy(text: '')),
+            ),
+          Container(width: 1, height: 20, color: c.line),
+          Semantics(
+            container: true,
+            button: true,
+            label: 'Filters',
+            value: n > 0 ? '$n on' : null,
+            excludeSemantics: true,
+            child: InkWell(
+              customBorder: smoothShape(OrvTokens.radiusSm),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _focus.unfocus();
+                widget.onFilters();
+              },
+              child: SizedBox(
+                height: OrvTokens.sizeTouch,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.slidersHorizontal, size: 16, color: n > 0 ? c.accentInk : c.text2),
+                      if (n > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          width: 18,
+                          height: 18,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: c.accentFill, shape: BoxShape.circle),
+                          child: Text(
+                            '$n',
+                            style: OrvText.caption(l)
+                                .copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: c.onAccent),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
           ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Under the search field, only when there is something to show: saved filters, one tap each, and every filter that
+/// is on as a chip that turns it off, with Save this filter and Clear all (spec 0033 §3).
+class TaskFilterChips extends ConsumerStatefulWidget {
+  const TaskFilterChips({super.key, required this.query, required this.onChanged});
+  final TaskQuery query;
+  final ValueChanged<TaskQuery> onChanged;
+  @override
+  ConsumerState<TaskFilterChips> createState() => _TaskFilterChipsState();
+}
+
+class _TaskFilterChipsState extends ConsumerState<TaskFilterChips> {
+  final _name = TextEditingController();
+  bool _naming = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    final c = l.c;
+    final q = widget.query;
+    final projects = ref.watch(projectsProvider).value ?? const <ProjectItem>[];
+    final saved = ref.watch(savedFiltersProvider).value ?? const <SavedFilterItem>[];
+    final filtering = !q.isEmpty;
+    if (!filtering && saved.isEmpty) return const SizedBox.shrink();
+    String? projectName(String id) => projects.where((p) => p.id == id).firstOrNull?.name;
+    TaskQuery fromSaved(SavedFilterItem f) => TaskQuery.fromJson(f.data);
+    final active = saved.where((f) => fromSaved(f) == q).firstOrNull;
+    final on = <(String, TaskQuery)>[
+      if (q.text.trim().isNotEmpty) ('“${q.text.trim()}”', q.copy(text: '')),
+      if (q.when != 'any')
+        (_when.firstWhere((w) => w.$1 == q.when, orElse: () => (q.when, q.when)).$2, q.copy(when: 'any')),
+      if (q.minPriority > 0) (_priorityChip[q.minPriority] ?? 'Priority', q.copy(minPriority: 0)),
+      if (q.projectId != null)
+        (q.projectId == 'none' ? 'No project' : (projectName(q.projectId!) ?? 'A project'), q.copy(projectId: null)),
+      if (q.tag != null) ('#${q.tag}', q.copy(tag: null)),
+    ];
+    Widget textButton(String label, VoidCallback tap) => Semantics(
+      container: true,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        customBorder: smoothShape(OrvTokens.radiusSm),
+        onTap: tap,
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: c.text),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final f in saved)
+                InputChip(
+                  label: Text(f.name),
+                  avatar: Icon(LucideIcons.bookmark, size: 13, color: active?.id == f.id ? c.onInverse : c.text3),
+                  selected: active?.id == f.id,
+                  showCheckmark: false,
+                  tooltip: describeQuery(fromSaved(f), projectName: projectName),
+                  onPressed: () => widget.onChanged(active?.id == f.id ? TaskQuery.empty : fromSaved(f)),
+                  onDeleted: () => ref.read(todayActionsProvider).removeFilter(f.id),
+                  deleteButtonTooltipMessage: 'Delete filter ${f.name}',
+                  deleteIconColor: active?.id == f.id ? c.onInverse : c.text3,
+                  labelStyle: OrvText.small(l)
+                      .copyWith(fontWeight: FontWeight.w600, color: active?.id == f.id ? c.onInverse : c.text),
+                  selectedColor: c.inverse,
+                  backgroundColor: c.surface,
+                  shape: const StadiumBorder(),
+                  side: BorderSide(color: active?.id == f.id ? Colors.transparent : c.line),
+                  visualDensity: VisualDensity.compact,
+                ),
+              if (active == null)
+                for (final (label, off) in on)
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: 'Remove filter $label',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onChanged(off);
+                      },
+                      child: Container(
+                        height: 34,
+                        padding: const EdgeInsets.only(left: 12, right: 8),
+                        decoration: BoxDecoration(
+                          color: c.accentSoft,
+                          borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 200),
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: c.accentInk),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Icon(LucideIcons.x, size: 13, color: c.accentInk),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              if (filtering && active == null && !_naming)
+                textButton('Save this filter', () => setState(() => _naming = true)),
+              if (filtering) textButton('Clear all', () => widget.onChanged(TaskQuery.empty)),
+            ],
+          ),
+          if (_naming && filtering && active == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OrvField(label: 'Name this filter', controller: _name),
+                  ),
+                  const SizedBox(width: 8),
+                  OrvButton(
+                    label: 'Save',
+                    small: true,
+                    variant: ButtonVariant.primary,
+                    onPressed: () async {
+                      final n = _name.text.trim();
+                      if (n.isEmpty) return;
+                      final toaster = Toaster.of(context);
+                      await ref.read(todayActionsProvider).saveFilter(null, {
+                        ...q.toJson(),
+                        'name': n,
+                        'order': saved.length,
+                      });
+                      _name.clear();
+                      setState(() => _naming = false);
+                      toaster.show('Filter saved', body: n, tone: ToastTone.success);
+                    },
+                  ),
+                  OrvIconButton(
+                    icon: LucideIcons.x,
+                    label: 'Cancel',
+                    bare: true,
+                    size: OrvTokens.sizeSm,
+                    onTap: () => setState(() => _naming = false),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -171,8 +345,8 @@ class TaskFilterSheet extends ConsumerStatefulWidget {
   ConsumerState<TaskFilterSheet> createState() => _TaskFilterSheetState();
 }
 
-/// Filter tasks (spec 0014 redesign): when as six tiles, priority as a switch, projects and tags as pills, and the
-/// button says how many match.
+/// Filters (spec 0033 §3): When, Priority, Project and Tag as rows of chips, the same as the web's panel. Tapping the
+/// chosen chip again goes back to "any"; the footer counts the open tasks that match.
 class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
   late TaskQuery _q = widget.query;
 
@@ -185,230 +359,147 @@ class _TaskFilterSheetState extends ConsumerState<TaskFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final projects = ref.watch(projectsProvider).value ?? const <ProjectItem>[];
+    final c = l.c;
+    final projects = (ref.watch(projectsProvider).value ?? const <ProjectItem>[]).where((p) => !p.archived).toList();
     final tags = allTags(widget.tasks);
     final now = ref.watch(clockProvider)();
     final n = widget.tasks.where((t) => t.completedAt == null && taskMatches(t, _q, now)).length;
-    Widget label(String s) => Padding(
-      padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
-      child: Text(s.toUpperCase(), style: OrvText.label(l)),
-    );
-    Widget pill(String text, bool on, VoidCallback tap, {Color? dot}) => Padding(
-      padding: const EdgeInsets.only(right: 6, bottom: 6),
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: on,
-        label: text,
-        excludeSemantics: true,
-        child: GestureDetector(
-          onTap: tap,
-          child: AnimatedContainer(
-            duration: OrvTokens.durationFast,
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: on ? l.accentTint : Colors.transparent,
-              borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-              border: Border.all(color: on ? l.accent.withValues(alpha: 0.6) : l.c.line),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dot != null) ...[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  text,
-                  style: OrvText.body(l).copyWith(
-                    fontSize: 13,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                    color: on ? l.accent : l.c.text,
-                  ),
+    Widget chip(String text, bool on, VoidCallback tap, {Color? dot}) => Semantics(
+      container: true,
+      button: true,
+      selected: on,
+      label: text,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: tap,
+        child: AnimatedContainer(
+          duration: OrvTokens.durationFast,
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
+          decoration: BoxDecoration(
+            color: on ? c.inverse : Colors.transparent,
+            borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
+            border: Border.all(color: on ? Colors.transparent : c.line),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dot != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
                 ),
+                const SizedBox(width: 6),
               ],
-            ),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: OrvText.body(l)
+                      .copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: on ? c.onInverse : c.text),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
-    const when = [
-      ('any', 'Any time', LucideIcons.infinity),
-      ('overdue', 'Overdue', LucideIcons.alarmClock),
-      ('today', 'Today', LucideIcons.sun),
-      ('week', 'Next 7 days', LucideIcons.calendarRange),
-      ('later', 'Later', LucideIcons.calendarClock),
-      ('none', 'No date', LucideIcons.inbox),
-    ];
+    Widget group(String label, List<Widget> chips) => Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(label, style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: chips),
+        ],
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 10, 0),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           child: Column(
             children: [
               Container(
                 width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
+                decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
               ),
-              Row(
-                children: [
-                  Expanded(child: Text('Filter tasks', style: OrvText.heading(l))),
-                  if (filterCount(_q) > 0)
-                    TextButton(
-                      onPressed: () => _set(TaskQuery(text: _q.text)),
-                      child: const Text('Reset'),
-                    ),
-                ],
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Filters', style: OrvText.heading(l)),
               ),
             ],
           ),
         ),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                label('When'),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.9,
-                  children: [
-                    for (final (v, name, icon) in when)
-                      Semantics(
-                        container: true,
-                        button: true,
-                        selected: _q.when == v,
-                        label: name,
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          onTap: () => _set(_q.copy(when: v)),
-                          child: AnimatedContainer(
-                            duration: OrvTokens.durationFast,
-                            decoration: BoxDecoration(
-                              color: _q.when == v ? l.c.accentFill : l.c.raised,
-                              borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-                              border: Border.all(color: _q.when == v ? Colors.transparent : l.c.line),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(icon, size: 17, color: _q.when == v ? l.c.onAccent : l.c.text2),
-                                const SizedBox(height: 3),
-                                Text(
-                                  name,
-                                  style: OrvText.muted(l).copyWith(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: _q.when == v ? l.c.onAccent : l.c.text,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                label('Priority'),
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(color: l.c.line, borderRadius: BorderRadius.circular(OrvTokens.radiusFull)),
-                  child: Row(
-                    children: [
-                      for (final (v, name, tone) in [
-                        (0, 'Any', null),
-                        (1, 'Low+', l.c.text3),
-                        (2, 'Medium+', l.c.warning),
-                        (3, 'High', l.c.danger),
-                      ])
-                        Expanded(
-                          child: Semantics(
-                            container: true,
-                            button: true,
-                            selected: _q.minPriority == v,
-                            label: name,
-                            excludeSemantics: true,
-                            child: GestureDetector(
-                              onTap: () => _set(_q.copy(minPriority: v)),
-                              child: AnimatedContainer(
-                                duration: OrvTokens.durationFast,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: _q.minPriority == v ? l.c.surface : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(OrvTokens.radiusFull),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (tone != null) ...[
-                                      Icon(LucideIcons.flag, size: 12, color: tone),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    Text(
-                                      name,
-                                      style: OrvText.body(l).copyWith(
-                                        fontSize: 12.5,
-                                        fontWeight: _q.minPriority == v ? FontWeight.w700 : FontWeight.w500,
-                                        color: _q.minPriority == v ? l.c.text : l.c.text2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                group('When', [
+                  for (final (v, name) in _when)
+                    chip(name, _q.when == v, () => _set(_q.copy(when: _q.when == v ? 'any' : v))),
+                ]),
+                group('Priority', [
+                  for (final (v, name) in _priority)
+                    chip(name, _q.minPriority == v, () => _set(_q.copy(minPriority: _q.minPriority == v ? 0 : v))),
+                ]),
+                group('Project', [
+                  chip('All projects', _q.projectId == null, () => _set(_q.copy(projectId: null))),
+                  chip(
+                    'No project',
+                    _q.projectId == 'none',
+                    () => _set(_q.copy(projectId: _q.projectId == 'none' ? null : 'none')),
                   ),
-                ),
-                if (projects.isNotEmpty) ...[
-                  label('Project'),
-                  Wrap(
-                    children: [
-                      pill('All', _q.projectId == null, () => _set(_q.copy(projectId: null))),
-                      pill('No project', _q.projectId == 'none', () => _set(_q.copy(projectId: 'none'))),
-                      for (final p in projects)
-                        pill(
-                          p.name,
-                          _q.projectId == p.id,
-                          () => _set(_q.copy(projectId: _q.projectId == p.id ? null : p.id)),
-                          dot: labelColour(l, p.colour),
-                        ),
-                    ],
-                  ),
-                ],
-                if (tags.isNotEmpty) ...[
-                  label('Tag'),
-                  Wrap(
-                    children: [
-                      for (final t in tags) pill('#$t', _q.tag == t, () => _set(_q.copy(tag: _q.tag == t ? null : t))),
-                    ],
-                  ),
-                ],
+                  for (final p in projects)
+                    chip(
+                      p.name,
+                      _q.projectId == p.id,
+                      () => _set(_q.copy(projectId: _q.projectId == p.id ? null : p.id)),
+                      dot: labelColour(l, p.colour),
+                    ),
+                ]),
+                if (tags.isNotEmpty)
+                  group('Tag', [
+                    chip('Any tag', _q.tag == null, () => _set(_q.copy(tag: null))),
+                    for (final t in tags) chip('#$t', _q.tag == t, () => _set(_q.copy(tag: _q.tag == t ? null : t))),
+                  ]),
               ],
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-          child: OrvButton(
-            label: n == 0 ? 'Nothing matches' : 'Show $n ${n == 1 ? 'task' : 'tasks'}',
-            variant: ButtonVariant.primary,
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(),
+        Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.line)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+          child: Row(
+            children: [
+              Expanded(child: Text('$n open ${n == 1 ? 'task' : 'tasks'}', style: OrvText.small(l))),
+              TextButton(
+                onPressed: filterCount(_q) == 0 ? null : () => _set(TaskQuery(text: _q.text)),
+                child: const Text('Clear'),
+              ),
+              const SizedBox(width: 4),
+              OrvButton(
+                key: const Key('filters-done'),
+                label: 'Done',
+                small: true,
+                variant: ButtonVariant.primary,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
         ),
       ],

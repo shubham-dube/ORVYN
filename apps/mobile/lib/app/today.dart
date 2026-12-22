@@ -283,6 +283,20 @@ String dayWords(String day, DateTime now) {
   return '${_wd[d.weekday - 1]} ${d.day} ${_mo[d.month - 1]}${d.year == now.year ? '' : ' ${d.year}'}';
 }
 
+const _wdLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// The two halves of a day's heading in Upcoming (spec 0033 §3): "Tomorrow · Wed 23 Dec", "Friday · 25 Dec",
+/// "Mon 4 Jan · in 13 days". Same words as `dayHeading` on the web.
+(String, String) dayHeading(String day, DateTime now) {
+  final d = DateTime.parse(day);
+  final n = _daysBetween(now, d);
+  final year = d.year == now.year ? '' : ' ${d.year}';
+  final date = '${d.day} ${_mo[d.month - 1]}$year';
+  if (n == 1) return ('Tomorrow', '${_wd[d.weekday - 1]} $date');
+  if (n < 7) return (_wdLong[d.weekday - 1], date);
+  return ('${_wd[d.weekday - 1]} $date', n < 60 ? 'in $n days' : 'in ${(n / 30).round()} months');
+}
+
 /// How close a deadline is: 'past', 'near' (today … 2 days), or null.
 String? deadlineTone(String? deadline, DateTime now) {
   if (deadline == null) return null;

@@ -44,9 +44,7 @@ void main() {
     expect(find.text('1/2'), findsOneWidget); // checklist progress on the row
     expect(find.textContaining('#urgent'), findsWidgets);
 
-    // words: found through the steps too
-    await tester.tap(find.bySemanticsLabel('Search and filter'));
-    await settle(tester);
+    // words, in the field that is always there: found through the steps too
     await tester.enterText(find.byKey(const Key('task-search')), 'review');
     await settle(tester);
     expect(find.text('Ship release notes'), findsOneWidget);
@@ -62,11 +60,12 @@ void main() {
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('#urgent'));
     await settle(tester);
-    // the button counts what matches before you close the sheet
-    expect(find.text('Show 1 task'), findsOneWidget);
-    await tester.tap(find.text('Show 1 task'));
+    // the sheet counts what matches before you close it
+    expect(find.text('1 open task'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('filters-done')));
     await settle(tester);
     expect(find.bySemanticsLabel('Filters'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove filter #urgent'), findsOneWidget, reason: 'what is on shows as a chip');
     expect(find.text('Buy milk'), findsNothing);
     await tapIt(tester, find.text('Save this filter'));
     // the name field (quick add, pinned at the bottom, is a text field too)

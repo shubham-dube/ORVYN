@@ -309,6 +309,105 @@ class _MoreRowsState extends State<MoreRows> {
   }
 }
 
+/// Upcoming, a day at a time (spec 0033 §3): a quiet heading per day, then that day's tasks, which don't say their
+/// day again. The first days show until there are about eight tasks; the rest is one tap away. Not shown when empty.
+class UpcomingSection extends StatefulWidget {
+  const UpcomingSection({super.key, required this.tasks, required this.row});
+  final List<TaskItem> tasks;
+  final RowCtx row;
+  @override
+  State<UpcomingSection> createState() => _UpcomingSectionState();
+}
+
+class _UpcomingSectionState extends State<UpcomingSection> {
+  bool _all = false;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    if (widget.tasks.isEmpty) return const SizedBox.shrink();
+    final days = <String, List<TaskItem>>{};
+    for (final t in widget.tasks) {
+      (days[t.day ?? t.deadline ?? ''] ??= []).add(t);
+    }
+    final groups = days.entries.toList();
+    var cut = groups.length;
+    var n = 0;
+    for (var i = 0; i < groups.length; i++) {
+      n += groups[i].value.length;
+      if (n >= _few) {
+        cut = i + 1;
+        break;
+      }
+    }
+    final rest = groups.skip(cut).toList();
+    final restCount = rest.fold<int>(0, (n, e) => n + e.value.length);
+    final shown = _all ? groups : groups.take(cut);
+    return DaySection(
+      title: 'Upcoming',
+      icon: LucideIcons.calendarDays,
+      count: widget.tasks.length,
+      children: [
+        for (final g in shown) ...[
+          DayHeading(key: ValueKey('day-${g.key}'), day: g.key, now: widget.row.now, count: g.value.length),
+          for (final t in g.value) TaskRow(key: ValueKey(t.id), task: t, row: widget.row, day: g.key),
+        ],
+        if (restCount > 0)
+          InkWell(
+            onTap: () => setState(() => _all = !_all),
+            child: SizedBox(
+              height: OrvTokens.sizeTouch,
+              child: Center(
+                child: Text(
+                  _all
+                      ? 'Show fewer days'
+                      : 'Show $restCount more, through ${dayHeading(rest.last.key, widget.row.now).$1}',
+                  style: OrvText.small(l).copyWith(fontWeight: FontWeight.w500),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A day's heading inside Upcoming: "Tomorrow  Wed 23 Dec" on a faint wash, and how many tasks it has.
+class DayHeading extends StatelessWidget {
+  const DayHeading({super.key, required this.day, required this.now, required this.count});
+  final String day;
+  final DateTime now;
+  final int count;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    final c = l.c;
+    final (name, sub) = dayHeading(day, now);
+    return Semantics(
+      header: true,
+      label: '$name, $sub, $count ${count == 1 ? 'task' : 'tasks'}',
+      excludeSemantics: true,
+      child: Container(
+        color: c.text.withValues(alpha: 0.05),
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
+        child: Row(
+          children: [
+            Text(
+              name,
+              style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: c.text),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.small(l)),
+            ),
+            Text('$count', style: OrvText.caption(l).copyWith(color: c.text3)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The words under a task's title: its project's dot, then when, how long and where, joined by commas; quiet facts
 /// follow with a gap.
 class TaskMeta extends ConsumerWidget {

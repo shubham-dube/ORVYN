@@ -58,6 +58,10 @@ Upcoming, Inbox and Closed today.
   on) and opens chips for When, Priority, Project and Tag, with how many open tasks match. Under the header, only when
   there is something to show: saved filters, a removable chip for each filter that is on, Save this filter, Clear all.
   Selecting is its own header button.
+- Phone: the same order as the web on a narrow screen (Overdue, Today, Upcoming by day, Inbox, Working on, Closed
+  today, From your tools). Under the arc: the search field with Filters inside it and Select beside it, then
+  List · Board · Calendar · Review, then the row of saved and active filter chips. Filters opens a sheet with the
+  same chip groups as the web panel and a count of the open tasks that match. An empty Upcoming or Inbox isn't shown.
 
 - Phone: swipe right = done, swipe left = Move or skip. Every row also has a button for it.
 - Web: `Tomorrow` / `Do today` and `Skip` on every row; keyboard `S` opens Move or skip.

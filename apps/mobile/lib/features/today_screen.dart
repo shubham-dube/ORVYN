@@ -50,7 +50,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   bool _viewTouched = false;
   TaskQuery _query = TaskQuery.empty;
   bool _selecting = false;
-  bool _searching = false;
 
   /// every closed task by day, instead of the List
   bool _history = false;
@@ -105,16 +104,17 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     setState(() => _picked.contains(t.id) ? _picked.remove(t.id) : _picked.add(t.id));
   }
 
-  void _search() {
-    if (_view != 'list' && _view != 'board') {
-      _setView('list');
-      setState(() => _searching = true);
-      return;
-    }
-    setState(() {
-      if (_searching) _query = TaskQuery.empty;
-      _searching = !_searching;
-    });
+  /// search and filters narrow the List and the Board; from Calendar or Review they take you to the List
+  void _toList() {
+    if (_view != 'list' && _view != 'board') _setView('list');
+  }
+
+  void _filters(List<TaskItem> all) {
+    _toList();
+    showGlassSheet<void>(
+      context,
+      (_) => TaskFilterSheet(query: _query, tasks: all, onChanged: (q) => setState(() => _query = q)),
+    );
   }
 
   @override
@@ -169,30 +169,40 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         DayArcCard(day: day, left: tasksForDay(all, day).open.length),
                         const SizedBox(height: 12),
                       ],
+                      // find (spec 0033 §3): the search field is always here, Filters inside it, Select beside it
                       Row(
                         children: [
                           Expanded(
-                            child: Segmented<String>(
-                              value: _view,
-                              expand: true,
-                              options: const [
-                                ('list', 'List', null),
-                                ('board', 'Board', null),
-                                ('calendar', 'Calendar', null),
-                                ('review', 'Review', null),
-                              ],
-                              onChanged: _setView,
+                            child: TaskSearchField(
+                              query: _query,
+                              onChanged: (q) => setState(() => _query = q),
+                              onFocus: _toList,
+                              onFilters: () => _filters(all),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          OrvIconButton(
-                            icon: _searching ? LucideIcons.x : LucideIcons.search,
-                            label: _searching ? 'Close search' : 'Search and filter',
-                            bare: true,
-                            selected: !_query.isEmpty,
-                            onTap: _search,
-                          ),
+                          if (_view == 'list' || _view == 'board') ...[
+                            const SizedBox(width: 8),
+                            OrvIconButton(
+                              icon: LucideIcons.listChecks,
+                              label: 'Select tasks',
+                              selected: _selecting,
+                              size: OrvTokens.sizeTouch,
+                              onTap: () => _setSelecting(!_selecting),
+                            ),
+                          ],
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      Segmented<String>(
+                        value: _view,
+                        expand: true,
+                        options: const [
+                          ('list', 'List', null),
+                          ('board', 'Board', null),
+                          ('calendar', 'Calendar', null),
+                          ('review', 'Review', null),
+                        ],
+                        onChanged: _setView,
                       ),
                       const SizedBox(height: 12),
                       const Align(alignment: Alignment.centerLeft, child: TimerPill()),
@@ -300,31 +310,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             onClose: () => _setSelecting(false),
           ),
           const SizedBox(height: 12),
-        ] else if (_searching) ...[
-          TaskFilterBar(query: _query, onChanged: (q) => setState(() => _query = q), tasks: all, searching: true),
-          Row(
-            children: [
-              OrvChip(
-                label: 'Filters',
-                icon: LucideIcons.slidersHorizontal,
-                selected: filterCount(_query) > 0,
-                count: filterCount(_query) > 0 ? filterCount(_query) : null,
-                onTap: () => showGlassSheet<void>(
-                  context,
-                  (_) => TaskFilterSheet(query: _query, tasks: all, onChanged: (q) => setState(() => _query = q)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OrvChip(
-                label: 'Select tasks',
-                icon: LucideIcons.listChecks,
-                selected: false,
-                onTap: () => _setSelecting(true),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-        ],
+        ] else
+          TaskFilterChips(query: _query, onChanged: (q) => setState(() => _query = q)),
         if (_view == 'board')
           TaskBoard(
             tasks: isToday
@@ -348,7 +335,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  /// Overdue, the day, then everything else (spec 0033 §3).
+  /// Overdue, the day, Upcoming by day, then Inbox, Working on, Closed today and From your tools: the order of the web
+  /// page on a narrow screen (spec 0033 §3).
   List<Widget> _list(BuildContext context, List<TaskItem> tasks, RowCtx row, String day, bool isToday, bool filtering) {
     final l = context.orv;
     final now = row.now;
@@ -435,26 +423,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ],
       ),
       if (isToday) ...[
-        MoreRows(
-          count: g.upcoming.length,
-          builder: (cut) => DaySection(
-            title: 'Upcoming',
-            icon: LucideIcons.calendarDays,
-            count: g.upcoming.length,
-            empty: filtering ? 'Nothing matches.' : 'Nothing coming up.',
-            children: cut([for (final t in g.upcoming) TaskRow(key: ValueKey(t.id), task: t, row: row)]),
-          ),
-        ),
-        MoreRows(
-          count: g.inbox.length,
-          builder: (cut) => DaySection(
-            title: 'Inbox',
-            icon: LucideIcons.inbox,
+        UpcomingSection(tasks: g.upcoming, row: row),
+        if (g.inbox.isNotEmpty)
+          MoreRows(
             count: g.inbox.length,
-            empty: filtering ? 'Nothing matches in the Inbox.' : 'Everything has a day.',
-            children: cut([for (final t in g.inbox) TaskRow(key: ValueKey(t.id), task: t, row: row)]),
+            builder: (cut) => DaySection(
+              title: 'Inbox',
+              icon: LucideIcons.inbox,
+              count: g.inbox.length,
+              children: cut([for (final t in g.inbox) TaskRow(key: ValueKey(t.id), task: t, row: row)]),
+            ),
           ),
-        ),
+        if (!filtering) const WorkingOnGroup(),
       ],
       if (isToday || closed.isNotEmpty)
         MoreRows(
@@ -474,7 +454,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             children: cut([for (final t in closed) ClosedRow(key: ValueKey(t.id), task: t, row: row)]),
           ),
         ),
-      if (isToday && !filtering) ...[const WorkingOnGroup(), const FromYourToolsSection()],
+      if (isToday && !filtering) const FromYourToolsSection(),
     ];
   }
 }
