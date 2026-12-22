@@ -438,9 +438,7 @@ function Chips<T extends string>({
           onClick={() => onChange(v)}
           className={cn(
             'h-8 rounded-full border px-3 text-[13px]',
-            value === v
-              ? 'border-orv-accent bg-orv-tile text-orv-accent'
-              : 'border-orv-line text-orv-text2',
+            value === v ? 'border-orv-accent bg-orv-tile text-orv-accent' : 'border-orv-line text-orv-text2',
           )}
         >
           {l}

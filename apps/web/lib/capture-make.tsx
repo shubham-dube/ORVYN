@@ -31,8 +31,13 @@ export interface ToMake {
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const PREFIX = /^(task|todo|to-do)\s*:\s*/i;
-const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0] ?? u;
-const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const hostOf = (u: string) =>
+  u
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .split(/[/?#]/)[0] ?? u;
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** The router's context from what this person has: their zone, features, categories, accounts and projects. */
 export function useRouteContext(): RouteContext {
@@ -172,7 +177,9 @@ export function useCaptureMaker(source = 'orb') {
             const t = item.candidates.find((c) => c.kind === 'task');
             if (t?.kind === 'task') return task(t.task, pick.url, 'link');
           }
-          const title = pick.title ? pick.title.charAt(0).toUpperCase() + pick.title.slice(1) : hostOf(pick.url);
+          const title = pick.title
+            ? pick.title.charAt(0).toUpperCase() + pick.title.slice(1)
+            : hostOf(pick.url);
           return note(title, pick.title ? `${pick.title}\n\n${pick.url}` : pick.url, 'link');
         }
         default:

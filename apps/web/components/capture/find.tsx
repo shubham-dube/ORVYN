@@ -64,7 +64,8 @@ export function useFind(query: string, onUnlock: () => void): Result[] {
   const money = useMoneyMaybe();
   const library = useLibraryMaybe();
   const vault = useVaultMaybe();
-  const can = (k: string | null) => k === null || me?.role === 'owner' || !!me?.entitlements.includes(k as never);
+  const can = (k: string | null) =>
+    k === null || me?.role === 'owner' || !!me?.entitlements.includes(k as never);
 
   const commands = useMemo<Result[]>(() => {
     const c = (id: string, label: string, icon: ReactNode, run: () => void | Promise<void>): Result => ({
@@ -83,7 +84,9 @@ export function useFind(query: string, onUnlock: () => void): Result[] {
             }),
           ]
         : []),
-      ...(me?.role === 'owner' ? [c('admin', 'People and invites', <Shield size={16} />, () => router.push('/admin'))] : []),
+      ...(me?.role === 'owner'
+        ? [c('admin', 'People and invites', <Shield size={16} />, () => router.push('/admin'))]
+        : []),
       c('devices', 'Devices and passkeys', <Shield size={16} />, () => router.push('/settings#security')),
       c('test', 'Send me a test notification', <Bell size={16} />, async () => {
         await api('/notifications/test', { method: 'POST' });
@@ -98,7 +101,10 @@ export function useFind(query: string, onUnlock: () => void): Result[] {
 
   const [now] = useState(() => new Date());
   return useMemo(() => {
-    const q = query.trim().toLowerCase().replace(/^(vault|password|pass|pwd)\s*/i, '');
+    const q = query
+      .trim()
+      .toLowerCase()
+      .replace(/^(vault|password|pass|pwd)\s*/i, '');
     const wantsVault = /^(vault|password|pass|pwd)\b/i.test(query.trim());
     const words = q.split(/\s+/).filter(Boolean);
     if (!query.trim()) return [];

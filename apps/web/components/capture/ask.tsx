@@ -83,7 +83,8 @@ export function AnswerCard({
     onChange({ ...answer, message: r });
     const now = r.proposals[p.index];
     if (confirm && now?.status === 'done') toast({ title: 'Done', body: now.summary, tone: 'success' });
-    if (now?.status === 'failed') toast({ title: 'That didn’t work', body: now.problem ?? undefined, tone: 'danger' });
+    if (now?.status === 'failed')
+      toast({ title: 'That didn’t work', body: now.problem ?? undefined, tone: 'danger' });
   };
   return (
     <section aria-label="Answer" aria-live="polite" className="card flex flex-col gap-3 p-4">
@@ -113,10 +114,14 @@ export function AnswerCard({
         <p className="pl-[38px] text-small text-orv-danger">{answer.error}</p>
       ) : (
         <div className="flex flex-col gap-2.5 pl-[38px]">
-          <p className={cn('whitespace-pre-wrap text-[15px] leading-relaxed', m?.paused && 'text-orv-warning')}>
+          <p
+            className={cn('whitespace-pre-wrap text-[15px] leading-relaxed', m?.paused && 'text-orv-warning')}
+          >
             {m?.text || 'No answer came back.'}
           </p>
-          {m?.proposals.map((p) => <Proposal key={p.index} p={p} onDecide={(c) => decide(p, c)} />)}
+          {m?.proposals.map((p) => (
+            <Proposal key={p.index} p={p} onDecide={(c) => decide(p, c)} />
+          ))}
           {m?.sources.length ? (
             <div className="flex flex-wrap gap-1">
               {m.sources.map((s) => (

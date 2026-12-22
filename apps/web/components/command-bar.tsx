@@ -69,7 +69,9 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
   const input = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  const [fileMode, setFileMode] = useState<{ accept: string; capture?: boolean; hint?: DropHint }>({ accept: '*/*' });
+  const [fileMode, setFileMode] = useState<{ accept: string; capture?: boolean; hint?: DropHint }>({
+    accept: '*/*',
+  });
 
   const focus = () => setTimeout(() => input.current?.focus(), 30);
   useEffect(() => {
@@ -88,7 +90,8 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
 
   const findQuery = pick?.kind === 'find' ? pick.query : typed.length >= 2 && !many ? typed : '';
   const results = useFind(findQuery, () => setUnlocking(true));
-  const shownResults = pick?.kind === 'find' || pick?.kind === 'go' ? results.slice(0, 8) : results.slice(0, 4);
+  const shownResults =
+    pick?.kind === 'find' || pick?.kind === 'go' ? results.slice(0, 8) : results.slice(0, 4);
 
   // ------------------------------------------------------------------ voice: words while speaking, or a voice note
   const words = useVoice({ onText: (t) => setText(t) });
@@ -120,13 +123,20 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
       if (!drop) {
         if (!library) return toast({ title: 'Files need Drop or Library', tone: 'danger' });
         for (const f of list) await library.addFile(f);
-        return toast({ title: list.length > 1 ? `${list.length} files kept in Library` : 'Kept in Library', tone: 'success' });
+        return toast({
+          title: list.length > 1 ? `${list.length} files kept in Library` : 'Kept in Library',
+          tone: 'success',
+        });
       }
       for (const f of list) {
         try {
           const id = await drop.dropFile(f, '', { hint, source: 'web' });
           setReading((r) => [
-            { id, name: f.name || 'Pasted picture', preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined },
+            {
+              id,
+              name: f.name || 'Pasted picture',
+              preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
+            },
             ...r,
           ]);
         } catch (e) {
@@ -192,7 +202,15 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
   const dropIt = async () => {
     if (!drop || !typed) return;
     const id = await drop.dropText(typed, { source: 'orb', hint: null });
-    remember({ id, entity: 'drop', kind: 'drop', label: typed.slice(0, 80), detail: 'Drop', path: '/drop', at: Date.now() });
+    remember({
+      id,
+      entity: 'drop',
+      kind: 'drop',
+      label: typed.slice(0, 80),
+      detail: 'Drop',
+      path: '/drop',
+      at: Date.now(),
+    });
     toast({ title: 'Dropped', body: 'ORVYN will read it and suggest what it is.', tone: 'success' });
     after(false);
   };
@@ -214,7 +232,10 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
         const got: File[] = [];
         for (const it of clip) {
           const type = it.types.find((x) => x.startsWith('image/'));
-          if (type) got.push(new File([await it.getType(type)], `Pasted ${new Date().toLocaleTimeString()}.png`, { type }));
+          if (type)
+            got.push(
+              new File([await it.getType(type)], `Pasted ${new Date().toLocaleTimeString()}.png`, { type }),
+            );
         }
         if (got.length) return void readFiles(got);
       } catch {
@@ -231,7 +252,10 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
         if (blob && blob.size > 1000 && drop) {
           const said = text.trim();
           const id = await drop.dropVoice(blob, said);
-          setReading((r) => [{ id, name: said ? `“${said.slice(0, 40)}”` : 'Voice note', voice: true }, ...r]);
+          setReading((r) => [
+            { id, name: said ? `“${said.slice(0, 40)}”` : 'Voice note', voice: true },
+            ...r,
+          ]);
           setText('');
         }
       } else {
@@ -331,7 +355,12 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
           exit={{ opacity: 0 }}
           transition={{ duration: 0.12 }}
         >
-          <button aria-label="Close" tabIndex={-1} className="absolute inset-0 bg-orv-scrim" onClick={close} />
+          <button
+            aria-label="Close"
+            tabIndex={-1}
+            className="absolute inset-0 bg-orv-scrim"
+            onClick={close}
+          />
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -362,7 +391,12 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
             <div className="flex items-start gap-3 border-b border-orv-line px-4 pb-1 pt-3 md:pt-1">
               <span
                 data-module={pick ? KIND_MODULE[pick.kind] : 'core'}
-                className={cn('mt-3 shrink-0', pick || many ? 'tile size-7 !rounded-[9px]' : 'grid size-7 place-items-center text-orv-text2')}
+                className={cn(
+                  'mt-3 shrink-0',
+                  pick || many
+                    ? 'tile size-7 !rounded-[9px]'
+                    : 'grid size-7 place-items-center text-orv-text2',
+                )}
                 aria-hidden
               >
                 <PickIcon size={pick || many ? 15 : 19} />
@@ -380,7 +414,11 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
                         data-mark={r.mark}
                         className={cn(
                           'rounded-[5px] text-transparent',
-                          r.mark === 'amount' ? 'bg-orv-success-soft' : r.mark === 'prefix' ? 'bg-orv-fill' : 'bg-orv-accent-soft',
+                          r.mark === 'amount'
+                            ? 'bg-orv-success-soft'
+                            : r.mark === 'prefix'
+                              ? 'bg-orv-fill'
+                              : 'bg-orv-accent-soft',
                         )}
                         style={{
                           boxShadow: `0 0 0 2px var(${r.mark === 'amount' ? '--orv-success-soft' : r.mark === 'prefix' ? '--orv-sunken' : '--orv-accent-soft'})`,
@@ -396,7 +434,9 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
                 </div>
                 <textarea
                   ref={input}
-                  value={words.listening && words.interim ? `${text}${text ? ' ' : ''}${words.interim}` : text}
+                  value={
+                    words.listening && words.interim ? `${text}${text ? ' ' : ''}${words.interim}` : text
+                  }
                   onChange={(e) => {
                     setText(e.target.value);
                     setSel(-1);
@@ -409,12 +449,16 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
                   rows={1}
                   maxLength={4000}
                   spellCheck={false}
-                  placeholder={listening ? 'Listening…' : 'Add, ask or find — “dentist fri 11”, “paid 240 lunch”'}
+                  placeholder={
+                    listening ? 'Listening…' : 'Add, ask or find — “dentist fri 11”, “paid 240 lunch”'
+                  }
                   aria-label="Capture"
                   role="combobox"
                   aria-expanded={shownResults.length > 0}
                   aria-controls="orv-capture-results"
-                  aria-activedescendant={sel >= 0 && shownResults[sel] ? `orv-r-${shownResults[sel]!.id}` : undefined}
+                  aria-activedescendant={
+                    sel >= 0 && shownResults[sel] ? `orv-r-${shownResults[sel]!.id}` : undefined
+                  }
                   className="relative block max-h-40 w-full resize-none bg-transparent py-3.5 text-[16px] leading-6 outline-none [field-sizing:content] placeholder:text-orv-text3"
                 />
               </div>
@@ -425,7 +469,9 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
                   onClick={() => void (words.listening ? words.stop() : words.start(text))}
                   className={cn(
                     'mt-2.5 grid size-9 shrink-0 place-items-center rounded-orv-sm transition-colors',
-                    words.listening ? 'bg-orv-danger-soft text-orv-danger' : 'text-orv-text2 hover:bg-orv-fill hover:text-orv-text',
+                    words.listening
+                      ? 'bg-orv-danger-soft text-orv-danger'
+                      : 'text-orv-text2 hover:bg-orv-fill hover:text-orv-text',
                   )}
                 >
                   {words.listening ? <Square size={15} /> : <Mic size={18} />}
@@ -434,21 +480,30 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
               <kbd className="orv-kbd mt-3.5 hidden md:inline-flex">Esc</kbd>
             </div>
             {listening ? (
-              <div className="flex items-center gap-2 border-b border-orv-line px-4 py-2 text-small text-orv-accent-ink" aria-live="polite">
+              <div
+                className="flex items-center gap-2 border-b border-orv-line px-4 py-2 text-small text-orv-accent-ink"
+                aria-live="polite"
+              >
                 <span className="flex h-4 items-end gap-0.5" aria-hidden>
                   {[0.6, 1, 0.75, 0.9, 0.5].map((k, i) => (
                     <span
                       key={i}
                       className="w-0.5 rounded-full bg-orv-accent-fill transition-[height]"
-                      style={{ height: `${Math.max(15, (note.listening ? note.level : words.level) * k * 100)}%` }}
+                      style={{
+                        height: `${Math.max(15, (note.listening ? note.level : words.level) * k * 100)}%`,
+                      }}
                     />
                   ))}
                 </span>
-                {note.listening ? 'Recording a voice note — tap Voice note again to keep it' : 'Listening — your words land in the field'}
+                {note.listening
+                  ? 'Recording a voice note — tap Voice note again to keep it'
+                  : 'Listening — your words land in the field'}
               </div>
             ) : null}
             {words.error || note.error ? (
-              <p className="border-b border-orv-line px-4 py-2 text-small text-orv-danger">{words.error || note.error}</p>
+              <p className="border-b border-orv-line px-4 py-2 text-small text-orv-danger">
+                {words.error || note.error}
+              </p>
             ) : null}
 
             {unlocking ? (
@@ -479,7 +534,12 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
                     />
                   ))}
                   {answer ? (
-                    <AnswerCard answer={answer} onChange={setAnswer} onClose={() => setAnswer(null)} onOpen={close} />
+                    <AnswerCard
+                      answer={answer}
+                      onChange={setAnswer}
+                      onClose={() => setAnswer(null)}
+                      onOpen={close}
+                    />
                   ) : null}
 
                   {single && pick ? (
@@ -513,7 +573,12 @@ export function CommandBar({ open, onClose, seed }: { open: boolean; onClose(): 
                   ) : null}
 
                   {typed && shownResults.length ? (
-                    <ResultList results={shownResults} sel={sel} onHover={setSel} onRun={(r) => void run(r)} />
+                    <ResultList
+                      results={shownResults}
+                      sel={sel}
+                      onHover={setSel}
+                      onRun={(r) => void run(r)}
+                    />
                   ) : null}
 
                   {!typed && !reading.length ? (

@@ -43,7 +43,11 @@ export function InkMark({ size = 32, className }: { size?: number; className?: s
     >
       <span
         className="rounded-full border-orv-on-inverse"
-        style={{ width: size * 0.375, height: size * 0.375, borderWidth: Math.max(2, Math.round(size * 0.094)) }}
+        style={{
+          width: size * 0.375,
+          height: size * 0.375,
+          borderWidth: Math.max(2, Math.round(size * 0.094)),
+        }}
       />
     </span>
   );

@@ -63,12 +63,7 @@ void main() {
   });
 
   test('offers alternatives the Becomes row can switch to', () {
-    expect(routeCapture('call mom at 5', _ctx()).first.candidates.map((c) => c.kind), [
-      'task',
-      'note',
-      'event',
-      'ask',
-    ]);
+    expect(routeCapture('call mom at 5', _ctx()).first.candidates.map((c) => c.kind), ['task', 'note', 'event', 'ask']);
   });
 
   test('never offers what the person does not have', () {
@@ -104,12 +99,10 @@ void main() {
     final t = readTask('renew insurance 25/12', now: _ctx().now, timeZone: 'Asia/Kolkata');
     expect((t.title, t.dueDate), ('Renew insurance', '2026-12-25'));
     final r = readTask('dentist fri 11 for 45m !!', now: _ctx().now, timeZone: 'Asia/Kolkata');
-    expect((r.title, localStamp(r.dueAt!, 'Asia/Kolkata'), r.durationMin, r.priority), (
-      'Dentist',
-      '2026-12-18 11:00',
-      45,
-      2,
-    ));
+    expect(
+      (r.title, localStamp(r.dueAt!, 'Asia/Kolkata'), r.durationMin, r.priority),
+      ('Dentist', '2026-12-18 11:00', 45, 2),
+    );
   });
 
   test('splits lines, semicolons and lists', () {

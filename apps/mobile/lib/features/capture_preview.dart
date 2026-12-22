@@ -1,4 +1,4 @@
-﻿import 'package:flutter/services.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -168,7 +168,10 @@ class PreviewChip extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: fg),
           const SizedBox(width: 5),
-          Text(label, style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: fg)),
+          Text(
+            label,
+            style: OrvText.small(l).copyWith(fontWeight: FontWeight.w600, color: fg),
+          ),
         ],
       ),
     );
@@ -445,7 +448,13 @@ class DraftRow extends ConsumerWidget {
                 ],
               ),
             ),
-            OrvIconButton(icon: LucideIcons.x, label: 'Remove â€œ$whatâ€', bare: true, color: c.text3, onTap: onRemove),
+            OrvIconButton(
+              icon: LucideIcons.x,
+              label: 'Remove â€œ$whatâ€',
+              bare: true,
+              color: c.text3,
+              onTap: onRemove,
+            ),
           ],
         ),
       ),

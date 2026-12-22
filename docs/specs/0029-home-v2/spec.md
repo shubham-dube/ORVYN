@@ -50,16 +50,16 @@ to **tomorrow**.
 One list, sorted by urgency then time. Each row: place-colour icon tile, title, line, age/time, and up to two
 actions in place; swipe (phone) or hover menu (web): **Snooze till tomorrow · Dismiss**.
 
-| Kind | In-place actions |
-| --- | --- |
-| mail | Done · Make a task |
-| overdue | Move all to today · Open |
-| payments | the top payment's suggested category chips (Money v2 review) · Open Money |
-| bill / due | Mark paid · Remind tomorrow |
-| drop | Confirm (the proposal's kind) · Open |
-| ipo | I'll apply / Applied |
-| expiring | Remind me (task) · Open |
-| reviews (GitHub) | Open |
+| Kind             | In-place actions                                                          |
+| ---------------- | ------------------------------------------------------------------------- |
+| mail             | Done · Make a task                                                        |
+| overdue          | Move all to today · Open                                                  |
+| payments         | the top payment's suggested category chips (Money v2 review) · Open Money |
+| bill / due       | Mark paid · Remind tomorrow                                               |
+| drop             | Confirm (the proposal's kind) · Open                                      |
+| ipo              | I'll apply / Applied                                                      |
+| expiring         | Remind me (task) · Open                                                   |
+| reviews (GitHub) | Open                                                                      |
 
 `more` is reachable: **See all N** expands the list in place.
 

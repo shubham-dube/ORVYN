@@ -116,9 +116,7 @@ export default function Welcome() {
           <h1 className="text-balance text-[44px] font-semibold leading-[1.04] tracking-tight sm:text-[64px]">
             Your whole life,
             <br />
-            <span className="text-orv-accent-ink">
-              in one calm orbit.
-            </span>
+            <span className="text-orv-accent-ink">in one calm orbit.</span>
           </h1>
           <p className="max-w-xl text-pretty text-[18px] leading-relaxed text-orv-text2">
             Tasks, calendar, money, documents and secrets — understood the way you say them, on every device

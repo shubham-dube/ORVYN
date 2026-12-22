@@ -83,7 +83,11 @@ export function HomeHero({ now, first, home }: { now: Date; first: string; home:
         const d = at ? Date.parse(at) : t.dueDate ? Date.parse(`${t.dueDate}T12:00:00`) : null;
         return d !== null && d < end;
       }).length;
-      parts.push(<span key="t">{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left today` : 'no tasks left today'}</span>);
+      parts.push(
+        <span key="t">
+          {left ? `${left} ${left === 1 ? 'task' : 'tasks'} left today` : 'no tasks left today'}
+        </span>,
+      );
       const hidden = new Set(today.calendars.filter((c) => !c.visible).map((c) => c.id));
       const next = expandEvents(today.events, now, new Date(end), hidden).find(
         (e) => !e.allDay && e.start && Date.parse(e.start) > now.getTime(),
@@ -293,7 +297,9 @@ export function NowNext({ now }: { now: Date }) {
     <div
       className={cn(
         'relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-orv-lg px-4 py-3',
-        tone === 'live' ? 'border border-orv-line bg-orv-surface shadow-orv' : 'border border-orv-line bg-orv-surface shadow-orv',
+        tone === 'live'
+          ? 'border border-orv-line bg-orv-surface shadow-orv'
+          : 'border border-orv-line bg-orv-surface shadow-orv',
       )}
     >
       <span

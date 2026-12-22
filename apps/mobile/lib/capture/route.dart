@@ -173,8 +173,15 @@ final _url = RegExp(
   r'''\bhttps?:\/\/[^\s<>"']+|\b(?:www\.)?[a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9-]{1,62})*\.(?:com|in|org|net|io|dev|app|co|ai|me|xyz|edu|gov|info|so|gg|ly|tv)(?:\/[^\s<>"']*)?''',
   caseSensitive: false,
 );
-final _linkTask = RegExp(r'^(read|watch|check|buy|review|listen|try|book|apply|reply|order|look at|see)\b', caseSensitive: false);
-final _prefix = RegExp(r'^(note|idea|remember|task|todo|to-do|ask|q|find|search)\s*:\s*(.+)$', caseSensitive: false, dotAll: true);
+final _linkTask = RegExp(
+  r'^(read|watch|check|buy|review|listen|try|book|apply|reply|order|look at|see)\b',
+  caseSensitive: false,
+);
+final _prefix = RegExp(
+  r'^(note|idea|remember|task|todo|to-do|ask|q|find|search)\s*:\s*(.+)$',
+  caseSensitive: false,
+  dotAll: true,
+);
 
 // ------------------------------------------------------------------ go
 
@@ -264,11 +271,7 @@ List<Candidate> routeOne(String text, RouteContext ctx) {
       );
     }
     add(
-      _task(
-        words.isNotEmpty ? (_linkTask.hasMatch(words) ? words : 'Read $words') : 'Read ${_hostOf(url)}',
-        ctx,
-        0.5,
-      ),
+      _task(words.isNotEmpty ? (_linkTask.hasMatch(words) ? words : 'Read $words') : 'Read ${_hostOf(url)}', ctx, 0.5),
     );
     add(_note(t, ctx, 0.45));
     return _rank(out);
@@ -312,12 +315,7 @@ TaskCandidate? _task(String t, RouteContext ctx, double score, [ReadTask? p]) {
   if (!ctx.has('today') || t.trim().isEmpty) return null;
   final task = p ?? _parsed(t, ctx);
   if (task.title.trim().isEmpty) return null;
-  return TaskCandidate(
-    score,
-    task,
-    inbox: task.dueDate == null && task.dueAt == null,
-    unread: looksUnreadTask(task),
-  );
+  return TaskCandidate(score, task, inbox: task.dueDate == null && task.dueAt == null, unread: looksUnreadTask(task));
 }
 
 EventCandidate? _event(ReadTask p, RouteContext ctx, double score) {
@@ -504,9 +502,7 @@ const _night = [
 /// the person has. The same list as the web, the Assistant and every other surface.
 List<CaptureSuggestion> captureSuggestions(DateTime now, {String timeZone = 'Asia/Kolkata', List<String>? features}) {
   final h = wallIn(now, timeZone).h;
-  final list = h >= 5 && h < 12
-      ? _morning
-      : (h < 17 && h >= 12 ? _afternoon : (h >= 17 && h < 22 ? _evening : _night));
+  final list = h >= 5 && h < 12 ? _morning : (h < 17 && h >= 12 ? _afternoon : (h >= 17 && h < 22 ? _evening : _night));
   return features == null ? [...list] : list.where((s) => features.contains(s.feature)).toList();
 }
 

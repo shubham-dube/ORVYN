@@ -300,21 +300,19 @@ ReadTask readTask(
     rrule = 'FREQ=${const {'day': 'DAILY', 'week': 'WEEKLY', 'month': 'MONTHLY', 'year': 'YEARLY'}[unit]};INTERVAL=$n';
     return null;
   });
-  take(
-    _re('$_b(?:$every|on)\\s+($_dayRe)(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+aur\\s+|\\s*&\\s*)($_dayRe))*\\b'),
-    'repeat',
-    (m) {
-      final all = m.group(0)!;
-      if (_re(r'^\s*on\s').hasMatch(all) &&
-          !_re(r'\b(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)\b').hasMatch(all)) {
-        return false;
-      }
-      final codes = dayCodes(all);
-      rrule = 'FREQ=WEEKLY;BYDAY=${codes.map((c) => _days[c].toUpperCase()).join(',')}';
-      anchor = (codes.map(nextWeekday).toList()..sort()).first;
-      return null;
-    },
-  );
+  take(_re('$_b(?:$every|on)\\s+($_dayRe)(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+aur\\s+|\\s*&\\s*)($_dayRe))*\\b'), 'repeat', (
+    m,
+  ) {
+    final all = m.group(0)!;
+    if (_re(r'^\s*on\s').hasMatch(all) &&
+        !_re(r'\b(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)\b').hasMatch(all)) {
+      return false;
+    }
+    final codes = dayCodes(all);
+    rrule = 'FREQ=WEEKLY;BYDAY=${codes.map((c) => _days[c].toUpperCase()).join(',')}';
+    anchor = (codes.map(nextWeekday).toList()..sort()).first;
+    return null;
+  });
   take(
     _re(
       '$_b$every\\s+(?:(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?($_monthRe)|($_monthRe)\\s+(\\d{1,2})(?:st|nd|rd|th)?)\\b',
@@ -389,12 +387,14 @@ ReadTask readTask(
       return null;
     },
   );
-  take(_re(r'(^|\s)(?:for\s+)?(?:half\s+(?:an\s+)?hour|an\s+hour|aadha\s+ghanta|ek\s+ghanta)(?=$|\s|[,.])'), 'duration', (
-    m,
-  ) {
-    durationMin = _re('half|aadha').hasMatch(m.group(0)!) ? 30 : 60;
-    return null;
-  });
+  take(
+    _re(r'(^|\s)(?:for\s+)?(?:half\s+(?:an\s+)?hour|an\s+hour|aadha\s+ghanta|ek\s+ghanta)(?=$|\s|[,.])'),
+    'duration',
+    (m) {
+      durationMin = _re('half|aadha').hasMatch(m.group(0)!) ? 30 : 60;
+      return null;
+    },
+  );
   take(_re(r'(^|\s)(!{1,3}|p[1-4])(?=$|\s|[,.])'), 'priority', (m) {
     final t = m.group(2)!.toLowerCase();
     priority = t.startsWith('p') ? (4 - int.parse(t[1])).clamp(0, 3) : t.length;

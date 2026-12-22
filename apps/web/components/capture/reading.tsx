@@ -49,10 +49,18 @@ export function ReadingCard({
   const item = drop?.items.find((i) => i.id === r.id);
   const status = item?.status ?? 'new';
   return (
-    <section aria-label={`Reading ${r.name}`} className="card flex flex-col gap-3 p-3.5" data-testid="capture-reading">
+    <section
+      aria-label={`Reading ${r.name}`}
+      className="card flex flex-col gap-3 p-3.5"
+      data-testid="capture-reading"
+    >
       <header className="flex items-center gap-3">
         {r.preview ? (
-          <img src={r.preview} alt="" className="size-11 shrink-0 rounded-orv-sm border border-orv-line object-cover" />
+          <img
+            src={r.preview}
+            alt=""
+            className="size-11 shrink-0 rounded-orv-sm border border-orv-line object-cover"
+          />
         ) : (
           <span data-module="drop" className="tile size-11 shrink-0 !rounded-[12px]">
             {r.voice ? <Mic size={18} aria-hidden /> : <FileText size={18} aria-hidden />}

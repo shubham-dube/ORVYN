@@ -25,7 +25,11 @@ interface DropCtx {
     o?: { kind?: 'text' | 'voice' | 'link'; source?: DropItem['source']; hint?: DropHint | null },
   ): Promise<string>;
   /** `hint`: what the person said it is (Capture's Scan bill sends 'expense', spec 0028 §C) */
-  dropFile(file: File, caption?: string, o?: { hint?: DropHint | null; source?: DropItem['source'] }): Promise<string>;
+  dropFile(
+    file: File,
+    caption?: string,
+    o?: { hint?: DropHint | null; source?: DropItem['source'] },
+  ): Promise<string>;
   /** a voice note: the recording is kept as a file, the words are what the AI reads */
   dropVoice(recording: Blob, words: string): Promise<string>;
   /** create what the (possibly edited) proposal describes, then mark the item done; edits are kept as a correction */

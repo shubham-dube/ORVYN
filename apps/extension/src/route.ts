@@ -34,7 +34,9 @@ export const ALL_FEATURES = [
 ] as const;
 
 /** The person's features for routing. Unknown (not read yet) offers everything: the server still decides. */
-export function featuresFor(me: { role: string; entitlements?: readonly string[] } | null | undefined): string[] {
+export function featuresFor(
+  me: { role: string; entitlements?: readonly string[] } | null | undefined,
+): string[] {
   if (!me || me.role === 'owner') return [...ALL_FEATURES];
   return [...(me.entitlements ?? [])];
 }
@@ -82,7 +84,11 @@ export const saves = (c: Candidate) => SAVES.includes(c.kind);
 export const rupees = (minor: number) =>
   `₹${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: minor % 100 ? 2 : 0 })}`;
 
-const hostOf = (url: string) => url.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0] ?? url;
+const hostOf = (url: string) =>
+  url
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .split(/[/?#]/)[0] ?? url;
 
 const when = (iso: string, tz?: string) =>
   new Date(iso).toLocaleString(undefined, {
@@ -96,7 +102,11 @@ const when = (iso: string, tz?: string) =>
 const time = (iso: string, tz?: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: tz });
 const day = (ymd: string) =>
-  new Date(`${ymd}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  new Date(`${ymd}T12:00`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
 
 /** One short line of what a candidate will be ("₹240 · Food", "Inbox", "Fri 19 Dec, 11:00–11:45"). */
 export function detail(

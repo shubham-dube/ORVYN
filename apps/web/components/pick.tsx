@@ -59,7 +59,9 @@ export function PickSheet<T>({
                 </span>
               ) : null}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn('text-[15px] md:text-[14px]', o.selected ? 'font-semibold' : 'font-medium')}>
+                <span
+                  className={cn('text-[15px] md:text-[14px]', o.selected ? 'font-semibold' : 'font-medium')}
+                >
                   {o.label}
                 </span>
                 {o.sub ? <span className="text-callout text-orv-text2">{o.sub}</span> : null}

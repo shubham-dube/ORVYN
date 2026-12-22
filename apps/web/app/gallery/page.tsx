@@ -86,7 +86,9 @@ export default function Gallery() {
           {(['pane', 'float', 'halo'] as const).map((l) => (
             <Glass key={l} level={l} className="p-5">
               <p className="text-heading capitalize">{l}</p>
-              <p className="mt-1 text-small text-orv-text2">Text on every surface stays readable in light and dark.</p>
+              <p className="mt-1 text-small text-orv-text2">
+                Text on every surface stays readable in light and dark.
+              </p>
             </Glass>
           ))}
         </div>
@@ -133,11 +135,17 @@ export default function Gallery() {
         {MODULE_KEYS.map((k) => {
           const Icon = MODULE_ICON[k];
           return (
-            <div key={k} data-module={k} className="flex items-center gap-2.5 rounded-orv-md bg-orv-fill p-2.5">
+            <div
+              key={k}
+              data-module={k}
+              className="flex items-center gap-2.5 rounded-orv-md bg-orv-fill p-2.5"
+            >
               <span aria-hidden className="tile grid size-8 place-items-center text-orv-accent">
                 <Icon size={16} />
               </span>
-              <span className="text-callout font-medium capitalize">{k === 'ipo' || k === 'pc' ? k.toUpperCase() : k}</span>
+              <span className="text-callout font-medium capitalize">
+                {k === 'ipo' || k === 'pc' ? k.toUpperCase() : k}
+              </span>
             </div>
           );
         })}

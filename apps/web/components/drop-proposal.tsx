@@ -200,7 +200,13 @@ export function Proposal({ item, onConfirm }: { item: DropItem; onConfirm(p: Dro
             setBusy(false);
           }}
         >
-          {p.kind === 'note' ? 'Keep note' : p.kind === 'file' ? 'Keep in Library' : p.kind === 'expense' ? 'Add to Money' : 'Add to Today'}
+          {p.kind === 'note'
+            ? 'Keep note'
+            : p.kind === 'file'
+              ? 'Keep in Library'
+              : p.kind === 'expense'
+                ? 'Add to Money'
+                : 'Add to Today'}
         </Button>
       </div>
     </div>

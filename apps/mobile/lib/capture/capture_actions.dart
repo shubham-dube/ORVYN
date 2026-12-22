@@ -17,21 +17,10 @@ import 'task_reader.dart';
 /// add card, Today's quick add and the share sheet all go through [CaptureActions], so the same words make the same
 /// thing everywhere, with one Undo.
 
-const _allFeatures = [
-  'today',
-  'money',
-  'library',
-  'vault',
-  'assistant',
-  'drop',
-  'brief',
-  'chat',
-  'split',
-];
+const _allFeatures = ['today', 'money', 'library', 'vault', 'assistant', 'drop', 'brief', 'chat', 'split'];
 
 /// The person's Today time zone (the server's default when Today has none yet).
-String captureTimeZone(Ref ref) =>
-    (ref.read(todaySettingsProvider).value?['timeZone'] as String?) ?? 'Asia/Kolkata';
+String captureTimeZone(Ref ref) => (ref.read(todaySettingsProvider).value?['timeZone'] as String?) ?? 'Asia/Kolkata';
 
 /// What the router needs to know about the person, read fresh each time (cheap: it's all local).
 final routeContextProvider = Provider.autoDispose<RouteContext Function()>((ref) {
@@ -41,7 +30,10 @@ final routeContextProvider = Provider.autoDispose<RouteContext Function()>((ref)
   final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
   final projects = ref.watch(projectsProvider).value ?? const <ProjectItem>[];
   final tz = (ref.watch(todaySettingsProvider).value?['timeZone'] as String?) ?? 'Asia/Kolkata';
-  final features = [for (final f in _allFeatures) if (me?.can(f) ?? false) f];
+  final features = [
+    for (final f in _allFeatures)
+      if (me?.can(f) ?? false) f,
+  ];
   return () => RouteContext(
     now: ref.read(clockProvider)(),
     timeZone: tz,
@@ -208,8 +200,7 @@ class CaptureActions {
         if (m == null) return null;
         final s = m.spend;
         final cats = ref.read(categoriesProvider).value ?? const <CategoryItem>[];
-        final categoryId =
-            m.categoryId ?? cats.where((c) => c.slug != null && c.slug == s.category).firstOrNull?.id;
+        final categoryId = m.categoryId ?? cats.where((c) => c.slug != null && c.slug == s.category).firstOrNull?.id;
         final id = await ref.read(moneyActionsProvider).add({
           'amountMinor': s.amountMinor,
           'direction': s.direction,
@@ -224,7 +215,8 @@ class CaptureActions {
           entity: moneyTransaction,
           id: id,
           kind: 'payment',
-          label: '${s.direction == 'credit' ? 'Received' : 'Spent'} ${formatMoney(s.amountMinor)}'
+          label:
+              '${s.direction == 'credit' ? 'Received' : 'Spent'} ${formatMoney(s.amountMinor)}'
               '${s.merchant.isEmpty ? '' : ' · ${s.merchant}'}',
           route: '/money',
         );
@@ -249,9 +241,18 @@ class CaptureActions {
         final link = d.link;
         final id = await ref
             .read(libraryActionsProvider)
-            .addNote(title: link?.title ?? n.title, text: link == null ? n.text : '${link.url}\n\n${link.title ?? ''}'.trim());
+            .addNote(
+              title: link?.title ?? n.title,
+              text: link == null ? n.text : '${link.url}\n\n${link.title ?? ''}'.trim(),
+            );
         unawaited(sync.sync().catchError((Object _) {}));
-        return Captured(entity: libraryDocEntity, id: id, kind: 'note', label: link?.title ?? n.title, route: '/library');
+        return Captured(
+          entity: libraryDocEntity,
+          id: id,
+          kind: 'note',
+          label: link?.title ?? n.title,
+          route: '/library',
+        );
     }
     return null;
   }

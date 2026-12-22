@@ -52,7 +52,17 @@
   // things ("milk, eggs; call mom at 5") are added together. Without the router (an old bundle), the tray app reads
   // the words itself (capture.rs `read`).
   const reader = window.orvynUnderstood;
-  const PLACE = { task: 'today', event: 'today', expense: 'money', income: 'money', note: 'library', link: 'library', ask: 'assistant', find: 'assistant', go: 'core' };
+  const PLACE = {
+    task: 'today',
+    event: 'today',
+    expense: 'money',
+    income: 'money',
+    note: 'library',
+    link: 'library',
+    ask: 'assistant',
+    find: 'assistant',
+    go: 'core',
+  };
   let picked = {};
   let items = [];
 
@@ -115,7 +125,12 @@
       chips.replaceChildren(
         ...items.map((i) => {
           const c = pickOf(i);
-          return kindChip(`${reader.KIND_LABEL[c.kind]} · ${short(i, c)}`, PLACE[c.kind], () => cycle(i, 1), 'Click to switch');
+          return kindChip(
+            `${reader.KIND_LABEL[c.kind]} · ${short(i, c)}`,
+            PLACE[c.kind],
+            () => cycle(i, 1),
+            'Click to switch',
+          );
         }),
       );
     } else {
@@ -127,17 +142,21 @@
   };
   const short = (i, c) => {
     const s =
-      c.kind === 'task' ? c.task.title
-      : c.kind === 'expense' || c.kind === 'income' ? reader.detail(c)
-      : c.kind === 'event' || c.kind === 'note' ? c.title
-      : i.text;
+      c.kind === 'task'
+        ? c.task.title
+        : c.kind === 'expense' || c.kind === 'income'
+          ? reader.detail(c)
+          : c.kind === 'event' || c.kind === 'note'
+            ? c.title
+            : i.text;
     return s.length > 22 ? `${s.slice(0, 21)}…` : s;
   };
 
   /** What the tray app is asked to save for one item: the kind and, for a note or an event, what was read here. */
   const request = (i) => {
     const c = pickOf(i);
-    if (c.kind === 'ask' || c.kind === 'find') return { text: c.kind === 'ask' ? c.question : c.query, kind: 'ask' };
+    if (c.kind === 'ask' || c.kind === 'find')
+      return { text: c.kind === 'ask' ? c.question : c.query, kind: 'ask' };
     const s = reader.toSave(i, c);
     if (!s) return { text: i.text };
     if (s.kind === 'task') return { text: i.text, kind: 'task', fields: { inbox: s.inbox } };

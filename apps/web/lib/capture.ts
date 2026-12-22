@@ -9,7 +9,9 @@ import type { SpanKind } from '@orvyn/today-parse';
  */
 
 /** The person's features for the router: the owner has every module (ADR-0005; the server still decides). */
-export function featuresOf(me: { role: string; entitlements: readonly string[] } | null | undefined): string[] {
+export function featuresOf(
+  me: { role: string; entitlements: readonly string[] } | null | undefined,
+): string[] {
   if (!me) return [];
   return me.role === 'owner' ? [...MODULE_KEYS] : [...me.entitlements];
 }
@@ -67,7 +69,8 @@ export interface Run {
 const AMOUNT = /(?:₹|\brs\.?\s*|\binr\s*)?\d[\d,]*(?:\.\d{1,2})?(?:\s*k\b)?/gi;
 const CATEGORY_WORDS =
   /\b(lunch|dinner|breakfast|snacks?|coffee|tea|chai|food|restaurant|cafe|groceries|grocery|vegetables|veggies|milk|fruits?|cab|auto|taxi|metro|bus|parking|toll|petrol|diesel|fuel|rent|medicine|doctor|hospital|pharmacy|clinic|movies?|concert|recharge|electricity|wifi|internet|bill|clothes|shoes|shopping|gift|donation|flight|hotel|trip|salary|refund)\b/i;
-const LINK = /\bhttps?:\/\/[^\s<>"']+|\b(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|in|org|net|io|dev|app|co|ai|me)(?:\/[^\s<>"']*)?/i;
+const LINK =
+  /\bhttps?:\/\/[^\s<>"']+|\b(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|in|org|net|io|dev|app|co|ai|me)(?:\/[^\s<>"']*)?/i;
 const PREFIX = /^(note|idea|remember|task|todo|to-do|ask|q|find|search)\s*:\s*/i;
 
 const amountValue = (s: string) => {
@@ -164,7 +167,9 @@ export function clipboardChip(raw: string | null | undefined): ClipChip | null {
   const t = (raw ?? '').trim();
   if (!t || t.length > 500 || t.includes('\n') || looksLikeCode(t)) return null;
   if (/^(https?:\/\/|www\.)\S+$/i.test(t)) return { kind: 'link', label: `Paste ${shortUrl(t)}`, text: t };
-  const m = /^(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d{1,2})?)$|^(\d[\d,]*(?:\.\d{1,2})?)\s*(?:₹|rs\.?|inr)$/i.exec(t);
+  const m = /^(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d{1,2})?)$|^(\d[\d,]*(?:\.\d{1,2})?)\s*(?:₹|rs\.?|inr)$/i.exec(
+    t,
+  );
   if (m) {
     const n = Number((m[1] ?? m[2])!.replace(/,/g, ''));
     if (n >= 1)

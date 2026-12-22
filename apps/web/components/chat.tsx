@@ -630,7 +630,9 @@ function Share({ s, mine }: { s: ChatShareRef; mine: boolean }) {
       </span>
       <span className="block text-[14px] font-semibold">{s.title}</span>
       {s.line ? (
-        <span className={cn('block text-[12.5px]', mine ? 'text-orv-on-accent/80' : 'text-orv-text2')}>{s.line}</span>
+        <span className={cn('block text-[12.5px]', mine ? 'text-orv-on-accent/80' : 'text-orv-text2')}>
+          {s.line}
+        </span>
       ) : null}
     </Link>
   );
@@ -1303,13 +1305,22 @@ export function Thread({ id }: { id: string }) {
                         onClick={() => void jump(m.replyTo!.id)}
                         className={cn(
                           'mb-1 block w-full rounded-orv-sm border-l-[3px] px-2 py-1 text-left text-[12.5px]',
-                          mine ? 'border-orv-on-accent/70 bg-orv-on-accent/15' : 'border-orv-accent bg-orv-bg/60',
+                          mine
+                            ? 'border-orv-on-accent/70 bg-orv-on-accent/15'
+                            : 'border-orv-accent bg-orv-bg/60',
                         )}
                       >
-                        <span className={cn('block font-semibold', mine ? 'text-orv-on-accent' : 'text-orv-accent')}>
+                        <span
+                          className={cn(
+                            'block font-semibold',
+                            mine ? 'text-orv-on-accent' : 'text-orv-accent',
+                          )}
+                        >
                           {name(m.replyTo.senderId)}
                         </span>
-                        <span className={cn('line-clamp-2', mine ? 'text-orv-on-accent/85' : 'text-orv-text2')}>
+                        <span
+                          className={cn('line-clamp-2', mine ? 'text-orv-on-accent/85' : 'text-orv-text2')}
+                        >
                           {m.replyTo.deleted
                             ? 'Deleted message'
                             : [m.replyTo.attachment, m.replyTo.text].filter(Boolean).join(' ')}

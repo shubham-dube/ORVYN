@@ -154,7 +154,10 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
   }
 
   void _setText(String t) {
-    _q.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+    _q.value = TextEditingValue(
+      text: t,
+      selection: TextSelection.collapsed(offset: t.length),
+    );
   }
 
   void _pick(int index, String kind) {
@@ -431,8 +434,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
 
     final String? addLabel = single != null
         ? switch (single.kind) {
-            'task' =>
-              single.task!.inbox && !single.planToday ? 'Add to Inbox' : 'Add task',
+            'task' => single.task!.inbox && !single.planToday ? 'Add to Inbox' : 'Add task',
             'payment' => 'Add payment',
             'event' => 'Add event',
             'note' => 'Save note',
@@ -497,12 +499,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
         if (single.makes) {
           body
             ..add(const SizedBox(height: 10))
-            ..add(
-              PreviewCard(
-                draft: single,
-                onToday: () => setState(() => single.planToday = !single.planToday),
-              ),
-            );
+            ..add(PreviewCard(draft: single, onToday: () => setState(() => single.planToday = !single.planToday)));
         } else if (single.kind == 'ask') {
           body
             ..add(const SizedBox(height: 10))
@@ -518,11 +515,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
           body
             ..add(const SizedBox(height: 12))
             ..add(
-              _Row(
-                icon: LucideIcons.arrowUpRight,
-                title: 'Open ${single.go!.label}',
-                onTap: () => _go(single.go!),
-              ),
+              _Row(icon: LucideIcons.arrowUpRight, title: 'Open ${single.go!.label}', onTap: () => _go(single.go!)),
             );
         }
         if (single.kind == 'find' || single.find != null && single.kind != 'ask') {
@@ -751,10 +744,7 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
                 Expanded(
                   child: Text(j.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OrvText.callout(l)),
                 ),
-                TextButton(
-                  onPressed: () => ref.read(captureActionsProvider).undo([j]),
-                  child: const Text('Undo'),
-                ),
+                TextButton(onPressed: () => ref.read(captureActionsProvider).undo([j]), child: const Text('Undo')),
                 TextButton(onPressed: () => _open(j.route), child: const Text('Open')),
               ],
             ),
@@ -770,7 +760,11 @@ class _CaptureSheetState extends ConsumerState<CaptureSheet> {
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       child: Row(
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: l.c.danger, shape: BoxShape.circle)),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: l.c.danger, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 10),
           Text(
             'Recording ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
@@ -866,10 +860,7 @@ class _AnswerCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (a == null)
-            Text(
-              'Press Ask: ORVYN answers from your own Today, Money, Library and Drop.',
-              style: OrvText.muted(l),
-            )
+            Text('Press Ask: ORVYN answers from your own Today, Money, Library and Drop.', style: OrvText.muted(l))
           else if (a.error != null)
             Text(a.error!, style: OrvText.muted(l).copyWith(color: c.danger))
           else if (m == null)
@@ -896,9 +887,7 @@ class _AnswerCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text(p['summary'] as String? ?? '', style: OrvText.callout(l)),
-                    ),
+                    Expanded(child: Text(p['summary'] as String? ?? '', style: OrvText.callout(l))),
                     if (p['status'] == 'open') ...[
                       TextButton(onPressed: () => onDecide(p['index'] as int, false), child: const Text('Not now')),
                       OrvButton(
@@ -974,7 +963,8 @@ class _FindResults extends ConsumerWidget {
           detail: 'Vault',
           onTap: () => onOpen('/vault?do=find'),
         ),
-      for (final t in tasks) _Row(icon: LucideIcons.circleCheck, title: t.title, detail: 'Task', onTap: () => onOpen('/today')),
+      for (final t in tasks)
+        _Row(icon: LucideIcons.circleCheck, title: t.title, detail: 'Task', onTap: () => onOpen('/today')),
       for (final d in docs)
         _Row(
           icon: LucideIcons.fileText,
@@ -1057,7 +1047,11 @@ class _ReadingCard extends ConsumerWidget {
       child = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          head(LucideIcons.sparkles, 'Read your $noun', suggestionLine(item.proposal!, MaterialLocalizations.of(context))),
+          head(
+            LucideIcons.sparkles,
+            'Read your $noun',
+            suggestionLine(item.proposal!, MaterialLocalizations.of(context)),
+          ),
           const SizedBox(height: 10),
           DropProposalEditor(
             item: item,

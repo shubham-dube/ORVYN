@@ -19,7 +19,7 @@ on those boards is a token in `packages/design-tokens/tokens.json`.
 1. **Tokens only.** Colours, radii, sizes, durations and fonts come from the generated tokens
    (`tokens.css`/`theme.css`, `tokens.g.dart`, the desktop's `tokens.css`). Prefer the role names
    (`bg surface raised sunken line lineStrong text text2 text3 accentFill accentInk accentSoft success* warning*
-   danger*`); the aliases (`glass edge muted faint field hairline track`) still resolve but are not used in new code.
+danger*`); the aliases (`glass edge muted faint field hairline track`) still resolve but are not used in new code.
 2. **Surfaces.** The page is `bg`. Cards are `surface` + 1 px `line` + radius 20 + `shadow` (dark: the inset top
    highlight is part of the token). Menus, toasts, the dock and popovers are `shadowFloat`; sheets and dialogs
    `shadowBig` over `scrim`. No `backdrop-filter`, no blur, no gradient backgrounds, no glow.

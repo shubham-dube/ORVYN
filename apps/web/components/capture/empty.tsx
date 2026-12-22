@@ -108,7 +108,12 @@ export function EmptyState({
                 t.phoneOnly && 'md:hidden',
               )}
             >
-              <t.icon size={19} strokeWidth={1.75} className="text-orv-text2 transition-colors group-hover:text-orv-accent-ink" aria-hidden />
+              <t.icon
+                size={19}
+                strokeWidth={1.75}
+                className="text-orv-text2 transition-colors group-hover:text-orv-accent-ink"
+                aria-hidden
+              />
               {t.label}
             </button>
           ))}
@@ -154,11 +159,16 @@ export function EmptyState({
               const Icon = m.kind === 'drop' ? ArrowUpRight : KIND_ICON[m.kind];
               return (
                 <li key={m.id} className="flex h-12 items-center gap-2.5 pl-3 pr-1.5">
-                  <span data-module={m.kind === 'drop' ? 'drop' : KIND_MODULE[m.kind]} className="tile size-7 shrink-0 !rounded-[9px]">
+                  <span
+                    data-module={m.kind === 'drop' ? 'drop' : KIND_MODULE[m.kind]}
+                    className="tile size-7 shrink-0 !rounded-[9px]"
+                  >
                     <Icon size={14} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{m.label}</span>
-                  <span className="tabular hidden shrink-0 text-caption text-orv-text2 sm:inline">{m.detail}</span>
+                  <span className="tabular hidden shrink-0 text-caption text-orv-text2 sm:inline">
+                    {m.detail}
+                  </span>
                   <button
                     type="button"
                     onClick={() => onUndo(m)}

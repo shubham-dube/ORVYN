@@ -41,7 +41,12 @@ export function CaptureButton({
 /** A quiet loading mark: the ink mark with a thin ring turning around it. */
 export function LoadingMark({ size = 40, label = 'Loading' }: { size?: number; label?: string }) {
   return (
-    <span role="status" aria-label={label} className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
+    <span
+      role="status"
+      aria-label={label}
+      className="relative inline-grid place-items-center"
+      style={{ width: size, height: size }}
+    >
       <span
         aria-hidden
         className="absolute inset-0 rounded-full border-2 border-orv-line border-t-orv-accent-fill"

@@ -216,16 +216,13 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
           ],
         ),
         const SizedBox(height: 6),
-        Text(
-          switch (_target) {
-            'auto' => 'Auto: $auto',
-            'task' => files.isEmpty ? 'A task (no day: your Inbox)' : 'Read as a task',
-            'payment' => files.isEmpty ? 'A payment' : 'Read as a bill or receipt',
-            'library' => files.isEmpty ? 'A note in Library' : 'Kept in Library',
-            _ => 'Waits in Drop for a look',
-          },
-          style: OrvText.caption(l).copyWith(color: c.accentInk),
-        ),
+        Text(switch (_target) {
+          'auto' => 'Auto: $auto',
+          'task' => files.isEmpty ? 'A task (no day: your Inbox)' : 'Read as a task',
+          'payment' => files.isEmpty ? 'A payment' : 'Read as a bill or receipt',
+          'library' => files.isEmpty ? 'A note in Library' : 'Kept in Library',
+          _ => 'Waits in Drop for a look',
+        }, style: OrvText.caption(l).copyWith(color: c.accentInk)),
         const SizedBox(height: 12),
         OrvField(label: 'Add a note (optional)', controller: _note),
       ],

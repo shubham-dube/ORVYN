@@ -129,11 +129,7 @@ class DropActions {
     }
     final changed = _json(p) != _json(item.proposal ?? const {});
     await _then(
-      sync.upsert(dropItem, {
-        'status': 'done',
-        'resultRef': ref0,
-        'correction': changed ? p : null,
-      }, id: item.id),
+      sync.upsert(dropItem, {'status': 'done', 'resultRef': ref0, 'correction': changed ? p : null}, id: item.id),
     );
   }
 

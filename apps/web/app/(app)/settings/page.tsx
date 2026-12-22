@@ -169,7 +169,9 @@ function Appearance() {
                 : 'border-orv-line bg-orv-surface text-orv-text hover:bg-orv-fill',
             )}
           >
-            <span className={preference === p.value ? 'text-orv-accent-ink' : 'text-orv-text2'}>{p.icon}</span>
+            <span className={preference === p.value ? 'text-orv-accent-ink' : 'text-orv-text2'}>
+              {p.icon}
+            </span>
             {p.label}
           </button>
         ))}

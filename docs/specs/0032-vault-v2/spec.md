@@ -68,7 +68,7 @@ but hash prefixes.
 ## G. The screen
 
 - **Web:** left column (220 px): `All · Favourites · Logins · Cards · IDs · Wi-Fi · Notes · … · Shared with me ·
-  Health · Trash?` (no trash — deletion confirms and offers Undo for 10 s); main: list rows (icon/monogram, title,
+Health · Trash?` (no trash — deletion confirms and offers Undo for 10 s); main: list rows (icon/monogram, title,
   username, TOTP chip, copy buttons); detail on the right panel. Search on top (Enter copies the first match's
   password, as now). Keyboard: `/`, `n`, `c` copy password, `u` copy username, `t` copy code, `e` edit.
 - **Phone:** search on top, kind chips, favourites first; item screen with copy rows, TOTP ring, share; Health as

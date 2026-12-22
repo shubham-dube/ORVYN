@@ -46,4 +46,3 @@
   days so the evening has tomorrow's.
 - **Extras for the cards.** `day.current`, `day.events` (ribbon), `day.streak`, `week` (7 days: events, tasks,
   busy minutes), `badges` (Spaces), `moreItems` (See all), `greeting`, `evening`, `today`.
-

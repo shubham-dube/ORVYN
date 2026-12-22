@@ -20,7 +20,7 @@ with no link to the payment Money already recorded.
 - **Which mail:** Gmail reads the whole inbox (`in:inbox newer_than:7d`, every tab, read or unread); the tab
   becomes a signal for triage (Promotions/Social lean to Everything else). IMAP unchanged (INBOX, 7 days).
 - **Unread state is real:** each refresh lists unread **ids** (cheap: Gmail ids list up to 500; IMAP `SEARCH
-  UNSEEN`) and fetches metadata only for new ids; an item becomes `seen` only when its id is no longer unread.
+UNSEEN`) and fetches metadata only for new ids; an item becomes `seen` only when its id is no longer unread.
   Fixes the 25-limit bug. Gmail uses `historyId` to skip unchanged boxes.
 - **No refresh inside reads:** `GET /inbox` and `/inbox/counts` read the database only; the 15-min job (and
   **Check now**) refresh. Mailbox state (unread counts, problems, `refreshedAt`) is stored, not in memory.
@@ -40,7 +40,7 @@ for 10 min), with sender, to/cc, time, attachments (name, size; download streams
   web view with images blocked the same way.
 - Above the message: the AI line (summary + `why`), and **smart actions** from the triage `action`:
   `Pay → Add to Money as a bill` (0027 C), `Track → tracking card` (carrier + number + link, rules), `Calendar → Add
-  event` (proposal sheet), `Reply → Draft a reply`, `Task → Make a task`.
+event` (proposal sheet), `Reply → Draft a reply`, `Task → Make a task`.
 
 ## C. Acting
 
@@ -77,7 +77,7 @@ reader. Operators passed through for Gmail (`from:`, `has:attachment`); plain wo
 ## F. The screen
 
 - **Web (≥1024 px): three panes.** Left (220 px): mailboxes with counts, then views `Important · Updates ·
-  Everything else · Snoozed · Done today · Clean up`, category filters as chips. Middle: the list (rows: sender
+Everything else · Snoozed · Done today · Clean up`, category filters as chips. Middle: the list (rows: sender
   avatar tile, name, time, **summary** as the main line, category/amount/due chips; actions on hover only: Done,
   Snooze, more). Right: the reader. Keyboard: `j/k` move, `o`/Enter open, `e` done, `#` trash, `s` snooze,
   `r` reply, `a` reply all, `f` forward, `x` select, `/` search, `u` back to list, `Shift+I`/`Shift+U` read/unread.

@@ -323,7 +323,11 @@ function PatternEditor({
   const setDay = (d: keyof WeekPattern, ranges: TimeRange[]) =>
     onChange({ ...pattern, week: { ...pattern.week, [d]: ranges } });
   return (
-    <div className="flex flex-col gap-2 rounded-orv-md border border-orv-line bg-orv-raised p-3" aria-label={`Working pattern ${badge}`} role="group">
+    <div
+      className="flex flex-col gap-2 rounded-orv-md border border-orv-line bg-orv-raised p-3"
+      aria-label={`Working pattern ${badge}`}
+      role="group"
+    >
       <div className="flex items-center gap-2">
         <Badge tone={badge === 'Now' ? 'accent' : 'neutral'}>{badge}</Badge>
         {pattern.validFrom > '2000-01-01' ? (
@@ -399,7 +403,10 @@ function DayOverrides({
     <div className="flex flex-col gap-2">
       <Label>Days that are different</Label>
       {upcoming.map((d) => (
-        <div key={d.date} className="flex flex-wrap items-center gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-2.5">
+        <div
+          key={d.date}
+          className="flex flex-wrap items-center gap-3 rounded-orv-md border border-orv-line bg-orv-raised p-2.5"
+        >
           <span className="w-32 text-[13px] font-medium">{fmtDate(d.date)}</span>
           <Ranges
             label={fmtDate(d.date)}

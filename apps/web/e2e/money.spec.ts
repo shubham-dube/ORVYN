@@ -66,7 +66,9 @@ ${today()},UPI-UBER INDIA-uber@axis-UTIB0000001-432112345690-UPI,000043211234569
   await expect(list.getByText('Swiggy', { exact: true })).toHaveCount(swiggies); // the statement's lunch was the one already here
   expect(await spent()).toBe(before + 240 + 180);
   // imported rows wait in To check for a look; All fine files them
-  await expect(page.getByRole('list', { name: 'New transactions' }).getByText('Uber')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'New transactions' }).getByText('Uber', { exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'All fine' }).click();
   await expect(page.getByRole('list', { name: 'New transactions' })).toHaveCount(0);
 
