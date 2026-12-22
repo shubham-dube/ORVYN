@@ -118,7 +118,9 @@ function MoneyView() {
 
   useEffect(() => {
     try {
-      setView(readMoneyView(localStorage.getItem(MONEY_VIEW_KEY)));
+      // a notification may open a view (?view=cards: someone asks to see card details)
+      const asked = new URLSearchParams(window.location.search).get('view');
+      setView(readMoneyView(asked ?? localStorage.getItem(MONEY_VIEW_KEY)));
     } catch {
       /* storage blocked: Overview */
     }

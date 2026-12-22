@@ -14,6 +14,7 @@ import '../money/brain.dart';
 import '../money/money.dart';
 import '../money/spend_date.dart';
 import 'money_activity.dart';
+import 'money_card_share.dart' show AskReviewSheet;
 import 'money_manage.dart';
 import 'money_overview.dart';
 import 'money_plans.dart';
@@ -27,7 +28,10 @@ String readMoneyView(String? v) => moneyViews.contains(v) ? v! : 'overview';
 
 /// Money (spec 0003, v2 in 0027): a sticky header with the month, search and add; Overview · Activity · Plans.
 class MoneyScreen extends ConsumerStatefulWidget {
-  const MoneyScreen({super.key});
+  const MoneyScreen({super.key, this.ask});
+
+  /// a card link's ask to review, from its push
+  final String? ask;
   @override
   ConsumerState<MoneyScreen> createState() => _MoneyScreenState();
 }
@@ -46,8 +50,22 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   void initState() {
     super.initState();
     unawaited(ref.read(moneyActionsProvider).ensureSetup());
+    _review(widget.ask);
     ref.read(storeProvider).read(moneyViewKey).then((v) {
       if (mounted && v != null && !_viewTouched) setState(() => _view = readMoneyView(v));
+    });
+  }
+
+  @override
+  void didUpdateWidget(MoneyScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.ask != old.ask) _review(widget.ask);
+  }
+
+  void _review(String? ask) {
+    if (ask == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showGlassSheet<void>(context, (_) => AskReviewSheet(askId: ask)));
     });
   }
 

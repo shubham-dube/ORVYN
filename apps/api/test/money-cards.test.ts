@@ -4,6 +4,8 @@ import { v7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB, type Db } from '../src/db/db.module';
 import { moneyAccounts, moneyGroups, moneyTransactions } from '../src/modules/money/money.schema';
+import { CardsService } from '../src/modules/money/cards.service';
+import { DaysService } from '../src/modules/money/days.service';
 import { StandingService } from '../src/modules/money/standing.service';
 import { call, type Harness, OWNER, signIn, startApp } from './harness';
 
@@ -32,8 +34,10 @@ const make = async (who: SessionResponse, entity: string, fields: Record<string,
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const tx = (who: SessionResponse, fields: Record<string, unknown>) =>
   make(who, 'money.transaction', { currency: 'INR', source: 'sms', ...fields });
-const view = async (who: SessionResponse) => (await api<CardsView>(who, 'GET', '/money/cards?loanRateBp=1200')).body;
-const row = async (id: string) => (await db.select().from(moneyTransactions).where(eq(moneyTransactions.id, id)))[0]!;
+const view = async (who: SessionResponse) =>
+  (await api<CardsView>(who, 'GET', '/money/cards?loanRateBp=1200')).body;
+const row = async (id: string) =>
+  (await db.select().from(moneyTransactions).where(eq(moneyTransactions.id, id)))[0]!;
 
 let bank: string;
 let card: string;
@@ -44,7 +48,10 @@ beforeAll(async () => {
   h = await startApp();
   db = h.app.get<Db>(DB);
   me = (await signIn(h, OWNER)).body;
-  const inv = await api(me, 'POST', '/admin/invites', { email: 'friend5@example.test', entitlements: ['money'] });
+  const inv = await api(me, 'POST', '/admin/invites', {
+    email: 'friend5@example.test',
+    entitlements: ['money'],
+  });
   friend = (await signIn(h, 'friend5@example.test', { invite: inv.body.link.split('/join/')[1] })).body;
   bank = await make(me, 'money.account', {
     name: 'Quill Savings',
@@ -104,7 +111,8 @@ describe('cash from a card (spec 0034 §5)', () => {
     const r = await api(me, 'POST', '/money/cash', { chargeIds: [charge], arrivalIds: [arrival] });
     expect(r.status).toBe(200);
     expect(r.body.costMinor).toBe(60_000);
-    for (const id of [charge, arrival]) expect(await row(id)).toMatchObject({ groupId: r.body.id, counted: false });
+    for (const id of [charge, arrival])
+      expect(await row(id)).toMatchObject({ groupId: r.body.id, counted: false });
     const v = await view(me);
     expect(v.suggestions).toEqual([]);
     expect(v.groups).toEqual([
@@ -136,12 +144,24 @@ describe('cash from a card (spec 0034 §5)', () => {
     expect(k!.cashPayees).toEqual(['Nimbus Pay']);
 
     // the arrival comes in two parts
-    const p1 = await tx(me, { amountMinor: 500_000, direction: 'credit', occurredAt: ago(0.5), accountId: bank });
-    expect((await api(me, 'POST', `/money/cash/${r.body.id}/arrived`, { arrivalIds: [p1] })).status).toBe(204);
+    const p1 = await tx(me, {
+      amountMinor: 500_000,
+      direction: 'credit',
+      occurredAt: ago(0.5),
+      accountId: bank,
+    });
+    expect((await api(me, 'POST', `/money/cash/${r.body.id}/arrived`, { arrivalIds: [p1] })).status).toBe(
+      204,
+    );
     let [g] = await db.select().from(moneyGroups).where(eq(moneyGroups.id, r.body.id));
     expect(g!.state).toBe('on_the_way');
     expect((await standing.of(me.user.id)).onTheWayMinor).toBe(480_000);
-    const p2 = await tx(me, { amountMinor: 480_000, direction: 'credit', occurredAt: ago(0.4), accountId: bank });
+    const p2 = await tx(me, {
+      amountMinor: 480_000,
+      direction: 'credit',
+      occurredAt: ago(0.4),
+      accountId: bank,
+    });
     await api(me, 'POST', `/money/cash/${r.body.id}/arrived`, { arrivalIds: [p2] });
     [g] = await db.select().from(moneyGroups).where(eq(moneyGroups.id, r.body.id));
     expect(g!.state).toBe('arrived');
@@ -176,7 +196,12 @@ describe('cash from a card (spec 0034 §5)', () => {
       accountId: card,
       merchant: 'Orbit Wallet',
     });
-    const a4 = await tx(me, { amountMinor: 985_000, direction: 'credit', occurredAt: ago(0.9), accountId: bank });
+    const a4 = await tx(me, {
+      amountMinor: 985_000,
+      direction: 'credit',
+      occurredAt: ago(0.9),
+      accountId: bank,
+    });
     expect((await view(me)).suggestions.map((s) => s.chargeId)).toContain(c4);
     expect((await api(me, 'POST', `/money/cash/not/${c4}`)).status).toBe(204);
     expect((await view(me)).suggestions.map((s) => s.chargeId)).not.toContain(c4);
@@ -205,6 +230,45 @@ describe('dues and cost of debt (spec 0034 §4, §5)', () => {
     expect(d.leftMinor).toBeGreaterThan(0);
     expect(v.dues.shortMinor).toBe(0);
     expect(v.dues.plan).toEqual([]);
+  });
+});
+
+describe('pay-by reminders (spec 0034 §4)', () => {
+  const dues = async (who: SessionResponse) =>
+    ((await api(who, 'GET', '/notifications')).body.items as any[]).filter((n) => n.kind === 'card.due');
+  it('only when turned on: 3 days before and on the day, once each, never to anyone else', async () => {
+    const cards = h.app.get(CardsService);
+    const days = h.app.get(DaysService);
+    const dueOn = (await view(me)).dues.dues.find((x) => x.id === card)!.dueOn;
+    const at = (n: number) => Date.parse(`${dueOn}T06:30:00Z`) - n * 86_400_000; // noon in India
+    try {
+      // off by default: nothing
+      days.now = () => at(3);
+      expect(await cards.remind(me.user.id)).toBe(0);
+      await push(me, 'money.account', card, { remindDue: true });
+      // too early in the day, then from 9 am
+      days.now = () => Date.parse(`${dueOn}T01:00:00Z`) - 3 * 86_400_000;
+      expect(await cards.remind(me.user.id)).toBe(0);
+      days.now = () => at(3);
+      expect(await cards.remind(me.user.id)).toBe(1);
+      expect(await cards.remind(me.user.id)).toBe(0);
+      // 2 days before: quiet; on the day: again
+      days.now = () => at(2);
+      expect(await cards.remind(me.user.id)).toBe(0);
+      days.now = () => at(0);
+      expect(await cards.remindAll()).toBeGreaterThanOrEqual(1);
+      const mine = await dues(me);
+      expect(mine.map((n) => n.title)).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^Yarra card: pay about ₹[\d,]+ today$/),
+          expect.stringMatching(/^Yarra card: pay about ₹[\d,]+ by \d+ [A-Z][a-z]{2}$/),
+        ]),
+      );
+      expect(await dues(friend)).toEqual([]);
+    } finally {
+      days.now = Date.now;
+      await push(me, 'money.account', card, { remindDue: false });
+    }
   });
 });
 

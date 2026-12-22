@@ -61,7 +61,7 @@ export interface VaultPayload {
   fields: Record<string, string>;
   notes: string;
   /** small files, encrypted with the item (web) */
-  attachments?: { name: string; mime: string; data: string }[];
+  attachments?: { name: string; mime: string; data: string; side?: 'front' | 'back' }[];
   updatedAt: string;
 }
 

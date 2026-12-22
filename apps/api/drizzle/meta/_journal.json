@@ -302,6 +302,13 @@
       "when": 1797974055603,
       "tag": "0042_money_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797975183849,
+      "tag": "0043_vault_links",
+      "breakpoints": true
     }
   ]
 }

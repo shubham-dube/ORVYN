@@ -1,0 +1,136 @@
+import { expect, type Page, test } from '@playwright/test';
+import { API, OWNER, showMoney, signInWithEmail } from './helpers';
+
+const token = (page: Page) =>
+  page.evaluate(async (api) => {
+    const r = await fetch(`${api}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    return ((await r.json()) as { accessToken: string }).accessToken;
+  }, API);
+
+/**
+ * Money v3 step 5 (spec 0034 §4, ADR-0025): card details kept in the Vault, shared as text, and by a secure link that
+ * opens with a password and shows only what the owner allows, for minutes. Invented person and card.
+ */
+test('Money v3: card details in the Vault, shared by a secure link the owner approves', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  await signInWithEmail(page, OWNER);
+  const inv = await page.request.post(`${API}/admin/invites`, {
+    headers: { authorization: `Bearer ${await token(page)}` },
+    data: { email: 'kiran@example.test', entitlements: ['money', 'vault'] },
+  });
+  const path = new URL(((await inv.json()) as { link: string }).link).pathname;
+  const kiran = await (await browser.newContext()).newPage();
+  await kiran.goto(path);
+  await signInWithEmail(kiran, 'kiran@example.test', path);
+
+  // a Vault first
+  await kiran.goto('/vault');
+  await kiran.getByLabel('Passphrase', { exact: true }).fill('kiran vault passphrase');
+  await kiran.getByLabel('Again').fill('kiran vault passphrase');
+  await kiran.getByRole('button', { name: 'Create my Vault' }).click();
+  await kiran.getByLabel('I have saved my recovery key').check();
+  await kiran.getByRole('button', { name: 'Open my Vault' }).click();
+
+  // a card in Money
+  const card = crypto.randomUUID();
+  const r = await kiran.request.post(`${API}/sync/push`, {
+    headers: { authorization: `Bearer ${await token(kiran)}` },
+    data: {
+      mutations: [
+        {
+          mutationId: crypto.randomUUID(),
+          entity: 'money.account',
+          entityId: card,
+          op: 'upsert',
+          fields: { name: 'Yarra card', kind: 'card', last4: '1111', network: 'visa' },
+          hlc: `${String(Date.now()).padStart(15, '0')}:00000:e2e`,
+        },
+      ],
+    },
+  });
+  expect((await r.json()).applied).toHaveLength(1);
+  await kiran.goto('/money');
+  await showMoney(kiran, 'Cards');
+
+  // details: the Vault password each time, kept encrypted
+  const yours = kiran.getByRole('region', { name: 'Your cards' });
+  await yours.getByRole('button', { name: 'Details of Yarra card' }).click();
+  let sheet = kiran.getByRole('dialog', { name: 'Yarra card' });
+  await sheet.getByLabel('Vault password').fill('not it');
+  await sheet.getByRole('button', { name: 'Unlock' }).click();
+  await expect(sheet.getByText('That isn’t your Vault password.')).toBeVisible();
+  await sheet.getByLabel('Vault password').fill('kiran vault passphrase');
+  await sheet.getByRole('button', { name: 'Unlock' }).click();
+  await sheet.getByLabel('Name on card').fill('KIRAN RAO');
+  await sheet.getByLabel('Card number').fill('4111111111111111');
+  await sheet.getByLabel('Valid till (MM/YY)').fill('08/29');
+  await sheet.getByLabel('CVV').fill('123');
+  await sheet.getByLabel('PIN').fill('4321');
+  await sheet.getByRole('button', { name: 'Keep in Vault' }).click();
+  await expect(kiran.getByText('Kept in your Vault')).toBeVisible();
+  await expect(sheet.getByText(/Closes in \d+ s/)).toBeVisible();
+  await expect(sheet.getByText('KIRAN RAO')).toBeVisible();
+  await expect(sheet.getByText('4111111111111111')).toHaveCount(0);
+  await kiran.keyboard.press('Escape');
+  await expect(yours.getByText('Details in the Vault')).toBeVisible();
+
+  // share: unlocked first; at first no CVV; WhatsApp from the web is text only
+  await yours.getByLabel('Choose Yarra card').check();
+  await yours.getByRole('button', { name: /^Share/ }).click();
+  sheet = kiran.getByRole('dialog', { name: 'Share Yarra card' });
+  await sheet.getByLabel('Vault password').fill('kiran vault passphrase');
+  await sheet.getByRole('button', { name: 'Unlock' }).click();
+  await expect(sheet.getByText('Number: 4111 1111 1111 1111')).toBeVisible();
+  await expect(sheet.getByText('CVV: 123')).toHaveCount(0);
+  await expect(sheet.getByText('4321')).toHaveCount(0);
+  await sheet.getByRole('switch', { name: 'CVV' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('anyone who sees it can pay with the card');
+  await sheet.getByRole('switch', { name: 'CVV' }).click();
+
+  // the secure link
+  await sheet.getByRole('radio', { name: 'Secure link' }).click();
+  await sheet.getByLabel('Password').fill('amber-otter-quill-tango');
+  await sheet.getByRole('button', { name: 'Make the link' }).click();
+  const url = await sheet.getByLabel('Link').inputValue();
+  expect(url).toMatch(/\/l\/[0-9a-f-]{36}#[A-Za-z0-9_-]{43}$/);
+  await kiran.keyboard.press('Escape');
+
+  // their page: no account; the password opens the card's name only
+  const them = await (await browser.newContext()).newPage();
+  await them.goto(url.replace(/^https?:\/\/[^/]+/, ''));
+  await them.getByLabel('Password').fill('amber-otter-quill-tangO');
+  await them.getByRole('button', { name: 'Open' }).click();
+  await expect(them.getByText('Wrong password. 4 tries left.')).toBeVisible();
+  await them.getByLabel('Password').fill('amber-otter-quill-tango');
+  await them.getByRole('button', { name: 'Open' }).click();
+  await expect(them.getByRole('list', { name: 'Cards' }).getByText('Yarra card ··1111')).toBeVisible();
+  await expect(them.getByText('4111')).toHaveCount(0);
+  await them.getByRole('button', { name: 'Ask to see' }).click();
+  await expect(them.getByText(/Waiting for the owner’s OK/)).toBeVisible();
+
+  // the owner reviews: the Vault password, then allows
+  const links = kiran.getByRole('list', { name: 'Shared links' });
+  await expect(links.getByText(/asked for Yarra card/)).toBeVisible({ timeout: 15_000 });
+  await links.getByRole('button', { name: 'Review' }).click();
+  sheet = kiran.getByRole('dialog', { name: 'Someone asks to see card details' });
+  await sheet.getByLabel('Vault password').fill('kiran vault passphrase');
+  await sheet.getByRole('button', { name: 'Unlock' }).click();
+  await sheet.getByRole('switch', { name: 'Yarra card: Name on card' }).click();
+  await sheet.getByRole('button', { name: /^Allow/ }).click();
+
+  // shown to them, only what was allowed
+  const shown = them.getByLabel('Shown now');
+  await expect(shown.getByText('4111 1111 1111 1111')).toBeVisible({ timeout: 10_000 });
+  await expect(shown.getByText('08/29')).toBeVisible();
+  await expect(shown.getByText('KIRAN RAO')).toHaveCount(0);
+
+  // End now: their page is told
+  await links.getByRole('button', { name: 'End now' }).click();
+  await expect(kiran.getByText('Link ended')).toBeVisible();
+  await expect(them.getByRole('heading', { name: 'This link has ended' })).toBeVisible({ timeout: 10_000 });
+});

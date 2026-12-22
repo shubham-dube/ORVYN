@@ -14,6 +14,7 @@ import { Field, Input } from '@/components/ui/field';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
+import { YourCards } from './money-card-share';
 import { useSync } from '@/lib/sync';
 
 const LOAN_KEY = 'orvyn.money.loanRate';
@@ -364,6 +365,8 @@ export function CardsView() {
           <p className="text-callout text-orv-text2">No cost of debt yet.</p>
         )}
       </section>
+
+      <YourCards />
 
       <CashByHand open={byHand} onClose={() => setByHand(false)} onDone={() => void load()} />
     </div>

@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
   type CardsView,
   type CashArrivedRequest,
   type CashGroupRequest,
+  formatMoney,
   MONEY_ACCOUNT,
   MONEY_GROUP,
   MONEY_TRANSACTION,
@@ -23,10 +24,13 @@ import {
   payeeKey,
   standing,
 } from '@orvyn/money';
-import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { Queue, Worker } from 'bullmq';
+import { and, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { ENV, type Env } from '../../config/env';
 import { DB, type Db } from '../../db/db.module';
 import { badRequest } from '../../common/errors';
 import { AccessService } from '../access/access.service';
+import { NotifyService } from '../notify/notify.service';
 import type { AuthContext } from '../auth/auth.decorators';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import { DaysService } from './days.service';
@@ -34,6 +38,7 @@ import { moneyAccounts, moneyDays, moneyGroups, moneyTransactions } from './mone
 import { StandingService } from './standing.service';
 
 const DAY = 86_400_000;
+const QUEUE = 'money-cards';
 /** how far back suggestions and the cost of debt look */
 const LOOK_DAYS = 400;
 /** the usual cost when a card has none set: 2 % */
@@ -52,8 +57,10 @@ type Group = typeof moneyGroups.$inferSelect;
  * next 30 days of dues with the cheapest cover. ORVYN records money and plans; it never moves it. Owner-scoped.
  */
 @Injectable()
-export class CardsService {
+export class CardsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(CardsService.name);
+  private queue?: Queue;
+  private worker?: Worker;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -61,7 +68,98 @@ export class CardsService {
     private readonly standing: StandingService,
     private readonly days: DaysService,
     private readonly access: AccessService,
+    private readonly notify: NotifyService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    if (this.env.PROCESS_ROLE === 'api') return;
+    const connection = { url: this.env.REDIS_URL };
+    this.queue = new Queue(QUEUE, {
+      connection,
+      defaultJobOptions: { removeOnComplete: 50, removeOnFail: 100 },
+    });
+    this.worker = new Worker(QUEUE, () => this.remindAll(), { connection, concurrency: 1 });
+    this.worker.on('failed', (j, e) => this.log.warn(`job ${j?.id} failed: ${e.message}`));
+    // hourly: each person's reminders go out from 9 am their time
+    await this.queue
+      .upsertJobScheduler('money-cards-tick', { every: 3_600_000 }, { name: 'tick', data: {} })
+      .catch((e: Error) => this.log.warn(`scheduler: ${e.message}`));
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.worker?.close();
+    await this.queue?.close();
+  }
+
+  // ------------------------------------------------------------------ pay-by reminders
+
+  /** Everyone with a card that asked for a pay-by reminder. */
+  async remindAll(): Promise<number> {
+    const owners = await this.db
+      .selectDistinct({ ownerId: moneyAccounts.ownerId })
+      .from(moneyAccounts)
+      .where(
+        and(
+          isNull(moneyAccounts.deletedAt),
+          eq(moneyAccounts.kind, 'card'),
+          eq(moneyAccounts.remindDue, true),
+          isNotNull(moneyAccounts.dueDay),
+        ),
+      );
+    let n = 0;
+    for (const o of owners) {
+      try {
+        n += await this.remind(o.ownerId);
+      } catch (e) {
+        this.log.warn(`pay-by reminders failed: ${(e as Error).message}`);
+      }
+    }
+    return n;
+  }
+
+  /**
+   * 3 days before a card's pay-by day and on the day, from 9 am the person's time, when some is left to pay and the
+   * person turned the reminder on for that card (spec 0034 §4). Once per card, due date and step.
+   */
+  async remind(ownerId: string, opts: { anyHour?: boolean } = {}): Promise<number> {
+    if (!(await this.auth(ownerId))) return 0;
+    const c = await this.days.clockOf(ownerId);
+    if (!opts.anyHour && c.hhmm < '09:00') return 0;
+    const asked = new Set(
+      (await this.accounts(ownerId))
+        .filter((a) => a.kind === 'card' && a.remindDue && !a.archived)
+        .map((a) => a.id),
+    );
+    if (!asked.size) return 0;
+    const v = await this.cards(ownerId);
+    let sent = 0;
+    for (const d of v.dues.dues) {
+      if (!asked.has(d.id) || d.leftMinor <= 0) continue;
+      const days = Math.round((Date.parse(d.dueOn) - Date.parse(c.today)) / DAY);
+      const step = days === 3 ? '3' : days === 0 ? '0' : null;
+      if (!step) continue;
+      const key = `money:due:${d.id}:${d.dueOn}:${step}`;
+      if (await this.notify.hasKey(ownerId, key)) continue;
+      const amount = `${d.guessed ? 'about ' : ''}${formatMoney(d.leftMinor)}`;
+      await this.notify.send({
+        userId: ownerId,
+        module: 'money',
+        kind: 'card.due',
+        type: 'money.due',
+        title:
+          step === '0'
+            ? `${d.name}: pay ${amount} today`
+            : `${d.name}: pay ${amount} by ${shortDay(d.dueOn)}`,
+        body: 'Its pay-by day. ORVYN only reminds you; it never pays.',
+        url: '/money?view=cards',
+        ref: `money.due:${d.id}`,
+        dedupeKey: key,
+      });
+      sent++;
+    }
+    return sent;
+  }
 
   // ------------------------------------------------------------------ reading
 
@@ -475,6 +573,10 @@ export class CardsService {
 }
 
 /** The last date on or before `today` that falls on a day of the month (clamped to short months). */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "25 Nov" */
+const shortDay = (ymd: string) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}`;
+
 export function lastDay(today: string, dayOfMonth: number): string {
   let y = Number(today.slice(0, 4));
   let m = Number(today.slice(5, 7)) - 1;

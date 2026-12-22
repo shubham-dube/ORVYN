@@ -275,3 +275,4 @@ export const fromB64 = (s: string) => unb64(s);
 export * from './chat';
 export * from './totp';
 export * from './pc';
+export * from './link';

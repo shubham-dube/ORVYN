@@ -120,6 +120,16 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   late final _holder = TextEditingController(text: widget.account?.holder ?? '');
   late final _statement = TextEditingController(text: '${widget.account?.data['statementDay'] ?? ''}');
   late final _due = TextEditingController(text: '${widget.account?.data['dueDay'] ?? ''}');
+  // cash charge in %, yearly fee in rupees, and the pay-by reminder (spec 0034 §4)
+  late final _cashPct = TextEditingController(
+    text: widget.account?.data['cashChargeBp'] == null ? '' : '${(widget.account!.data['cashChargeBp'] as num) / 100}',
+  );
+  late final _fee = TextEditingController(
+    text: widget.account?.data['yearlyFeeMinor'] == null
+        ? ''
+        : _rupees((widget.account!.data['yearlyFeeMinor'] as num).toInt()),
+  );
+  late bool _remindDue = widget.account?.data['remindDue'] == true;
   final _poolName = TextEditingController();
   final _poolLimit = TextEditingController();
   late String _kind = widget.account?.kind ?? 'bank';
@@ -129,13 +139,18 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
   @override
   void dispose() {
-    for (final c in [_name, _balance, _limit, _holder, _statement, _due, _poolName, _poolLimit]) {
+    for (final c in [_name, _balance, _limit, _holder, _statement, _due, _cashPct, _fee, _poolName, _poolLimit]) {
       c.dispose();
     }
     super.dispose();
   }
 
   bool get _owed => _kind == 'card' || _kind == 'loan';
+  int? _bp(String s) {
+    final n = double.tryParse(s.trim().replaceAll('%', ''));
+    return n != null && n >= 0 && n <= 10 ? (n * 100).round() : null;
+  }
+
   int? _dayOf(String s) {
     final n = int.tryParse(s.trim());
     return n != null && n >= 1 && n <= 31 ? n : null;
@@ -165,6 +180,9 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
       'holder': card && _holder.text.trim().isNotEmpty ? _holder.text.trim() : null,
       'statementDay': card ? _dayOf(_statement.text) : null,
       'dueDay': card ? _dayOf(_due.text) : null,
+      'cashChargeBp': card ? _bp(_cashPct.text) : null,
+      'yearlyFeeMinor': card ? toMinor(_fee.text) : null,
+      'remindDue': card && _remindDue,
       // the bank its name says, unless one is set already: how bank messages find it (spec 0034 §2)
       if (widget.account?.institution == null && (_kind == 'bank' || _kind == 'card' || _kind == 'loan'))
         'institution': institutionOf(name),
@@ -304,6 +322,33 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                           child: InlineField(controller: _due, hint: 'Pay by day', icon: LucideIcons.calendarCheck),
                         ),
                       ],
+                    ),
+                    const SheetRule(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InlineField(
+                            controller: _cashPct,
+                            fieldKey: const Key('account-cash-pct'),
+                            hint: 'Cash charge %',
+                            icon: LucideIcons.percent,
+                          ),
+                        ),
+                        Expanded(
+                          child: InlineField(controller: _fee, hint: 'Yearly fee ₹', icon: LucideIcons.receipt),
+                        ),
+                      ],
+                    ),
+                    const SheetRule(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: OrvSwitchRow(
+                        key: const Key('account-remind-due'),
+                        label: 'Remind me before the pay-by day',
+                        subtitle: '3 days before and on the day, if any is left',
+                        value: _remindDue,
+                        onChanged: (v) => setState(() => _remindDue = v),
+                      ),
                     ),
                   ],
                 ),

@@ -1,0 +1,53 @@
+{
+  "$comment": "Shared by TypeScript (test/link.test.ts) and Dart (apps/mobile/test/link_crypto_test.dart). Argon2id is light here.",
+  "linkId": "0193b2f0-7c3a-7a11-9d6e-0a1b2c3d4e60",
+  "password": "amber-otter-quill-tango",
+  "parts": [
+    {
+      "card": "c1",
+      "field": "label",
+      "value": "Yarra card ··1111"
+    },
+    {
+      "card": "c1",
+      "field": "number",
+      "value": "4111 1111 1111 1111"
+    },
+    {
+      "card": "c1",
+      "field": "expiry",
+      "value": "08/29 ✓"
+    }
+  ],
+  "nonces": [
+    "WmVwe4aRnKeyvcjT3un0_woVICs2QUxX",
+    "W2ZxfIeSnaizvsnU3-r1AAsWISw3Qk1Y",
+    "XGdyfYiTnqm0v8rV4Ov2AQwXIi04Q05Z"
+  ],
+  "sealed": {
+    "linkKey": "BRAbJjE8R1JdaHN-iZSfqrXAy9bh7PcCDRgjLjlET1o",
+    "salt": "PEdSXWhzfomUn6q1wMvW4Q",
+    "kdf": {
+      "ops": 2,
+      "memKiB": 1024
+    },
+    "check": "AFeM3Mz69hPGnxdklX1qntwFAEHRhyloVPyDxXHiSJQ",
+    "parts": [
+      {
+        "card": "c1",
+        "field": "label",
+        "blob": "v1.WmVwe4aRnKeyvcjT3un0_woVICs2QUxX.Vol9uSzn51Agp2Oa3Um2z8QntNBhct6gPGr3eoPW2-zmWeA"
+      },
+      {
+        "card": "c1",
+        "field": "number",
+        "blob": "v1.W2ZxfIeSnaizvsnU3-r1AAsWISw3Qk1Y.-KsbZbRhMlOoFD8R5Jk3yPn36qXn5WfILNiTWYzTQNpVYMw"
+      },
+      {
+        "card": "c1",
+        "field": "expiry",
+        "blob": "v1.XGdyfYiTnqm0v8rV4Ov2AQwXIi04Q05Z.wIBXi_KZq0aCbhiWguTEQxVnqtQtcqpSXQ"
+      }
+    ]
+  }
+}

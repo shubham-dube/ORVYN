@@ -18,4 +18,4 @@
 | [0023-notifications-end-to-end](0023-notifications-end-to-end/spec.md) | Every notification, end to end                                                       | Built, not deployed             |
 | [0024-every-device](0024-every-device/spec.md)                         | My Day on every device, at once                                                      | Built                           |
 | [0033-today-v3](0033-today-v3/spec.md)                                 | Today v3: the day arc, skipping, settling overdue, and the Review                    | Building                        |
-| [0034-money-v3](0034-money-v3/spec.md)                                 | Money v3: what's in hand every day, cards, statements, daily history                 | Building, steps 1–4 built       |
+| [0034-money-v3](0034-money-v3/spec.md)                                 | Money v3: what's in hand every day, cards, statements, daily history                 | Building, steps 1–5 built       |

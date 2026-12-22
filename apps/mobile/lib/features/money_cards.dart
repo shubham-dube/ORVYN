@@ -8,6 +8,7 @@ import '../design/theme.dart';
 import '../design/toast.dart';
 import '../money/money.dart';
 import 'common.dart' show messageFor;
+import 'money_card_share.dart' show YourCards;
 import 'money_ui.dart';
 
 /// Cards (spec 0034 §4, §5): was this cash from a card (yes, always for this payee, no), cash on its way, card dues
@@ -239,6 +240,7 @@ class CardsSheet extends ConsumerWidget {
                         ],
                     ],
                   ),
+                  const YourCards(),
                 ],
               );
             },

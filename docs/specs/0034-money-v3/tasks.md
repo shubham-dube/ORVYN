@@ -42,10 +42,39 @@ Steps from spec §15. Each ships on its own.
         keeps one balance point a day and corrects the days; undo for 30 days unless a brought-in payment was changed
   - [x] Web: the review sheet (proof, account, Needs you, New spending, Money moved, Already here, Left out, missing
         payments) and Undo on the toast; owner-scope tests
-- [ ] 5. Cash from card, cost of debt, dues plan; card details in the Vault; sharing (ADR-0025); pay-by reminders
+- [x] 5. Cash from card, cost of debt, dues plan; card details in the Vault; sharing (ADR-0025); pay-by reminders
+  - [x] `packages/money` `cards.ts` (cash suggestions, arrival, late cash, cost of debt, dues plan) and
+        `card-share.ts`; On the way in `standing`; group cost on its day in `days`; Dart copies held to the fixtures
+  - [x] Migration 0042: card costs, `remind_due`, `cash_payees`, `group_id`, `money_groups` (server-only)
+  - [x] `CardsService`: GET /money/cards, cash yes / always / no, arrived, undo; pay-by reminders (hourly, from 9 am)
+  - [x] `packages/vault-crypto` `link.ts` and its Dart copy, held to `fixtures/link-vectors.json`
+  - [x] Migration 0043: `vault_links`, `vault_link_parts`, `vault_link_sessions`, `vault_link_asks`;
+        `VaultLinksService` and the public /l/:id routes
+  - [x] Web: Cards view (cash, dues, cost of debt, your cards, details, share, shared links, review) and /l/[id]
+  - [x] Phone: Cards sheet with the same, no screenshots while details show, WhatsApp with photos (CardShare.kt),
+        the review opened from its push; card form gets cash charge, yearly fee and the reminder switch
 - [ ] 6. Spending fixes and insight; remove repeating transactions and bills; drop their tables a release later
 
 ## Choices made while building
+
+Step 5:
+
+- "Not cash" is kept as a cancelled group, so the same charge isn't suggested again; a cancelled group changes no day.
+- A card's charge from an "always" payee is grouped by the server as it arrives, and its arrival is linked when it
+  comes; the person can still undo either.
+- A link keeps a fourth table, `vault_link_sessions`: one per browser that typed the right password, so an OK goes to
+  that browser only. Text details go with the link; each photo goes in a request of its own (the 2 MB body limit).
+- Who asked shows the browser and, when the host gives it, the place, both from request headers only: no lookup
+  service sees the address.
+- ADR-0025 says the web approves with a passkey; it approves with the Vault password for now (passkeys aren't built).
+  On the phone the fingerprint approves; with no fingerprint on the phone, the Vault password does.
+- Card details open with the Vault password (web) or the Vault's fingerprint or password (phone) every time, even with
+  the Vault already open, and close after 30 seconds.
+- WhatsApp from the web is text only (wa.me can't carry photos); the phone hands photos over through a FileProvider
+  and deletes them after 10 minutes.
+- Pay-by reminders: 3 days before and on the day, only for cards the person turned it on for, and only when some is
+  left; "about" when the bill is guessed (no statement day).
+- "Cost of debt up a quarter" as an unusual-day rule still waits: cost of debt is by month, not by day.
 
 Step 4:
 

@@ -189,6 +189,20 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     alarm: true,
   },
   {
+    key: 'vault.link',
+    module: 'vault',
+    label: 'Someone asks to see card details',
+    when: 'A person with your secure link and its password asks to see a card; answer within 2 minutes',
+    ways: ['push', 'urgent'],
+  },
+  {
+    key: 'money.due',
+    module: 'money',
+    label: 'Card pay-by day',
+    when: 'A card you turned this on for is due in 3 days, and on the day, if any is left to pay',
+    ways: ['push'],
+  },
+  {
     key: 'money.bill',
     module: 'money',
     label: 'Bill due soon',
@@ -309,6 +323,7 @@ export const NOTIFY_MODULES: Record<string, string> = {
   chat: 'Chat',
   split: 'Split',
   ipo: 'IPO',
+  vault: 'Vault',
 };
 
 export const NotifyRule = z.object({

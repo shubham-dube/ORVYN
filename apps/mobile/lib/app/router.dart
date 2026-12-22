@@ -116,7 +116,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/money',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MoneyScreen()),
+            // ?ask=: a card link's ask, from its push (spec 0034 §4)
+            pageBuilder: (_, s) => NoTransitionPage(child: MoneyScreen(ask: s.uri.queryParameters['ask'])),
           ),
           GoRoute(
             path: '/library',

@@ -41,6 +41,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
         // My Day on this phone (spec 0024)
         UsageWatch.bind(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        // card details: no screenshots while shown, and sharing with photos (spec 0034 §4)
+        CardShare.bind(flutterEngine.dartExecutor.binaryMessenger, this)
         // Drop: the share sheet
         share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orvyn/share").also {
             it.setMethodCallHandler { call, result ->

@@ -18,3 +18,4 @@ export * from './days';
 export * from './sheet';
 export * from './statement';
 export * from './cards';
+export * from './card-share';

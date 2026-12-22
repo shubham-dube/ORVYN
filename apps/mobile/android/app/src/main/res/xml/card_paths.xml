@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Card photos handed to WhatsApp or another app, only from the app's own cache (CardShare.kt). -->
+<paths>
+    <cache-path name="cards" path="cards/" />
+</paths>
