@@ -274,6 +274,13 @@
       "when": 1797956249434,
       "tag": "0038_money_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797958006679,
+      "tag": "0039_money_standing",
+      "breakpoints": true
     }
   ]
 }

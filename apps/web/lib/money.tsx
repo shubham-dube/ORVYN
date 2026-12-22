@@ -6,6 +6,7 @@ import {
   BillFields,
   type Budget,
   type Category,
+  type Expected,
   type Iou,
   IouFields,
   MONEY_ACCOUNT,
@@ -13,9 +14,16 @@ import {
   MONEY_BUDGET,
   MONEY_CATEGORY,
   MONEY_IOU,
+  MONEY_EXPECTED,
+  MONEY_POINT,
+  MONEY_POOL,
   MONEY_RECURRING,
+  MONEY_STABLE,
   MONEY_TRANSACTION,
+  type Point,
+  type Pool,
   type Recurring,
+  type StablePart,
   type Transaction,
   TransactionFields,
 } from '@orvyn/contracts';
@@ -44,6 +52,18 @@ interface MoneyCtx {
   ious: Iou[];
   /** bills with a due date (spec 0027 §C) */
   bills: Bill[];
+  /** spec 0034 step 2: shared limits, balance points, stable debt parts, expected money */
+  pools: Pool[];
+  points: Point[];
+  stable: StablePart[];
+  expected: Expected[];
+  /** write one of the step 2 lists */
+  put(
+    entity: typeof MONEY_POOL | typeof MONEY_POINT | typeof MONEY_STABLE | typeof MONEY_EXPECTED,
+    id: string | null,
+    f: Record<string, unknown>,
+  ): Promise<string>;
+  drop(entity: string, id: string): Promise<void>;
   saveBill(id: string | null, f: Partial<Bill>): Promise<string>;
   saveIou(id: string | null, f: Partial<Iou>): Promise<string>;
   removeIou(id: string): Promise<void>;
@@ -76,11 +96,15 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [recurring, setRecurring] = useState<Recurring[]>([]);
   const [ious, setIous] = useState<Iou[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
+  const [pools, setPools] = useState<Pool[]>([]);
+  const [points, setPoints] = useState<Point[]>([]);
+  const [stable, setStable] = useState<StablePart[]>([]);
+  const [expected, setExpected] = useState<Expected[]>([]);
   const [ready, setReady] = useState(false);
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, r, d, bl] = await Promise.all([
+    const [a, c, t, b, r, d, bl, po, pt, st, ex] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
@@ -88,7 +112,22 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       client.list<Recurring>(MONEY_RECURRING),
       client.list<Iou>(MONEY_IOU),
       client.list<Bill>(MONEY_BILL),
+      client.list<Pool>(MONEY_POOL),
+      client.list<Point>(MONEY_POINT),
+      client.list<StablePart>(MONEY_STABLE),
+      client.list<Expected>(MONEY_EXPECTED),
     ]);
+    setPools(po);
+    setPoints(
+      pt.map((x) => ({
+        ...x,
+        kind: x.kind ?? 'balance',
+        accountId: x.accountId ?? null,
+        poolId: x.poolId ?? null,
+      })),
+    );
+    setStable(st);
+    setExpected(ex.map((x) => ({ ...x, by: x.by ?? null, doneAt: x.doneAt ?? null, txId: x.txId ?? null })));
     setAccounts(a);
     setCategories([...c].sort((x, y) => (x.order ?? 0) - (y.order ?? 0)));
     setTransactions(
@@ -121,6 +160,13 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       recurring,
       ious,
       bills,
+      pools,
+      points,
+      stable,
+      expected,
+      put: (entity, id, f) =>
+        write(async (c) => (id ? (await c.upsert(entity, f, id), id) : c.upsert(entity, f))),
+      drop: (entity, id) => write((c) => c.remove(entity, id)),
       saveBill: (id, f) =>
         write(async (c) => (id ? (await c.upsert(MONEY_BILL, f, id), id) : c.upsert(MONEY_BILL, f))),
       saveIou: (id, f) =>
@@ -207,7 +253,21 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
           return { added, skipped: rows.length - added };
         }),
     };
-  }, [ready, accounts, categories, transactions, budgets, recurring, ious, bills, write]);
+  }, [
+    ready,
+    accounts,
+    categories,
+    transactions,
+    budgets,
+    recurring,
+    ious,
+    bills,
+    pools,
+    points,
+    stable,
+    expected,
+    write,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

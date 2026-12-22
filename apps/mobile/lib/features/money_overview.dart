@@ -17,7 +17,7 @@ import 'money_accounts.dart';
 import 'money_activity.dart';
 import 'money_brain.dart' show InsightCard, J, moneyInsightsProvider;
 import 'money_filters.dart' show BudgetSheet;
-import 'money_hand.dart' show BalancesSheet;
+import 'money_now.dart' show NowSheet, signedMoney;
 import 'money_manage.dart' show showAddTransaction;
 import 'money_plans.dart';
 import 'money_ui.dart';
@@ -177,7 +177,7 @@ class _MonthCard extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
     final budgets = ref.watch(budgetsProvider).value ?? const <BudgetItem>[];
-    final hand = ref.watch(handProvider);
+    final hand = ref.watch(standingProvider);
     final s = summarise(txs, month);
     final isNow = month == monthKey(now);
     final days = _daysIn(month);
@@ -313,10 +313,10 @@ class _MonthCard extends ConsumerWidget {
               ),
               Container(width: 1, height: 32, color: l.c.line, margin: const EdgeInsets.symmetric(horizontal: 14)),
               figure(
-                'In hand',
+                hand.short ? 'Short' : 'In hand',
                 hand.anyKnown
                     ? Semantics(
-                        label: 'In your hand: ${formatMoney(hand.inHandMinor)}',
+                        label: '${hand.short ? 'Short' : 'In your hand'}: ${signedMoney(hand.inHandMinor)}',
                         excludeSemantics: true,
                         child: Text(
                           '${hand.inHandMinor < 0 ? '−' : ''}${formatMoney(hand.inHandMinor.abs())}',
@@ -328,7 +328,7 @@ class _MonthCard extends ConsumerWidget {
                         style: OrvText.callout(l).copyWith(color: l.accent, fontWeight: FontWeight.w600),
                       ),
                 key: hand.anyKnown ? null : const Key('hand-setup'),
-                onTap: () => showGlassSheet<void>(context, (_) => const BalancesSheet()),
+                onTap: () => showGlassSheet<void>(context, (_) => const NowSheet()),
               ),
             ],
           ),

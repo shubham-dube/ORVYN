@@ -15,6 +15,7 @@ import '../money/accounts.dart' show institutionOf;
 import '../money/hand.dart';
 import '../money/money.dart';
 import 'money_manage.dart' show toMinor;
+import 'money_now.dart' show CheckBalancesSheet, NowSheet, NowSummary;
 import 'money_ui.dart';
 import 'payment_sheet.dart' show accountIcon;
 import 'sheets.dart';
@@ -27,22 +28,17 @@ String _iso(DateTime d) => d.toUtc().toIso8601String();
 String _day(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-// ------------------------------------------------------------------ in your hand
+// ------------------------------------------------------------------ in hand (spec 0034 §1)
 
-class HandCard extends ConsumerStatefulWidget {
+/// Plans: In hand and its parts, with Where it is and Check balances.
+class HandCard extends ConsumerWidget {
   const HandCard({super.key});
   @override
-  ConsumerState<HandCard> createState() => _HandCardState();
-}
-
-class _HandCardState extends ConsumerState<HandCard> {
-  bool _open = false;
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = context.orv;
-    final h = ref.watch(handProvider);
+    final s = ref.watch(standingProvider);
     final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
-    if (!h.anyKnown) {
+    if (!s.anyKnown) {
       return Glass(
         padding: const EdgeInsets.all(14),
         child: Row(
@@ -55,7 +51,7 @@ class _HandCardState extends ConsumerState<HandCard> {
                 children: [
                   Text('What’s really in your hand?', style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600)),
                   Text(
-                    'Tell ORVYN your balances and card dues once; payments keep them current.',
+                    'Tell ORVYN what’s in your accounts and on your cards once. Bank messages keep it right after that.',
                     style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
                   ),
                 ],
@@ -67,128 +63,37 @@ class _HandCardState extends ConsumerState<HandCard> {
               label: accounts.isEmpty ? 'Start' : 'Set',
               small: true,
               variant: ButtonVariant.primary,
-              onPressed: () => showGlassSheet<void>(context, (_) => const BalancesSheet()),
+              onPressed: () => showGlassSheet<void>(context, (_) => const NowSheet()),
             ),
           ],
         ),
       );
     }
-    final neg = h.inHandMinor < 0;
-    Widget line(IconData i, String label, int minor, {bool minus = false, Color? tone, String? note}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          Icon(i, size: 15, color: tone ?? l.c.text2),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: label),
-                  if (note != null)
-                    TextSpan(
-                      text: '  $note',
-                      style: TextStyle(color: l.c.text3, fontSize: 11.5),
-                    ),
-                ],
-              ),
-              style: OrvText.body(l).copyWith(fontSize: 14),
-            ),
-          ),
-          Text(
-            '${minus ? '−' : '+'}${formatMoney(minor)}',
-            style: OrvText.body(l).copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: tone,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
     return Glass(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const NowSummary(),
+          const SizedBox(height: 6),
           Row(
             children: [
-              Icon(LucideIcons.wallet, size: 15, color: l.accent),
-              const SizedBox(width: 6),
-              Expanded(child: Text('IN YOUR HAND', style: OrvText.label(l))),
-              GestureDetector(
-                onTap: () => showGlassSheet<void>(context, (_) => const BalancesSheet()),
+              TextButton(
+                onPressed: () => showGlassSheet<void>(context, (_) => const NowSheet()),
                 child: Text(
-                  'Balances',
-                  style: OrvText.muted(l).copyWith(color: l.accent, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  'Where it is',
+                  style: OrvText.callout(l).copyWith(color: l.accent, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => showGlassSheet<void>(context, (_) => const CheckBalancesSheet()),
+                child: Text(
+                  'Check balances',
+                  style: OrvText.callout(l).copyWith(color: l.accent, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          GestureDetector(
-            onTap: () => setState(() => _open = !_open),
-            behavior: HitTestBehavior.opaque,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  label: 'In your hand: ${formatMoney(h.inHandMinor)}',
-                  excludeSemantics: true,
-                  child: Text(
-                    '${neg ? '−' : ''}${formatMoney(h.inHandMinor.abs())}',
-                    style: OrvText.display(l).copyWith(color: neg ? l.c.danger : l.c.text),
-                  ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        h.owedToMeSureMinor > 0
-                            ? '${h.inHandTodayMinor < 0 ? '−' : ''}${formatMoney(h.inHandTodayMinor.abs())} without what’s still to come'
-                            : (neg ? 'You owe more than you have right now' : 'Yours, after every due'),
-                        style: OrvText.muted(l).copyWith(fontSize: 12.5),
-                      ),
-                    ),
-                    Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: l.c.text2),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          AnimatedSize(
-            duration: OrvTokens.durationBase,
-            curve: springSmooth,
-            alignment: Alignment.topCenter,
-            child: !_open
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Column(
-                      children: [
-                        line(LucideIcons.landmark, 'In your accounts', h.cashMinor, tone: l.c.success),
-                        if (h.duesMinor > 0)
-                          line(LucideIcons.creditCard, 'Card & loan dues', h.duesMinor, minus: true, tone: l.c.danger),
-                        if (h.iOweMinor > 0)
-                          line(LucideIcons.handCoins, 'You owe people', h.iOweMinor, minus: true, tone: l.c.danger),
-                        if (h.owedToMeSureMinor > 0)
-                          line(LucideIcons.undo2, 'Will surely come back', h.owedToMeSureMinor, tone: l.c.success),
-                        if (h.owedToMeMaybeMinor > 0)
-                          line(LucideIcons.circleHelp, 'Might come back', h.owedToMeMaybeMinor, note: 'not counted'),
-                        if (h.cardAvailableMinor > 0)
-                          line(LucideIcons.creditCard, 'Card credit left', h.cardAvailableMinor, note: 'not yours'),
-                        if (h.unknown.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              'No balance yet: ${h.unknown.map((a) => a.name).join(', ')}',
-                              style: OrvText.muted(l).copyWith(fontSize: 12, color: l.c.warning),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
           ),
         ],
       ),
@@ -196,159 +101,103 @@ class _HandCardState extends ConsumerState<HandCard> {
   }
 }
 
-/// Every account with what's in it (or owed on it) now; tap one to say what it really is. Add accounts here.
-class BalancesSheet extends ConsumerWidget {
-  const BalancesSheet({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
-    final h = ref.watch(handProvider);
-    final loc = MaterialLocalizations.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SheetHead(
-          title: 'Balances',
-          subtitle: 'Check them against your bank app now and then; payments move them in between.',
-          trailing: IconButton(
-            tooltip: 'Add an account',
-            icon: Icon(LucideIcons.plus, color: l.accent),
-            onPressed: () => showGlassSheet<void>(context, (_) => const AccountSheet()),
-          ),
-        ),
-        Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            children: [
-              if (h.accounts.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text('Add your bank accounts, cards, cash and loans with +.', style: OrvText.muted(l)),
-                ),
-              for (final kind in const [false, true]) ...[
-                if (h.accounts.any((a) => a.account.owed == kind))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 10, 2, 6),
-                    child: Text(kind ? 'WHAT YOU OWE ON' : 'WHAT YOU HAVE', style: OrvText.label(l)),
-                  ),
-                if (h.accounts.any((a) => a.account.owed == kind))
-                  SheetCard(
-                    children: [
-                      for (final (i, a) in h.accounts.where((a) => a.account.owed == kind).indexed) ...[
-                        if (i > 0) const SheetRule(),
-                        InkWell(
-                          onTap: () => showGlassSheet<void>(context, (_) => AccountSheet(account: a.account, now: a)),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Row(
-                              children: [
-                                Icon(accountIcon(a.account.kind), size: 18, color: l.c.text2),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${a.account.name}${a.account.last4 == null ? '' : ' ··${a.account.last4}'}',
-                                        style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600, fontSize: 14.5),
-                                      ),
-                                      Text(
-                                        a.nowMinor == null
-                                            ? 'Tap to set'
-                                            : [
-                                                if (a.account.balanceAt != null)
-                                                  'Checked ${loc.formatShortMonthDay(a.account.balanceAt!.toLocal())}',
-                                                if (a.movedMinor != 0)
-                                                  '${a.movedMinor > 0 ? '+' : '−'}${formatMoney(a.movedMinor.abs())} since',
-                                                if (a.availableMinor != null) '${formatMoney(a.availableMinor!)} left',
-                                              ].join(' · '),
-                                        style: OrvText.muted(l).copyWith(fontSize: 12),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  a.nowMinor == null ? '—' : formatMoney(a.nowMinor!),
-                                  style: OrvText.body(l).copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: a.nowMinor == null ? l.c.text3 : (kind ? l.c.danger : l.c.text),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One account: its name and kind, and what it really holds (or owes) right now; a card's limit.
+/// One account: its name and kind, what it holds (or what's used on it) right now; a card's limit, shared or its
+/// own, whose it is, and its days (spec 0034 §4).
 class AccountSheet extends ConsumerStatefulWidget {
-  const AccountSheet({super.key, this.account, this.now});
+  const AccountSheet({super.key, this.account, this.nowMinor});
   final AccountItem? account;
-  final AccountNow? now;
+  final int? nowMinor;
   @override
   ConsumerState<AccountSheet> createState() => _AccountSheetState();
 }
 
 class _AccountSheetState extends ConsumerState<AccountSheet> {
   late final _name = TextEditingController(text: widget.account?.name ?? '');
-  late final _balance = TextEditingController(text: widget.now?.nowMinor == null ? '' : _rupees(widget.now!.nowMinor!));
+  late final _balance = TextEditingController(text: widget.nowMinor == null ? '' : _rupees(widget.nowMinor!));
   late final _limit = TextEditingController(
     text: widget.account?.creditLimitMinor == null ? '' : _rupees(widget.account!.creditLimitMinor!),
   );
+  late final _holder = TextEditingController(text: widget.account?.holder ?? '');
+  late final _statement = TextEditingController(text: '${widget.account?.data['statementDay'] ?? ''}');
+  late final _due = TextEditingController(text: '${widget.account?.data['dueDay'] ?? ''}');
+  final _poolName = TextEditingController();
+  final _poolLimit = TextEditingController();
   late String _kind = widget.account?.kind ?? 'bank';
+
+  /// '' its own limit, a pool's id, or 'new'
+  late String _pool = widget.account?.poolId ?? '';
 
   @override
   void dispose() {
-    _name.dispose();
-    _balance.dispose();
-    _limit.dispose();
+    for (final c in [_name, _balance, _limit, _holder, _statement, _due, _poolName, _poolLimit]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   bool get _owed => _kind == 'card' || _kind == 'loan';
+  int? _dayOf(String s) {
+    final n = int.tryParse(s.trim());
+    return n != null && n >= 1 && n <= 31 ? n : null;
+  }
 
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    final bal = toMinor(_balance.text) ?? (_balance.text.trim() == '0' ? 0 : null);
-    final changed = widget.now?.nowMinor != bal;
-    await ref.read(moneyActionsProvider).saveAccount(widget.account?.id, {
+    final actions = ref.read(moneyActionsProvider);
+    final card = _kind == 'card';
+    final bank = widget.account?.institution ?? institutionOf(name);
+    String? poolId = card && _pool.isNotEmpty && _pool != 'new' ? _pool : null;
+    if (card && _pool == 'new') {
+      final l = toMinor(_poolLimit.text);
+      if (l == null) return;
+      poolId = await actions.put(moneyPool, null, {
+        'name': _poolName.text.trim().isEmpty ? '${bank ?? name} cards' : _poolName.text.trim(),
+        'institution': bank,
+        'limitMinor': l,
+      });
+    }
+    final id = await actions.saveAccount(widget.account?.id, {
       'name': name,
       'kind': _kind,
-      if (bal != null && changed) 'balanceMinor': bal,
-      if (bal != null && changed) 'balanceAt': _iso(ref.read(clockProvider)()),
-      'creditLimitMinor': _kind == 'card' ? toMinor(_limit.text) : null,
+      'creditLimitMinor': card && poolId == null ? toMinor(_limit.text) : null,
+      'poolId': poolId,
+      'holder': card && _holder.text.trim().isNotEmpty ? _holder.text.trim() : null,
+      'statementDay': card ? _dayOf(_statement.text) : null,
+      'dueDay': card ? _dayOf(_due.text) : null,
       // the bank its name says, unless one is set already: how bank messages find it (spec 0034 §2)
       if (widget.account?.institution == null && (_kind == 'bank' || _kind == 'card' || _kind == 'loan'))
         'institution': institutionOf(name),
     });
+    // what's in it now is a figure the person checked (spec 0034 §3); payments move it from here
+    final bal = toMinor(_balance.text) ?? (_balance.text.trim() == '0' ? 0 : null);
+    if (bal != null && bal != widget.nowMinor) {
+      await actions.put(moneyPoint, null, {
+        'accountId': id,
+        'poolId': null,
+        'at': _iso(ref.read(clockProvider)()),
+        'kind': 'balance',
+        'amountMinor': bal,
+        'source': 'person',
+      });
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final pools = ref.watch(poolsProvider).value ?? const <MoneyRow>[];
+    final card = _kind == 'card';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(title: widget.account == null ? 'New account' : widget.account!.name),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             children: [
               SizedBox(
                 height: 40,
@@ -387,22 +236,90 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   ),
                 ],
               ),
+              if (card) ...[
+                const SizedBox(height: 12),
+                Text('LIMIT', style: OrvText.label(l)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    FactPill(
+                      icon: LucideIcons.creditCard,
+                      label: 'Its own',
+                      set: _pool.isEmpty,
+                      onTap: () => setState(() => _pool = ''),
+                    ),
+                    for (final p in pools)
+                      FactPill(
+                        icon: LucideIcons.link,
+                        label: 'Shares ${p.data['name']}',
+                        set: _pool == p.id,
+                        onTap: () => setState(() => _pool = p.id),
+                      ),
+                    FactPill(
+                      key: const Key('pool-new'),
+                      icon: LucideIcons.plus,
+                      label: 'Shares a new limit',
+                      set: _pool == 'new',
+                      onTap: () => setState(() => _pool = 'new'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SheetCard(
+                  children: [
+                    if (_pool == 'new') ...[
+                      InlineField(
+                        controller: _poolName,
+                        fieldKey: const Key('pool-name'),
+                        hint: 'Shared limit name — “HDFC cards”',
+                        icon: LucideIcons.link,
+                      ),
+                      const SheetRule(),
+                      InlineField(
+                        controller: _poolLimit,
+                        fieldKey: const Key('pool-limit'),
+                        hint: 'Shared limit (₹)',
+                        icon: LucideIcons.gauge,
+                      ),
+                      const SheetRule(),
+                    ] else if (_pool.isEmpty) ...[
+                      InlineField(controller: _limit, hint: 'Credit limit (optional)', icon: LucideIcons.gauge),
+                      const SheetRule(),
+                    ],
+                    InlineField(
+                      controller: _holder,
+                      fieldKey: const Key('account-holder'),
+                      hint: 'Borrowed from (empty: mine)',
+                      icon: LucideIcons.user,
+                    ),
+                    const SheetRule(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InlineField(controller: _statement, hint: 'Statement day', icon: LucideIcons.calendar),
+                        ),
+                        Expanded(
+                          child: InlineField(controller: _due, hint: 'Pay by day', icon: LucideIcons.calendarCheck),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               Text(
-                _owed ? 'Owed on it right now' : 'In it right now',
+                card
+                    ? (_holder.text.trim().isNotEmpty ? 'My part on it right now' : 'Used on it right now')
+                    : (_owed ? 'Owed on it right now' : 'In it right now'),
                 textAlign: TextAlign.center,
                 style: OrvText.muted(l).copyWith(fontWeight: FontWeight.w600),
               ),
               AmountHero(controller: _balance, tone: _owed ? l.c.danger : l.c.text),
-              if (_kind == 'card') ...[
-                const SizedBox(height: 8),
-                SheetCard(
-                  children: [InlineField(controller: _limit, hint: 'Credit limit (optional)', icon: LucideIcons.gauge)],
-                ),
-              ],
               const SizedBox(height: 8),
               Text(
-                'From now on, payments on this account move it. Check it against your bank app now and then.',
+                'Saved as you checked it now. Payments and bank messages move it from here.',
                 textAlign: TextAlign.center,
                 style: OrvText.muted(l).copyWith(fontSize: 12),
               ),

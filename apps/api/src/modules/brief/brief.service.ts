@@ -12,7 +12,6 @@ import {
   type NudgeKind,
   TODAY_TASK,
 } from '@orvyn/contracts';
-import { hand } from '@orvyn/money';
 import { addDays, instantAt, wallIn } from '@orvyn/today-parse';
 import { expandEvents, occurrences, taskDayIn } from '@orvyn/today-plan';
 import { z } from 'zod';
@@ -31,7 +30,6 @@ import { ConnectionsService } from '../connections/connections.service';
 import { dropItems } from '../drop/drop.schema';
 import { libraryDocs } from '../library/library.schema';
 import {
-  moneyAccounts,
   moneyBudgets,
   moneyCategories,
   moneyIous,
@@ -41,6 +39,7 @@ import {
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import { todayCalendars, todayEvents, todaySettings, todayTasks } from '../today/today.schema';
+import { StandingService } from '../money/standing.service';
 import { wordsFor } from './brief.compose';
 import { BriefOutside, freeSlots } from './brief.outside';
 import { briefNudges, briefSettings, briefs } from './brief.schema';
@@ -132,6 +131,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
     private readonly ipo: IpoService,
     private readonly outside: BriefOutside,
     private readonly inbox: InboxService,
+    private readonly standing: StandingService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -544,64 +544,15 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
           kind: i.direction === 'i_owe' ? 'pay' : 'collect',
         });
     dues.sort((a, b) => a.on.localeCompare(b.on));
-    const inHandMinor = await this.inHand(ownerId, ious);
+    const inHandMinor = await this.inHand(ownerId);
     return { inHandMinor, dues: dues.slice(0, 6) };
   }
 
-  /**
-   * What's in hand (spec 0014) without reading every payment since the oldest balance: the database adds up, per
-   * account, what moved it after its own balance was told; `hand()` does the rest. Null until some balance is told.
-   */
-  async inHand(ownerId: string, ious?: (typeof moneyIous.$inferSelect)[]): Promise<number | null> {
-    const accounts = await this.db
-      .select()
-      .from(moneyAccounts)
-      .where(and(eq(moneyAccounts.ownerId, ownerId), isNull(moneyAccounts.deletedAt)));
-    if (!accounts.some((a) => a.balanceAt)) return null;
-    const moved = await this.db.execute<{ id: string; moved: string }>(sql`
-      select a.id, coalesce(sum(
-        case when t.account_id = a.id then (case when t.direction = 'credit' then t.amount_minor else -t.amount_minor end)
-             when t.to_account_id = a.id and t.direction <> 'credit' then t.amount_minor
-             else 0 end), 0) as moved
-      from ${moneyAccounts} a
-      join ${moneyTransactions} t
-        on t.owner_id = a.owner_id and t.deleted_at is null
-       and (t.account_id = a.id or t.to_account_id = a.id)
-       and t.occurred_at > coalesce(a.balance_at, 'epoch'::timestamptz)
-      where a.owner_id = ${ownerId} and a.deleted_at is null and a.balance_minor is not null
-      group by a.id`);
-    const at = new Date(this.now()).toISOString();
-    const open =
-      ious ??
-      (await this.db
-        .select()
-        .from(moneyIous)
-        .where(
-          and(eq(moneyIous.ownerId, ownerId), isNull(moneyIous.deletedAt), isNull(moneyIous.settledAt)),
-        ));
-    return hand(
-      accounts.map((a) => ({
-        id: a.id,
-        name: a.name,
-        kind: a.kind,
-        balanceMinor: a.balanceMinor,
-        balanceAt: a.balanceAt?.toISOString() ?? null,
-        creditLimitMinor: a.creditLimitMinor,
-        archived: a.archived,
-      })),
-      // one stand-in payment per account carrying the whole movement since its balance
-      [...moved].map((r) => {
-        const m = Number(r.moved);
-        return {
-          accountId: r.id,
-          toAccountId: null,
-          direction: m >= 0 ? 'credit' : 'debit',
-          amountMinor: Math.abs(m),
-          occurredAt: at,
-        };
-      }),
-      open.map((i) => ({ ...i, settledAt: null })),
-    ).inHandMinor;
+  /** What's in hand (spec 0034 §1): My money + Stable debt − On cards. Null until anything is known. */
+  async inHand(ownerId: string): Promise<number | null> {
+    const c = this.clock(await this.tz(ownerId));
+    const s = await this.standing.of(ownerId, c.now, c.today);
+    return s.anyKnown ? s.inHandMinor : null;
   }
 
   /** Yesterday in a line: tasks done, spent, and how many days in a row something got done. */

@@ -8,6 +8,7 @@ import {
   type MailParse,
   mergeSighting,
   parseMail,
+  readBalance,
   type ParsedMessage,
   senderOf,
 } from '@orvyn/money';
@@ -22,6 +23,7 @@ import type { BankMail } from '../connections/mailbox';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import { BillsService } from './bills.service';
 import { AccountsService } from './accounts.service';
+import { StandingService } from './standing.service';
 import { moneyCategories, moneyMailSeen, moneySettings } from './money.schema';
 import { ReviewService } from './review.service';
 import { findRecorded, mergeTargetOf } from './sightings';
@@ -69,6 +71,7 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     private readonly review: ReviewService,
     private readonly accounts: AccountsService,
     private readonly bills: BillsService,
+    private readonly standing: StandingService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -252,7 +255,7 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     if (parsed.kind === 'bill') {
       return (await this.bills.fromMail(ownerId, parsed.bill)) ? 'bill' : 'ignored';
     }
-    return this.payment(ownerId, auth, parsed.payment, mail.at);
+    return this.payment(ownerId, auth, parsed.payment, mail.at, readBalance(mail.text));
   }
 
   private async payment(
@@ -260,6 +263,7 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     auth: AuthContext,
     m: ParsedMessage & { occurredAt?: string },
     mailAt: string,
+    figure: ReturnType<typeof readBalance> = null,
   ): Promise<'payment' | 'merged' | 'ignored'> {
     const id = crypto.randomUUID();
     const occurredAt = m.occurredAt ?? mailAt;
@@ -286,6 +290,8 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     const hint = { institution: m.institution, last4: m.last4, kind: m.accountKind };
     const accountId = await this.accounts.resolve(auth, hint);
     const accountHint = accountId || !hintKey(hint) ? null : hint;
+    // spec 0034 §3: the balance or free limit the mail printed, as of the payment
+    if (accountId && figure) await this.standing.record(auth, accountId, figure, occurredAt, 'mail');
     const categoryId = await this.category(ownerId, m.category);
     if (existing) {
       const patch = mergeSighting(mergeTargetOf(existing), {

@@ -1,0 +1,644 @@
+{
+  "_": "Where money stands (spec 0034 §1, §3, §4, §6). Shared by packages/money (TS) and apps/mobile (Dart). Invented names and amounts; amounts in paise.",
+  "cases": [
+    {
+      "name": "the spec's example: a shared limit, a card on its own, stable debt, a card bill paid from the bank",
+      "input": {
+        "asOf": "2026-12-20T12:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b1",
+            "name": "Federal Savings",
+            "kind": "bank"
+          },
+          {
+            "id": "c0",
+            "name": "Cash",
+            "kind": "cash",
+            "balanceMinor": 3000000,
+            "balanceAt": "2026-12-19T10:00:00.000Z"
+          },
+          {
+            "id": "k1",
+            "name": "Union Platinum",
+            "kind": "card",
+            "poolId": "p1"
+          },
+          {
+            "id": "k2",
+            "name": "Union Rupay",
+            "kind": "card",
+            "poolId": "p1"
+          },
+          {
+            "id": "k3",
+            "name": "Yarra card",
+            "kind": "card",
+            "creditLimitMinor": 10000000
+          },
+          {
+            "id": "k4",
+            "name": "Asha's card",
+            "kind": "card",
+            "holder": "Asha"
+          },
+          {
+            "id": "l1",
+            "name": "Car loan",
+            "kind": "loan",
+            "balanceMinor": 40000000,
+            "balanceAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "x1",
+            "name": "Old wallet",
+            "kind": "wallet",
+            "archived": true,
+            "balanceMinor": 100
+          }
+        ],
+        "pools": [
+          {
+            "id": "p1",
+            "name": "Union Bank cards",
+            "limitMinor": 30000000
+          }
+        ],
+        "points": [
+          {
+            "accountId": "b1",
+            "poolId": null,
+            "at": "2026-12-20T09:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 6240000,
+            "source": "sms"
+          },
+          {
+            "accountId": null,
+            "poolId": "p1",
+            "at": "2026-12-20T08:00:00.000Z",
+            "kind": "free",
+            "amountMinor": 5510000,
+            "source": "sms"
+          },
+          {
+            "accountId": "k2",
+            "poolId": null,
+            "at": "2026-12-18T12:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 10000000,
+            "source": "person"
+          },
+          {
+            "accountId": "k3",
+            "poolId": null,
+            "at": "2026-12-20T07:00:00.000Z",
+            "kind": "free",
+            "amountMinor": 5000000,
+            "source": "sms"
+          },
+          {
+            "accountId": "k4",
+            "poolId": null,
+            "at": "2026-12-20T07:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 8000000,
+            "source": "sms"
+          }
+        ],
+        "txs": [
+          {
+            "amountMinor": 99900,
+            "direction": "debit",
+            "occurredAt": "2026-12-20T09:00:00.000Z",
+            "accountId": "b1"
+          },
+          {
+            "amountMinor": 200000,
+            "direction": "debit",
+            "occurredAt": "2026-12-20T10:00:00.000Z",
+            "accountId": "b1"
+          },
+          {
+            "amountMinor": 200000,
+            "direction": "debit",
+            "occurredAt": "2026-12-20T11:00:00.000Z",
+            "accountId": "k1"
+          },
+          {
+            "amountMinor": 1000000,
+            "direction": "debit",
+            "occurredAt": "2026-12-20T11:30:00.000Z",
+            "accountId": "b1",
+            "toAccountId": "k3"
+          },
+          {
+            "amountMinor": 500000,
+            "direction": "debit",
+            "occurredAt": "2026-12-20T13:00:00.000Z",
+            "accountId": "b1"
+          }
+        ],
+        "stable": [
+          {
+            "key": "s1",
+            "name": "My own",
+            "amountMinor": 10000000,
+            "from": "2026-11-01"
+          },
+          {
+            "key": "s1",
+            "name": "My own",
+            "amountMinor": 15000000,
+            "from": "2026-12-01"
+          },
+          {
+            "key": "s2",
+            "name": "With Arjun",
+            "amountMinor": 7000000,
+            "from": "2026-12-10"
+          },
+          {
+            "key": "s3",
+            "name": "Old part",
+            "amountMinor": 500000,
+            "from": "2026-10-01"
+          },
+          {
+            "key": "s3",
+            "name": "Old part",
+            "amountMinor": 0,
+            "from": "2026-12-05"
+          },
+          {
+            "key": "s4",
+            "name": "Later",
+            "amountMinor": 900000,
+            "from": "2026-12-25"
+          }
+        ],
+        "expected": [
+          {
+            "id": "e1",
+            "name": "Bonus",
+            "amountMinor": 4000000,
+            "by": "2026-12-31"
+          },
+          {
+            "id": "e2",
+            "name": "Refund",
+            "amountMinor": 100000,
+            "doneAt": "2026-12-15T00:00:00.000Z"
+          }
+        ]
+      },
+      "expect": {
+        "myMoneyMinor": 8040000,
+        "onCardsMinor": 28690000,
+        "stableDebtMinor": 22000000,
+        "inHandMinor": 1350000,
+        "short": false,
+        "expectedMinor": 4000000,
+        "afterExpectedMinor": 5350000,
+        "allClearedMinor": -20650000,
+        "loansMinor": 40000000,
+        "unknown": ["Asha's card"],
+        "stable": [
+          {
+            "key": "s1",
+            "name": "My own",
+            "amountMinor": 15000000
+          },
+          {
+            "key": "s2",
+            "name": "With Arjun",
+            "amountMinor": 7000000
+          }
+        ],
+        "accounts": {
+          "b1": {
+            "nowMinor": 5040000,
+            "movedMinor": -1200000,
+            "source": "sms",
+            "stale": false,
+            "side": "mine"
+          },
+          "c0": {
+            "nowMinor": 3000000,
+            "movedMinor": 0,
+            "source": "person",
+            "stale": false,
+            "side": "mine"
+          },
+          "k1": {
+            "nowMinor": null,
+            "source": null,
+            "side": "card",
+            "freeMinor": 5310000
+          },
+          "k2": {
+            "nowMinor": 10000000,
+            "source": "person",
+            "side": "card",
+            "freeMinor": 5310000
+          },
+          "k3": {
+            "nowMinor": 4000000,
+            "source": "sms",
+            "side": "card",
+            "freeMinor": 6000000
+          },
+          "k4": {
+            "nowMinor": null,
+            "source": null,
+            "side": "card",
+            "freeMinor": null
+          },
+          "l1": {
+            "nowMinor": 40000000,
+            "source": "person",
+            "side": "loan",
+            "stale": true
+          }
+        },
+        "pools": {
+          "p1": {
+            "usedMinor": 24690000,
+            "freeMinor": 5310000,
+            "unplacedMinor": 14690000,
+            "source": "sms"
+          }
+        },
+        "notExplained": []
+      }
+    },
+    {
+      "name": "two figures at about the same time: the person's wins over the bank message",
+      "input": {
+        "asOf": "2026-12-20T14:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b2",
+            "name": "Quill Bank",
+            "kind": "bank"
+          }
+        ],
+        "points": [
+          {
+            "accountId": "b2",
+            "poolId": null,
+            "at": "2026-12-20T12:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 1000000,
+            "source": "person"
+          },
+          {
+            "accountId": "b2",
+            "poolId": null,
+            "at": "2026-12-20T12:30:00.000Z",
+            "kind": "balance",
+            "amountMinor": 1050000,
+            "source": "sms"
+          },
+          {
+            "accountId": "b2",
+            "poolId": null,
+            "at": "2026-12-20T15:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 900000,
+            "source": "sms"
+          }
+        ],
+        "txs": []
+      },
+      "expect": {
+        "myMoneyMinor": 1000000,
+        "inHandMinor": 1000000,
+        "accounts": {
+          "b2": {
+            "nowMinor": 1000000,
+            "source": "person",
+            "stale": false
+          }
+        },
+        "notExplained": []
+      }
+    },
+    {
+      "name": "a newer bank figure wins, and what payments don't explain is shown, never invented",
+      "input": {
+        "asOf": "2026-12-20T16:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b2",
+            "name": "Quill Bank",
+            "kind": "bank"
+          }
+        ],
+        "points": [
+          {
+            "accountId": "b2",
+            "poolId": null,
+            "at": "2026-12-20T12:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 1000000,
+            "source": "person"
+          },
+          {
+            "accountId": "b2",
+            "poolId": null,
+            "at": "2026-12-20T12:30:00.000Z",
+            "kind": "balance",
+            "amountMinor": 1050000,
+            "source": "sms"
+          },
+          {
+            "accountId": "b2",
+            "poolId": null,
+            "at": "2026-12-20T15:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 900000,
+            "source": "sms"
+          }
+        ],
+        "txs": [
+          {
+            "amountMinor": 40000,
+            "direction": "debit",
+            "occurredAt": "2026-12-20T13:00:00.000Z",
+            "accountId": "b2"
+          }
+        ]
+      },
+      "expect": {
+        "myMoneyMinor": 900000,
+        "accounts": {
+          "b2": {
+            "nowMinor": 900000,
+            "source": "sms",
+            "stale": false,
+            "movedMinor": 0
+          }
+        },
+        "notExplained": [
+          {
+            "id": "b2",
+            "at": "2026-12-20T15:00:00.000Z",
+            "amountMinor": -60000
+          }
+        ]
+      }
+    },
+    {
+      "name": "a card's usage that drifts from its payments is not explained the other way round",
+      "input": {
+        "asOf": "2026-12-21T00:00:00.000Z",
+        "accounts": [
+          {
+            "id": "k5",
+            "name": "Zinnia card",
+            "kind": "card",
+            "creditLimitMinor": 5000000
+          }
+        ],
+        "points": [
+          {
+            "accountId": "k5",
+            "poolId": null,
+            "at": "2026-12-19T10:00:00.000Z",
+            "kind": "free",
+            "amountMinor": 4000000,
+            "source": "sms"
+          },
+          {
+            "accountId": "k5",
+            "poolId": null,
+            "at": "2026-12-20T10:00:00.000Z",
+            "kind": "free",
+            "amountMinor": 3500000,
+            "source": "sms"
+          }
+        ],
+        "txs": [
+          {
+            "amountMinor": 300000,
+            "direction": "debit",
+            "occurredAt": "2026-12-19T18:00:00.000Z",
+            "accountId": "k5"
+          }
+        ]
+      },
+      "expect": {
+        "onCardsMinor": 1500000,
+        "inHandMinor": -1500000,
+        "short": true,
+        "accounts": {
+          "k5": {
+            "nowMinor": 1500000,
+            "freeMinor": 3500000,
+            "source": "sms"
+          }
+        },
+        "notExplained": [
+          {
+            "id": "k5",
+            "at": "2026-12-20T10:00:00.000Z",
+            "amountMinor": -200000
+          }
+        ]
+      }
+    },
+    {
+      "name": "three days without a figure: check it",
+      "input": {
+        "asOf": "2026-12-24T13:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b1",
+            "name": "Federal Savings",
+            "kind": "bank"
+          }
+        ],
+        "points": [
+          {
+            "accountId": "b1",
+            "poolId": null,
+            "at": "2026-12-20T09:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 500000,
+            "source": "sms"
+          }
+        ],
+        "txs": []
+      },
+      "expect": {
+        "accounts": {
+          "b1": {
+            "nowMinor": 500000,
+            "stale": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a borrowed card counts only my part, which only I can tell",
+      "input": {
+        "asOf": "2026-12-20T12:00:00.000Z",
+        "accounts": [
+          {
+            "id": "k4",
+            "name": "Asha's card",
+            "kind": "card",
+            "holder": "Asha",
+            "creditLimitMinor": 20000000
+          }
+        ],
+        "points": [
+          {
+            "accountId": "k4",
+            "poolId": null,
+            "at": "2026-12-20T07:00:00.000Z",
+            "kind": "free",
+            "amountMinor": 1000000,
+            "source": "sms"
+          },
+          {
+            "accountId": "k4",
+            "poolId": null,
+            "at": "2026-12-18T07:00:00.000Z",
+            "kind": "balance",
+            "amountMinor": 250000,
+            "source": "person"
+          }
+        ],
+        "txs": [
+          {
+            "amountMinor": 50000,
+            "direction": "debit",
+            "occurredAt": "2026-12-19T07:00:00.000Z",
+            "accountId": "k4"
+          }
+        ]
+      },
+      "expect": {
+        "onCardsMinor": 300000,
+        "accounts": {
+          "k4": {
+            "nowMinor": 300000,
+            "source": "person"
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing told yet",
+      "input": {
+        "asOf": "2026-12-20T12:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b9",
+            "name": "New bank",
+            "kind": "bank"
+          }
+        ],
+        "txs": []
+      },
+      "expect": {
+        "myMoneyMinor": 0,
+        "inHandMinor": 0,
+        "short": false,
+        "unknown": ["New bank"],
+        "anyKnown": false
+      }
+    },
+    {
+      "name": "stable debt counts from the person's own day, not the UTC one",
+      "input": {
+        "asOf": "2026-12-22T20:00:00.000Z",
+        "day": "2026-12-23",
+        "accounts": [],
+        "txs": [],
+        "stable": [
+          {
+            "key": "s9",
+            "name": "My own",
+            "amountMinor": 22000000,
+            "from": "2026-12-23"
+          }
+        ]
+      },
+      "expect": {
+        "stableDebtMinor": 22000000,
+        "inHandMinor": 22000000
+      }
+    }
+  ],
+  "stableOn": [
+    {
+      "day": "2026-11-15",
+      "expect": 10500000
+    },
+    {
+      "day": "2026-12-04",
+      "expect": 15500000
+    },
+    {
+      "day": "2026-12-20",
+      "expect": 22000000
+    },
+    {
+      "day": "2026-12-25",
+      "expect": 22900000
+    },
+    {
+      "day": "2026-09-30",
+      "expect": 0
+    }
+  ],
+  "balances": [
+    [
+      "Rs.240.00 debited from A/c XX1234 on 16-11-26 to SWIGGY. Avl Bal: Rs 12,165.00",
+      {
+        "kind": "balance",
+        "amountMinor": 1216500
+      }
+    ],
+    [
+      "INR 1,500.00 spent on your Quill Credit Card ending 3308 at AMAZON on 12/12/26. Avl Lmt: INR 54,321.50",
+      {
+        "kind": "free",
+        "amountMinor": 5432150
+      }
+    ],
+    [
+      "Your a/c no. XX5678 has an available balance of INR 10,000.00 as on 20-12-26",
+      {
+        "kind": "balance",
+        "amountMinor": 1000000
+      }
+    ],
+    [
+      "Available Credit Limit on your card is Rs.45,000",
+      {
+        "kind": "free",
+        "amountMinor": 4500000
+      }
+    ],
+    [
+      "A/c XX9911 debited INR 300.00. Bal INR 500.00 Dr",
+      {
+        "kind": "balance",
+        "amountMinor": -50000
+      }
+    ],
+    [
+      "Avl bal in A/c XX4417 is ₹2,50,000.75",
+      {
+        "kind": "balance",
+        "amountMinor": 25000075
+      }
+    ],
+    ["Sent Rs.240.00 From Quill Bank A/C *1234 To SWIGGY On 16/11/26", null],
+    ["Total Amt Due Rs 5000.00, Min Amt Due Rs 500.00 by 05-01-27", null]
+  ]
+}

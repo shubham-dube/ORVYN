@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/state.dart' show clockProvider;
 import 'money.dart';
+import 'standing.dart';
 
 /// What's in my hand (spec 0014) — the same rules as `packages/money/src/hand.ts`, tested on the same case.
 /// An account's balance is what you last told ORVYN; payments on it after that move it. Cards and loans hold what
@@ -96,6 +98,50 @@ Hand handOf(List<AccountItem> accounts, List<TxItem> txs, List<IouItem> ious) {
     cardAvailableMinor: available,
   );
 }
+
+/// The phone's local data that In hand is worked out from (spec 0034 §1).
+class StandingData {
+  const StandingData(this.accounts, this.txs, this.pools, this.points, this.stable, this.expected);
+  final List<AccountItem> accounts;
+  final List<TxItem> txs;
+  final List<MoneyRow> pools;
+  final List<MoneyRow> points;
+  final List<MoneyRow> stable;
+  final List<MoneyRow> expected;
+
+  /// `extra`: figures being typed in Check balances
+  Standing at(DateTime now, [List<BalancePoint> extra = const []]) => standing(
+    asOf: now.toUtc().toIso8601String(),
+    day:
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
+    accounts: [
+      for (final a in accounts) StandingAccount.fromJson({...a.data, 'id': a.id}),
+    ],
+    pools: [for (final p in pools) Pool.fromJson(p.json)],
+    points: [for (final p in points) BalancePoint.fromJson(p.json), ...extra],
+    txs: [
+      for (final t in txs)
+        if (t.data['occurredAt'] is String) StandingTx.fromJson(t.data),
+    ],
+    stable: [for (final s in stable) StablePart.fromJson(s.json)],
+    expected: [for (final e in expected) ExpectedMoney.fromJson(e.json)],
+  );
+}
+
+final standingDataProvider = Provider<StandingData>(
+  (ref) => StandingData(
+    ref.watch(accountsProvider).value ?? const [],
+    ref.watch(transactionsProvider).value ?? const [],
+    ref.watch(poolsProvider).value ?? const [],
+    ref.watch(pointsProvider).value ?? const [],
+    ref.watch(stableProvider).value ?? const [],
+    ref.watch(expectedProvider).value ?? const [],
+  ),
+);
+
+/// Where my money stands now (spec 0034 §1), as on the web. The clock is read when it's worked out, so a figure just
+/// saved is never in the future.
+final standingProvider = Provider<Standing>((ref) => ref.watch(standingDataProvider).at(ref.read(clockProvider)()));
 
 final handProvider = Provider<Hand>((ref) {
   final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];

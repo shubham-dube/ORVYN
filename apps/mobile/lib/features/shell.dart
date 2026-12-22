@@ -45,7 +45,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       final route = routeForWidgetUri(u);
       if (route != null && mounted) context.go(route);
     });
-    // shared to ORVYN from another app: the Share to ORVYN sheet (spec 0028 Â§F), no forced jump to Drop
+    // shared to ORVYN from another app: the Share to ORVYN sheet (spec 0028 §F), no forced jump to Drop
     Future<void> takeShare() async {
       final s = ref.read(sessionProvider);
       if (s is! SignedIn) return;

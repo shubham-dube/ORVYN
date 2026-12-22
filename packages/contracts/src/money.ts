@@ -13,6 +13,11 @@ export const MONEY_BUDGET = 'money.budget';
 export const MONEY_RECURRING = 'money.recurring';
 export const MONEY_IOU = 'money.iou';
 export const MONEY_BILL = 'money.bill';
+/** spec 0034 step 2 */
+export const MONEY_POOL = 'money.pool';
+export const MONEY_POINT = 'money.point';
+export const MONEY_STABLE = 'money.stable';
+export const MONEY_EXPECTED = 'money.expected';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -65,6 +70,14 @@ export const AccountFields = z.object({
   creditLimitMinor: z.number().int().min(0).max(1_000_000_000_00).nullable().default(null),
   /** every other way messages name it: more digits (a debit card, a 3-digit form), a UPI app (spec 0034 §2) */
   identities: z.array(AccountIdentity).max(40).default([]),
+  /** a card that shares one limit with other cards of its bank (spec 0034 §4) */
+  poolId: z.string().uuid().nullable().default(null),
+  /** a borrowed card: whose it is. Only my part counts; null = mine */
+  holder: z.string().trim().max(60).nullable().default(null),
+  network: z.enum(['visa', 'mastercard', 'rupay', 'amex', 'diners']).nullable().default(null),
+  /** day of the month the statement is made, and the day to pay by */
+  statementDay: z.number().int().min(1).max(31).nullable().default(null),
+  dueDay: z.number().int().min(1).max(31).nullable().default(null),
 });
 export type AccountFields = z.infer<typeof AccountFields>;
 export type Account = AccountFields & { id: string };
@@ -366,3 +379,55 @@ export interface JoinRecord {
   undoUntil: string;
   undone: boolean;
 }
+
+const minor = z.number().int().min(-1_000_000_000_00).max(1_000_000_000_00);
+
+/** One limit shared by one or more cards of a bank (spec 0034 §4). Free limit belongs to the pool. */
+export const PoolFields = z.object({
+  name: z.string().trim().min(1).max(80),
+  institution: z.string().max(40).nullable().default(null),
+  limitMinor: z.number().int().min(0).max(1_000_000_000_00),
+});
+export type PoolFields = z.infer<typeof PoolFields>;
+export type Pool = PoolFields & { id: string };
+
+/**
+ * "This account (or pool) held this much at this time" (spec 0034 §3), from a statement, the person, a bank SMS or a
+ * mail. Only the figure: never the message. `balance` is money in it (a bank) or used on it (a card, a pool);
+ * `free` is the limit still free. Exactly one of accountId and poolId.
+ */
+export const POINT_SOURCES = ['statement', 'person', 'sms', 'mail'] as const;
+export const PointFields = z.object({
+  accountId: z.string().uuid().nullable().default(null),
+  poolId: z.string().uuid().nullable().default(null),
+  at: isoDateTime,
+  kind: z.enum(['balance', 'free']).default('balance'),
+  amountMinor: minor,
+  source: z.enum(POINT_SOURCES),
+});
+export type PointFields = z.infer<typeof PointFields>;
+export type Point = PointFields & { id: string };
+
+/** A named part of the debt kept on cards on purpose (spec 0034 §6). Each change is a new row from its day. */
+export const StableFields = z.object({
+  /** the same part across its changes */
+  key: z.string().uuid(),
+  name: z.string().trim().min(1).max(60),
+  /** 0 = the part is gone from this day */
+  amountMinor: z.number().int().min(0).max(1_000_000_000_00),
+  from: ymd,
+});
+export type StableFields = z.infer<typeof StableFields>;
+export type StablePart = StableFields & { id: string };
+
+/** Money that will come (spec 0034 §6). Never counted in In hand. */
+export const ExpectedFields = z.object({
+  name: z.string().trim().min(1).max(80),
+  amountMinor: z.number().int().positive().max(1_000_000_000_00),
+  by: ymd.nullable().default(null),
+  doneAt: isoDateTime.nullable().default(null),
+  /** the payment that settled it */
+  txId: z.string().uuid().nullable().default(null),
+});
+export type ExpectedFields = z.infer<typeof ExpectedFields>;
+export type Expected = ExpectedFields & { id: string };

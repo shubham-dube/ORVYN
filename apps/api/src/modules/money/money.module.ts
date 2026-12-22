@@ -14,6 +14,14 @@ import {
   MONEY_CATEGORY,
   MONEY_TRANSACTION,
   TransactionFields,
+  ExpectedFields,
+  MONEY_EXPECTED,
+  MONEY_POINT,
+  MONEY_POOL,
+  MONEY_STABLE,
+  PointFields,
+  PoolFields,
+  StableFields,
 } from '@orvyn/contracts';
 import { mergeSighting } from '@orvyn/money';
 import { and, eq, isNull, ne, type SQL } from 'drizzle-orm';
@@ -25,6 +33,7 @@ import { ConnectionsModule } from '../connections/connections.module';
 import { InboxModule } from '../inbox/inbox.module';
 import { AccountsService } from './accounts.service';
 import { BillsService } from './bills.service';
+import { StandingService } from './standing.service';
 import { MailCaptureService } from './mail.service';
 import { findRecorded, last4Of, mergeTargetOf } from './sightings';
 import { tableEntity } from '../sync/table-entity';
@@ -37,6 +46,10 @@ import {
   moneyIous,
   moneyRecurring,
   moneyTransactions,
+  moneyExpected,
+  moneyPoints,
+  moneyPools,
+  moneyStable,
 } from './money.schema';
 import { RecurringService } from './recurring.service';
 import { ReviewService } from './review.service';
@@ -114,6 +127,42 @@ class MoneyEntities implements OnModuleInit {
         table: moneyAccounts,
         schema: AccountFields,
         timestamps: ['balanceAt'],
+        validate: (tx, ownerId, f) => mine(tx, moneyPools, ownerId, f.poolId, 'limit'),
+      }),
+    );
+    // spec 0034 step 2: shared limits, balance points, stable debt, expected money
+    this.registry.register(
+      tableEntity({ name: MONEY_POOL, entitlement: 'money', table: moneyPools, schema: PoolFields }),
+    );
+    this.registry.register(
+      tableEntity({
+        name: MONEY_POINT,
+        entitlement: 'money',
+        table: moneyPoints,
+        schema: PointFields,
+        timestamps: ['at'],
+        validate: async (tx, ownerId, f) => {
+          if ('accountId' in f || 'poolId' in f) {
+            const a = typeof f.accountId === 'string';
+            const p = typeof f.poolId === 'string';
+            if (a === p) throw new Rejected('a figure is for one account or one limit');
+          }
+          await mine(tx, moneyAccounts, ownerId, f.accountId, 'account');
+          await mine(tx, moneyPools, ownerId, f.poolId, 'limit');
+        },
+      }),
+    );
+    this.registry.register(
+      tableEntity({ name: MONEY_STABLE, entitlement: 'money', table: moneyStable, schema: StableFields }),
+    );
+    this.registry.register(
+      tableEntity({
+        name: MONEY_EXPECTED,
+        entitlement: 'money',
+        table: moneyExpected,
+        schema: ExpectedFields,
+        timestamps: ['doneAt'],
+        validate: (tx, ownerId, f) => mine(tx, moneyTransactions, ownerId, f.txId, 'payment'),
       }),
     );
     this.registry.register(
@@ -214,6 +263,7 @@ class MoneyEntities implements OnModuleInit {
 @Module({
   imports: [SyncModule, ConnectionsModule, InboxModule],
   providers: [
+    StandingService,
     MoneyEntities,
     AccountsService,
     RecurringService,
@@ -222,6 +272,6 @@ class MoneyEntities implements OnModuleInit {
     MailCaptureService,
   ],
   controllers: [MoneyController],
-  exports: [ReviewService, BillsService, AccountsService],
+  exports: [ReviewService, BillsService, AccountsService, StandingService],
 })
 export class MoneyModule {}

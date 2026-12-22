@@ -12,7 +12,7 @@ import '../design/glass.dart';
 import '../design/theme.dart';
 import '../money/money.dart';
 
-/// The pieces of the Capture sheet that show what will be made (spec 0028 Â§B3): kind icons and colours, the
+/// The pieces of the Capture sheet that show what will be made (spec 0028 §B3): kind icons and colours, the
 /// Becomes row, the preview card for each kind, and the compact list for several items.
 
 IconData captureIcon(String kind) => switch (kind) {
@@ -188,7 +188,7 @@ class PreviewChip extends StatelessWidget {
 String _when(DateTime d, DateTime now, MaterialLocalizations loc) =>
     '${dayWords(dayKey(d), now)}, ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(d))}';
 
-/// Exactly what one item will make (spec 0028 Â§B3).
+/// Exactly what one item will make (spec 0028 §B3).
 class PreviewCard extends ConsumerWidget {
   const PreviewCard({super.key, required this.draft, required this.onToday, this.trailing});
   final CaptureDraft draft;
@@ -302,7 +302,7 @@ class PreviewCard extends ConsumerWidget {
             children: [
               PreviewChip(
                 icon: LucideIcons.clock,
-                label: '${_when(s, now, loc)} â€“ ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(end))}',
+                label: '${_when(s, now, loc)} – ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(end))}',
               ),
               PreviewChip(icon: LucideIcons.timer, label: '${e.durationMin} min', ghost: true),
             ],
@@ -448,13 +448,7 @@ class DraftRow extends ConsumerWidget {
                 ],
               ),
             ),
-            OrvIconButton(
-              icon: LucideIcons.x,
-              label: 'Remove â€œ$whatâ€',
-              bare: true,
-              color: c.text3,
-              onTap: onRemove,
-            ),
+            OrvIconButton(icon: LucideIcons.x, label: 'Remove “$what”', bare: true, color: c.text3, onTap: onRemove),
           ],
         ),
       ),

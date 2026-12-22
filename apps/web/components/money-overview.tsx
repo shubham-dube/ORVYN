@@ -27,7 +27,6 @@ import { spring } from '@/lib/motion';
 import { acctName, PaymentRow } from './money-activity';
 import { Amount, CardHead, CatTile, catColour, dayIn, Ring, SourceMarks, txName, zone } from './money-bits';
 import { likelyCategories, linkRefund, useMonthInsights, useProfiles } from './money-brain';
-import { useHand } from './money-hand';
 import { usePick } from './pick';
 
 const fmt = (m: number) => formatMoney(m);
@@ -46,24 +45,17 @@ export function useCounting() {
 
 // ------------------------------------------------------------------ 1. the month in one card
 
-export function MonthSummary({ month, onHand }: { month: string; onHand(): void }) {
+export function MonthSummary({ month }: { month: string }) {
   const { pace, upcoming } = useMonthInsights(month);
   const counting = useCounting();
   const tz = zone();
   const s = useMemo(() => summarise(counting, month, tz), [counting, month, tz]);
-  const h = useHand();
   const current = month === dayIn(new Date(), tz).slice(0, 7);
   const delta = monthDelta(pace);
   const bar = paceBar(pace);
   const due = upcoming.reduce((a, u) => a + u.amountMinor, 0);
   const tiles: { label: string; value: string; sub?: string; tone?: string; onClick?(): void }[] = [
     { label: 'Came in', value: fmt(s.earnedMinor), tone: s.earnedMinor ? 'text-orv-success' : undefined },
-    {
-      label: 'In hand',
-      value: h.known ? `${h.inHandMinor < 0 ? '−' : ''}${fmt(Math.abs(h.inHandMinor))}` : 'Set up',
-      tone: h.inHandMinor < 0 ? 'text-orv-danger' : !h.known ? 'text-orv-accent-ink' : undefined,
-      onClick: onHand,
-    },
     {
       label: 'Safe a day',
       value: current && pace.safePerDayMinor !== null ? fmt(wholeRupees(pace.safePerDayMinor)) : '—',
@@ -144,7 +136,7 @@ export function MonthSummary({ month, onHand }: { month: string; onHand(): void 
       ) : (
         <p className="tabular text-callout text-orv-text2">{safeLine(pace, current, fmt)}</p>
       )}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2">
         {tiles.map((t) => {
           const body = (
             <>

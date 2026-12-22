@@ -30,6 +30,12 @@ export const moneyAccounts = pgTable(
     creditLimitMinor: bigint('credit_limit_minor', { mode: 'number' }),
     /** other ways messages name it (spec 0034 §2) */
     identities: jsonb('identities').$type<AccountIdentity[]>().notNull().default([]),
+    /** spec 0034 §4: a card on a shared limit, a borrowed card, and its days */
+    poolId: uuid('pool_id'),
+    holder: text('holder'),
+    network: text('network'),
+    statementDay: integer('statement_day'),
+    dueDay: integer('due_day'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -294,3 +300,73 @@ export interface JoinBefore {
   payments: { id: string; fields: Record<string, unknown> }[];
   removed: string[];
 }
+
+/** One limit shared by cards of a bank (spec 0034 §4). */
+export const moneyPools = pgTable(
+  'money_limit_pools',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    name: text('name').notNull(),
+    institution: text('institution'),
+    limitMinor: bigint('limit_minor', { mode: 'number' }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_limit_pools_owner_idx').on(t.ownerId)],
+);
+
+/** "This account or pool held this much at this time" (spec 0034 §3). Only the figure, never the message. */
+export const moneyPoints = pgTable(
+  'money_balance_points',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    accountId: uuid('account_id'),
+    poolId: uuid('pool_id'),
+    at: ts('at').notNull(),
+    kind: text('kind').notNull().default('balance'),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    source: text('source').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_balance_points_owner_idx').on(t.ownerId, t.at)],
+);
+
+/** Named parts of the debt kept on cards on purpose (spec 0034 §6); each change a new row from its day. */
+export const moneyStable = pgTable(
+  'money_stable_parts',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    key: uuid('key').notNull(),
+    name: text('name').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    from: text('from_day').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_stable_parts_owner_idx').on(t.ownerId)],
+);
+
+/** Money that will come (spec 0034 §6). Never part of In hand. */
+export const moneyExpected = pgTable(
+  'money_expected',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    name: text('name').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    by: text('by_day'),
+    doneAt: ts('done_at'),
+    txId: uuid('tx_id'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_expected_owner_idx').on(t.ownerId)],
+);

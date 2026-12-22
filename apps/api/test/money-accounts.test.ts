@@ -7,7 +7,7 @@ import { moneyAccounts, moneyTransactions } from '../src/modules/money/money.sch
 import { call, type Harness, OWNER, signIn, startApp } from './harness';
 
 /**
- * Money v3 step 1 (spec 0034 Â§2, ADR-0023): "Which account?" answered once for every waiting payment, and joining
+ * Money v3 step 1 (spec 0034 §2, ADR-0023): "Which account?" answered once for every waiting payment, and joining
  * the accounts capture split, with undo. Owner-scoped throughout. Made-up data only.
  */
 
@@ -54,7 +54,7 @@ afterAll(async () => {
   await h.close();
 });
 
-describe('"Which account?" (spec 0034 Â§2)', () => {
+describe('"Which account?" (spec 0034 §2)', () => {
   it('one answer places every payment waiting on the same bank and digits, and teaches the account', async () => {
     const kotak = await account(me, { name: 'Kotak Savings', kind: 'bank', institution: 'Kotak' });
     const hint = { institution: 'Kotak', last4: '7734', kind: 'bank' };
@@ -103,7 +103,7 @@ describe('"Which account?" (spec 0034 Â§2)', () => {
     expect((await row(p)).accountId).toBe(r.body.accountId);
   });
 
-  it('asks for an account or a new one, and only the personâ€™s own', async () => {
+  it('asks for an account or a new one, and only the person’s own', async () => {
     const hint = { institution: 'HDFC', last4: '4417', kind: 'bank' };
     const mine = await payment(me, {
       amountMinor: 4200,
@@ -121,7 +121,7 @@ describe('"Which account?" (spec 0034 Â§2)', () => {
   });
 });
 
-describe('joining what capture split (spec 0034 Â§2)', () => {
+describe('joining what capture split (spec 0034 §2)', () => {
   let keep: string;
   let split: string;
   let gpay: string;
@@ -133,7 +133,7 @@ describe('joining what capture split (spec 0034 Â§2)', () => {
 
   beforeAll(async () => {
     keep = await account(me, { name: 'HDFC savings', kind: 'bank', last4: '4417' });
-    split = await account(me, { name: 'HDFC Â·Â·417', kind: 'bank', last4: '417', institution: 'HDFC' });
+    split = await account(me, { name: 'HDFC ··417', kind: 'bank', last4: '417', institution: 'HDFC' });
     gpay = await account(me, { name: 'GPay', kind: 'upi', institution: 'GPay' });
     first = await payment(me, {
       amountMinor: 50000,
@@ -189,7 +189,7 @@ describe('joining what capture split (spec 0034 Â§2)', () => {
     const joins = (await api(me, 'GET', '/money/accounts/joins')).body;
     expect(joins[0]).toMatchObject({
       keep,
-      names: ['HDFC Â·Â·417', 'GPay'],
+      names: ['HDFC ··417', 'GPay'],
       moving: 2,
       doubles: 1,
       undone: false,
@@ -207,7 +207,7 @@ describe('joining what capture split (spec 0034 Â§2)', () => {
     expect((await row(moved)).accountId).toBe(split);
     expect((await row(viaApp)).accountId).toBe(gpay);
     expect((await row(bill)).toAccountId).toBe(split);
-    expect(await acct(split)).toMatchObject({ deletedAt: null, name: 'HDFC Â·Â·417' });
+    expect(await acct(split)).toMatchObject({ deletedAt: null, name: 'HDFC ··417' });
     expect((await acct(keep)).identities).toEqual([]);
     expect((await api(me, 'GET', '/money/accounts/joins')).body[0].undone).toBe(true);
     const live = await db
@@ -223,8 +223,8 @@ describe('joining what capture split (spec 0034 Â§2)', () => {
     expect(live).toHaveLength(2);
   });
 
-  it('only the personâ€™s own accounts can be joined', async () => {
-    const theirs = await account(friend, { name: 'HDFC Â·Â·9', kind: 'bank' });
+  it('only the person’s own accounts can be joined', async () => {
+    const theirs = await account(friend, { name: 'HDFC ··9', kind: 'bank' });
     expect((await api(me, 'POST', '/money/accounts/join', { keep, others: [theirs] })).status).toBe(404);
     expect(
       (await api(friend, 'POST', '/money/accounts/join/preview', { keep: theirs, others: [split] })).status,

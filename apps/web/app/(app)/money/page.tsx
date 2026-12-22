@@ -24,7 +24,8 @@ import { ActivityView } from '@/components/money-activity';
 import { zone } from '@/components/money-bits';
 import { InsightCards } from '@/components/money-brain';
 import { AddTransactionSheet, ManageSheet, transactionsCsv } from '@/components/money-extras';
-import { HandSheet, PeopleCard } from '@/components/money-hand';
+import { PeopleCard } from '@/components/money-hand';
+import { NowCard, NowSheet } from '@/components/money-now';
 import {
   BudgetsMini,
   MonthSummary,
@@ -221,7 +222,8 @@ function MoneyView() {
   );
   const overview = (
     <>
-      <MonthSummary month={month} onHand={() => setHandOpen(true)} />
+      {month === thisMonth ? <NowCard onDetails={() => setHandOpen(true)} /> : null}
+      <MonthSummary month={month} />
       <WhichAccount />
       <JoinCard />
       <ToCheck items={toCheck} review={review} onOpen={setEditing} onAll={showToCheck} />
@@ -362,7 +364,7 @@ function MoneyView() {
         onClose={() => setRepeating(null)}
       />
       <BillSheet bill={bill} onClose={() => setBill(null)} />
-      <HandSheet open={handOpen} onClose={() => setHandOpen(false)} />
+      <NowSheet open={handOpen} onClose={() => setHandOpen(false)} />
       <ManageSheet open={managing} onClose={() => setManaging(false)} />
       {imp.element}
     </div>

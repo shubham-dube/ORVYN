@@ -4,8 +4,8 @@
  * What's in my hand and who owes whom (spec 0014): the money that is really yours right now — accounts minus card
  * and loan dues, minus what you owe, plus what will surely come back — and every open debt with a person.
  */
-import { type Account, formatMoney, type Iou } from '@orvyn/contracts';
-import { BANK_NAMES, hand, institutionOf, peopleBalances } from '@orvyn/money';
+import { type Account, formatMoney, type Iou, MONEY_POINT, MONEY_POOL } from '@orvyn/contracts';
+import { BANK_NAMES, institutionOf, peopleBalances } from '@orvyn/money';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -25,6 +25,7 @@ import { Field, Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
 import { useTodayMaybe } from '@/lib/today';
+import { CheckBalancesSheet, howKnown, useStanding } from './money-now';
 
 const OWED = ['card', 'loan'];
 const toMinor = (s: string) => {
@@ -45,125 +46,80 @@ export const accountIcon = (kind: string) =>
             ? HandCoins
             : Landmark;
 
-/** What's in my hand right now (accounts minus dues and debts, plus what will surely come back). */
-export function useHand() {
-  const { accounts, transactions, ious } = useMoney();
-  return useMemo(() => {
-    const h = hand(
-      accounts.map((a) => ({ ...a, balanceMinor: a.balanceMinor ?? null, balanceAt: a.balanceAt ?? null })),
-      transactions,
-      ious,
-    );
-    const known = h.accounts.some((a) => a.nowMinor !== null) || ious.some((d) => !d.settledAt);
-    return { ...h, known };
-  }, [accounts, transactions, ious]);
-}
-
-/** The hand on a tap (spec 0027 §E: Overview's In hand tile): the number and what it's made of. */
-export function HandSheet({ open, onClose }: { open: boolean; onClose(): void }) {
-  const h = useHand();
-  const [balances, setBalances] = useState(false);
-  const neg = h.inHandMinor < 0;
-  return (
-    <>
-      <Sheet
-        open={open && !balances}
-        onClose={onClose}
-        title="In your hand"
-        subtitle="Yours after every due: accounts, minus card and loan dues and what you owe, plus what will surely come back."
-        footer={
-          <Button variant="secondary" onClick={() => setBalances(true)}>
-            <Wallet size={14} /> {h.known ? 'Balances' : 'Set up balances'}
-          </Button>
-        }
-      >
-        {h.known ? (
-          <div className="flex flex-col gap-3">
-            <p className={cn('tabular text-display', neg && 'text-orv-danger')}>
-              {neg ? '−' : ''}
-              {formatMoney(Math.abs(h.inHandMinor))}
-            </p>
-            <div className="flex flex-col gap-1.5 text-callout">
-              <Line label="In your accounts" minor={h.cashMinor} tone="text-orv-success" />
-              {h.duesMinor ? (
-                <Line label="Card & loan dues" minor={-h.duesMinor} tone="text-orv-danger" />
-              ) : null}
-              {h.iOweMinor ? (
-                <Line label="You owe people" minor={-h.iOweMinor} tone="text-orv-danger" />
-              ) : null}
-              {h.owedToMeSureMinor ? (
-                <Line label="Surely coming back" minor={h.owedToMeSureMinor} tone="text-orv-success" />
-              ) : null}
-              {h.owedToMeMaybeMinor ? (
-                <Line label="Maybe coming back (not counted)" minor={h.owedToMeMaybeMinor} muted />
-              ) : null}
-              {h.cardAvailableMinor ? (
-                <Line label="Card limit left (not yours)" minor={h.cardAvailableMinor} muted />
-              ) : null}
-              {h.unknown.length ? (
-                <p className="text-caption text-orv-text3">No balance yet: {h.unknown.join(', ')}</p>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <p className="text-callout text-orv-text2">
-            Tell ORVYN your balances and card dues once; payments keep them current.
-          </p>
-        )}
-      </Sheet>
-      <BalancesSheet open={balances} onClose={() => setBalances(false)} accountsNow={h.accounts} />
-    </>
-  );
-}
-
-/** Plans → Accounts and balances: every account with what is in it (or owed on it) now. */
+/** Plans → Accounts and balances: every account and card, what's in it or on it now, and how that's known. */
 export function AccountsCard() {
-  const h = useHand();
-  const [balances, setBalances] = useState(false);
-  const live = h.accounts;
+  const s = useStanding();
+  const { accounts } = useMoney();
+  const [editing, setEditing] = useState<Account | 'new' | null>(null);
+  const [check, setCheck] = useState(false);
   return (
     <section aria-label="Accounts and balances" className="card flex flex-col gap-2 p-4">
       <div className="flex min-h-8 items-center gap-2">
         <h2 className="text-label uppercase text-orv-text2">Accounts and balances</h2>
         <span className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={() => setBalances(true)}>
-          {live.length ? 'Update' : 'Set up'}
+        {s.accounts.length ? (
+          <Button size="sm" variant="ghost" onClick={() => setCheck(true)}>
+            Check balances
+          </Button>
+        ) : null}
+        <Button size="sm" variant="ghost" onClick={() => setEditing('new')}>
+          <Plus size={14} aria-hidden /> Add
         </Button>
       </div>
-      {h.known ? (
+      {s.anyKnown ? (
         <div className="flex items-baseline justify-between gap-2 border-b border-orv-line pb-2">
-          <span className="text-callout text-orv-text2">In your hand</span>
-          <span className={cn('tabular text-heading', h.inHandMinor < 0 && 'text-orv-danger')}>
-            {h.inHandMinor < 0 ? '−' : ''}
-            {formatMoney(Math.abs(h.inHandMinor))}
+          <span className="text-callout text-orv-text2">{s.short ? 'Short' : 'In hand'}</span>
+          <span className={cn('tabular text-heading', s.short && 'text-orv-danger')}>
+            {s.inHandMinor < 0 ? '−' : ''}
+            {formatMoney(Math.abs(s.inHandMinor))}
           </span>
         </div>
       ) : null}
-      {live.length ? (
+      {s.accounts.length ? (
         <ul className="flex flex-col">
-          {live.map((a) => {
+          {s.accounts.map((a) => {
             const Icon = accountIcon(a.kind);
+            const pool = a.poolId ? s.pools.find((p) => p.id === a.poolId) : null;
             return (
               <li key={a.id}>
                 <button
                   type="button"
-                  onClick={() => setBalances(true)}
+                  onClick={() => setEditing(accounts.find((x) => x.id === a.id) ?? null)}
                   className="flex min-h-10 w-full items-center gap-3 rounded-orv-sm px-1 py-1.5 text-left transition-colors hover:bg-orv-fill"
                 >
                   <Icon size={16} strokeWidth={1.75} className="shrink-0 text-orv-text2" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-body">{a.name}</span>
-                  {a.availableMinor !== null ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body">{a.name}</span>
+                    <span
+                      className={cn(
+                        'block truncate text-caption',
+                        a.stale && a.known ? 'text-orv-warning' : 'text-orv-text3',
+                      )}
+                    >
+                      {[
+                        pool ? pool.name : null,
+                        a.borrowed ? `${a.borrowed}'s card` : null,
+                        a.poolId && !a.known ? null : howKnown(a.known),
+                        a.stale && a.known ? 'check it' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  {a.freeMinor !== null ? (
                     <span className="tabular text-caption text-orv-text3">
-                      {formatMoney(a.availableMinor)} left
+                      {formatMoney(a.freeMinor)} free
                     </span>
                   ) : null}
                   <span
                     className={cn(
                       'tabular text-body font-semibold',
-                      a.nowMinor === null ? 'text-orv-text3' : a.owed && 'text-orv-danger',
+                      a.nowMinor === null ? 'text-orv-text3' : a.side !== 'mine' && 'text-orv-danger',
                     )}
                   >
-                    {a.nowMinor === null ? '—' : `${a.owed ? '−' : ''}${formatMoney(a.nowMinor)}`}
+                    {a.nowMinor === null
+                      ? '—'
+                      : `${a.side !== 'mine' ? '−' : ''}${formatMoney(Math.abs(a.nowMinor))}`}
                   </span>
                 </button>
               </li>
@@ -172,119 +128,26 @@ export function AccountsCard() {
         </ul>
       ) : (
         <p className="text-callout text-orv-text2">
-          Add your bank accounts, cards and cash once; payments keep them current.
+          Add your bank accounts, cards and cash once; bank messages keep them right.
         </p>
       )}
-      <BalancesSheet open={balances} onClose={() => setBalances(false)} accountsNow={h.accounts} />
+      <Sheet
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === 'new' ? 'Add an account' : (editing?.name ?? 'Account')}
+      >
+        {editing !== null ? (
+          <AccountForm
+            account={editing === 'new' ? null : editing}
+            nowMinor={
+              editing === 'new' ? null : (s.accounts.find((a) => a.id === editing.id)?.nowMinor ?? null)
+            }
+            onDone={() => setEditing(null)}
+          />
+        ) : null}
+      </Sheet>
+      <CheckBalancesSheet open={check} onClose={() => setCheck(false)} />
     </section>
-  );
-}
-
-function Line({
-  label,
-  minor,
-  tone,
-  muted,
-}: {
-  label: string;
-  minor: number;
-  tone?: string;
-  muted?: boolean;
-}) {
-  return (
-    <div className={cn('flex justify-between', muted && 'text-orv-text3')}>
-      <span>{label}</span>
-      <span className={cn('tabular-nums font-medium', tone)}>
-        {minor < 0 ? '−' : ''}
-        {formatMoney(Math.abs(minor))}
-      </span>
-    </div>
-  );
-}
-
-function BalancesSheet({
-  open,
-  onClose,
-  accountsNow,
-}: {
-  open: boolean;
-  onClose(): void;
-  accountsNow: ReturnType<typeof hand>['accounts'];
-}) {
-  const { accounts } = useMoney();
-  const [editing, setEditing] = useState<Account | 'new' | null>(null);
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="Balances"
-      subtitle="Check them against your bank app now and then; payments move them in between."
-      footer={
-        <Button variant="primary" onClick={() => setEditing('new')}>
-          <Plus size={14} /> Add an account
-        </Button>
-      }
-    >
-      {editing ? (
-        <AccountForm
-          account={editing === 'new' ? null : editing}
-          nowMinor={
-            editing === 'new' ? null : (accountsNow.find((a) => a.id === editing.id)?.nowMinor ?? null)
-          }
-          onDone={() => setEditing(null)}
-        />
-      ) : (
-        <div className="flex flex-col gap-4">
-          {!accountsNow.length ? (
-            <p className="text-small text-orv-text2">Add your bank accounts, cards, cash and loans.</p>
-          ) : null}
-          {[false, true].map((owed) =>
-            accountsNow.some((a) => a.owed === owed) ? (
-              <div key={String(owed)} className="flex flex-col gap-1">
-                <Label>{owed ? 'What you owe on' : 'What you have'}</Label>
-                {accountsNow
-                  .filter((a) => a.owed === owed)
-                  .map((a) => {
-                    const Icon = accountIcon(a.kind);
-                    return (
-                      <button
-                        key={a.id}
-                        className="flex items-center gap-3 rounded-orv-md px-2 py-2 text-left hover:bg-orv-fill"
-                        onClick={() => setEditing(accounts.find((x) => x.id === a.id) ?? null)}
-                      >
-                        <Icon size={16} className="text-orv-text2" aria-hidden />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-medium">{a.name}</span>
-                          <span className="block text-[12px] text-orv-text2">
-                            {a.nowMinor === null
-                              ? 'Tap to set'
-                              : [
-                                  a.movedMinor
-                                    ? `${a.movedMinor > 0 ? '+' : '−'}${formatMoney(Math.abs(a.movedMinor))} since you set it`
-                                    : null,
-                                  a.availableMinor !== null ? `${formatMoney(a.availableMinor)} left` : null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'Up to date'}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            'font-semibold tabular-nums',
-                            a.nowMinor === null ? 'text-orv-text3' : owed && 'text-orv-danger',
-                          )}
-                        >
-                          {a.nowMinor === null ? '—' : formatMoney(a.nowMinor)}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
-            ) : null,
-          )}
-        </div>
-      )}
-    </Sheet>
   );
 }
 
@@ -297,6 +160,12 @@ const KINDS = [
   { value: 'loan', label: 'Loan' },
 ] as const;
 
+const NEW_POOL = '__new';
+const dayOf = (s: string) => {
+  const n = Number(s);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
+};
+
 function AccountForm({
   account,
   nowMinor,
@@ -306,7 +175,7 @@ function AccountForm({
   nowMinor: number | null;
   onDone(): void;
 }) {
-  const { saveAccount } = useMoney();
+  const { saveAccount, pools, put } = useMoney();
   const [name, setName] = useState(account?.name ?? '');
   const [kind, setKind] = useState<string>(account?.kind ?? 'bank');
   const [bal, setBal] = useState(nowMinor === null ? '' : rupees(nowMinor));
@@ -316,25 +185,55 @@ function AccountForm({
   const [bankTouched, setBankTouched] = useState(!!account?.institution);
   const [last4, setLast4] = useState(account?.last4 ?? '');
   const [identities, setIdentities] = useState(account?.identities ?? []);
+  // spec 0034 §4: a shared limit, a borrowed card, its days
+  const [pool, setPool] = useState<string>(account?.poolId ?? '');
+  const [poolName, setPoolName] = useState('');
+  const [poolLimit, setPoolLimit] = useState('');
+  const [holder, setHolder] = useState(account?.holder ?? '');
+  const [statementDay, setStatementDay] = useState(account?.statementDay ? String(account.statementDay) : '');
+  const [dueDay, setDueDay] = useState(account?.dueDay ? String(account.dueDay) : '');
   const owed = OWED.includes(kind);
   const banked = kind === 'bank' || kind === 'card' || kind === 'loan';
+  const card = kind === 'card';
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        const b = bal.trim() === '0' ? 0 : toMinor(bal);
-        const changed = b !== null && b !== nowMinor;
-        await saveAccount(account?.id ?? null, {
+        let poolId: string | null = card && pool && pool !== NEW_POOL ? pool : null;
+        if (card && pool === NEW_POOL) {
+          const l = toMinor(poolLimit);
+          if (l === null) return;
+          poolId = await put(MONEY_POOL, null, {
+            name: poolName.trim() || `${bank || name.trim()} cards`,
+            institution: bank || null,
+            limitMinor: l,
+          });
+        }
+        const id = await saveAccount(account?.id ?? null, {
           name: name.trim(),
           kind: kind as Account['kind'],
           institution: banked ? bank || null : null,
           last4: banked && /^\d{3,6}$/.test(last4) ? last4 : null,
           identities,
-          ...(changed ? { balanceMinor: b, balanceAt: new Date().toISOString() } : {}),
-          creditLimitMinor: kind === 'card' ? toMinor(limit) : null,
+          creditLimitMinor: card && !poolId ? toMinor(limit) : null,
+          poolId,
+          holder: card ? holder.trim() || null : null,
+          statementDay: card ? dayOf(statementDay) : null,
+          dueDay: card ? dayOf(dueDay) : null,
         });
+        // what's in it now is a figure the person checked (spec 0034 §3); payments move it from here
+        const b = bal.trim() === '0' ? 0 : toMinor(bal);
+        if (b !== null && b !== nowMinor)
+          await put(MONEY_POINT, null, {
+            accountId: id,
+            poolId: null,
+            at: new Date().toISOString(),
+            kind: 'balance',
+            amountMinor: b,
+            source: 'person',
+          });
         onDone();
       }}
     >
@@ -436,19 +335,106 @@ function AccountForm({
           </div>
         </div>
       ) : null}
+      {card ? (
+        <>
+          <Field label="Limit" hint="Cards of one bank often share one limit.">
+            {(id) => (
+              <select
+                id={id}
+                value={pool}
+                onChange={(e) => setPool(e.target.value)}
+                className="h-10 w-full rounded-orv-md border border-orv-line-strong bg-orv-surface px-3 text-[14px]"
+              >
+                <option value="">Its own limit</option>
+                {pools.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Shares {p.name} ({formatMoney(p.limitMinor)})
+                  </option>
+                ))}
+                <option value={NEW_POOL}>Shares a limit with other cards…</option>
+              </select>
+            )}
+          </Field>
+          {pool === NEW_POOL ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_140px] gap-3">
+              <Field label="Shared limit name">
+                {(id) => (
+                  <Input
+                    id={id}
+                    value={poolName}
+                    onChange={(e) => setPoolName(e.target.value)}
+                    placeholder={`${bank || 'Bank'} cards`}
+                  />
+                )}
+              </Field>
+              <Field label="Limit (₹)">
+                {(id) => (
+                  <Input
+                    id={id}
+                    inputMode="decimal"
+                    value={poolLimit}
+                    onChange={(e) => setPoolLimit(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+          ) : !pool ? (
+            <Field label="Credit limit (₹, optional)">
+              {(id) => (
+                <Input id={id} inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
+              )}
+            </Field>
+          ) : null}
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Borrowed from">
+              {(id) => (
+                <Input
+                  id={id}
+                  value={holder}
+                  onChange={(e) => setHolder(e.target.value)}
+                  placeholder="Mine"
+                />
+              )}
+            </Field>
+            <Field label="Statement day">
+              {(id) => (
+                <Input
+                  id={id}
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={statementDay}
+                  onChange={(e) => setStatementDay(e.target.value.replace(/\D/g, ''))}
+                />
+              )}
+            </Field>
+            <Field label="Pay by day">
+              {(id) => (
+                <Input
+                  id={id}
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={dueDay}
+                  onChange={(e) => setDueDay(e.target.value.replace(/\D/g, ''))}
+                />
+              )}
+            </Field>
+          </div>
+        </>
+      ) : null}
       <Field
-        label={owed ? 'Owed on it right now (₹)' : 'In it right now (₹)'}
-        hint="From now on, payments on this account move it."
+        label={
+          card
+            ? holder.trim()
+              ? 'My part on it right now (₹)'
+              : 'Used on it right now (₹)'
+            : owed
+              ? 'Owed on it right now (₹)'
+              : 'In it right now (₹)'
+        }
+        hint="Saved as you checked it now. Payments and bank messages move it from here."
       >
         {(id) => <Input id={id} inputMode="decimal" value={bal} onChange={(e) => setBal(e.target.value)} />}
       </Field>
-      {kind === 'card' ? (
-        <Field label="Credit limit (₹, optional)">
-          {(id) => (
-            <Input id={id} inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
-          )}
-        </Field>
-      ) : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
           Back

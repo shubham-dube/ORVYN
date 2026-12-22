@@ -8,11 +8,11 @@ import 'support/fake_server.dart';
 import 'support/harness.dart';
 
 // spec 0014: what's in your hand, who owes whom, money that only moves. Harness clock: Mon 16 Nov 2026, 09:30.
-Future<FakeSyncBackend> _open(WidgetTester tester, AppHarness h) async {
+Future<FakeSyncBackend> _open(WidgetTester tester, AppHarness h, {void Function(FakeSyncBackend)? seedRows}) async {
   tester.view.physicalSize = const Size(1080, 4800);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  return openMoney(tester, h);
+  return openMoney(tester, h, seedRows: seedRows);
 }
 
 Iterable<Map<String, dynamic>> _rows(FakeSyncBackend b, String entity) =>
@@ -39,13 +39,52 @@ void main() {
     await tester.enterText(find.byKey(const Key('money-amount')), '150000');
     await tapIt(tester, find.byKey(const Key('account-save')));
 
-    final card = _rows(b, 'money.account').firstWhere((a) => a['name'] == 'ICICI card');
-    expect(card['kind'], 'card');
-    expect(card['balanceMinor'], 15000000);
-    expect(card['balanceAt'], isNotNull);
-    await tester.tapAt(const Offset(10, 10)); // close the balances sheet
+    final card = b.rows.entries.firstWhere(
+      (e) => e.key.startsWith('money.account/') && e.value['name'] == 'ICICI card',
+    );
+    expect(card.value['kind'], 'card');
+    // what's on it is a figure the person checked (spec 0034 §3), not a balance on the account
+    final point = _rows(b, 'money.point').firstWhere((p) => p['accountId'] == card.key.split('/')[1]);
+    expect(point, containsPair('amountMinor', 15000000));
+    expect(point, containsPair('source', 'person'));
+    expect(point, containsPair('kind', 'balance'));
+    await tester.tapAt(const Offset(10, 10)); // close the sheet
     await settle(tester);
     expect(sem('In your hand: ₹50,000'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('check balances: a shared limit and stable debt; In hand moves while typing (spec 0034 §1, §3)', (
+    tester,
+  ) async {
+    final h = AppHarness()..signedInAs(userJson(ent: ['money']));
+    final b = await _open(
+      tester,
+      h,
+      seedRows: (b) {
+        seed(b, 'money.account', 'b1', {'name': 'Quill Savings', 'kind': 'bank'});
+        seed(b, 'money.pool', 'p1', {'name': 'Zephyr cards', 'limitMinor': 30000000});
+        seed(b, 'money.account', 'k1', {'name': 'Zephyr Gold', 'kind': 'card', 'poolId': 'p1'});
+      },
+    );
+    await tapIt(tester, find.byKey(const Key('hand-setup')));
+    await tapIt(tester, find.byKey(const Key('check-balances')));
+    await tester.enterText(find.byKey(const Key('check-b1')), '90400');
+    await tester.enterText(find.byKey(const Key('check-p1')), '3100');
+    await settle(tester);
+    expect(sem('In hand while checking: −₹2,06,500'), findsOneWidget);
+    await tapIt(tester, find.byKey(const Key('check-save')));
+    final points = _rows(b, 'money.point').toList();
+    expect(points, hasLength(2));
+    expect(points.firstWhere((p) => p['poolId'] == 'p1'), containsPair('kind', 'free'));
+    expect(sem('Short: −₹2,06,500'), findsWidgets);
+
+    await tapIt(tester, find.byKey(const Key('stable-new')));
+    await tester.enterText(find.byKey(const Key('stable-name')), 'My own');
+    await tester.enterText(find.byKey(const Key('stable-amount')), '220000');
+    await tapIt(tester, find.byKey(const Key('stable-add')));
+    expect(_rows(b, 'money.stable').single, containsPair('amountMinor', 22000000));
+    expect(sem('In your hand: ₹13,500'), findsWidgets);
     await finish(tester);
   });
 

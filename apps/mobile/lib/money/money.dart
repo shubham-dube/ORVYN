@@ -16,6 +16,11 @@ const moneyBudget = 'money.budget';
 const moneyRecurring = 'money.recurring';
 const moneyIou = 'money.iou';
 const moneyBill = 'money.bill';
+// spec 0034 step 2
+const moneyPool = 'money.pool';
+const moneyPoint = 'money.point';
+const moneyStable = 'money.stable';
+const moneyExpected = 'money.expected';
 
 class TxItem {
   TxItem(this.id, this.data);
@@ -103,6 +108,10 @@ class AccountItem {
   int? get balanceMinor => (data['balanceMinor'] as num?)?.toInt();
   DateTime? get balanceAt => data['balanceAt'] == null ? null : DateTime.parse(data['balanceAt'] as String);
   int? get creditLimitMinor => (data['creditLimitMinor'] as num?)?.toInt();
+
+  /// a card on a shared limit, and a borrowed card's owner (spec 0034 §4)
+  String? get poolId => data['poolId'] as String?;
+  String? get holder => data['holder'] as String?;
 
   /// other ways messages name it: more digits, a UPI app (spec 0034 §2)
   List<Identity> get identities => [
@@ -208,6 +217,20 @@ final recurringProvider = StreamProvider<List<RecurringItem>>((ref) => _watch(re
 final billsProvider = StreamProvider<List<BillItem>>(
   (ref) => _watch(ref, moneyBill, BillItem.new).map((l) => l..sort((a, b) => a.dueDate.compareTo(b.dueDate))),
 );
+
+/// A row of one of the step 2 lists (spec 0034): a shared limit, a balance point, a stable debt part, expected money.
+class MoneyRow {
+  MoneyRow(this.id, this.data);
+  final String id;
+  final Map<String, dynamic> data;
+  Map<String, dynamic> get json => {...data, 'id': id};
+}
+
+final poolsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyPool, MoneyRow.new));
+final pointsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyPoint, MoneyRow.new));
+final stableProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyStable, MoneyRow.new));
+final expectedProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyExpected, MoneyRow.new));
+
 final iousProvider = StreamProvider<List<IouItem>>(
   (ref) => _watch(ref, moneyIou, IouItem.new).map((l) => l..sort((a, b) => b.startedAt.compareTo(a.startedAt))),
 );
@@ -406,6 +429,11 @@ class MoneyActions {
   Future<void> removeRecurring(String id) => _then(sync.remove(moneyRecurring, id));
   Future<String> saveAccount(String? id, Map<String, dynamic> fields) =>
       _then(sync.upsert(moneyAccount, fields, id: id));
+
+  /// spec 0034 step 2: write a shared limit, a balance point, a stable debt part or expected money
+  Future<String> put(String entity, String? id, Map<String, dynamic> fields) =>
+      _then(sync.upsert(entity, fields, id: id));
+  Future<void> drop(String entity, String id) => _then(sync.remove(entity, id));
   Future<String> saveCategory(String? id, Map<String, dynamic> fields) =>
       _then(sync.upsert(moneyCategory, fields, id: id));
   Future<String> saveIou(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyIou, fields, id: id));

@@ -20,6 +20,7 @@ import 'accounts.dart';
 import 'match.dart';
 import 'money.dart';
 import 'parse.dart';
+import 'standing.dart';
 
 /// One notification the Android listener kept (bank SMS through the SMS app, or GPay/PhonePe/Paytm).
 /// It lives only in the phone's private queue until it is parsed here; then it's gone (AC5).
@@ -124,13 +125,23 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
   final txs = [for (final r in await sync.watch(moneyTransaction).first) TxItem(r.id, r.data)];
   final accounts = [for (final r in await sync.watch(moneyAccount).first) AccountItem(r.id, r.data)];
   final categories = [for (final r in await sync.watch(moneyCategory).first) CategoryItem(r.id, r.data)];
+  final points = [for (final r in await sync.watch(moneyPoint).first) BalancePoint.fromJson(r.data)];
   String? last4Of(String? accountId) => accounts.where((a) => a.id == accountId).firstOrNull?.last4;
   final rows = {for (final t in txs) t.id: t.data};
   final seen = [for (final t in txs) t.sighting(last4: last4Of(t.accountId))];
   var added = 0;
   for (final c in items) {
     final m = parseMessage(source: c.source, app: c.app, title: c.title, text: c.text);
-    if (m == null) continue;
+    // spec 0034 §3: the balance or free limit a bank SMS prints — only the figure leaves the phone
+    final figure = c.source == 'sms' ? readBalance(c.text) : null;
+    if (m == null) {
+      final hint = figure == null ? null : balanceHint(c.text);
+      if (hint != null) {
+        final r = resolveAccount(hint, [for (final a in accounts) a.ref]);
+        if (r.to == 'account') await _point(sync, accounts, points, r.id!, figure!, c.at);
+      }
+      continue;
+    }
     final source = c.source == 'notification' ? 'notification' : 'sms';
     final candidate = Sighting2(
       id: '',
@@ -160,6 +171,8 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
         patch['accountHint'] = _hint(m).toJson();
       }
       if (patch['accountId'] != null) patch['accountHint'] = null;
+      final placed = (had['accountId'] as String?) ?? accountId;
+      if (figure != null && placed != null) await _point(sync, accounts, points, placed, figure, c.at);
       if (patch.isNotEmpty) {
         await sync.upsert(moneyTransaction, patch, id: dup);
         rows[dup] = {...had, ...patch};
@@ -188,6 +201,7 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
       'counted': m.direction == 'debit',
     };
     final id = await sync.upsert(moneyTransaction, fields);
+    if (figure != null && accountId != null) await _point(sync, accounts, points, accountId, figure, c.at);
     rows[id] = fields;
     seen.add(TxItem(id, fields).sighting(last4: m.last4));
     added++;
@@ -210,6 +224,49 @@ Future<String?> _account(SyncClient sync, List<AccountItem> accounts, ParsedMess
     accounts[i] = AccountItem(r.id!, {...accounts[i].data, 'identities': identities});
   }
   return r.id;
+}
+
+/// A figure from a bank SMS kept as a balance point (spec 0034 §3). A card's free limit on a shared limit belongs to
+/// the pool; a borrowed card's figure is the owner's whole card, so it isn't kept. The same figure seen twice is one.
+Future<void> _point(
+  SyncClient sync,
+  List<AccountItem> accounts,
+  List<BalancePoint> points,
+  String accountId,
+  ({String kind, int amountMinor}) figure,
+  DateTime at,
+) async {
+  final a = accounts.where((x) => x.id == accountId).firstOrNull;
+  if (a == null || a.holder != null) return;
+  if (a.kind != 'card' && figure.kind == 'free') return;
+  final pool = a.kind == 'card' && a.poolId != null && figure.kind == 'free' ? a.poolId : null;
+  final p = BalancePoint(
+    accountId: pool == null ? accountId : null,
+    poolId: pool,
+    at: at.toUtc().toIso8601String(),
+    kind: figure.kind,
+    amountMinor: figure.amountMinor,
+    source: 'sms',
+  );
+  if (points.any(
+    (x) =>
+        x.accountId == p.accountId &&
+        x.poolId == p.poolId &&
+        x.kind == p.kind &&
+        x.amountMinor == p.amountMinor &&
+        DateTime.parse(x.at).difference(at).inMinutes.abs() < 10,
+  )) {
+    return;
+  }
+  points.add(p);
+  await sync.upsert(moneyPoint, {
+    'accountId': p.accountId,
+    'poolId': p.poolId,
+    'at': p.at,
+    'kind': p.kind,
+    'amountMinor': p.amountMinor,
+    'source': 'sms',
+  });
 }
 
 /// While ORVYN runs: take the queue when the app opens, comes back, or the listener says something arrived.

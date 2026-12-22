@@ -62,6 +62,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
   // (plain words, across every month: `/` focuses the search)
   await showMoney(page, 'Activity');
   await page.keyboard.press('/');
+  await expect(page.getByLabel('Search transactions')).toBeFocused();
   await page.keyboard.type('zorba');
   await expect(list.getByText('Zorba dinner')).toBeVisible();
   await expect(page.getByText(/^1 payment · ₹640 out/)).toBeVisible();

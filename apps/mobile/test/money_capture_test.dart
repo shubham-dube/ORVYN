@@ -60,4 +60,55 @@ void main() {
       {'t': 'digits', 'v': '3308', 'by': 'learned'},
     ]);
   });
+
+  Future<List<Map<String, dynamic>>> points() async => [for (final r in await sync.watch(moneyPoint).first) r.data];
+
+  test('the balance a bank SMS prints is kept as a figure, once; a balance-only SMS too (spec 0034 §3)', () async {
+    final hdfc = await sync.upsert(moneyAccount, {'name': 'HDFC savings', 'kind': 'bank', 'last4': '4417'});
+    final text = 'Rs.240.00 debited from A/c XX4417 on 22-12-26 to SWIGGY. Avl Bal: Rs 12,165.00';
+    await processCaptured(sync, [sms(text, 0), sms(text, 0)], syncAfter: false);
+    await processCaptured(sync, [
+      sms('HDFC Bank: Avl bal in A/c XX4417 is Rs.11,000.50 on 22-12-26', 30),
+    ], syncAfter: false);
+    final p = await points();
+    expect(p, hasLength(2));
+    expect({...p.first}..remove('id'), {
+      'accountId': hdfc,
+      'poolId': null,
+      'at': at.toIso8601String(),
+      'kind': 'balance',
+      'amountMinor': 1216500,
+      'source': 'sms',
+    });
+    expect(p.last, containsPair('amountMinor', 1100050));
+    expect(p.any((x) => '$x'.contains('SWIGGY')), isFalse, reason: 'only the figure');
+  });
+
+  test('a card on a shared limit gives its free limit to the pool; a borrowed card keeps nothing', () async {
+    final pool = await sync.upsert(moneyPool, {'name': 'SBI cards', 'limitMinor': 30000000});
+    await sync.upsert(moneyAccount, {
+      'name': 'SBI Elite',
+      'kind': 'card',
+      'last4': '3308',
+      'institution': 'SBI',
+      'poolId': pool,
+    });
+    await sync.upsert(moneyAccount, {
+      'name': 'Axis (Asha)',
+      'kind': 'card',
+      'last4': '9001',
+      'institution': 'Axis',
+      'holder': 'Asha',
+    });
+    await processCaptured(sync, [
+      sms('Rs.1,500.00 spent on your SBI Credit Card ending 3308 at AMAZON on 22/12/26. Avl Lmt: Rs.54,321.50', 0),
+      sms('INR 999.00 spent on Axis Bank Credit Card XX9001 at ZOMATO on 22-12-26. Avl Lmt: INR 1,00,000.00', 1),
+    ], syncAfter: false);
+    final p = await points();
+    expect(p, hasLength(1));
+    expect(p.single, containsPair('poolId', pool));
+    expect(p.single, containsPair('accountId', null));
+    expect(p.single, containsPair('kind', 'free'));
+    expect(p.single, containsPair('amountMinor', 5432150));
+  });
 }
