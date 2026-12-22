@@ -80,7 +80,7 @@ interface MoneyCtx {
   removeBudget(id: string): Promise<void>;
   saveRecurring(id: string | null, f: Partial<Recurring>): Promise<string>;
   removeRecurring(id: string): Promise<void>;
-  /** statement rows → new transactions (rows already recorded are skipped); returns how many were added */
+  /** ORVYN's own export brought back → transactions (rows already recorded are skipped); returns how many were added */
   importStatement(
     rows: StatementRow[],
     accountId: string | null,

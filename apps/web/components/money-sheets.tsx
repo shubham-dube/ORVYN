@@ -2,9 +2,8 @@
 
 /** Money's sheets (spec 0027 §E): a payment, a bill, and importing a statement. */
 import { type Bill, formatMoney, type Transaction } from '@orvyn/contracts';
-import { parseStatement } from '@orvyn/money';
 import { BellRing, Check, CircleSlash, Pencil, Store, Trash2, Undo2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Segmented, Sheet, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -571,109 +570,4 @@ export function BillSheet({ bill, onClose }: { bill: Bill | 'new' | null; onClos
       ) : null}
     </Sheet>
   );
-}
-
-// ------------------------------------------------------------------ importing a statement
-
-/** A statement file → new transactions. `pick()` opens the file chooser; the sheet asks which account. */
-export function useImportStatement() {
-  const { accounts, importStatement, saveAccount } = useMoney();
-  const toast = useToast();
-  const file = useRef<HTMLInputElement>(null);
-  const [rows, setRows] = useState<ReturnType<typeof parseStatement> | null>(null);
-  const [accountId, setAccountId] = useState('');
-  const [newName, setNewName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const element = (
-    <>
-      <input
-        ref={file}
-        type="file"
-        accept=".csv,text/csv"
-        className="hidden"
-        aria-label="Statement file"
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (!f) return;
-          const parsed = parseStatement(await f.text());
-          if (!parsed.rows.length) toast({ title: 'No transactions found in that file', tone: 'danger' });
-          else setRows(parsed);
-        }}
-      />
-      <Sheet
-        open={!!rows}
-        onClose={() => setRows(null)}
-        title="Import statement"
-        footer={
-          rows ? (
-            <>
-              <Button variant="ghost" onClick={() => setRows(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                loading={busy}
-                disabled={!accountId && !newName.trim()}
-                onClick={async () => {
-                  setBusy(true);
-                  const acct = accountId || (await saveAccount(null, { name: newName.trim(), kind: 'bank' }));
-                  const r = await importStatement(rows.rows, acct);
-                  setBusy(false);
-                  setRows(null);
-                  toast({
-                    title: `Imported ${r.added}`,
-                    body: r.skipped ? `${r.skipped} were already here` : undefined,
-                    tone: 'success',
-                  });
-                }}
-              >
-                Import
-              </Button>
-            </>
-          ) : undefined
-        }
-      >
-        {rows ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-body">
-              {rows.rows.length} transactions found
-              {rows.skipped ? ` (${rows.skipped} lines weren’t transactions)` : ''}. Ones you already have are
-              skipped.
-            </p>
-            <Field label="Into account">
-              {(id) => (
-                <select
-                  id={id}
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className={select}
-                >
-                  <option value="">A new account…</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            {!accountId ? (
-              <Field label="Account name">
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={newName}
-                    placeholder="HDFC Savings"
-                    onChange={(e) => setNewName(e.target.value)}
-                  />
-                )}
-              </Field>
-            ) : null}
-          </div>
-        ) : null}
-      </Sheet>
-    </>
-  );
-  return { pick: () => file.current?.click(), element };
 }

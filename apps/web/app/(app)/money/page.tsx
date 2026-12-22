@@ -37,7 +37,8 @@ import {
   WhereItWent,
 } from '@/components/money-overview';
 import { PlansView } from '@/components/money-plans';
-import { BillSheet, TxSheet, useImportStatement } from '@/components/money-sheets';
+import { BillSheet, TxSheet } from '@/components/money-sheets';
+import { useImportStatement } from '@/components/money-statement';
 import { Segmented } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';

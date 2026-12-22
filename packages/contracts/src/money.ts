@@ -20,6 +20,8 @@ export const MONEY_STABLE = 'money.stable';
 export const MONEY_EXPECTED = 'money.expected';
 /** spec 0034 step 3: one row a day, written by the server only */
 export const MONEY_DAY = 'money.day';
+/** spec 0034 step 4: a statement brought in (never its contents), written by the server only */
+export const MONEY_IMPORT = 'money.import';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -155,6 +157,10 @@ export const TransactionFields = z.object({
   refundOf: z.string().uuid().nullable().default(null),
   /** no account chosen yet: what the message said, so "Which account?" asks once (spec 0034 §2) */
   accountHint: AccountHint.nullable().default(null),
+  /** the statement row it is (spec 0034 §7): date, amount, direction and running balance */
+  fingerprint: z.string().max(200).nullable().default(null),
+  /** the statement import that brought it in or joined it */
+  importId: z.string().uuid().nullable().default(null),
 });
 export type TransactionFields = z.infer<typeof TransactionFields>;
 export type Transaction = TransactionFields & { id: string };
@@ -476,6 +482,113 @@ export const SheetImport = z.object({
     .max(20_000),
 });
 export type SheetImport = z.infer<typeof SheetImport>;
+
+/** A statement read and maybe brought in (spec 0034 §7). Counts and dates only: never a row or the file. */
+export const ImportFields = z.object({
+  name: z.string().max(160),
+  fileHash: z.string().regex(/^[0-9a-f]{64}$/),
+  accountId: z.string().uuid().nullable().default(null),
+  kind: z.enum(['bank', 'card']).default('bank'),
+  /** the last digits it printed, learned by the account when it's brought in */
+  last4: z
+    .string()
+    .regex(/^\d{3,4}$/)
+    .nullable()
+    .default(null),
+  from: ymd.nullable().default(null),
+  to: ymd.nullable().default(null),
+  state: z.enum(['read', 'in', 'undone']).default('read'),
+  rows: z.number().int().min(0).default(0),
+  added: z.number().int().min(0).default(0),
+  joined: z.number().int().min(0).default(0),
+  toCheck: z.number().int().min(0).default(0),
+  proved: z.boolean().nullable().default(null),
+  broughtInAt: isoDateTime.nullable().default(null),
+  undoUntil: isoDateTime.nullable().default(null),
+});
+export type ImportFields = z.infer<typeof ImportFields>;
+export type MoneyImport = ImportFields & { id: string };
+
+export const STATEMENT_ANSWERS = [
+  'spend',
+  'came-in',
+  'transfer',
+  'card-bill',
+  'atm',
+  'refund',
+  'cost',
+  'leave',
+  /** the same as a payment ORVYN has (`txId`) */
+  'join',
+  /** not the payment it looked like: bring it in on its own */
+  'apart',
+] as const;
+
+/** One statement row as the person looks at it. */
+export interface StatementRowView {
+  n: number;
+  date: string;
+  payee: string;
+  description: string;
+  amountMinor: number;
+  direction: 'debit' | 'credit';
+  balanceMinor: number | null;
+  match:
+    | { kind: 'same' | 'likely'; txId: string; why: string }
+    | { kind: 'unsure'; txIds: string[]; why: string }
+    | { kind: 'new' };
+  suggestion: { kind: (typeof STATEMENT_ANSWERS)[number]; why: string; category: string | null };
+  group: 'needs' | 'spend' | 'moved' | 'here' | 'left';
+}
+
+export interface StatementRead {
+  importId: string;
+  /** this very file was brought in before: nothing new in it */
+  same: boolean;
+  name: string;
+  kind: 'bank' | 'card';
+  institution: string | null;
+  last4: string | null;
+  from: string | null;
+  to: string | null;
+  accountId: string | null;
+  /** when the account isn't sure: the ones it could be */
+  choices: string[];
+  proof: { ok: boolean | null; brokenAt: number | null; text: string };
+  rows: StatementRowView[];
+  /** payments ORVYN has inside the statement's dates that no row matched */
+  missing: string[];
+  skipped: number;
+}
+
+export const BringInRequest = z.object({
+  accountId: z.string().uuid(),
+  /** by row number; a row without an answer takes its suggestion (and is marked "to check" if it needed one) */
+  answers: z
+    .record(
+      z.string().regex(/^\d+$/),
+      z.object({
+        kind: z.enum(STATEMENT_ANSWERS),
+        categoryId: z.string().uuid().nullable().optional(),
+        txId: z.string().uuid().optional(),
+      }),
+    )
+    .default({}),
+  /** ORVYN has it, the bank doesn't: cash after all, a mistake, or another account's (left as it is) */
+  missing: z.record(z.string().uuid(), z.enum(['cash', 'wrong', 'other'])).default({}),
+});
+export type BringInRequest = z.infer<typeof BringInRequest>;
+export interface BringInResult {
+  added: number;
+  joined: number;
+  toCheck: number;
+  points: number;
+}
+export interface UndoResult {
+  undone: boolean;
+  /** what is in the way, named */
+  blockedBy: string | null;
+}
 export interface SheetImportResult {
   points: number;
   stable: number;

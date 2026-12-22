@@ -16,3 +16,4 @@ export * from './accounts';
 export * from './standing';
 export * from './days';
 export * from './sheet';
+export * from './statement';

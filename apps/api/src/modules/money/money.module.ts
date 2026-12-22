@@ -24,6 +24,8 @@ import {
   StableFields,
   DayFields,
   MONEY_DAY,
+  ImportFields,
+  MONEY_IMPORT,
 } from '@orvyn/contracts';
 import { mergeSighting } from '@orvyn/money';
 import { and, eq, isNull, ne, type SQL } from 'drizzle-orm';
@@ -53,7 +55,9 @@ import {
   moneyPools,
   moneyStable,
   moneyDays,
+  moneyImports,
 } from './money.schema';
+import { StatementsService } from './statements.service';
 import { DaysService } from './days.service';
 import { RecurringService } from './recurring.service';
 import { ReviewService } from './review.service';
@@ -169,6 +173,19 @@ class MoneyEntities implements OnModuleInit {
         validate: (tx, ownerId, f) => mine(tx, moneyTransactions, ownerId, f.txId, 'payment'),
       }),
     );
+    // a statement brought in (spec 0034 §7): only the server writes one
+    this.registry.register(
+      tableEntity({
+        name: MONEY_IMPORT,
+        entitlement: 'money',
+        table: moneyImports,
+        schema: ImportFields,
+        timestamps: ['broughtInAt', 'undoUntil'],
+        validate: async () => {
+          if (!serverOrigin.getStore()) throw new Rejected('imports are written by the server');
+        },
+      }),
+    );
     // a day kept (spec 0034 §8): only the server writes one
     this.registry.register(
       tableEntity({
@@ -282,6 +299,7 @@ class MoneyEntities implements OnModuleInit {
   providers: [
     StandingService,
     DaysService,
+    StatementsService,
     MoneyEntities,
     AccountsService,
     RecurringService,

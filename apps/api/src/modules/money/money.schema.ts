@@ -100,6 +100,8 @@ export const moneyTransactions = pgTable(
     refundOf: uuid('refund_of'),
     /** what the message said about its account while none is chosen (spec 0034 §2) */
     accountHint: jsonb('account_hint').$type<AccountHint>(),
+    fingerprint: text('fingerprint'),
+    importId: uuid('import_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts('deleted_at'),
@@ -369,6 +371,56 @@ export const moneyExpected = pgTable(
     deletedAt: ts('deleted_at'),
   },
   (t) => [index('money_expected_owner_idx').on(t.ownerId)],
+);
+
+/** A statement read and maybe brought in (spec 0034 §7): counts and dates, never the file. Synced. */
+export const moneyImports = pgTable(
+  'money_imports',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    name: text('name').notNull(),
+    fileHash: text('file_hash').notNull(),
+    accountId: uuid('account_id'),
+    kind: text('kind').notNull().default('bank'),
+    last4: text('last4'),
+    from: text('from_day'),
+    to: text('to_day'),
+    state: text('state').notNull().default('read'),
+    rows: integer('rows').notNull().default(0),
+    added: integer('added').notNull().default(0),
+    joined: integer('joined').notNull().default(0),
+    toCheck: integer('to_check').notNull().default(0),
+    proved: boolean('proved'),
+    broughtInAt: ts('brought_in_at'),
+    undoUntil: ts('undo_until'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_imports_owner_hash_idx').on(t.ownerId, t.fileHash)],
+);
+
+/**
+ * The rows of a statement as read, matched, suggested and answered (spec 0034 §7). Not synced; removed 30 days after
+ * bringing in. Long digit runs are cut to their last 4 before a row is stored.
+ */
+export const moneyImportRows = pgTable(
+  'money_import_rows',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    importId: uuid('import_id').notNull(),
+    n: integer('n').notNull(),
+    row: jsonb('row').$type<Record<string, unknown>>().notNull(),
+    /** the payment it became or joined, and how that payment was before (for undo) */
+    txId: uuid('tx_id'),
+    outcome: text('outcome'),
+    before: jsonb('before').$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('money_import_rows_import_idx').on(t.importId, t.n)],
 );
 
 /** One day, kept (spec 0034 §8): as known that night, and corrected. Written by the server only. */

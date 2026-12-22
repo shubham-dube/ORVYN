@@ -32,11 +32,33 @@ Steps from spec §15. Each ships on its own.
         cards and stable parts, a preview, figures kept as points told by the sheet, every day from its first row
   - [x] Web History (the In hand line, the days, a day's where-it-was, why it changed, unusual, both versions) and the
         spreadsheet sheet; phone History from Where it is; owner-scope tests
-- [ ] 4. Statements: PDF, matching, review, undo; then CSV, then Excel
+- [x] **4. Statements** (§7)
+  - [x] `packages/money` statement rules: lines and columns from a PDF's text, the header, Dr/Cr and bracket amounts,
+        opening and closing rows, the proof (running balance, opening + rows = closing), fingerprints, matching
+        (same, likely, unsure, missing) and suggestions (card bill, ATM, charges, own transfer, refund, came in)
+  - [x] Migration 0041: `money_imports`, `money_import_rows`; payments get `fingerprint` and `import_id`
+  - [x] `StatementsService`: PDF (pdfjs, with the file's password), CSV and Excel (.xlsx) read on the server; the
+        same file twice changes nothing; bring in joins, adds, moves and leaves out as answered, learns the last digits,
+        keeps one balance point a day and corrects the days; undo for 30 days unless a brought-in payment was changed
+  - [x] Web: the review sheet (proof, account, Needs you, New spending, Money moved, Already here, Left out, missing
+        payments) and Undo on the toast; owner-scope tests
 - [ ] 5. Cash from card, cost of debt, dues plan; card details in the Vault; sharing (ADR-0025); pay-by reminders
 - [ ] 6. Spending fixes and insight; remove repeating transactions and bills; drop their tables a release later
 
 ## Choices made while building
+
+Step 4:
+
+- Statements are read on the server (D-0034-2 left it open): one reader for web and phone, PDF passwords never kept,
+  files never kept (only the rows, with long account numbers cut to the last four).
+- A payment with no account yet is matched against any statement, so something typed by hand is found before an
+  account is picked.
+- Old Excel (.xls) and scanned PDFs are refused with a plain reason; there is no OCR. No test uses an encrypted PDF:
+  the password is passed to pdfjs as is, and its two errors are mapped.
+- Statements are brought in on the web only for now (a file and a wide review); the phone shows what came in. The old
+  spreadsheet (step 3) still reads CSV only.
+- ORVYN's own CSV export is still brought back by the old path on the web, so a backup restores exactly.
+- Cost of debt from a statement's charges waits for step 5; charges are kept with the Fees category now.
 
 Step 3:
 

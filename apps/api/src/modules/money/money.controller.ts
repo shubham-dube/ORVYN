@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -10,7 +11,10 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import {
   ClaimRequest,
   DEFAULT_CATEGORIES,
@@ -19,6 +23,7 @@ import {
   MoneySettings,
   SheetImport,
   SpendRequest,
+  BringInRequest,
 } from '@orvyn/contracts';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { instantAt, wallIn } from '@orvyn/today-parse';
@@ -33,12 +38,14 @@ import { moneyBills, moneyBudgets, moneyCategories, moneyRecurring, moneyTransac
 import { AccountsService } from './accounts.service';
 import { BillsService } from './bills.service';
 import { DaysService } from './days.service';
+import { StatementsService } from './statements.service';
 import { MailCaptureService } from './mail.service';
 import { todaySettings } from '../today/today.schema';
 import { ReviewService } from './review.service';
 import { badRequest, notFound } from '../../common/errors';
 
 const NS = '8f3b2c1d-4e5a-4b6c-9d7e-0f1a2b3c4d5e';
+const ClaimAccount = z.object({ accountId: z.string().uuid() });
 
 @Controller('money')
 @RequireEntitlement('money')
@@ -51,7 +58,62 @@ export class MoneyController {
     private readonly bills: BillsService,
     private readonly accounts: AccountsService,
     private readonly days: DaysService,
+    private readonly statements: StatementsService,
   ) {}
+
+  /**
+   * A statement (spec 0034 §7, ADR-0024): the file's bytes as the body, its name in `x-file-name` (URI-encoded), a
+   * locked PDF's password in `x-statement-password` (used once, never kept). Read in memory and dropped; the answer is
+   * what bringing it in would do.
+   */
+  @Post('statements')
+  @HttpCode(200)
+  readStatement(
+    @Auth() a: AuthContext,
+    @Req() req: FastifyRequest,
+    @Headers('x-file-name') name: string | undefined,
+    @Headers('x-statement-password') password: string | undefined,
+  ) {
+    const body = req.body;
+    if (!(body instanceof Buffer))
+      throw badRequest('file_expected', 'Send the statement’s bytes as the request body.');
+    let decoded = 'statement';
+    try {
+      decoded = decodeURIComponent(name ?? 'statement');
+    } catch {
+      /* keep the default */
+    }
+    return this.statements.read(a, new Uint8Array(body), decoded, password || undefined);
+  }
+
+  /** Look again with another account chosen. */
+  @Post('statements/:id/account')
+  @HttpCode(200)
+  statementAccount(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(ClaimAccount)) b: { accountId: string },
+  ) {
+    return this.statements.preview(a, id, b.accountId);
+  }
+
+  /** Bring it in, as answered. Unanswered rows take their suggestion; one that needed an answer is marked to check. */
+  @Post('statements/:id/bring-in')
+  @HttpCode(200)
+  bringIn(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(BringInRequest)) b: BringInRequest,
+  ) {
+    return this.statements.bringIn(a, id, b);
+  }
+
+  /** Take the whole import back, unless something later depends on it (named). */
+  @Post('statements/:id/undo')
+  @HttpCode(200)
+  undoStatement(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.statements.undo(a, id);
+  }
 
   /** The old spreadsheet, brought in once (spec 0034 §8): figures and stable parts, then every day from its first row. */
   @Post('sheet')

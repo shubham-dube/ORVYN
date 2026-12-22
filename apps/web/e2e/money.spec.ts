@@ -56,20 +56,19 @@ ${today()},UPI-UBER INDIA-uber@axis-UTIB0000001-432112345690-UPI,000043211234569
     .getByLabel('Statement file')
     .setInputFiles({ name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   const sheet = page.getByRole('dialog', { name: 'Import statement' });
-  await expect(sheet.getByText('2 transactions found')).toBeVisible();
+  await expect(sheet.getByText('2 rows.', { exact: false })).toBeVisible();
+  // the lunch typed by hand is the statement's first row; Uber is new spending
+  await expect(sheet.getByRole('region', { name: 'Already here' }).getByText('Swiggy', { exact: true })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'New spending' }).getByText('Uber', { exact: true })).toBeVisible();
   await sheet.getByLabel('Account name').fill('HDFC Savings');
-  await sheet.getByRole('button', { name: 'Import' }).click();
-  await expect(page.getByText('Imported 1')).toBeVisible();
-  await expect(page.getByText('1 were already here')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Bring in' }).click();
+  await expect(page.getByText('1 brought in')).toBeVisible();
+  await expect(page.getByText('1 already here')).toBeVisible();
   await showMoney(page, 'Activity');
   await expect(list.getByText('Uber')).toBeVisible();
   await expect(list.getByText('Swiggy', { exact: true })).toHaveCount(swiggies); // the statement's lunch was the one already here
   expect(await spent()).toBe(before + 240 + 180);
-  // imported rows wait in To check for a look; All fine files them
-  await expect(
-    page.getByRole('list', { name: 'New transactions' }).getByText('Uber', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'All fine' }).click();
+  // brought in on the person's word: nothing waits in To check
   await expect(page.getByRole('list', { name: 'New transactions' })).toHaveCount(0);
 
   // edit (Activity): Swiggy was a team dinner on the card → note it, then delete Rahul's

@@ -288,6 +288,13 @@
       "when": 1797970410275,
       "tag": "0040_money_days",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797972625781,
+      "tag": "0041_money_statements",
+      "breakpoints": true
     }
   ]
 }
