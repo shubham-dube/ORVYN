@@ -33,11 +33,11 @@ import {
   useNow,
 } from '@/components/schedule';
 import { draftFrom, type EventDraft } from '@/components/today-calendar';
-import { ClosedRow, type RowCtx, TaskRow } from '@/components/task-row';
+import { ClosedRow, type RowCtx, TaskRow, TimeCell } from '@/components/task-row';
 import { cn } from '@/lib/cn';
 import { tasksForDay } from '@/lib/day-timeline';
 import { spring } from '@/lib/motion';
-import { type Groups, localDay, taskMoment, useToday } from '@/lib/today';
+import { type Groups, localDay, taskDay, taskMoment, useToday } from '@/lib/today';
 import { dayWords, hm } from '@/lib/work';
 import { meetingJoin } from './day-arc';
 
@@ -133,10 +133,11 @@ function MeetingRow({
         st === 'ended' && 'opacity-55',
       )}
     >
-      <span className="tabular w-[74px] shrink-0 whitespace-nowrap text-[14px] font-medium max-sm:hidden">
-        {time(m.start)}
+      {/* the camera stands where a task's checkbox is, and the time follows, as on a task */}
+      <span className="grid size-5 shrink-0 place-items-center">
+        <Video size={18} aria-hidden className="text-orv-on-time" />
       </span>
-      <Video size={20} aria-hidden className="shrink-0 text-orv-on-time" />
+      <TimeCell ms={m.start} />
       <div className="min-w-0 flex-1 py-1">
         <button
           type="button"
@@ -262,7 +263,7 @@ export function DayList({
           <Rows
             label="Overdue"
             tasks={g.overdue}
-            row={(t) => <TaskRow task={t} row={row} tone="warning" />}
+            row={(t) => <TaskRow task={t} row={row} tone="warning" dateCol />}
           />
         </Section>
       ) : null}
@@ -357,22 +358,122 @@ function More({ tasks, label, row }: { tasks: Task[]; label: string; row(t: Task
   );
 }
 
-/** Upcoming, then Inbox: the same cards and rows as Today, at the same width. An empty one isn't shown. */
-export function OtherTasks({ g, row }: { g: Pick<Groups, 'upcoming' | 'inbox'>; row: RowCtx }) {
-  const line = (t: Task) => <TaskRow task={t} row={row} pull />;
+/** Days from today to `day`, by the calendar. */
+function daysFrom(day: string, now: Date) {
+  const d = new Date(`${day}T12:00:00`);
+  return Math.round(
+    (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) -
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+      86_400_000,
+  );
+}
+
+/** The two halves of a day's heading in Upcoming: "Tomorrow · Wed 23 Dec", "Friday · 25 Dec", "Mon 4 Jan · in 13 days". */
+export function dayHeading(day: string, now: Date): [string, string] {
+  const d = new Date(`${day}T12:00:00`);
+  const n = daysFrom(day, now);
+  const fmt = (o: Intl.DateTimeFormatOptions) =>
+    d.toLocaleDateString('en-GB', {
+      ...o,
+      ...(o.month && d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+    });
+  if (n === 1) return ['Tomorrow', fmt({ weekday: 'short', day: 'numeric', month: 'short' })];
+  if (n < 7) return [fmt({ weekday: 'long' }), fmt({ day: 'numeric', month: 'short' })];
+  return [
+    fmt({ weekday: 'short', day: 'numeric', month: 'short' }),
+    n < 60 ? `in ${n} days` : `in ${Math.round(n / 30)} months`,
+  ];
+}
+
+/**
+ * Upcoming, a day at a time (spec 0033 §3): a quiet heading per day, then that day's tasks with the time in the same
+ * column as Today's, so a row never repeats its day. The first days show until there are about eight tasks; the rest
+ * is one tap away.
+ */
+export function Upcoming({ tasks, row }: { tasks: Task[]; row: RowCtx }) {
+  const [all, setAll] = useState(false);
+  if (!tasks.length) return null;
+  const days = new Map<string, Task[]>();
+  for (const t of tasks) {
+    const d = taskDay(t) ?? t.deadline ?? '';
+    days.set(d, [...(days.get(d) ?? []), t]);
+  }
+  const groups = [...days.entries()];
+  let cut = groups.length;
+  for (let i = 0, n = 0; i < groups.length; i++) {
+    n += groups[i]![1].length;
+    if (n >= FEW) {
+      cut = i + 1;
+      break;
+    }
+  }
+  const rest = groups.slice(cut);
+  const restCount = rest.reduce((n, [, ts]) => n + ts.length, 0);
+  const shown = all ? groups : groups.slice(0, cut);
   return (
-    <>
-      {g.upcoming.length ? (
-        <Section title="Upcoming" icon={<CalendarDays size={17} aria-hidden />} count={g.upcoming.length}>
-          <More label="Upcoming" tasks={g.upcoming} row={line} />
-        </Section>
+    <Section title="Upcoming" icon={<CalendarDays size={17} aria-hidden />} count={tasks.length}>
+      <ul aria-label="Upcoming">
+        <AnimatePresence initial={false}>
+          {shown.flatMap(([d, ts]) => {
+            const [name, sub] = dayHeading(d, row.now);
+            return [
+              <motion.li
+                key={`day-${d}`}
+                role="none"
+                layout="position"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={spring.smooth}
+                className="flex h-9 items-center gap-2 border-t border-orv-line bg-orv-fill pl-[18px] pr-4"
+              >
+                <h3 className="text-[13px] font-semibold text-orv-text">{name}</h3>
+                <span className="tabular text-[13px] text-orv-text2">{sub}</span>
+                <span className="flex-1" />
+                <span className="tabular text-caption text-orv-text3" aria-label={`${ts.length} tasks`}>
+                  {ts.length}
+                </span>
+              </motion.li>,
+              ...ts.map((t) => (
+                <motion.li
+                  key={t.id}
+                  layout="position"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, x: 24 }}
+                  transition={spring.smooth}
+                  className="border-t border-orv-line"
+                >
+                  <TaskRow task={t} row={row} day={d} timeCol pull />
+                </motion.li>
+              )),
+            ];
+          })}
+        </AnimatePresence>
+      </ul>
+      {restCount ? (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll((v) => !v)}
+          className="tabular h-11 w-full border-t border-orv-line text-[13px] font-medium text-orv-text2 hover:bg-orv-raised hover:text-orv-text"
+        >
+          {all
+            ? 'Show fewer days'
+            : `Show ${restCount} more, through ${dayHeading(rest[rest.length - 1]![0], row.now)[0]}`}
+        </button>
       ) : null}
-      {g.inbox.length ? (
-        <Section title="Inbox" icon={<Inbox size={17} aria-hidden />} count={g.inbox.length}>
-          <More label="Inbox" tasks={g.inbox} row={line} />
-        </Section>
-      ) : null}
-    </>
+    </Section>
+  );
+}
+
+/** Tasks with no day yet: in the side column as compact rows, or in the list when there is no side column. */
+export function InboxCard({ tasks, row, compact }: { tasks: Task[]; row: RowCtx; compact?: boolean }) {
+  if (!tasks.length) return null;
+  return (
+    <Section title="Inbox" icon={<Inbox size={17} aria-hidden />} count={tasks.length}>
+      <More label="Inbox" tasks={tasks} row={(t) => <TaskRow task={t} row={row} pull compact={compact} />} />
+    </Section>
   );
 }
 

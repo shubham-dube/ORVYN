@@ -44,8 +44,20 @@ with what's next below it.
 ## 3. List
 
 Overdue (a warning **border**, no fill, same rows as everything else), Today (meetings with Join, then tasks), then
-Upcoming, Inbox and Closed today. Web: one stack of cards at one width; Closed today sits last in the side
-panel (in the list when there is no panel, or a task is open in it). Working on and From your tools stay, at the end.
+Upcoming, Inbox and Closed today.
+
+- Web, the list column: Overdue, Today, Upcoming, one card each at one width.
+- Web, the side panel under the arc: Inbox (compact rows, `Do today` and `Skip` as icons), Working on, Closed today,
+  From your tools, then the skip trend. With no panel, or a task open in it, they follow Upcoming in that order.
+- Every row starts with its checkbox, so boxes line up down the page; in a day's list the time follows it ("Any
+  time", quieter, when there is none). A meeting has its camera where the checkbox would be.
+- Upcoming is grouped by day: a quiet heading per day ("Tomorrow · Wed 23 Dec", "Friday · 25 Dec",
+  "Mon 4 Jan · in 13 days") and that day's rows with the time in Today's column, so no row repeats its day. The first
+  days show until there are about eight tasks; the rest is behind "Show N more, through …".
+- Find (web): the search field is always in the header (`/`). Filters sits inside it (`F`, with a count when any is
+  on) and opens chips for When, Priority, Project and Tag, with how many open tasks match. Under the header, only when
+  there is something to show: saved filters, a removable chip for each filter that is on, Save this filter, Clear all.
+  Selecting is its own header button.
 
 - Phone: swipe right = done, swipe left = Move or skip. Every row also has a button for it.
 - Web: `Tomorrow` / `Do today` and `Skip` on every row; keyboard `S` opens Move or skip.

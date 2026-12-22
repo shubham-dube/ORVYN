@@ -61,16 +61,19 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await expect(row.getByLabel('Repeats')).toBeVisible();
   await expect(row.getByLabel('High priority')).toBeVisible();
 
-  // search and filters
-  await page.getByRole('button', { name: 'Search and filter' }).click();
+  // search (always in the header) and filters (chips in a panel)
   await page.getByLabel('Search tasks').fill('invite');
   await expect(row).toBeVisible(); // found through its steps
   await page.getByLabel('Search tasks').fill('no such thing');
   await expect(row).toHaveCount(0);
   await page.getByLabel('Search tasks').fill('');
-  await page.getByLabel('Tag filter').selectOption('urgent');
-  await page.getByLabel('Priority filter').selectOption('3');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const panel = page.getByRole('dialog', { name: 'Filters' });
+  await panel.getByRole('radiogroup', { name: 'Tag' }).getByRole('radio', { name: '#urgent' }).click();
+  await panel.getByRole('radiogroup', { name: 'Priority' }).getByRole('radio', { name: 'High only' }).click();
+  await panel.getByRole('button', { name: 'Done' }).click();
   await expect(row).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove filter #urgent' })).toBeVisible();
 
   // save it, and it is there after a reload
   await page.getByRole('button', { name: 'Save this filter' }).click();
@@ -80,7 +83,6 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await expect(saved.getByRole('button', { name: 'Urgent work', exact: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.reload();
-  await page.getByRole('button', { name: 'Search and filter' }).click();
   await expect(
     page
       .getByRole('group', { name: 'Saved filters' })
@@ -90,12 +92,12 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
     .getByRole('group', { name: 'Saved filters' })
     .getByRole('button', { name: 'Urgent work', exact: true })
     .click();
-  await expect(page.getByLabel('Tag filter')).toHaveValue('urgent');
+  await expect(page.getByRole('button', { name: 'Filters, 2 on' })).toBeVisible();
   await page
     .getByRole('group', { name: 'Saved filters' })
     .getByRole('button', { name: 'Urgent work', exact: true })
     .click(); // off again
-  await expect(page.getByLabel('Tag filter')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
 
   // the board: a column per status; the project filter narrows it
   await page.getByRole('radio', { name: 'Board' }).click();
@@ -112,7 +114,7 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: t.replace(' today', '') }).first()).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Select' }).click();
+  await page.getByRole('button', { name: 'Select tasks' }).click();
   await page.getByRole('button', { name: 'Buy milk' }).first().click();
   await page.getByRole('button', { name: 'Buy bread' }).first().click();
   await expect(page.getByText('2 selected')).toBeVisible();
@@ -120,13 +122,15 @@ test('Tasks: steps, tags, repeat, projects, search, saved filters, board, and bu
   await bar.getByRole('button', { name: 'Project' }).click();
   await page.getByRole('option', { name: 'Offsite' }).click();
   await page.getByRole('radio', { name: 'Board' }).click();
-  await page.getByLabel('List filter').selectOption({ label: 'Offsite' });
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('radiogroup', { name: 'Project' }).getByRole('radio', { name: 'Offsite' }).click();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: /^To do, 3 tasks$/ })).toBeVisible();
-  await page.getByLabel('List filter').selectOption({ label: 'All projects' });
+  await page.getByRole('button', { name: 'Remove filter Offsite' }).click();
 
   // clean up: delete all three in one go
   await page.getByRole('radio', { name: 'List' }).click();
-  await page.getByRole('button', { name: 'Select' }).click();
+  await page.getByRole('button', { name: 'Select tasks' }).click();
   for (const t of ['Plan offsite', 'Buy milk', 'Buy bread'])
     await page.getByRole('button', { name: t }).first().click();
   page.once('dialog', (d) => void d.accept());

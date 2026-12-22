@@ -2,6 +2,18 @@
 @import '@orvyn/design-tokens/tokens.css';
 @import '@orvyn/design-tokens/theme.css';
 
+/* Anything you can press shows the hand (Tailwind's reset leaves buttons on the arrow). In the base layer so a
+   `cursor-*` utility still wins. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='checkbox'],
+  [role='radio'],
+  summary {
+    cursor: pointer;
+  }
+}
+
 /* `dark:` follows the app's own look (data-mode on <html>), not the OS */
 @custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
 

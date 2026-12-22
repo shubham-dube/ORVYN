@@ -9,7 +9,7 @@ import {
   type Task,
 } from '@orvyn/contracts';
 import { checklistProgress, describeRepeat } from '@orvyn/today-plan';
-import { Check, FlagTriangleRight, ListChecks, Repeat, SkipForward, StickyNote } from 'lucide-react';
+import { Check, FlagTriangleRight, ListChecks, Repeat, SkipForward, StickyNote, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import { useToast } from '@/components/ui/bits';
@@ -154,7 +154,19 @@ export function TaskCheck({
 }
 
 /** The words after the title, joined by commas; quiet facts follow with a gap. */
-function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: string; timeCol?: boolean }) {
+function Meta({
+  task,
+  row,
+  day,
+  timeCol,
+  dateCol,
+}: {
+  task: Task;
+  row: RowCtx;
+  day?: string;
+  timeCol?: boolean;
+  dateCol?: boolean;
+}) {
   const { projects } = useToday();
   const project = projects.find((p) => p.id === task.projectId);
   const moment = taskMoment(task);
@@ -163,21 +175,25 @@ function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: stri
   const late = !!tday && tday < today;
   const dl = deadlineTone(task.deadline, row.now);
   const prog = checklistProgress(task);
-  const when = [
-    tday && tday !== (day ?? today) ? dayWords(tday, row.now) : null,
-    moment && !timeCol ? clockWords(moment) : null,
-  ].filter(Boolean);
+  const dayText = tday && tday !== (day ?? today) ? dayWords(tday, row.now) : null;
+  const when = [dateCol ? null : dayText, moment && !timeCol ? clockWords(moment) : null].filter(Boolean);
+  // what the left column says on a wider screen is said here on a phone, where the column is hidden
+  const phoneOnly = [dateCol ? dayText : null, timeCol && moment ? clockWords(moment) : null].filter(Boolean);
   const main = [...when, task.durationMin ? hm(task.durationMin) : null, project?.name ?? null].filter(
     Boolean,
   );
   const quiet: ReactNode[] = [];
   if (task.status === 'doing') quiet.push(<span key="doing">Doing</span>);
-  if (task.rrule)
+  if (task.rrule) {
+    const words = describeRepeat(task.rrule);
+    // a long weekday list stays on one line; the whole rule is in the tooltip
     quiet.push(
-      <span key="r" className="inline-flex items-center gap-1">
-        <Repeat size={12} aria-label="Repeats" /> {describeRepeat(task.rrule)}
+      <span key="r" title={words} className="inline-flex min-w-0 max-w-[30ch] items-center gap-1">
+        <Repeat size={12} aria-label="Repeats" className="shrink-0" />
+        <span className="truncate">{words}</span>
       </span>,
     );
+  }
   if (task.moves) quiet.push(<span key="mv">Moved {task.moves === 1 ? 'once' : `${task.moves} times`}</span>);
   if (task.deadline)
     quiet.push(
@@ -203,10 +219,10 @@ function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: stri
     );
   if (task.notes.trim()) quiet.push(<StickyNote key="n" size={12} aria-label="Has notes" />);
   for (const tag of task.tags.slice(0, 2)) quiet.push(<span key={`#${tag}`}>#{tag}</span>);
-  if (!main.length && !quiet.length && !(timeCol && moment)) return null;
+  if (!main.length && !quiet.length && !phoneOnly.length) return null;
   return (
     <span className="tabular flex flex-wrap items-center gap-x-2 gap-y-0.5 text-callout text-orv-text2">
-      {main.length || (timeCol && moment) ? (
+      {main.length || phoneOnly.length ? (
         <span className={cn('inline-flex min-w-0 items-center gap-1.5', late && 'text-orv-warning')}>
           {project ? (
             <span
@@ -216,9 +232,11 @@ function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: stri
             />
           ) : null}
           <span className="min-w-0 break-words">
-            {timeCol && moment ? (
-              // the time column is hidden on a phone
-              <span className="sm:hidden">{[clockWords(moment), ''].join(main.length ? ', ' : '')}</span>
+            {phoneOnly.length ? (
+              <span className="sm:hidden">
+                {phoneOnly.join(', ')}
+                {main.length ? ', ' : ''}
+              </span>
             ) : null}
             {main.join(', ')}
           </span>
@@ -230,26 +248,33 @@ function Meta({ task, row, day, timeCol }: { task: Task; row: RowCtx; day?: stri
 }
 
 /**
- * One open task, the same in every list (spec 0033 §3): checkbox, title, facts, and what to do with it on the right:
- * Do today or Tomorrow, and Skip.
+ * One open task, the same in every list (spec 0033 §3): the checkbox first, so boxes line up down the page, then
+ * the time (in a day's list), the title and its facts, and what to do with it on the right: Do today or Tomorrow,
+ * and Skip.
  */
 export function TaskRow({
   task,
   row,
   day,
   timeCol,
+  dateCol,
   tone,
   pull,
+  compact,
 }: {
   task: Task;
   row: RowCtx;
   /** the day being shown; the row only names a day when it differs */
   day?: string;
-  /** a time (or "Any time") column on the left */
+  /** a time (or "Any time") column after the checkbox */
   timeCol?: boolean;
+  /** the day it was planned for, in that column (Overdue) */
+  dateCol?: boolean;
   tone?: 'warning';
   /** not planned for today: the button brings it here */
   pull?: boolean;
+  /** the side column: tighter, and the actions are icons */
+  compact?: boolean;
 }) {
   const { finish, moveTo, tomorrow } = useTaskActions();
   const selected = row.picked.includes(task.id);
@@ -272,15 +297,11 @@ export function TaskRow({
       onPointerLeave={cancelPress}
       onPointerCancel={cancelPress}
       className={cn(
-        'relative flex min-h-14 items-center gap-3.5 py-1.5 pl-[18px] pr-2.5 transition-colors',
+        'relative flex items-center transition-colors',
+        compact ? 'min-h-12 gap-3 py-1 pl-4 pr-1.5' : 'min-h-14 gap-3.5 py-1.5 pl-[18px] pr-2.5',
         selected ? 'bg-orv-selected' : 'hover:bg-orv-raised',
       )}
     >
-      {timeCol ? (
-        <span className="tabular w-[74px] shrink-0 whitespace-nowrap text-[14px] font-medium max-sm:hidden">
-          {moment ? clockWords(moment) : 'Any time'}
-        </span>
-      ) : null}
       {row.selecting ? (
         <button
           type="button"
@@ -304,6 +325,8 @@ export function TaskRow({
       ) : (
         <TaskCheck task={task} tone={tone} onToggle={async () => void (await finish(task))} />
       )}
+      {timeCol ? <TimeCell ms={moment} /> : null}
+      {dateCol ? <DateCell day={taskDay(task) ?? task.deadline} now={row.now} /> : null}
       <button
         type="button"
         data-row-open
@@ -314,13 +337,31 @@ export function TaskRow({
           row.onHold(task);
         }}
       >
-        <span className="line-clamp-2 break-words text-[15px] font-medium leading-snug text-orv-text">
+        <span
+          className={cn(
+            'line-clamp-2 break-words font-medium leading-snug text-orv-text',
+            compact ? 'text-[14px]' : 'text-[15px]',
+          )}
+        >
           {task.title}
         </span>
-        <Meta task={task} row={row} day={day} timeCol={timeCol} />
+        <Meta task={task} row={row} day={day} timeCol={timeCol} dateCol={dateCol} />
       </button>
       {task.priority >= 1 ? <PriorityFlag p={task.priority} /> : null}
-      {!row.selecting ? (
+      {!row.selecting && compact ? (
+        <span className="flex shrink-0 items-center">
+          <button
+            type="button"
+            aria-label={`Do today: ${task.title}`}
+            title="Do today"
+            onClick={() => void moveTo(task, today)}
+            className="grid size-9 place-items-center rounded-orv-sm text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text"
+          >
+            <Sun size={16} aria-hidden />
+          </button>
+          <SkipButton task={task} icon />
+        </span>
+      ) : !row.selecting ? (
         <span className="flex shrink-0 items-center gap-1">
           <button
             type="button"
@@ -337,6 +378,35 @@ export function TaskRow({
         </span>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The time column of a day's list; a task with no time reads quieter than one with. Hidden on a phone, where the
+ * time joins the facts under the title.
+ */
+export function TimeCell({ ms }: { ms: number | null | undefined }) {
+  return (
+    <span
+      className={cn(
+        'tabular w-[68px] shrink-0 whitespace-nowrap max-sm:hidden',
+        ms ? 'text-[14px] font-medium text-orv-text' : 'text-[13px] text-orv-text3',
+      )}
+    >
+      {ms ? clockWords(ms) : 'Any time'}
+    </span>
+  );
+}
+
+/** Overdue's column: the day it was meant for, "Yesterday" or "20 Dec", in the warning colour. */
+function DateCell({ day, now }: { day: string | null | undefined; now: Date }) {
+  const words = day ? dayWords(day, now) : '';
+  return (
+    <span className="tabular w-[68px] shrink-0 whitespace-nowrap text-[13px] font-medium text-orv-warning max-sm:hidden">
+      {words === 'Yesterday' || !day
+        ? words
+        : new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+    </span>
   );
 }
 

@@ -3,16 +3,16 @@
 import type { Plan, TaskQuery } from '@orvyn/today-plan';
 import type { Task } from '@orvyn/contracts';
 import { EMPTY_QUERY, isEmptyQuery, taskMatches } from '@orvyn/today-plan';
-import { ChevronDown, ChevronLeft, ChevronRight, Search, Sparkles, Video, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ListChecks, Sparkles, Video, X } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TimerPill, WorkingOn } from '@/components/clickup';
 import { openMeeting } from '@/components/connections';
 import { GitHubCard } from '@/components/prs';
 import { QuickAdd } from '@/components/quick-add';
 import { type NewTask, TaskSheet } from '@/components/task-sheet';
 import { type RowCtx, useTaskActions } from '@/components/task-row';
-import { Board, SelectBar, TaskToolbar } from '@/components/task-views';
+import { Board, SelectBar } from '@/components/task-views';
 import {
   CalendarViews,
   type EventDraft,
@@ -21,7 +21,8 @@ import {
   usePlanDay,
 } from '@/components/today-calendar';
 import { DayArc } from '@/components/today/day-arc';
-import { ClosedHistory, ClosedOn, ClosedToday, DayList, OtherTasks } from '@/components/today/list';
+import { FilterBar, FindField } from '@/components/today/finder';
+import { ClosedHistory, ClosedOn, ClosedToday, DayList, InboxCard, Upcoming } from '@/components/today/list';
 import { Review, SkipTrendCard } from '@/components/today/review';
 import { Settle } from '@/components/today/settle';
 import { DockSheets, Segmented, SkeletonRows } from '@/components/ui/bits';
@@ -81,7 +82,7 @@ function TodayView() {
   const [history, setHistory] = useState(false);
   const [view, setView] = useState<TodayViewKey>('list');
   const [query, setQuery] = useState<TaskQuery>(EMPTY_QUERY);
-  const [searching, setSearching] = useState(false);
+  const searchBox = useRef<HTMLInputElement>(null);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const wide = useWide();
@@ -158,17 +159,13 @@ function TodayView() {
     const p = plan(day);
     if (p) setPlanned(p);
   };
-  const toggleSearch = () => {
-    if (view !== 'list' && view !== 'board') {
-      pickView('list');
-      return setSearching(true);
-    }
-    if (searching) setQuery(EMPTY_QUERY);
-    setSearching(!searching);
+  // search and filters narrow the List and the Board; from Calendar or Review, the search goes to the List
+  const toList = () => {
+    if (view !== 'list' && view !== 'board') pickView('list');
   };
 
   // keyboard (spec 0026 §4, 0033 §3): J/K move, X done, T tomorrow, S move or skip, E/Enter open, C new, 1–4 views,
-  // [ ] days, . today, P plan
+  // [ ] days, . today, P plan, / search, F filters
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
@@ -198,7 +195,11 @@ function TodayView() {
       else if (k === ']') setDay((d) => addDays(d, 1));
       else if (k === '.') setDay(today);
       else if (k === 'p') runPlan();
-      else done = false;
+      else if (k === '/') searchBox.current?.focus();
+      else if (k === 'f') {
+        toList();
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-filters]')?.click());
+      } else done = false;
       if (done) e.preventDefault();
     };
     // before the shell's own listener, which opens Capture on a C that no page took
@@ -224,6 +225,15 @@ function TodayView() {
   );
   const arc = <DayArc day={day} left={left} onOpen={openTask} />;
   const closedToday = <ClosedToday tasks={g.doneToday} row={row} onHistory={() => setHistory(true)} />;
+  // beside the list: the day, then what has no day yet, what you're working on, and what's closed (spec 0033 §3)
+  const sideTasks = (compact: boolean) => (
+    <>
+      <InboxCard tasks={g.inbox} row={row} compact={compact} />
+      {!filtering ? <WorkingOn /> : null}
+      {closedToday}
+      {!filtering ? <GitHubCard /> : null}
+    </>
+  );
   const followUp = (title: string) => create({ title, dueDate: isToday ? today : day });
 
   return (
@@ -249,19 +259,27 @@ function TodayView() {
           </span>
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-3 max-md:ml-0 max-md:w-full max-md:gap-2">
-          <button
-            type="button"
-            aria-label="Search and filter"
-            title="Search and filter"
-            aria-expanded={searching}
-            onClick={toggleSearch}
-            className={cn(
-              ICON_BUTTON,
-              (searching || filtering) && 'border-orv-accent-fill text-orv-accent-ink',
-            )}
-          >
-            <Search size={18} aria-hidden />
-          </button>
+          <FindField
+            query={query}
+            setQuery={setQuery}
+            tasks={tasks}
+            projects={projects}
+            matches={filtered.filter((t) => !t.completedAt).length}
+            inputRef={searchBox}
+            onFocus={toList}
+          />
+          {view === 'list' || view === 'board' ? (
+            <button
+              type="button"
+              aria-label="Select tasks"
+              title="Select tasks"
+              aria-pressed={selecting}
+              onClick={() => (selecting ? leaveSelecting() : setSelecting(true))}
+              className={cn(ICON_BUTTON, selecting && 'border-orv-accent-fill text-orv-accent-ink')}
+            >
+              <ListChecks size={18} aria-hidden />
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label="Schedule a meeting"
@@ -289,15 +307,8 @@ function TodayView() {
         </div>
       </header>
 
-      {ready && searching && (view === 'list' || view === 'board') && !selecting ? (
-        <TaskToolbar
-          query={query}
-          setQuery={setQuery}
-          tasks={tasks}
-          projects={projects}
-          selecting={selecting}
-          setSelecting={(v) => (v ? setSelecting(true) : leaveSelecting())}
-        />
+      {ready && (view === 'list' || view === 'board') && !selecting ? (
+        <FilterBar query={query} setQuery={setQuery} projects={projects} />
       ) : null}
       {ready && selecting ? (
         <div className="flex h-11 items-center gap-2 rounded-orv-md bg-orv-selected px-2 ring-1 ring-inset ring-orv-accent-fill">
@@ -370,14 +381,8 @@ function TodayView() {
             />
             {isToday ? (
               <>
-                <OtherTasks g={g} row={row} />
-                {!panel || docked ? closedToday : null}
-                {!filtering ? (
-                  <>
-                    <WorkingOn />
-                    <GitHubCard />
-                  </>
-                ) : null}
+                <Upcoming tasks={g.upcoming} row={row} />
+                {!panel || docked ? sideTasks(false) : null}
               </>
             ) : (
               <ClosedOn tasks={filtered} day={day} row={row} />
@@ -393,8 +398,8 @@ function TodayView() {
               ) : (
                 <div className="flex flex-col gap-4">
                   {arc}
+                  {isToday ? sideTasks(true) : null}
                   <SkipTrendCard />
-                  {isToday ? closedToday : null}
                 </div>
               )}
             </aside>
