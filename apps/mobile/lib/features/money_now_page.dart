@@ -113,7 +113,10 @@ class _HowItHappened extends ConsumerWidget {
     final from = s.short ? crossedZero(figs) : null;
     if (from == null) return const SizedBox.shrink();
     final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
-    final cardIds = {for (final a in accounts) if (a.kind == 'card') a.id};
+    final cardIds = {
+      for (final a in accounts)
+        if (a.kind == 'card') a.id,
+    };
     final paid = [
       for (final t in ref.watch(transactionsProvider).value ?? const <TxItem>[])
         if (isSpending(t, cardIds) && t.counted && !t.transfer && dayKey(t.occurredAt).compareTo(from) >= 0) t,
@@ -124,7 +127,9 @@ class _HowItHappened extends ConsumerWidget {
     final costDays = since.where((f) => f.cost > 0).length;
     final odd = since.where((f) => f.notExplained != 0).toList();
     final notExplained = odd.fold<int>(0, (a, f) => a + f.notExplained);
-    final biggest = odd.isEmpty ? null : (odd.toList()..sort((a, b) => b.notExplained.abs().compareTo(a.notExplained.abs()))).first;
+    final biggest = odd.isEmpty
+        ? null
+        : (odd.toList()..sort((a, b) => b.notExplained.abs().compareTo(a.notExplained.abs()))).first;
     final d = DateTime.parse('${from}T12:00:00');
     final rows = <({Widget tile, String title, String? sub, String value, Color? colour})>[
       if (spent > 0)

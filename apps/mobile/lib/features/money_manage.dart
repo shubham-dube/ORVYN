@@ -55,11 +55,7 @@ class _ManageSheetState extends ConsumerState<ManageSheet> {
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,
-            children: [
-              tab('accounts', 'Accounts'),
-              tab('categories', 'Categories'),
-              tab('learned', 'Learned'),
-            ],
+            children: [tab('accounts', 'Accounts'), tab('categories', 'Categories'), tab('learned', 'Learned')],
           ),
           const SizedBox(height: 12),
           switch (_tab) {

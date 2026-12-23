@@ -405,31 +405,31 @@ class _CaptureCardState extends ConsumerState<CaptureCard> with WidgetsBindingOb
         row(icon: LucideIcons.mail, title: 'Payments from mail', line: mailLine, on: mailOn, action: mailAction()),
     ];
     final body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.compact)
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Let Money fill itself', style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600)),
-                ),
-                TextButton(
-                  onPressed: _notNow,
-                  child: Text('Not now', style: TextStyle(color: l.c.text2)),
-                ),
-              ],
-            ),
-          for (final (i, r) in rows.indexed) ...[if (i > 0) Divider(height: 1, color: l.c.line), r],
-          if (!widget.compact && lastRun == null && mailOn)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'The first check runs in a minute: the last 3 days of mail.',
-                style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.compact)
+          Row(
+            children: [
+              Expanded(
+                child: Text('Let Money fill itself', style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600)),
               ),
+              TextButton(
+                onPressed: _notNow,
+                child: Text('Not now', style: TextStyle(color: l.c.text2)),
+              ),
+            ],
+          ),
+        for (final (i, r) in rows.indexed) ...[if (i > 0) Divider(height: 1, color: l.c.line), r],
+        if (!widget.compact && lastRun == null && mailOn)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'The first check runs in a minute: the last 3 days of mail.',
+              style: OrvText.caption(l).copyWith(fontWeight: FontWeight.w400),
             ),
-        ],
-      );
+          ),
+      ],
+    );
     // in Money settings it sits inside a panel; on Now it is its own, like the panels around it
     if (!widget.compact) return body;
     return Container(

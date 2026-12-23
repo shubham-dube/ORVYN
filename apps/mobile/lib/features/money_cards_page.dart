@@ -36,7 +36,16 @@ String _short(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 int _n(Object? v) => (v as num? ?? 0).toInt();
 
 class _Group {
-  _Group(this.key, this.name, this.institution, this.cards, this.limitMinor, this.usedMinor, this.freeMinor, this.pooled);
+  _Group(
+    this.key,
+    this.name,
+    this.institution,
+    this.cards,
+    this.limitMinor,
+    this.usedMinor,
+    this.freeMinor,
+    this.pooled,
+  );
   final String key;
   final String name;
   final String? institution;
@@ -71,7 +80,16 @@ class _Group {
   for (final a in cards.where((a) => a.poolId == null && a.holder == null)) {
     final st = s.accounts.where((x) => x.id == a.id).firstOrNull;
     groups.add(
-      _Group(a.id, a.name, a.institution, [(a, used(a.id))], st?.limitMinor ?? a.creditLimitMinor, used(a.id) ?? 0, st?.freeMinor, false),
+      _Group(
+        a.id,
+        a.name,
+        a.institution,
+        [(a, used(a.id))],
+        st?.limitMinor ?? a.creditLimitMinor,
+        used(a.id) ?? 0,
+        st?.freeMinor,
+        false,
+      ),
     );
   }
   return (groups: groups, borrowed: cards.where((a) => a.holder != null).toList());
@@ -84,7 +102,9 @@ int? _freeOf(Standing s, AccountItem a) => a.poolId != null
 
 /// A card's face colour: its bank's for the first card of a bank, darker for the next ones.
 Color _face(AccountItem a, List<AccountItem> all) {
-  final same = all.where((x) => x.kind == 'card' && !x.archived && x.holder == null && x.institution == a.institution).toList();
+  final same = all
+      .where((x) => x.kind == 'card' && !x.archived && x.holder == null && x.institution == a.institution)
+      .toList();
   return faceColour(a.institution, same.indexWhere((x) => x.id == a.id).clamp(0, 9), borrowed: a.holder != null);
 }
 
@@ -125,8 +145,12 @@ class CardsPage extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Figure(label: 'Owed on cards', value: money(s.onCardsMinor), size: 30)),
-                  Expanded(child: Figure(label: 'Limit left', value: money(limitLeft), size: 30)),
+                  Expanded(
+                    child: Figure(label: 'Owed on cards', value: money(s.onCardsMinor), size: 30),
+                  ),
+                  Expanded(
+                    child: Figure(label: 'Limit left', value: money(limitLeft), size: 30),
+                  ),
                 ],
               ),
               const SizedBox(height: 18),
@@ -399,9 +423,8 @@ class _Card extends StatelessWidget {
 
 // ------------------------------------------------------------------ choose cards to share
 
-Future<void> openSelect(BuildContext context, {String? first}) => Navigator.of(
-  context,
-).push(MaterialPageRoute<void>(builder: (_) => SelectCardsScreen(first: first)));
+Future<void> openSelect(BuildContext context, {String? first}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SelectCardsScreen(first: first)));
 
 class SelectCardsScreen extends ConsumerStatefulWidget {
   const SelectCardsScreen({super.key, this.first});
@@ -436,7 +459,10 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
               onPressed: () => setState(
                 () => _chosen.length == cards.length ? _chosen.clear() : _chosen.addAll([for (final c in cards) c.id]),
               ),
-              child: Text(_chosen.length == cards.length ? 'None' : 'All', style: OrvText.body(l).copyWith(color: l.c.text2)),
+              child: Text(
+                _chosen.length == cards.length ? 'None' : 'All',
+                style: OrvText.body(l).copyWith(color: l.c.text2),
+              ),
             ),
           ),
           Expanded(
@@ -479,7 +505,9 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
                                 decoration: BoxDecoration(
                                   color: _face(a, accounts),
                                   borderRadius: BorderRadius.circular(9),
-                                  boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 3))],
+                                  boxShadow: const [
+                                    BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 3)),
+                                  ],
                                 ),
                               ),
                               const SizedBox(width: 16),
@@ -487,9 +515,15 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(a.name, style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600)),
                                     Text(
-                                      [if (a.last4 != null) '··${a.last4}', if (a.holder != null) 'borrowed'].join(', '),
+                                      a.name,
+                                      style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                                    ),
+                                    Text(
+                                      [
+                                        if (a.last4 != null) '··${a.last4}',
+                                        if (a.holder != null) 'borrowed',
+                                      ].join(', '),
                                       style: OrvText.small(l).copyWith(fontSize: 15.5),
                                     ),
                                   ],
@@ -504,7 +538,9 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
                                   borderRadius: BorderRadius.circular(9),
                                   border: Border.all(color: _chosen.contains(a.id) ? l.c.accentFill : l.c.lineStrong),
                                 ),
-                                child: _chosen.contains(a.id) ? Icon(LucideIcons.check, size: 20, color: l.c.onAccent) : null,
+                                child: _chosen.contains(a.id)
+                                    ? Icon(LucideIcons.check, size: 20, color: l.c.onAccent)
+                                    : null,
                               ),
                             ],
                           ),
@@ -517,7 +553,10 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
           ),
           Container(
             padding: EdgeInsets.fromLTRB(16, 14, 16, bottom + 14),
-            decoration: BoxDecoration(color: l.c.surface, border: Border(top: BorderSide(color: l.c.line))),
+            decoration: BoxDecoration(
+              color: l.c.surface,
+              border: Border(top: BorderSide(color: l.c.line)),
+            ),
             child: MButton(
               n == 0 ? 'Choose a card' : 'Share $n card${n == 1 ? '' : 's'}',
               tone: 'primary',
@@ -525,7 +564,10 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
               height: 56,
               onTap: n == 0
                   ? null
-                  : () => openShare(context, [for (final c in cards) if (_chosen.contains(c.id)) c.id]),
+                  : () => openShare(context, [
+                      for (final c in cards)
+                        if (_chosen.contains(c.id)) c.id,
+                    ]),
             ),
           ),
         ],
@@ -549,7 +591,11 @@ class CardScreen extends ConsumerWidget {
     final l = context.orv;
     final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
     final a = accounts.where((x) => x.id == id).firstOrNull;
-    if (a == null) return Scaffold(backgroundColor: l.c.bg, body: const Column(children: [SubTop('Card')]));
+    if (a == null)
+      return Scaffold(
+        backgroundColor: l.c.bg,
+        body: const Column(children: [SubTop('Card')]),
+      );
     final s = ref.watch(standingProvider);
     final used = s.accounts.where((x) => x.id == id).firstOrNull?.nowMinor;
     final view = ref.watch(cardsViewProvider).value;
@@ -581,7 +627,9 @@ class CardScreen extends ConsumerWidget {
 
     Widget detail(String label, String value) => Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: l.c.line))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: l.c.line)),
+      ),
       child: Row(
         children: [
           SizedBox(width: 110, child: Text(label, style: OrvText.small(l).copyWith(fontSize: 15.5))),
@@ -689,7 +737,9 @@ class CardScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Figure(label: 'Used on this card', value: money(used ?? 0), size: 28)),
+                          Expanded(
+                            child: Figure(label: 'Used on this card', value: money(used ?? 0), size: 28),
+                          ),
                           if (due != null)
                             Expanded(
                               child: Figure(
@@ -734,8 +784,7 @@ class CardScreen extends ConsumerWidget {
                   title: 'On this card',
                   child: Column(
                     children: [
-                      if (on.isEmpty)
-                        Text('Nothing yet.', style: OrvText.small(l)),
+                      if (on.isEmpty) Text('Nothing yet.', style: OrvText.small(l)),
                       for (final (i, t) in on.indexed)
                         MRow(
                           first: i == 0,
@@ -825,7 +874,10 @@ class _PaidSheetState extends ConsumerState<_PaidSheet> {
           for (final (i, b) in banks.indexed)
             MRow(
               first: i == 0,
-              tile: Tile(colour: bankColour(b.institution, kind: b.kind), letter: initialOf(b.name, b.institution)),
+              tile: Tile(
+                colour: bankColour(b.institution, kind: b.kind),
+                letter: initialOf(b.name, b.institution),
+              ),
               title: accountLabel(b),
               trailing: Icon(
                 b.id == from ? LucideIcons.circleCheck : LucideIcons.circle,
@@ -890,7 +942,9 @@ class _CashScreenState extends ConsumerState<CashScreen> {
     final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
     final cards = accounts.where((a) => a.kind == 'card' && !a.archived && a.holder == null).toList()
       ..sort((a, b) => (_freeOf(s, b) ?? 0).compareTo(_freeOf(s, a) ?? 0));
-    final banks = accounts.where((a) => !a.archived && (a.kind == 'bank' || a.kind == 'wallet' || a.kind == 'upi')).toList();
+    final banks = accounts
+        .where((a) => !a.archived && (a.kind == 'bank' || a.kind == 'wallet' || a.kind == 'upi'))
+        .toList();
     if (_card == null && cards.isNotEmpty) {
       final first = cards.where((c) => c.id == widget.card).firstOrNull ?? cards.first;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1002,17 +1056,27 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                                 decoration: BoxDecoration(
                                   color: c.id == _card ? l.c.accentSoft : l.c.surface,
                                   borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: c.id == _card ? l.c.accentFill : l.c.line, width: c.id == _card ? 1.5 : 1),
+                                  border: Border.all(
+                                    color: c.id == _card ? l.c.accentFill : l.c.line,
+                                    width: c.id == _card ? 1.5 : 1,
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
-                                    Tile(colour: _face(c, accounts), letter: initialOf(c.name, c.institution), size: 44),
+                                    Tile(
+                                      colour: _face(c, accounts),
+                                      letter: initialOf(c.name, c.institution),
+                                      size: 44,
+                                    ),
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(c.name, style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500)),
+                                          Text(
+                                            c.name,
+                                            style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+                                          ),
                                           Text(
                                             _freeOf(s, c) == null ? 'Limit not known' : '${money(_freeOf(s, c)!)} free',
                                             style: OrvText.small(l).copyWith(fontSize: 15),
@@ -1047,7 +1111,10 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                       const SizedBox(height: 18),
                       Container(
                         padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(color: l.c.sunken.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(18)),
+                        decoration: BoxDecoration(
+                          color: l.c.sunken.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1072,7 +1139,10 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                                                   for (final (i, b) in banks.indexed)
                                                     MRow(
                                                       first: i == 0,
-                                                      tile: Tile(colour: bankColour(b.institution, kind: b.kind), letter: initialOf(b.name, b.institution)),
+                                                      tile: Tile(
+                                                        colour: bankColour(b.institution, kind: b.kind),
+                                                        letter: initialOf(b.name, b.institution),
+                                                      ),
                                                       title: accountLabel(b),
                                                       onTap: () => Navigator.of(ctx).pop(b.id),
                                                     ),
@@ -1092,7 +1162,13 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                               ),
                             ),
                             Expanded(
-                              child: Figure(label: 'Costs', value: money(cost), sub: 'cost of debt', colour: l.c.warning, size: 28),
+                              child: Figure(
+                                label: 'Costs',
+                                value: money(cost),
+                                sub: 'cost of debt',
+                                colour: l.c.warning,
+                                size: 28,
+                              ),
                             ),
                           ],
                         ),

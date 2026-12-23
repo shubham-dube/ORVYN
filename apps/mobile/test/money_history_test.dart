@@ -34,9 +34,7 @@ Map<String, dynamic> _f(String day, int inHand, {int spent = 0, int notExplained
 };
 
 void main() {
-  testWidgets('History: each kept day as corrected, what changed, and the day opens with its payments', (
-    tester,
-  ) async {
+  testWidgets('History: each kept day as corrected, what changed, and the day opens with its payments', (tester) async {
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -84,10 +82,7 @@ void main() {
 
     await tapIt(tester, row);
     expect(find.text('₹20,000'), findsWidgets);
-    expect(
-      find.textContaining('₹5,000 less than the day before'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('₹5,000 less than the day before'), findsOneWidget);
     expect(find.textContaining('₹4,900 is not explained yet.'), findsOneWidget);
     expect(find.text('That day'), findsOneWidget);
     expect(find.text('Metro card'), findsNWidgets(2));

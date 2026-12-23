@@ -658,7 +658,13 @@ export interface CardsView {
     toAccountId: string | null;
     day: string;
   }[];
-  groups: (MoneyGroup & { chargeMinor: number; arrivedMinor: number; costMinor: number; late: boolean; arrivalId: string | null })[];
+  groups: (MoneyGroup & {
+    chargeMinor: number;
+    arrivedMinor: number;
+    costMinor: number;
+    late: boolean;
+    arrivalId: string | null;
+  })[];
   dues: {
     dues: {
       id: string;

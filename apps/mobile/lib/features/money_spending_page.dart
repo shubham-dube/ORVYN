@@ -92,7 +92,10 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
     final prev = _prevMonth(month);
     final upTo = month == thisMonth ? now.day : 31;
     final before = summarise(
-      [for (final t in txs) if (monthKey(t.occurredAt) != prev || t.occurredAt.day <= upTo) t],
+      [
+        for (final t in txs)
+          if (monthKey(t.occurredAt) != prev || t.occurredAt.day <= upTo) t,
+      ],
       prev,
       refundCats: rules.refundCats,
       cardIds: rules.cardIds,
@@ -105,8 +108,9 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
 
     // budgets in force this month, by category; null is the whole month
     final live = <String?, BudgetItem>{};
-    for (final b in [...budgets.where((b) => !b.archived && b.from.compareTo(month) <= 0)]
-      ..sort((a, b) => a.from.compareTo(b.from))) {
+    for (final b in [
+      ...budgets.where((b) => !b.archived && b.from.compareTo(month) <= 0),
+    ]..sort((a, b) => a.from.compareTo(b.from))) {
       live[b.categoryId] = b;
     }
     final top = s.byCategory.take(6).toList();
@@ -190,7 +194,8 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
               ),
               const SizedBox(height: 4),
               Semantics(
-                label: '${month == thisMonth ? 'Spent this month' : 'Spent in ${_monthName(month)}'}: ${money(s.spent)}',
+                label:
+                    '${month == thisMonth ? 'Spent this month' : 'Spent in ${_monthName(month)}'}: ${money(s.spent)}',
                 excludeSemantics: true,
                 child: Text(
                   money(s.spent),
@@ -210,8 +215,12 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(child: Figure(label: 'Came in', value: money(s.earned))),
-                  Expanded(child: Figure(label: 'Cost of debt, apart', value: money(cost))),
+                  Expanded(
+                    child: Figure(label: 'Came in', value: money(s.earned)),
+                  ),
+                  Expanded(
+                    child: Figure(label: 'Cost of debt, apart', value: money(cost)),
+                  ),
                 ],
               ),
             ],
@@ -366,7 +375,9 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Text(
-                    q.isNotEmpty || _toCheck ? 'Nothing matches. Clear a filter to see more.' : 'No payments this month.',
+                    q.isNotEmpty || _toCheck
+                        ? 'Nothing matches. Clear a filter to see more.'
+                        : 'No payments this month.',
                     style: OrvText.small(l),
                   ),
                 ),
@@ -401,7 +412,9 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                       sub: [what, if (acct != null) accountShort(acct)].join(', '),
                       value: '${t.credit ? '+' : '−'}${money(t.amountMinor)}',
                       valueColour: quiet ? l.c.text3 : (t.credit ? l.c.success : null),
-                      valueSub: !t.reviewed ? 'to check' : (sources.isEmpty ? null : sources.map(sourceName).join(', ').replaceFirst('sms', 'SMS')),
+                      valueSub: !t.reviewed
+                          ? 'to check'
+                          : (sources.isEmpty ? null : sources.map(sourceName).join(', ').replaceFirst('sms', 'SMS')),
                       valueSubColour: !t.reviewed ? l.c.accentInk : null,
                       onTap: () => openPayment(context, tx: t),
                     );
@@ -444,7 +457,9 @@ class _CatRow extends StatelessWidget {
     final ink = MoneyInk.of(l);
     final row = Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: l.c.line))),
+      decoration: BoxDecoration(
+        border: first ? null : Border(top: BorderSide(color: l.c.line)),
+      ),
       child: Row(
         children: [
           Tile(soft: 'neutral', icon: icon, size: 48),
@@ -489,11 +504,9 @@ class _CatRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: OrvText.body(l).copyWith(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+              style: OrvText.body(
+                l,
+              ).copyWith(fontSize: 17, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ),
         ],

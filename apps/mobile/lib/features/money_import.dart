@@ -298,7 +298,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     onRemove: () => setState(() => _store.remove(it)),
                     onReview: () async {
                       final done = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(builder: (_) => ImportReview(file: it.file, read: it.read!)),
+                        MaterialPageRoute(
+                          builder: (_) => ImportReview(file: it.file, read: it.read!),
+                        ),
                       );
                       if (done == true && mounted) setState(() => _store.remove(it));
                     },
@@ -321,8 +323,7 @@ class _Dashed extends CustomPainter {
       ..color = colour
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(22)));
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(22)));
     for (final m in path.computeMetrics()) {
       for (var d = 0.0; d < m.length; d += 13) {
         canvas.drawPath(m.extractPath(d, d + 7), p);
@@ -609,7 +610,11 @@ class _FileCardState extends ConsumerState<_FileCard> {
             check(
               gap == null || gap <= 0,
               _span(from, to),
-              gap == null ? 'first one' : gap <= 0 ? 'no gap' : '$gap days missing',
+              gap == null
+                  ? 'first one'
+                  : gap <= 0
+                  ? 'no gap'
+                  : '$gap days missing',
             ),
           check(
             ok,
@@ -667,7 +672,9 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get _rows => [for (final x in (_read['rows'] as List?) ?? const []) x as Map<String, dynamic>];
+  List<Map<String, dynamic>> get _rows => [
+    for (final x in (_read['rows'] as List?) ?? const []) x as Map<String, dynamic>,
+  ];
   List<String> get _choices => [for (final c in (_read['choices'] as List?) ?? const []) '$c'];
   String _kindOf(Map<String, dynamic> r) =>
       (_answers['${r['n']}']?['kind'] as String?) ?? ((r['suggestion'] as Map)['kind'] as String);
@@ -675,10 +682,9 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
   Future<void> _choose(String? id) async {
     setState(() => _accountId = id);
     if (id == null) return;
-    final r = await ref.read(apiProvider).post<Map<String, dynamic>>(
-      '/money/statements/${_read['importId']}/account',
-      {'accountId': id},
-    );
+    final r = await ref.read(apiProvider).post<Map<String, dynamic>>('/money/statements/${_read['importId']}/account', {
+      'accountId': id,
+    });
     if (mounted) setState(() => _read = r);
   }
 
@@ -759,7 +765,9 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
         .length;
     final inst = _read['institution'] as String?;
     final last4 = _read['last4'] as String?;
-    final title = acc != null ? accountLabel(acc) : (inst != null ? '$inst${last4 != null ? ' ··$last4' : ''}' : '${_read['name']}');
+    final title = acc != null
+        ? accountLabel(acc)
+        : (inst != null ? '$inst${last4 != null ? ' ··$last4' : ''}' : '${_read['name']}');
     final from = _read['from'] as String?;
     final to = _read['to'] as String?;
     final last = rows.reversed.where((x) => x['balanceMinor'] != null).firstOrNull;
@@ -769,14 +777,13 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     final byId = {for (final t in txs) t.id: t};
     String txLabel(String id) {
       final t = byId[id];
-      return t == null ? 'a payment' : '${t.merchant.isNotEmpty ? t.merchant : t.title}, ${_day(t.occurredAt.toIso8601String())}';
+      return t == null
+          ? 'a payment'
+          : '${t.merchant.isNotEmpty ? t.merchant : t.title}, ${_day(t.occurredAt.toIso8601String())}';
     }
 
-    Widget section(String key, List<Widget> children) => Column(
-      key: _keys[key],
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    );
+    Widget section(String key, List<Widget> children) =>
+        Column(key: _keys[key], crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     Widget listRow(Map<String, dynamic> r, Widget? control) => MRow(
       title: '${r['payee']}',
       sub: '${_day(r['date'] as String)}${control == null ? '. ${(r['suggestion'] as Map)['why']}' : ''}',
@@ -843,10 +850,16 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final (i, a) in accounts.where((a) => !a.archived && (_choices.isEmpty || _choices.contains(a.id))).indexed)
+                        for (final (i, a)
+                            in accounts
+                                .where((a) => !a.archived && (_choices.isEmpty || _choices.contains(a.id)))
+                                .indexed)
                           MRow(
                             first: i == 0,
-                            tile: Tile(colour: bankColour(a.institution, kind: a.kind), letter: initialOf(a.name, a.institution)),
+                            tile: Tile(
+                              colour: bankColour(a.institution, kind: a.kind),
+                              letter: initialOf(a.name, a.institution),
+                            ),
                             title: accountLabel(a),
                             trailing: Icon(
                               a.id == _accountId ? LucideIcons.circleCheck : LucideIcons.circle,
@@ -884,7 +897,11 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                                   setState(() => _tab = t.$1);
                                   final c = _keys[t.$1]!.currentContext;
                                   if (c != null) {
-                                    Scrollable.ensureVisible(c, duration: OrvTokens.durationBase, curve: Curves.easeOut);
+                                    Scrollable.ensureVisible(
+                                      c,
+                                      duration: OrvTokens.durationBase,
+                                      curve: Curves.easeOut,
+                                    );
                                   }
                                 },
                                 child: AnimatedContainer(
@@ -1020,7 +1037,9 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                   tone: 'primary',
                   height: 56,
                   busy: _busy,
-                  onTap: _read['same'] == true || (_accountId == null && _newName.text.trim().isEmpty) ? null : _bringIn,
+                  onTap: _read['same'] == true || (_accountId == null && _newName.text.trim().isEmpty)
+                      ? null
+                      : _bringIn,
                 ),
               ],
             ),

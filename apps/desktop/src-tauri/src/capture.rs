@@ -103,7 +103,11 @@ impl Kept {
 
     /// A string the page sent, cut to `max` characters.
     fn field(&self, k: &str, max: usize) -> Option<String> {
-        self.fields.as_ref()?.get(k)?.as_str().map(|s| s.chars().take(max).collect())
+        self.fields
+            .as_ref()?
+            .get(k)?
+            .as_str()
+            .map(|s| s.chars().take(max).collect())
     }
 
     fn day(&self) -> String {
@@ -181,9 +185,10 @@ impl Kept {
                 ("In Drop".into(), vec![mutation(hlc, m1, "drop.item", e1, f)])
             }
             Kind::Note => {
-                let title = self.field("title", 200).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| {
-                    self.text.chars().take(60).collect()
-                });
+                let title = self
+                    .field("title", 200)
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or_else(|| self.text.chars().take(60).collect());
                 let text = self.field("text", 100_000).unwrap_or_else(|| self.text.clone());
                 let f = json!({
                     "kind": "note",
@@ -194,7 +199,10 @@ impl Kept {
                     "source": "desktop",
                 });
                 let Value::Object(f) = f else { unreachable!() };
-                (format!("In Library: {title}"), vec![mutation(hlc, m1, "library.doc", e1, f)])
+                (
+                    format!("In Library: {title}"),
+                    vec![mutation(hlc, m1, "library.doc", e1, f)],
+                )
             }
             Kind::Event => {
                 let (Some(title), Some(start), Some(end)) =
@@ -337,7 +345,12 @@ mod tests {
         assert_eq!(Kind::named("ask"), None);
         let k = Kept::new(Kind::Note, "an idea", 1).with_fields(Some(json!({ "title": "Idea", "text": "an idea" })));
         assert_eq!(k.field("title", 200).as_deref(), Some("Idea"));
-        assert_eq!(Kept::new(Kind::Note, "x", 1).with_fields(Some(json!("not an object"))).fields, None);
+        assert_eq!(
+            Kept::new(Kind::Note, "x", 1)
+                .with_fields(Some(json!("not an object")))
+                .fields,
+            None
+        );
         let old = r#"{"kind":"Task","text":"call mom","at":1,"ids":["a","b","c","d"]}"#;
         let k: Kept = serde_json::from_str(old).unwrap();
         assert_eq!(k.fields, None);

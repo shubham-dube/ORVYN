@@ -33,8 +33,7 @@ Future<void> screenFonts() async {
   await icons.load();
 }
 
-String _ago(int days, [int h = 10, int m = 0]) =>
-    DateTime(2026, 11, 16 - days, h, m).toUtc().toIso8601String();
+String _ago(int days, [int h = 10, int m = 0]) => DateTime(2026, 11, 16 - days, h, m).toUtc().toIso8601String();
 
 void seedMoney(FakeSyncBackend b) {
   var n = 0;
@@ -56,41 +55,37 @@ void seedMoney(FakeSyncBackend b) {
   ]) {
     cat[slug] = put('money.category', {'name': name, 'slug': slug, 'kind': 'expense', 'colour': 'amber', 'icon': icon});
   }
-  String bank(String name, String inst, String last4) => put('money.account', {
-        'name': name,
-        'kind': 'bank',
-        'institution': inst,
-        'last4': last4,
-      });
+  String bank(String name, String inst, String last4) =>
+      put('money.account', {'name': name, 'kind': 'bank', 'institution': inst, 'last4': last4});
   final hdfc = bank('HDFC Bank', 'HDFC', '4417');
   final kotak = bank('Kotak Savings', 'Kotak', '0902');
   final sbi = bank('SBI Salary', 'SBI', '3371');
   final cash = put('money.account', {'name': 'Cash', 'kind': 'cash'});
   final pool = put('money.pool', {'name': 'ICICI', 'institution': 'ICICI', 'limitMinor': 20000000});
   String card(String name, String inst, String last4, Map<String, dynamic> extra) => put('money.account', {
-        'name': name,
-        'kind': 'card',
-        'institution': inst,
-        'last4': last4,
-        'network': 'visa',
-        'statementDay': 5,
-        'dueDay': 25,
-        ...extra,
-      });
+    'name': name,
+    'kind': 'card',
+    'institution': inst,
+    'last4': last4,
+    'network': 'visa',
+    'statementDay': 5,
+    'dueDay': 25,
+    ...extra,
+  });
   final coral = card('ICICI Coral', 'ICICI', '8810', {'poolId': pool});
   card('ICICI Amazon Pay', 'ICICI', '1204', {'poolId': pool});
   final regalia = card('HDFC Regalia', 'HDFC', '5582', {'creditLimitMinor': 15000000});
   final sbiCard = card('SBI Card', 'SBI', '2290', {'creditLimitMinor': 10000000, 'dueDay': 9});
   final axis = card('Dad’s Axis card', 'Axis', '6031', {'holder': 'Dad', 'creditLimitMinor': 5000000});
   void point(Map<String, dynamic> where, int amount, String at, String source) => put('money.point', {
-        'accountId': null,
-        'poolId': null,
-        ...where,
-        'at': at,
-        'kind': 'balance',
-        'amountMinor': amount,
-        'source': source,
-      });
+    'accountId': null,
+    'poolId': null,
+    ...where,
+    'at': at,
+    'kind': 'balance',
+    'amountMinor': amount,
+    'source': source,
+  });
   point({'accountId': hdfc}, 3824000, _ago(0, 8, 14), 'sms');
   point({'accountId': kotak}, 1261000, _ago(0, 9, 2), 'sms');
   point({'accountId': sbi}, 615000, _ago(4, 19), 'person');
@@ -163,19 +158,19 @@ void seedMoney(FakeSyncBackend b) {
     ('2026-11-15', 7700000, 29700000, 0),
   ].indexed) {
     Map<String, dynamic> f() => {
-          'day': day,
-          'inHandMinor': mine + 22000000 - cards,
-          'myMoneyMinor': mine,
-          'onCardsMinor': cards,
-          'stableDebtMinor': 22000000,
-          'accounts': [
-            {'id': hdfc, 'name': 'HDFC Bank', 'side': 'mine', 'nowMinor': mine ~/ 2},
-            {'id': kotak, 'name': 'Kotak Savings', 'side': 'mine', 'nowMinor': mine - mine ~/ 2},
-            {'id': regalia, 'name': 'HDFC Regalia', 'side': 'card', 'nowMinor': cards},
-          ],
-          'spentMinor': 120000 + i * 10000,
-          'notExplainedMinor': notExplained,
-        };
+      'day': day,
+      'inHandMinor': mine + 22000000 - cards,
+      'myMoneyMinor': mine,
+      'onCardsMinor': cards,
+      'stableDebtMinor': 22000000,
+      'accounts': [
+        {'id': hdfc, 'name': 'HDFC Bank', 'side': 'mine', 'nowMinor': mine ~/ 2},
+        {'id': kotak, 'name': 'Kotak Savings', 'side': 'mine', 'nowMinor': mine - mine ~/ 2},
+        {'id': regalia, 'name': 'HDFC Regalia', 'side': 'card', 'nowMinor': cards},
+      ],
+      'spentMinor': 120000 + i * 10000,
+      'notExplainedMinor': notExplained,
+    };
     put('money.day', {'day': day, 'known': f(), 'corrected': f(), 'correctedAt': null, 'via': 'night'});
   }
   // one Kotak payment with no account yet: Needs you asks
@@ -202,8 +197,24 @@ void main() {
         'groups': <dynamic>[],
         'dues': {
           'dues': [
-            {'id': 'id-12', 'name': 'ICICI Coral', 'dueOn': '2026-11-25', 'billedMinor': 4800000, 'paidMinor': 0, 'leftMinor': 4800000, 'guessed': false},
-            {'id': 'id-14', 'name': 'HDFC Regalia', 'dueOn': '2026-12-03', 'billedMinor': 6120000, 'paidMinor': 0, 'leftMinor': 6120000, 'guessed': false},
+            {
+              'id': 'id-12',
+              'name': 'ICICI Coral',
+              'dueOn': '2026-11-25',
+              'billedMinor': 4800000,
+              'paidMinor': 0,
+              'leftMinor': 4800000,
+              'guessed': false,
+            },
+            {
+              'id': 'id-14',
+              'name': 'HDFC Regalia',
+              'dueOn': '2026-12-03',
+              'billedMinor': 6120000,
+              'paidMinor': 0,
+              'leftMinor': 6120000,
+              'guessed': false,
+            },
           ],
           'totalMinor': 10920000,
           'shortMinor': 0,
@@ -211,7 +222,14 @@ void main() {
           'uncoveredMinor': 0,
         },
         'costs': [
-          {'month': '2026-11', 'costMinor': 148000, 'byKind': {'interest': 148000}, 'avgOnCardsMinor': 30000000, 'yearRateBp': 590, 'loanMinor': null},
+          {
+            'month': '2026-11',
+            'costMinor': 148000,
+            'byKind': {'interest': 148000},
+            'avgOnCardsMinor': 30000000,
+            'yearRateBp': 590,
+            'loanMinor': null,
+          },
         ],
       },
     );

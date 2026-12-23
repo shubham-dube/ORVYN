@@ -70,7 +70,10 @@ void main() {
     await tapIt(tester, find.byKey(const Key('hand-setup')));
     await tapIt(tester, find.byKey(const Key('check-balances')));
     await tester.enterText(find.byKey(const Key('check-b1')), '90400');
-    await tester.enterText(find.byKey(const Key('check-p1')), '296900'); // used on the shared limit, as the bank app shows it
+    await tester.enterText(
+      find.byKey(const Key('check-p1')),
+      '296900',
+    ); // used on the shared limit, as the bank app shows it
     await settle(tester);
     expect(sem('In hand while checking: −₹2,06,500'), findsOneWidget);
     await tapIt(tester, find.byKey(const Key('check-save')));

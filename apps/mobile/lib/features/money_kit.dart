@@ -273,9 +273,8 @@ class MRow extends StatelessWidget {
               children: [
                 Text(
                   value!,
-                  style: OrvText.body(
-                    l,
-                  ).copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, color: valueColour, fontFeatures: _tab),
+                  style: OrvText.body(l)
+                      .copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, color: valueColour, fontFeatures: _tab),
                 ),
                 if (valueSub != null)
                   Text(

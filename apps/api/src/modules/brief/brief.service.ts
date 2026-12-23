@@ -29,12 +29,7 @@ import type { AuthContext } from '../auth/auth.decorators';
 import { ConnectionsService } from '../connections/connections.service';
 import { dropItems } from '../drop/drop.schema';
 import { libraryDocs } from '../library/library.schema';
-import {
-  moneyBudgets,
-  moneyCategories,
-  moneyIous,
-  moneyTransactions,
-} from '../money/money.schema';
+import { moneyBudgets, moneyCategories, moneyIous, moneyTransactions } from '../money/money.schema';
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import { todayCalendars, todayEvents, todaySettings, todayTasks } from '../today/today.schema';

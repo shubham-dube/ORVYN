@@ -34,8 +34,10 @@ Future<void> openAdd(WidgetTester tester) async {
 }
 
 /// One of Money's five views, by its pill.
-Future<void> openView(WidgetTester tester, String name) =>
-    tapIt(tester, find.byWidgetPredicate((w) => w is Semantics && w.properties.label == name && w.properties.button == true).first);
+Future<void> openView(WidgetTester tester, String name) => tapIt(
+  tester,
+  find.byWidgetPredicate((w) => w is Semantics && w.properties.label == name && w.properties.button == true).first,
+);
 
 /// Type an entry in Add and send it ("uber 180"); the sheet closes.
 Future<void> typeEntry(WidgetTester tester, String text) async {

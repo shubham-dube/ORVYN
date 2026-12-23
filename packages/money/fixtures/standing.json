@@ -202,9 +202,7 @@
         "afterExpectedMinor": 5350000,
         "allClearedMinor": -20650000,
         "loansMinor": 40000000,
-        "unknown": [
-          "Asha's card"
-        ],
+        "unknown": ["Asha's card"],
         "stable": [
           {
             "key": "s1",
@@ -549,9 +547,7 @@
         "myMoneyMinor": 0,
         "inHandMinor": 0,
         "short": false,
-        "unknown": [
-          "New bank"
-        ],
+        "unknown": ["New bank"],
         "anyKnown": false
       }
     },
@@ -609,9 +605,7 @@
         "cash": [
           {
             "id": "g1",
-            "chargeIds": [
-              "c1"
-            ],
+            "chargeIds": ["c1"],
             "arrivalIds": [],
             "chargedAt": "2026-12-11T06:00:00.000Z",
             "expectedMinor": 2940000,
@@ -692,13 +686,7 @@
         "amountMinor": 25000075
       }
     ],
-    [
-      "Sent Rs.240.00 From Quill Bank A/C *1234 To SWIGGY On 16/11/26",
-      null
-    ],
-    [
-      "Total Amt Due Rs 5000.00, Min Amt Due Rs 500.00 by 05-01-27",
-      null
-    ]
+    ["Sent Rs.240.00 From Quill Bank A/C *1234 To SWIGGY On 16/11/26", null],
+    ["Total Amt Due Rs 5000.00, Min Amt Due Rs 500.00 by 05-01-27", null]
   ]
 }

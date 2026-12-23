@@ -587,9 +587,8 @@ class _CardDetailsSheetState extends ConsumerState<CardDetailsSheet> {
                 Expanded(child: Text('Hides in', style: OrvText.small(l).copyWith(fontSize: 15))),
                 Text(
                   '0:${_left.toString().padLeft(2, '0')}',
-                  style: OrvText.body(
-                    l,
-                  ).copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                  style: OrvText.body(l)
+                      .copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
                 ),
               ],
             ),
@@ -1164,9 +1163,8 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
                                               child: Text(
                                                 'With the ${risky.map((k) => shareLabel[k]).join(' and ')}, anyone who sees '
                                                 'it can pay online with the card. Share it only with someone you trust.',
-                                                style: OrvText.small(
-                                                  l,
-                                                ).copyWith(color: l.c.warning, fontSize: 14.5, height: 1.45),
+                                                style: OrvText.small(l)
+                                                    .copyWith(color: l.c.warning, fontSize: 14.5, height: 1.45),
                                               ),
                                             ),
                                           ],
@@ -1374,9 +1372,8 @@ class _WhatsAppScreenState extends ConsumerState<WhatsAppScreen> {
                           Text(
                             text,
                             key: const Key('share-text'),
-                            style: OrvText.body(
-                              l,
-                            ).copyWith(fontSize: 15.5, height: 1.4, color: const Color(0xFF17171A)),
+                            style: OrvText.body(l)
+                                .copyWith(fontSize: 15.5, height: 1.4, color: const Color(0xFF17171A)),
                           ),
                           Align(
                             alignment: Alignment.centerRight,
@@ -1752,9 +1749,8 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                             Timer(const Duration(seconds: 60), () => Clipboard.setData(const ClipboardData(text: '')));
                             unawaited(HapticFeedback.lightImpact());
                             if (context.mounted) {
-                              Toaster.of(
-                                context,
-                              ).show('Password copied', body: 'The clipboard clears itself in a minute.');
+                              Toaster.of(context)
+                                  .show('Password copied', body: 'The clipboard clears itself in a minute.');
                             }
                           },
                         ),

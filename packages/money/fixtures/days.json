@@ -172,9 +172,7 @@
         "costMinor": 0,
         "notExplainedMinor": 0
       },
-      "unusual": [
-        "big-payment:t5"
-      ]
+      "unusual": ["big-payment:t5"]
     },
     {
       "day": "2026-12-22",
@@ -190,10 +188,7 @@
         "costMinor": 0,
         "notExplainedMinor": -100000
       },
-      "unusual": [
-        "not-explained",
-        "twice:t9"
-      ]
+      "unusual": ["not-explained", "twice:t9"]
     }
   ],
   "why": [
@@ -305,12 +300,8 @@
       "cash": [
         {
           "id": "g1",
-          "chargeIds": [
-            "c1"
-          ],
-          "arrivalIds": [
-            "a1"
-          ],
+          "chargeIds": ["c1"],
+          "arrivalIds": ["a1"],
           "chargedAt": "2026-12-11T06:00:00.000Z",
           "expectedMinor": 2940000,
           "state": "arrived"

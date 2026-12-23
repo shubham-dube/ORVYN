@@ -691,48 +691,40 @@ export class HomeService {
       Math.min(lastStart.getTime() + (c.now.getTime() - c.monthStart.getTime()), c.monthStart.getTime()),
     );
     const until = addDays(c.today, 15);
-    const [
-      inHandMinor,
-      spentTodayMinor,
-      monthSpentMinor,
-      lastMtd,
-      toCheck,
-      top,
-      budgets,
-      ious,
-    ] = await Promise.all([
-      this.brief.inHand(ownerId),
-      this.brief.spent(ownerId, c.dayStart, c.dayEnd),
-      this.brief.spent(ownerId, c.monthStart, c.monthEnd),
-      this.brief.spent(ownerId, lastStart, lastSameDay),
-      this.brief.toReview(ownerId),
-      this.review.topToCheck(ownerId),
-      this.db
-        .select()
-        .from(moneyBudgets)
-        .where(
-          and(
-            eq(moneyBudgets.ownerId, ownerId),
-            isNull(moneyBudgets.deletedAt),
-            eq(moneyBudgets.archived, false),
-            isNull(moneyBudgets.categoryId),
-            lte(moneyBudgets.from, c.month),
+    const [inHandMinor, spentTodayMinor, monthSpentMinor, lastMtd, toCheck, top, budgets, ious] =
+      await Promise.all([
+        this.brief.inHand(ownerId),
+        this.brief.spent(ownerId, c.dayStart, c.dayEnd),
+        this.brief.spent(ownerId, c.monthStart, c.monthEnd),
+        this.brief.spent(ownerId, lastStart, lastSameDay),
+        this.brief.toReview(ownerId),
+        this.review.topToCheck(ownerId),
+        this.db
+          .select()
+          .from(moneyBudgets)
+          .where(
+            and(
+              eq(moneyBudgets.ownerId, ownerId),
+              isNull(moneyBudgets.deletedAt),
+              eq(moneyBudgets.archived, false),
+              isNull(moneyBudgets.categoryId),
+              lte(moneyBudgets.from, c.month),
+            ),
+          )
+          .orderBy(desc(moneyBudgets.from))
+          .limit(1),
+        this.db
+          .select()
+          .from(moneyIous)
+          .where(
+            and(
+              eq(moneyIous.ownerId, ownerId),
+              isNull(moneyIous.deletedAt),
+              isNull(moneyIous.settledAt),
+              lte(moneyIous.dueDate, until),
+            ),
           ),
-        )
-        .orderBy(desc(moneyBudgets.from))
-        .limit(1),
-      this.db
-        .select()
-        .from(moneyIous)
-        .where(
-          and(
-            eq(moneyIous.ownerId, ownerId),
-            isNull(moneyIous.deletedAt),
-            isNull(moneyIous.settledAt),
-            lte(moneyIous.dueDate, until),
-          ),
-        ),
-    ]);
+      ]);
     type Due = { id: string; title: string; amountMinor: number; on: string; kind: 'pay' | 'collect' };
     const dues: Due[] = [];
     for (const i of ious)

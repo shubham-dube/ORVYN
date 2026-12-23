@@ -105,8 +105,10 @@ final figsProvider = Provider<List<Fig>>((ref) {
       cost: m.cost,
       where: [
         for (final a in s.accounts)
-          if (a.side == 'mine' || (a.side == 'card' && !pooled.contains(a.id))) (a.id, a.name, a.side == 'card', a.nowMinor),
-        for (final p in s.pools) (p.id, '${p.name}, ${p.cards.length} card${p.cards.length == 1 ? '' : 's'}', true, p.usedMinor),
+          if (a.side == 'mine' || (a.side == 'card' && !pooled.contains(a.id)))
+            (a.id, a.name, a.side == 'card', a.nowMinor),
+        for (final p in s.pools)
+          (p.id, '${p.name}, ${p.cards.length} card${p.cards.length == 1 ? '' : 's'}', true, p.usedMinor),
         if (s.onTheWayMinor > 0) ('way', 'On the way', false, s.onTheWayMinor),
       ],
     ),
@@ -206,7 +208,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   child: Text.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: '${_dShort(shown.day)}   ', style: TextStyle(fontWeight: FontWeight.w600, color: l.c.text)),
+                        TextSpan(
+                          text: '${_dShort(shown.day)}   ',
+                          style: TextStyle(fontWeight: FontWeight.w600, color: l.c.text),
+                        ),
                         TextSpan(text: '${shown.inHand < 0 ? 'Short' : 'In hand'} '),
                         TextSpan(
                           text: money(shown.inHand.abs()),
@@ -377,7 +382,16 @@ class _YearChart extends CustomPainter {
     if (raw <= 0) return 1e7;
     final p = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
     final n = raw / p;
-    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+    return (n <= 1
+            ? 1
+            : n <= 2
+            ? 2
+            : n <= 2.5
+            ? 2.5
+            : n <= 5
+            ? 5
+            : 10) *
+        p;
   }
 
   static String _lakh(double m) {
@@ -397,16 +411,22 @@ class _YearChart extends CustomPainter {
     final start = DateTime(year).millisecondsSinceEpoch;
     final end = DateTime(year, 12, 31).millisecondsSinceEpoch;
     double x(String d) => l + (_date(d).millisecondsSinceEpoch - start) / (end - start) * (w - l - r);
-    final vals = [for (final f in figs) ...[f.net.toDouble(), f.stable.toDouble()]];
+    final vals = [
+      for (final f in figs) ...[f.net.toDouble(), f.stable.toDouble()],
+    ];
     final mn = vals.reduce(math.min);
     final mx = math.max(vals.reduce(math.max), mn + 1);
     final step = _nice((mx - mn) * 1.25 / 3);
     final lo = ((mn - (mx - mn) * 0.15) / step).floor() * step;
     final hi = ((mx + (mx - mn) * 0.1) / step).ceil() * step;
     double y(num m) => t + (1 - (m - lo) / (hi - lo)) * (h - t - b);
-    TextPainter label(String s) =>
-        TextPainter(text: TextSpan(text: s, style: style.copyWith(color: text)), textDirection: TextDirection.ltr)
-          ..layout();
+    TextPainter label(String s) => TextPainter(
+      text: TextSpan(
+        text: s,
+        style: style.copyWith(color: text),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
 
     final gridPaint = Paint()
       ..color = grid
@@ -484,7 +504,11 @@ class DayScreen extends ConsumerWidget {
     final l = context.orv;
     final figs = ref.watch(figsProvider);
     final i = figs.indexWhere((f) => f.day == day);
-    if (i < 0) return Scaffold(backgroundColor: l.c.bg, body: const Column(children: [SubTop('Day')]));
+    if (i < 0)
+      return Scaffold(
+        backgroundColor: l.c.bg,
+        body: const Column(children: [SubTop('Day')]),
+      );
     final f = figs[i];
     final before = i > 0 ? figs[i - 1] : null;
     final change = before == null ? null : f.inHand - before.inHand;
@@ -572,7 +596,8 @@ class DayScreen extends ConsumerWidget {
                           title: t.label.isNotEmpty ? t.label : 'Payment',
                           sub: t.transfer || t.toAccountId != null
                               ? 'My transfer'
-                              : (cats.where((c) => c.id == t.categoryId).firstOrNull?.name ?? (t.credit ? 'Came in' : 'Not filed')),
+                              : (cats.where((c) => c.id == t.categoryId).firstOrNull?.name ??
+                                    (t.credit ? 'Came in' : 'Not filed')),
                           value: '${t.credit ? '+' : '−'}${money(t.amountMinor)}',
                           valueColour: t.credit ? l.c.success : null,
                           onTap: () => openPayment(context, tx: t),
@@ -605,7 +630,9 @@ class _WhereRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: base)),
+          Expanded(
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: base),
+          ),
           SizedBox(
             width: 94,
             child: Text(

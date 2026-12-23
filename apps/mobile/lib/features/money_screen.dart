@@ -186,7 +186,13 @@ class _Header extends StatelessWidget {
   final VoidCallback onImport;
   final VoidCallback onSearch;
 
-  static const _names = {'now': 'Now', 'spending': 'Spending', 'accounts': 'Accounts', 'cards': 'Cards', 'history': 'History'};
+  static const _names = {
+    'now': 'Now',
+    'spending': 'Spending',
+    'accounts': 'Accounts',
+    'cards': 'Cards',
+    'history': 'History',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +227,8 @@ class _Header extends StatelessWidget {
                     header: true,
                     child: Text(
                       'Money',
-                      style: OrvText.display(l).copyWith(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.8),
+                      style: OrvText.display(l)
+                          .copyWith(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.8),
                     ),
                   ),
                 ),

@@ -33,7 +33,13 @@ const _monthWords = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 String _ordinal(int n) =>
-    '$n${n % 10 == 1 && n != 11 ? 'st' : n % 10 == 2 && n != 12 ? 'nd' : n % 10 == 3 && n != 13 ? 'rd' : 'th'}';
+    '$n${n % 10 == 1 && n != 11
+        ? 'st'
+        : n % 10 == 2 && n != 12
+        ? 'nd'
+        : n % 10 == 3 && n != 13
+        ? 'rd'
+        : 'th'}';
 const _kindWord = {
   'bank': 'Savings',
   'cash': 'Cash in hand',
@@ -46,7 +52,8 @@ const _kindWord = {
 /// "Not the same" for a bank here more than once: this phone stops asking.
 const _apartKey = 'orvyn.money.joins.apart';
 
-Color _tileColour(AccountItem a) => a.kind == 'cash' ? const Color(0xFF0B6E49) : bankColour(a.institution, kind: a.kind);
+Color _tileColour(AccountItem a) =>
+    a.kind == 'cash' ? const Color(0xFF0B6E49) : bankColour(a.institution, kind: a.kind);
 String _tileLetter(AccountItem a) => a.kind == 'cash' ? '₹' : initialOf(a.name, a.institution);
 
 class AccountsPage extends ConsumerStatefulWidget {
@@ -96,9 +103,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     for (final t in txs) {
       if (t.accountId != null) count[t.accountId!] = (count[t.accountId!] ?? 0) + 1;
     }
-    final joins = suggestJoins([for (final a in accounts) a.ref], (id) => count[id] ?? 0)
-        .where((j) => !_apart.contains(j.bank))
-        .toList();
+    final joins = suggestJoins([
+      for (final a in accounts) a.ref,
+    ], (id) => count[id] ?? 0).where((j) => !_apart.contains(j.bank)).toList();
     String word(int n) => const {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five'}[n] ?? '$n';
 
     return Column(
@@ -204,7 +211,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         const SizedBox(height: 18),
         Center(
           child: TextButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MoneySettingsScreen())),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MoneySettingsScreen())),
             icon: Icon(LucideIcons.settings2, size: 17, color: l.c.text2),
             label: Text('Money settings', style: OrvText.small(l).copyWith(fontSize: 15)),
           ),
@@ -231,7 +239,8 @@ class MoneySettingsScreen extends ConsumerWidget {
               children: [
                 Panel(
                   title: 'How Money fills itself',
-                  sub: 'SMS is read on this phone only. Mail is read on the server for bank senders only; nothing of '
+                  sub:
+                      'SMS is read on this phone only. Mail is read on the server for bank senders only; nothing of '
                       'the mail is kept.',
                   child: const CaptureCard(),
                 ),
@@ -278,7 +287,10 @@ class AccountScreen extends ConsumerWidget {
     final s = ref.watch(standingProvider);
     final st = s.accounts.where((a) => a.id == id).firstOrNull;
     if (acc == null) {
-      return Scaffold(backgroundColor: l.c.bg, body: const Column(children: [SubTop('Account')]));
+      return Scaffold(
+        backgroundColor: l.c.bg,
+        body: const Column(children: [SubTop('Account')]),
+      );
     }
     final cash = acc.kind == 'cash';
     final nowMinor = st?.nowMinor;
@@ -288,7 +300,13 @@ class AccountScreen extends ConsumerWidget {
         : st!.stale
         ? ('$said · check it', l.c.warning)
         : st.known?.source == 'sms' || st.known?.source == 'email'
-        ? (said.replaceFirst(RegExp('^Bank (SMS|mail)'), 'Matches the bank’s ${st.known?.source == 'sms' ? 'SMS' : 'mail'}'), l.c.success)
+        ? (
+            said.replaceFirst(
+              RegExp('^Bank (SMS|mail)'),
+              'Matches the bank’s ${st.known?.source == 'sms' ? 'SMS' : 'mail'}',
+            ),
+            l.c.success,
+          )
         : st.known?.source == 'statement'
         ? (said.replaceFirst('Statement', 'Matches the statement'), l.c.success)
         : (said, l.c.text2);
@@ -377,7 +395,8 @@ class AccountScreen extends ConsumerWidget {
                         excludeSemantics: true,
                         child: Text(
                           nowMinor == null ? '—' : money(nowMinor),
-                          style: OrvText.display(l).copyWith(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: -1.6),
+                          style: OrvText.display(l)
+                              .copyWith(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: -1.6),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -396,7 +415,9 @@ class AccountScreen extends ConsumerWidget {
                           action(
                             LucideIcons.arrowLeftRight,
                             'Move',
-                            mine.isEmpty ? null : () => showGlassSheet<void>(context, (_) => _MoveSheet(from: acc, to: mine)),
+                            mine.isEmpty
+                                ? null
+                                : () => showGlassSheet<void>(context, (_) => _MoveSheet(from: acc, to: mine)),
                           ),
                           if (!cash)
                             action(LucideIcons.lock, 'Details', () {
@@ -453,7 +474,10 @@ class _Statements extends ConsumerWidget {
           return (share: n / inMonth, last: last);
         }(),
     ];
-    final full = [for (var i = 0; i < 12; i++) if (covered[i].share >= 0.999) i];
+    final full = [
+      for (var i = 0; i < 12; i++)
+        if (covered[i].share >= 0.999) i,
+    ];
     final partial = [
       for (var i = 0; i < 12; i++)
         if (covered[i].share > 0 && covered[i].share < 0.999 && i >= (full.firstOrNull ?? 0)) i,
@@ -520,7 +544,11 @@ class _PaymentsState extends ConsumerState<_Payments> {
     }
     String when(DateTime d) {
       final n = today.difference(DateTime(d.year, d.month, d.day)).inDays;
-      return n == 0 ? 'today' : n == 1 ? 'yesterday' : '${d.day} ${_months[d.month - 1]}';
+      return n == 0
+          ? 'today'
+          : n == 1
+          ? 'yesterday'
+          : '${d.day} ${_months[d.month - 1]}';
     }
 
     String what(TxItem t) {
