@@ -79,7 +79,7 @@ test('Money v3: a waiting payment finds its account with one answer; split accou
     reviewed: false,
   });
   await page.reload();
-  await showMoney(page, 'Overview');
+  await showMoney(page, 'Now');
 
   const which = page.getByRole('region', { name: 'Which account' });
   await expect(which.getByText('Which account is Federal ··6611?')).toBeVisible();

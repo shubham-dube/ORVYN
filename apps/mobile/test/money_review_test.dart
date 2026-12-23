@@ -117,7 +117,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a bill comes up in Upcoming; Mark paid links the payment that paid it', (tester) async {
+  testWidgets('bills are gone (spec 0034 §10): a bill an older app kept shows nowhere', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.capture.on = true;
     final b = await _open(tester, h, (b) {
@@ -134,13 +134,9 @@ void main() {
         'reviewed': true,
       });
     });
-    expect(find.text('UPCOMING · 14 DAYS'), findsOneWidget);
-    await tapIt(tester, find.text('HDFC card bill'));
-    expect(find.text('in 4 days · read from mail · minimum ₹620'), findsOneWidget);
-    await tapIt(tester, find.byKey(const Key('bill-paid')));
-    expect(b.rows['money.bill/card'], containsPair('status', 'paid'));
-    expect(b.rows['money.bill/card'], containsPair('paidTxId', 'paid'));
     expect(find.text('UPCOMING · 14 DAYS'), findsNothing);
+    expect(find.text('HDFC card bill'), findsNothing);
+    expect(b.rows['money.bill/card'], containsPair('status', 'due'), reason: 'left as it was');
     await finish(tester);
   });
 
@@ -186,7 +182,9 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the view is remembered; Plans has the mail switch, which asks the server', (tester) async {
+  testWidgets('the view is remembered (an older app\'s Plans opens Accounts); Accounts has the mail switch', (
+    tester,
+  ) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.capture.on = true;
     h.store.values['orvyn.money.view'] = 'plans';
@@ -211,15 +209,15 @@ void main() {
     await tapIt(tester, find.byKey(const Key('mail-capture')));
     expect(h.server.count('PUT /money/settings'), 1);
     expect(mail, isTrue);
-    await tapIt(tester, find.bySemanticsLabel('Activity'));
-    expect(h.store.values['orvyn.money.view'], 'activity');
+    await tapIt(tester, find.bySemanticsLabel('Spending'));
+    expect(h.store.values['orvyn.money.view'], 'spending');
     await finish(tester);
   });
 
-  testWidgets('Activity: the From mail chip, and search reads the words', (tester) async {
+  testWidgets('Spending: the From mail chip, and search reads the words', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.capture.on = true;
-    h.store.values['orvyn.money.view'] = 'activity';
+    h.store.values['orvyn.money.view'] = 'spending';
     await _open(tester, h, (b) {
       seed(b, 'money.transaction', 'm', {
         ..._tx('Zomato', 350, DateTime(2026, 11, 14, 20)),

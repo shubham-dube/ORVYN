@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orvyn/features/payment_sheet.dart';
+import 'package:orvyn/features/money_manage.dart' show ManageSheet;
 
 import 'calendar_screen_test.dart' show tapIt;
 import 'money_screen_test.dart' show openAdd, openFullForm, openMoney, only, typeEntry;
@@ -27,7 +28,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the full form adds an expense for another day, and can schedule one that repeats', (tester) async {
+  testWidgets('the full form adds an expense for another day; nothing repeats (spec 0034 §10)', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     final b = await openMoney(tester, h);
     await openFullForm(tester);
@@ -41,28 +42,14 @@ void main() {
     expect(tx['amountMinor'], 64000);
     expect(DateTime.parse(tx['occurredAt'] as String).toLocal().day, 15);
 
-    // a repeating one: rent on the 1st, every month, added for me
+    // repeating entries are gone: the form has no Repeats row
     await openFullForm(tester);
-    await tester.enterText(find.byKey(const Key('money-amount')), '22000');
-    await tester.enterText(find.byKey(const Key('money-merchant')), 'Rent');
-    await tapIt(tester, inSheet(find.byType(Switch)).last);
-    expect(find.text('Every month on the 16th'), findsOneWidget);
-    await tapIt(tester, find.text('Daily'));
-    expect(find.text('Every day'), findsOneWidget);
-    expect(find.textContaining('Next: 2026-11-16 · 2026-11-17'), findsOneWidget);
-    await tapIt(tester, find.text('Save schedule'));
-    final r = only(b, 'money.recurring');
-    expect(r['rrule'], 'FREQ=DAILY');
-    expect(r['startDate'], '2026-11-16');
-    expect(r['mode'], 'add');
-    expect(r['amountMinor'], 2200000);
-    expect(r['title'], 'Rent');
+    expect(inSheet(find.text('Repeats')), findsNothing);
+    expect(inSheet(find.text('New payment')), findsOneWidget);
     await finish(tester);
   });
 
-  testWidgets('search and filters narrow the list; accounts, categories and schedules are managed in one place', (
-    tester,
-  ) async {
+  testWidgets('search and filters narrow the list; accounts and categories are managed in one place', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     final b = await openMoney(tester, h);
     // a tall phone, so the whole list is built
@@ -91,13 +78,10 @@ void main() {
     expect(find.textContaining('1 found · ₹240 spent'), findsOneWidget);
     await tapIt(tester, find.text('Clear'));
 
-    await tapIt(tester, find.bySemanticsLabel('Plans'));
-    expect(
-      find.text('Nothing repeats yet. Add rent, a subscription or your salary once and it shows up on its day.'),
-      findsOneWidget,
-    );
+    await tapIt(tester, find.bySemanticsLabel('Accounts'));
     await tapIt(tester, find.text('Categories & accounts'));
-    await tapIt(tester, find.text('Accounts'));
+    expect(find.text('Repeating'), findsNothing);
+    await tapIt(tester, find.descendant(of: find.byType(ManageSheet), matching: find.text('Accounts')));
     await tester.enterText(find.widgetWithText(TextField, 'HDFC savings, Cash…').first, 'Cash wallet');
     await tapIt(tester, find.text('Add account'));
     expect(only(b, 'money.account'), containsPair('name', 'Cash wallet'));

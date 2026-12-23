@@ -4,7 +4,7 @@ import { moneyMenu, OWNER, showMoney, signInWithEmail } from './helpers';
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-test('Money v2: an expense for another day or month, search and filters, export, and a repeating entry', async ({
+test('Money v2: an expense for another day or month, search and filters, export; no repeating entries', async ({
   page,
 }) => {
   await signInWithEmail(page, OWNER);
@@ -12,7 +12,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
   await expect(page.getByRole('heading', { name: 'Money', level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
   const spent = async () => {
-    await showMoney(page, 'Overview');
+    await showMoney(page, 'Now');
     return Number(((await page.getByLabel('Spent this month').textContent()) ?? '0').replace(/[^\d]/g, ''));
   };
   const before = await spent();
@@ -27,7 +27,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
   await add.getByLabel('Paid to').fill('Zorba dinner');
   await add.getByLabel('Day').fill(firstOfMonth);
   await add.getByRole('button', { name: 'Add', exact: true }).click();
-  await showMoney(page, 'Activity');
+  await showMoney(page, 'Spending');
   const list = page.getByRole('list', { name: 'Transactions' });
   await expect(list.getByText('Zorba dinner')).toBeVisible();
   await expect.poll(spent).toBe(before + 640);
@@ -48,7 +48,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
   await expect(page.getByText('Spent ₹300')).toBeVisible();
   await expect(list.getByText('Old cinema')).toHaveCount(0);
   expect(await spent()).toBe(before + 640);
-  await showMoney(page, 'Activity');
+  await showMoney(page, 'Spending');
   await page.getByRole('button', { name: 'Previous month' }).click();
   await expect(list.getByText('Old cinema')).toBeVisible();
   await page.getByRole('button', { name: 'This month' }).click();
@@ -60,7 +60,7 @@ test('Money v2: an expense for another day or month, search and filters, export,
 
   // 4. search and filters
   // (plain words, across every month: `/` focuses the search)
-  await showMoney(page, 'Activity');
+  await showMoney(page, 'Spending');
   await page.keyboard.press('/');
   await expect(page.getByLabel('Search transactions')).toBeFocused();
   await page.keyboard.type('zorba');
@@ -88,29 +88,21 @@ test('Money v2: an expense for another day or month, search and filters, export,
   expect(csv).not.toContain('Zorba dinner');
   await page.getByRole('button', { name: 'This month' }).click();
 
-  // 6. a repeating entry: every day since two days ago → added for each day, once
-  const twoDaysAgo = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2));
+  // 6. repeating entries are gone (spec 0034 §10): no Repeats in Add, and a day to come is refused
+  const later = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2));
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  const rep = page.getByRole('dialog', { name: 'Add transaction' });
-  await rep.getByLabel('Amount (₹)').fill('100');
-  await rep.getByLabel('Paid to').fill('Gym pass');
-  await rep.getByLabel('Day').fill(twoDaysAgo);
-  await rep.getByRole('switch', { name: 'Repeats' }).click();
-  await rep.getByRole('radio', { name: 'Daily' }).click();
-  await expect(rep.getByText('Every day', { exact: true })).toBeVisible();
-  await expect(rep.getByText(/^Next: /)).toBeVisible();
-  await rep.getByRole('button', { name: 'Save schedule' }).click();
-  await expect(page.getByText('Scheduled', { exact: true })).toBeVisible();
-  await showMoney(page, 'Overview');
-  const fresh = page.getByRole('list', { name: 'New transactions' });
-  await expect(fresh.getByText('Gym pass')).toHaveCount(3, { timeout: 20_000 });
+  const addLater = page.getByRole('dialog', { name: 'Add transaction' });
+  await expect(addLater.getByRole('switch', { name: 'Repeats' })).toHaveCount(0);
+  await addLater.getByLabel('Amount (₹)').fill('100');
+  await addLater.getByLabel('Day').fill(later);
+  await addLater.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(addLater.getByRole('alert')).toHaveText('That day hasn’t happened yet.');
+  await page.keyboard.press('Escape');
 
-  // managed in one place; pausing keeps what's there
+  // managed in one place: no Repeating tab
   await moneyMenu(page, /Manage accounts/);
   const manage = page.getByRole('dialog', { name: 'Manage money' });
-  await expect(manage.getByText(/Every day/)).toBeVisible();
-  await manage.getByRole('button', { name: 'Pause Gym pass' }).click();
-  await expect(manage.getByText('Paused')).toBeVisible();
+  await expect(manage.getByRole('radio', { name: 'Repeating' })).toHaveCount(0);
 
   // accounts and categories can be added here too
   await manage.getByRole('radio', { name: 'Accounts' }).click();
@@ -124,7 +116,8 @@ test('Money v2: an expense for another day or month, search and filters, export,
   await page.keyboard.press('Escape');
 
   // leave things tidy for the next test
-  await showMoney(page, 'Overview');
-  await page.getByRole('button', { name: 'All fine' }).click();
+  await showMoney(page, 'Now');
+  const fine = page.getByRole('button', { name: 'All fine' });
+  if (await fine.isVisible()) await fine.click();
   await expect(page.getByRole('list', { name: 'New transactions' })).toHaveCount(0);
 });

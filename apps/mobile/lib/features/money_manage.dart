@@ -4,18 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/repeat.dart';
 import '../app/state.dart';
 import '../design/controls.dart';
 import '../design/theme.dart';
-import '../design/toast.dart';
 import '../money/brain.dart';
 import '../money/accounts.dart';
 import '../money/money.dart';
 import 'payment_sheet.dart';
-
-String _day(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// Rupees typed in the amount box, in paise (null while it isn't a positive amount).
 int? toMinor(String s) {
@@ -23,16 +18,14 @@ int? toMinor(String s) {
   return v > 0 ? v : null;
 }
 
-/// The full "add" form: any day (today / yesterday / the day before, or pick one), an optional time, and "Repeats" to make
-/// it a schedule (rent, subscription, salary) instead of a single entry. With [recurring] it edits that schedule.
-Future<void> showAddTransaction(BuildContext context, {RecurringItem? recurring, Map<String, dynamic>? seed}) =>
-    openPayment(context, recurring: recurring, seed: seed);
+/// The full "add" form: any day up to today (today / yesterday / the day before, or pick one) and an optional time.
+Future<void> showAddTransaction(BuildContext context, {Map<String, dynamic>? seed}) => openPayment(context, seed: seed);
 
-/// Scheduled entries, accounts and categories in one place.
+/// Accounts, categories and what ORVYN learned, in one place.
 class ManageSheet extends ConsumerStatefulWidget {
   const ManageSheet({super.key, this.tab = 'categories'});
 
-  /// 'repeating' | 'accounts' | 'categories' | 'learned'
+  /// 'accounts' | 'categories' | 'learned'
   final String tab;
   @override
   ConsumerState<ManageSheet> createState() => _ManageSheetState();
@@ -63,7 +56,6 @@ class _ManageSheetState extends ConsumerState<ManageSheet> {
           Wrap(
             spacing: 6,
             children: [
-              tab('repeating', 'Repeating'),
               tab('accounts', 'Accounts'),
               tab('categories', 'Categories'),
               tab('learned', 'Learned'),
@@ -71,7 +63,6 @@ class _ManageSheetState extends ConsumerState<ManageSheet> {
           ),
           const SizedBox(height: 12),
           switch (_tab) {
-            'repeating' => const RepeatingList(),
             'accounts' => const _Accounts(),
             'learned' => const LearnedRules(),
             _ => const _Categories(),
@@ -130,79 +121,6 @@ class LearnedRules extends ConsumerWidget {
         child: Center(child: CircularProgressIndicator()),
       ),
     };
-  }
-}
-
-class RepeatingList extends ConsumerWidget {
-  const RepeatingList({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
-    final items = ref.watch(recurringProvider).value ?? const <RecurringItem>[];
-    final cats = ref.watch(categoriesProvider).value ?? const <CategoryItem>[];
-    final today = _day(ref.watch(clockProvider)());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (items.isEmpty)
-          Text(
-            'Nothing repeats yet. Add rent, a subscription or your salary once and it shows up on its day.',
-            style: OrvText.muted(l),
-          ),
-        for (final r in items)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => showAddTransaction(context, recurring: r),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(r.title, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600)),
-                        Text(
-                          [
-                            formatMoney(r.amountMinor, currency: r.currency),
-                            parseRepeat(r.rrule) == null ? 'custom' : describeSpec(parseRepeat(r.rrule)!),
-                            if (!r.paused && nextDates(r.rrule, r.startDate, 1, from: today).isNotEmpty)
-                              'next ${nextDates(r.rrule, r.startDate, 1, from: today).first}',
-                            if (r.mode == 'remind') 'reminder',
-                            if (cats.where((c) => c.id == r.categoryId).firstOrNull != null)
-                              cats.where((c) => c.id == r.categoryId).first.name,
-                          ].join(' · '),
-                          style: OrvText.muted(l).copyWith(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (r.paused) Text('Paused', style: OrvText.muted(l).copyWith(color: l.c.warning)),
-                IconButton(
-                  tooltip: r.paused ? 'Resume ${r.title}' : 'Pause ${r.title}',
-                  icon: Icon(r.paused ? LucideIcons.play : LucideIcons.pause, size: 18, color: l.c.text2),
-                  onPressed: () => ref.read(moneyActionsProvider).saveRecurring(r.id, {'paused': !r.paused}),
-                ),
-                IconButton(
-                  tooltip: 'Delete ${r.title}',
-                  icon: Icon(LucideIcons.trash2, size: 18, color: l.c.text2),
-                  onPressed: () {
-                    final toaster = Toaster.of(context);
-                    ref.read(moneyActionsProvider).removeRecurring(r.id);
-                    toaster.show('Schedule removed. Entries already added stay.');
-                  },
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 8),
-        OrvButton(
-          label: 'New repeating entry',
-          icon: LucideIcons.plus,
-          onPressed: () => showAddTransaction(context, seed: const {'rrule': 'FREQ=MONTHLY;BYMONTHDAY=1'}),
-        ),
-      ],
-    );
   }
 }
 

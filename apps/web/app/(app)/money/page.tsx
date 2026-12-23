@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Money (spec 0027 §E): Overview · Activity · Plans under one header. Overview at ≥ 1024 px is two columns and a
- * 360 px side panel; below that one column in the same order. Keyboard: `/` search, `n` add, `g o` / `g a` / `g p`
- * views, and on Overview `j`/`k`, `1`–`3`, `x`, `t` answer what waits for a look.
+ * Money (spec 0034 §12): Now · Spending · Accounts · Cards · History under one header. Now at ≥ 1024 px is two
+ * columns and a 360 px side panel; below that one column in the same order. Keyboard: `/` search, `n` add, `g` then
+ * `w` / `s` / `a` / `c` / `h` views, and on Now `j`/`k`, `1`–`3`, `x`, `t` answer what waits for a look.
  */
-import { type Bill, type Recurring, type Transaction } from '@orvyn/contracts';
-import { monthOf, prevMonth, type UpcomingItem } from '@orvyn/money';
+import { type Transaction } from '@orvyn/contracts';
+import { monthOf, prevMonth } from '@orvyn/money';
 import {
   ChevronLeft,
   ChevronRight,
@@ -33,12 +33,11 @@ import {
   MonthSummary,
   Recent,
   ToCheck,
-  UpcomingCard,
   useReview,
   WhereItWent,
 } from '@/components/money-overview';
-import { PlansView } from '@/components/money-plans';
-import { BillSheet, TxSheet } from '@/components/money-sheets';
+import { TxSheet } from '@/components/money-sheets';
+import { AccountsView, SpendingSide } from '@/components/money-spending';
 import { useImportStatement } from '@/components/money-statement';
 import { Segmented } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
@@ -62,9 +61,9 @@ export default function MoneyPage() {
 }
 
 const VIEW_LABEL: Record<MoneyViewKey, string> = {
-  overview: 'Overview',
-  activity: 'Activity',
-  plans: 'Plans',
+  now: 'Now',
+  spending: 'Spending',
+  accounts: 'Accounts',
   cards: 'Cards',
   history: 'History',
 };
@@ -93,22 +92,19 @@ interface AddSeed {
   amount?: string;
   merchant?: string;
   categoryId?: string;
-  rrule?: string;
 }
 
 function MoneyView() {
-  const { ready, transactions, categories, accounts, bills, recurring } = useMoney();
+  const { ready, transactions, categories, accounts } = useMoney();
   const tz = zone();
   const thisMonth = monthOf(new Date().toISOString(), tz);
   const wide = useWide();
   const [month, setMonth] = useState(thisMonth);
-  const [view, setView] = useState<MoneyViewKey>('overview');
+  const [view, setView] = useState<MoneyViewKey>('now');
   const [chip, setChip] = useState<ActivityChip>('all');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [adding, setAdding] = useState<AddSeed | null>(null);
-  const [repeating, setRepeating] = useState<Recurring | 'new' | null>(null);
-  const [bill, setBill] = useState<Bill | 'new' | null>(null);
   const [managing, setManaging] = useState(false);
   const [handOpen, setHandOpen] = useState(false);
   const imp = useImportStatement();
@@ -122,7 +118,7 @@ function MoneyView() {
       const asked = new URLSearchParams(window.location.search).get('view');
       setView(readMoneyView(asked ?? localStorage.getItem(MONEY_VIEW_KEY)));
     } catch {
-      /* storage blocked: Overview */
+      /* storage blocked: Now */
     }
   }, []);
   const pickView = useCallback((v: MoneyViewKey) => {
@@ -134,28 +130,15 @@ function MoneyView() {
     }
   }, []);
   const openSearch = () => {
-    pickView('activity');
+    pickView('spending');
     setTimeout(() => document.getElementById('money-search')?.focus(), 0);
   };
   const showToCheck = () => {
     setChip('check');
     setQuery('');
-    pickView('activity');
+    pickView('spending');
   };
-  const track = (x: { merchant: string; amountMinor: number; day: number; categoryId?: string | null }) =>
-    setAdding({
-      amount: String(x.amountMinor / 100),
-      merchant: x.merchant,
-      categoryId: x.categoryId ?? '',
-      rrule: `FREQ=MONTHLY;BYMONTHDAY=${x.day}`,
-    });
-  const openUpcoming = (u: UpcomingItem) => {
-    if (u.kind === 'bill') setBill(bills.find((b) => b.id === u.id) ?? null);
-    else if (u.kind === 'repeating') setRepeating(recurring.find((r) => r.id === u.id) ?? null);
-    else track({ merchant: u.title, amountMinor: u.amountMinor, day: Number(u.date.slice(8, 10)) });
-  };
-
-  // keyboard (spec 0027 §E): / search · n add · g o/a/p views · on Overview j/k move, 1–3 file, x not mine, t transfer
+  // keyboard: / search · n add · g w/s/a/c/h views · on Now j/k move, 1–3 file, x not mine, t transfer
   const chord = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -164,18 +147,9 @@ function MoneyView() {
       const k = e.key.toLowerCase();
       if (Date.now() - chord.current < 1200) {
         chord.current = 0;
-        const to =
-          k === 'o'
-            ? 'overview'
-            : k === 'a'
-              ? 'activity'
-              : k === 'c'
-                ? 'cards'
-                : k === 'p'
-                  ? 'plans'
-                  : k === 'h'
-                    ? 'history'
-                    : null;
+        const to = ({ w: 'now', s: 'spending', a: 'accounts', c: 'cards', h: 'history' } as const)[
+          k as 'w' | 's' | 'a' | 'c' | 'h'
+        ];
         if (to) {
           e.preventDefault();
           pickView(to);
@@ -201,16 +175,16 @@ function MoneyView() {
       if (k === '/') openSearch();
       else if (k === 'n') setAdding({});
       else if (k === 'g') chord.current = Date.now();
-      else if (view === 'overview' && rows.length && k === 'j') focusAt(at + 1);
-      else if (view === 'overview' && rows.length && k === 'k') focusAt(at < 0 ? 0 : at - 1);
-      else if (view === 'overview' && tx && k >= '1' && k <= '3' && tx.direction === 'debit') {
+      else if (view === 'now' && rows.length && k === 'j') focusAt(at + 1);
+      else if (view === 'now' && rows.length && k === 'k') focusAt(at < 0 ? 0 : at - 1);
+      else if (view === 'now' && tx && k >= '1' && k <= '3' && tx.direction === 'debit') {
         const c = review.suggest(tx)[Number(k) - 1];
         if (c) void review.file(tx, c).then(keepPlace);
-      } else if (view === 'overview' && tx && k === 'x' && tx.direction === 'debit')
+      } else if (view === 'now' && tx && k === 'x' && tx.direction === 'debit')
         void review.notMine(tx).then(keepPlace);
-      else if (view === 'overview' && tx && k === 't' && tx.direction === 'debit')
+      else if (view === 'now' && tx && k === 't' && tx.direction === 'debit')
         void review.transfer(tx).then(keepPlace);
-      else if (view === 'overview' && current && tx && k === 'enter') setEditing(tx);
+      else if (view === 'now' && current && tx && k === 'enter') setEditing(tx);
       else done = false;
       if (done) e.preventDefault();
     };
@@ -232,9 +206,8 @@ function MoneyView() {
 
   const side = (
     <>
-      <UpcomingCard month={month} onOpen={openUpcoming} onAddBill={() => setBill('new')} />
-      <WhereItWent month={month} onAll={() => pickView('activity')} />
-      <BudgetsMini month={month} onPlans={() => pickView('plans')} />
+      <WhereItWent month={month} onAll={() => pickView('spending')} />
+      <BudgetsMini month={month} onSpending={() => pickView('spending')} />
       <PeopleCard limit={3} />
     </>
   );
@@ -248,10 +221,9 @@ function MoneyView() {
       <InsightCards
         month={month}
         onOpenTx={(id) => setEditing(transactions.find((t) => t.id === id) ?? null)}
-        onTrack={track}
       />
       {!wide ? side : null}
-      <Recent exclude={checkIds} onOpen={setEditing} onAll={() => pickView('activity')} />
+      <Recent exclude={checkIds} onOpen={setEditing} onAll={() => pickView('spending')} />
     </>
   );
 
@@ -329,16 +301,15 @@ function MoneyView() {
             onChange={pickView}
             options={MONEY_VIEWS.map((v) => ({
               value: v,
-              label:
-                v === 'overview' && toCheck.length && !wide ? `Overview · ${toCheck.length}` : VIEW_LABEL[v],
+              label: v === 'now' && toCheck.length && !wide ? `Now · ${toCheck.length}` : VIEW_LABEL[v],
             }))}
           />
           {wide ? (
             <span className="text-caption text-orv-text3">
-              <kbd className="orv-kbd">G</kbd> then <kbd className="orv-kbd">O</kbd>{' '}
-              <kbd className="orv-kbd">A</kbd> <kbd className="orv-kbd">P</kbd>{' '}
-              <kbd className="orv-kbd">H</kbd> · <kbd className="orv-kbd">N</kbd> add ·{' '}
-              <kbd className="orv-kbd">/</kbd> search
+              <kbd className="orv-kbd">G</kbd> then <kbd className="orv-kbd">W</kbd>{' '}
+              <kbd className="orv-kbd">S</kbd> <kbd className="orv-kbd">A</kbd>{' '}
+              <kbd className="orv-kbd">C</kbd> <kbd className="orv-kbd">H</kbd> ·{' '}
+              <kbd className="orv-kbd">N</kbd> add · <kbd className="orv-kbd">/</kbd> search
             </span>
           ) : null}
         </div>
@@ -349,7 +320,7 @@ function MoneyView() {
           <div className="card h-56 animate-pulse" />
           <div className="card h-40 animate-pulse" />
         </div>
-      ) : view === 'overview' ? (
+      ) : view === 'now' ? (
         wide ? (
           <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6">
             <div className="flex min-w-0 flex-col gap-4">{overview}</div>
@@ -360,33 +331,34 @@ function MoneyView() {
         ) : (
           <div className="flex flex-col gap-4">{overview}</div>
         )
-      ) : view === 'activity' ? (
-        <ActivityView
-          month={month}
-          wide={wide}
-          chip={chip}
-          setChip={setChip}
-          query={query}
-          setQuery={setQuery}
-          onOpen={setEditing}
-        />
+      ) : view === 'spending' ? (
+        // the panel sits beside the list only where the list's table still has room (below it otherwise)
+        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <ActivityView
+              month={month}
+              wide={wide}
+              chip={chip}
+              setChip={setChip}
+              query={query}
+              setQuery={setQuery}
+              onOpen={setEditing}
+            />
+          </div>
+          <aside aria-label="Spending panel" className="flex flex-col gap-4">
+            <SpendingSide month={month} />
+          </aside>
+        </div>
+      ) : view === 'accounts' ? (
+        <AccountsView />
       ) : view === 'cards' ? (
         <CardsView />
-      ) : view === 'plans' ? (
-        <PlansView month={month} onBill={setBill} onRecurring={setRepeating} onTrack={track} />
       ) : (
         <HistoryView />
       )}
 
       <TxSheet tx={editing} onClose={() => setEditing(null)} />
       <AddTransactionSheet open={!!adding} seed={adding ?? undefined} onClose={() => setAdding(null)} />
-      <AddTransactionSheet
-        open={!!repeating}
-        recurring={repeating === 'new' ? null : repeating}
-        seed={{ rrule: 'FREQ=MONTHLY;BYMONTHDAY=1' }}
-        onClose={() => setRepeating(null)}
-      />
-      <BillSheet bill={bill} onClose={() => setBill(null)} />
       <NowSheet open={handOpen} onClose={() => setHandOpen(false)} />
       <ManageSheet open={managing} onClose={() => setManaging(false)} />
       {imp.element}

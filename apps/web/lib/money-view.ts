@@ -3,12 +3,15 @@
  * summary's figures and the Activity chips. No React here, so they are unit-tested (test/money-view.test.ts).
  */
 
-export const MONEY_VIEWS = ['overview', 'activity', 'cards', 'plans', 'history'] as const;
+/** The tabs (spec 0034 §12): Now · Spending · Accounts · Cards · History. */
+export const MONEY_VIEWS = ['now', 'spending', 'accounts', 'cards', 'history'] as const;
 export type MoneyViewKey = (typeof MONEY_VIEWS)[number];
 export const MONEY_VIEW_KEY = 'orvyn.money.view';
 
+/** A saved or asked-for view; the old names (overview, activity, plans) open where their things went. */
+const OLD_VIEWS: Record<string, MoneyViewKey> = { overview: 'now', activity: 'spending', plans: 'spending' };
 export const readMoneyView = (v: string | null | undefined): MoneyViewKey =>
-  (MONEY_VIEWS as readonly string[]).includes(v ?? '') ? (v as MoneyViewKey) : 'overview';
+  (MONEY_VIEWS as readonly string[]).includes(v ?? '') ? (v as MoneyViewKey) : (OLD_VIEWS[v ?? ''] ?? 'now');
 
 // ------------------------------------------------------------------ where a payment was seen (§B)
 

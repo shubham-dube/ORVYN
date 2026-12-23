@@ -19,7 +19,7 @@ import 'money_brain.dart' show InsightCard, J, moneyInsightsProvider;
 import 'money_filters.dart' show BudgetSheet;
 import 'money_now.dart' show NowSheet, signedMoney;
 import 'money_manage.dart' show showAddTransaction;
-import 'money_plans.dart';
+import 'money_spending.dart';
 import 'money_ui.dart';
 import 'payment_sheet.dart';
 import 'sheets.dart';
@@ -77,7 +77,6 @@ class MoneyOverview extends ConsumerWidget {
           ),
           ReviewStack(fresh: fresh, onMore: () => onActivity('check')),
         ],
-        if (isNow) _Upcoming(now: now),
         _Insights(month: month),
         _WhereItWent(month: month, onSearch: onSearch),
         const _Gap(),
@@ -161,10 +160,21 @@ class _Link extends StatelessWidget {
 int _daysIn(String month) => DateUtils.getDaysInMonth(int.parse(month.substring(0, 4)), int.parse(month.substring(5)));
 
 /// Spent in a month up to a day of it (for "vs last month by the same day").
-int spentUpTo(List<TxItem> txs, String month, int day) => summarise([
-  for (final t in txs)
-    if (t.occurredAt.day <= day) t,
-], month).spent;
+int spentUpTo(
+  List<TxItem> txs,
+  String month,
+  int day, {
+  Set<String> refundCats = const {},
+  Set<String> cardIds = const {},
+}) => summarise(
+  [
+    for (final t in txs)
+      if (t.occurredAt.day <= day) t,
+  ],
+  month,
+  refundCats: refundCats,
+  cardIds: cardIds,
+).spent;
 
 class _MonthCard extends ConsumerWidget {
   const _MonthCard({required this.month});
@@ -178,17 +188,18 @@ class _MonthCard extends ConsumerWidget {
     final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
     final budgets = ref.watch(budgetsProvider).value ?? const <BudgetItem>[];
     final hand = ref.watch(standingProvider);
-    final s = summarise(txs, month);
+    final rules = ref.watch(spendRulesProvider);
+    final s = summarise(txs, month, refundCats: rules.refundCats, cardIds: rules.cardIds);
     final isNow = month == monthKey(now);
     final days = _daysIn(month);
     final day = isNow ? now.day : days;
     final prev = shiftMonth(month, -1);
     final prevName = loc.formatMonthYear(DateTime.parse('$prev-01')).split(' ').first.substring(0, 3);
-    final lastSame = spentUpTo(txs, prev, day);
-    final lastAll = summarise(txs, prev).spent;
+    final lastSame = spentUpTo(txs, prev, day, refundCats: rules.refundCats, cardIds: rules.cardIds);
+    final lastAll = summarise(txs, prev, refundCats: rules.refundCats, cardIds: rules.cardIds).spent;
     final budget = budgetProgress(budgets, txs, month).where((p) => p.budget.categoryId == null).firstOrNull;
     final budgetMinor = budget?.budget.amountMinor;
-    // the server's pace knows what is still to come (repeating payments); offline, the same sum on the phone
+    // the server's pace when it has it; offline, the same sum on the phone
     final pace = isNow ? (ref.watch(moneyInsightsProvider(month)).value?['pace'] as Map?) : null;
     final projected = (pace?['projectedMinor'] as num?)?.toInt() ?? (day == 0 ? 0 : s.spent * days ~/ day);
     final left = days - day + 1;
@@ -861,136 +872,6 @@ class _ReviewCard extends ConsumerWidget {
   }
 }
 
-// ------------------------------------------------------------------ upcoming
-
-class _Upcoming extends ConsumerWidget {
-  const _Upcoming({required this.now});
-  final DateTime now;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.orv;
-    final loc = MaterialLocalizations.of(context);
-    final month = monthKey(now);
-    final bills = ref.watch(billsProvider).value ?? const <BillItem>[];
-    final recurring = ref.watch(recurringProvider).value ?? const <RecurringItem>[];
-    final server = [
-      for (final x in (ref.watch(moneyInsightsProvider(month)).value?['upcoming'] as List?) ?? const [])
-        J.from(x as Map),
-    ];
-    String ymd(DateTime d) =>
-        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    final today = ymd(now);
-    final end = ymd(now.add(const Duration(days: 14)));
-    // the server's list (bills, repeating, subscriptions), with this phone's bills as they are now
-    final items = <J>[
-      for (final u in server)
-        if (u['kind'] != 'bill' || bills.any((b) => b.id == u['id'] && b.due)) u,
-      for (final b in bills)
-        if (b.due && b.dueDate.compareTo(end) <= 0 && !server.any((u) => u['id'] == b.id))
-          {
-            'date': b.dueDate,
-            'title': b.title,
-            'amountMinor': b.amountMinor,
-            'kind': 'bill',
-            'id': b.id,
-            'overdue': b.dueDate.compareTo(today) < 0,
-          },
-    ]..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GroupHeader(title: 'Upcoming · 14 days', icon: LucideIcons.calendarClock),
-          SizedBox(
-            height: 92,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final u = items[i];
-                final overdue = u['overdue'] == true;
-                final d = DateTime.parse(u['date'] as String);
-                final dayLabel = overdue
-                    ? 'Overdue'
-                    : (u['date'] == today
-                          ? 'Today'
-                          : '${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1]} ${loc.formatShortMonthDay(d)}');
-                final kind = u['kind'] as String;
-                return Semantics(
-                  container: true,
-                  button: true,
-                  label: '${u['title']}, ${formatMoney((u['amountMinor'] as num).toInt())}, $dayLabel',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      if (kind == 'bill') {
-                        final b = bills.where((b) => b.id == u['id']).firstOrNull;
-                        if (b != null) unawaited(openBill(context, bill: b));
-                      } else if (kind == 'repeating') {
-                        final r = recurring.where((r) => r.id == u['id']).firstOrNull;
-                        if (r != null) unawaited(showAddTransaction(context, recurring: r));
-                      }
-                    },
-                    child: Glass(
-                      radius: OrvTokens.radiusMd,
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                      child: SizedBox(
-                        width: 128,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  switch (kind) {
-                                    'bill' => LucideIcons.receipt,
-                                    'repeating' => LucideIcons.repeat,
-                                    _ => LucideIcons.refreshCw,
-                                  },
-                                  size: 12,
-                                  color: overdue ? l.c.warning : l.c.text3,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  dayLabel,
-                                  style: OrvText.caption(l).copyWith(
-                                    color: overdue ? l.c.warning : l.c.text2,
-                                    fontWeight: overdue ? FontWeight.w600 : FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              u['title'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: OrvText.callout(l).copyWith(fontWeight: FontWeight.w600, height: 1.25),
-                            ),
-                            Text(
-                              formatMoney((u['amountMinor'] as num).toInt()),
-                              style: OrvText.small(l).copyWith(color: l.c.text),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ------------------------------------------------------------------ insights
 
 class _Insights extends ConsumerWidget {
@@ -1056,7 +937,8 @@ class _WhereItWentState extends ConsumerState<_WhereItWent> {
     final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
     final cats = ref.watch(categoriesProvider).value ?? const <CategoryItem>[];
     final budgets = ref.watch(budgetsProvider).value ?? const <BudgetItem>[];
-    final s = summarise(txs, widget.month);
+    final rules = ref.watch(spendRulesProvider);
+    final s = summarise(txs, widget.month, refundCats: rules.refundCats, cardIds: rules.cardIds);
     if (s.spent <= 0) return const SizedBox.shrink();
     final progress = {
       for (final p in budgetProgress(budgets, txs, widget.month))

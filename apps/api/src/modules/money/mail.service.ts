@@ -21,7 +21,6 @@ import type { AuthContext } from '../auth/auth.decorators';
 import { ConnectionsService } from '../connections/connections.service';
 import type { BankMail } from '../connections/mailbox';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
-import { BillsService } from './bills.service';
 import { AccountsService } from './accounts.service';
 import { StandingService } from './standing.service';
 import { moneyCategories, moneyMailSeen, moneySettings } from './money.schema';
@@ -44,7 +43,6 @@ export interface MailRunResult {
   read: number;
   payments: number;
   merged: number;
-  bills: number;
   ignored: number;
 }
 
@@ -70,7 +68,6 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     private readonly connections: ConnectionsService,
     private readonly review: ReviewService,
     private readonly accounts: AccountsService,
-    private readonly bills: BillsService,
     private readonly standing: StandingService,
   ) {}
 
@@ -184,7 +181,7 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
       role: p.role,
       entitlements: p.entitlements,
     };
-    const out: MailRunResult = { read: 0, payments: 0, merged: 0, bills: 0, ignored: 0 };
+    const out: MailRunResult = { read: 0, payments: 0, merged: 0, ignored: 0 };
     const from = mailQueryDomains();
     for (const box of await this.connections.mailboxes(ownerId)) {
       if (s.mailExclude.includes(box.id)) continue;
@@ -215,7 +212,6 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
           const kind = await this.one(ownerId, auth, mail);
           if (kind === 'payment') out.payments++;
           else if (kind === 'merged') out.merged++;
-          else if (kind === 'bill') out.bills++;
           else out.ignored++;
         } catch (e) {
           // the error never carries the body: only what went wrong, and the sender's domain
@@ -233,12 +229,12 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
-  /** One mail: a payment (new or merged), a bill, or nothing. Logs the sender's domain and the outcome only. */
+  /** One mail: a payment (new or merged), or nothing. Logs the sender's domain and the outcome only. */
   private async one(
     ownerId: string,
     auth: AuthContext,
     mail: BankMail,
-  ): Promise<'payment' | 'merged' | 'bill' | 'ignored'> {
+  ): Promise<'payment' | 'merged' | 'ignored'> {
     const domain = domainOf(mail.from);
     if (AUTH_FAILED.test(mail.authResults)) {
       this.log.log(`mail from ${domain}: ignore/auth-failed`);
@@ -252,9 +248,8 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
     });
     this.log.log(`mail from ${domain}: ${parsed.kind}${parsed.kind === 'ignore' ? `/${parsed.reason}` : ''}`);
     if (parsed.kind === 'ignore') return 'ignored';
-    if (parsed.kind === 'bill') {
-      return (await this.bills.fromMail(ownerId, parsed.bill)) ? 'bill' : 'ignored';
-    }
+    // a bill or statement mail is no longer kept as a bill (spec 0034 §10): statements come in through Import
+    if (parsed.kind === 'bill') return 'ignored';
     return this.payment(ownerId, auth, parsed.payment, mail.at, readBalance(mail.text));
   }
 
@@ -311,7 +306,6 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
         await this.sync.pushAsServer(auth, [
           { entity: MONEY_TRANSACTION, entityId: existing.id, op: 'upsert', fields: { ...patch } },
         ]);
-      await this.bills.onPayment(ownerId, existing.id);
       return 'merged';
     }
     const res = await this.sync.pushAsServer(auth, [
@@ -339,7 +333,6 @@ export class MailCaptureService implements OnModuleInit, OnModuleDestroy {
       },
     ]);
     if (!res.applied.length) return 'ignored'; // the same reference recorded long ago
-    await this.bills.onPayment(ownerId, id);
     await this.review.consider(ownerId, id);
     return 'payment';
   }

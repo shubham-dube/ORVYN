@@ -5,16 +5,13 @@ import {
   type Category,
   formatMoney,
   PROJECT_COLOURS,
-  type Recurring,
   type Transaction,
 } from '@orvyn/contracts';
 import { cleanMerchant, merchantKey, occurredAtFor } from '@orvyn/money';
 import { SmartFill, useProfiles } from './money-brain';
-import { describeSpec, nextDates, parseRepeat } from '@orvyn/today-plan';
-import { Pause, Play, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { RepeatBuilder } from '@/components/repeat-builder';
-import { Badge, Label, Segmented, Sheet, SkeletonRows, Switch, useToast } from '@/components/ui/bits';
+import { Label, Segmented, Sheet, SkeletonRows, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
@@ -43,8 +40,6 @@ interface Draft {
   date: string;
   time: string;
   note: string;
-  rrule: string;
-  mode: 'add' | 'remind';
   /** what it was for — leads the row (spec 0014) */
   title?: string;
   /** between you and someone: '' just mine, 'lent' / 'borrowed' a new debt, 'settle:<iouId>' paying one off */
@@ -53,52 +48,33 @@ interface Draft {
 }
 
 /**
- * The full "add" form: any day (chips for today / yesterday / the day before, or pick one), an optional time, and
- * "repeats" to make it a schedule (rent, subscription, salary) instead of a single entry. With `recurring` it edits
- * that schedule.
+ * The full "add" form: any day (chips for today / yesterday / the day before, or pick one) and an optional time.
+ * Repeating entries are gone (spec 0034 §10).
  */
 export function AddTransactionSheet({
   open,
   onClose,
   seed,
-  recurring,
 }: {
   open: boolean;
   onClose(): void;
   seed?: Partial<Draft>;
-  recurring?: Recurring | null;
 }) {
-  const { categories, accounts, addTransaction, saveRecurring, ious, saveIou } = useMoney();
+  const { categories, accounts, addTransaction, ious, saveIou } = useMoney();
   const toast = useToast();
   const tz = zone();
   const today = dayOf(new Date(), tz);
-  const fresh = (): Draft =>
-    recurring
-      ? {
-          amount: String(recurring.amountMinor / 100),
-          direction: recurring.direction,
-          merchant: recurring.merchant || recurring.title,
-          categoryId: recurring.categoryId ?? '',
-          accountId: recurring.accountId ?? '',
-          date: recurring.startDate,
-          time: recurring.time,
-          note: recurring.note,
-          rrule: recurring.rrule,
-          mode: recurring.mode,
-        }
-      : {
-          amount: '',
-          direction: 'debit',
-          merchant: '',
-          categoryId: '',
-          accountId: '',
-          date: today,
-          time: '',
-          note: '',
-          rrule: '',
-          mode: 'add',
-          ...seed,
-        };
+  const fresh = (): Draft => ({
+    amount: '',
+    direction: 'debit',
+    merchant: '',
+    categoryId: '',
+    accountId: '',
+    date: today,
+    time: '',
+    note: '',
+    ...seed,
+  });
   const [d, setD] = useState<Draft>(fresh);
   const [problem, setProblem] = useState<string | null>(null);
   // smart fill (spec 0013): what the person picked themselves is left alone
@@ -126,11 +102,10 @@ export function AddTransactionSheet({
     if (open) {
       setD(fresh());
       setProblem(null);
-      setTouched({ cat: !!recurring?.categoryId || !!seed?.categoryId, acct: !!recurring?.accountId });
+      setTouched({ cat: !!seed?.categoryId, acct: false });
       setWhy(null);
     }
-  }, [open, recurring?.id]);
-  const repeats = !!d.rrule;
+  }, [open]);
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const chip = (label: string, day: string) => (
     <button
@@ -152,28 +127,10 @@ export function AddTransactionSheet({
     const amountMinor = toMinor(d.amount);
     if (!amountMinor) return setProblem('Enter an amount above zero.');
     if (!d.date) return setProblem('Pick a day.');
-    if (!repeats && d.date > today)
-      return setProblem('That day hasn’t happened yet. Turn on “Repeats” to schedule it.');
+    if (d.date > today) return setProblem('That day hasn’t happened yet.');
     const cat = d.categoryId || null;
     const acct = d.accountId || null;
-    if (repeats) {
-      await saveRecurring(recurring?.id ?? null, {
-        title: d.merchant.trim() || categories.find((c) => c.id === cat)?.name || 'Scheduled',
-        amountMinor,
-        direction: d.direction,
-        merchant: d.merchant.trim(),
-        categoryId: cat,
-        accountId: acct,
-        note: d.note,
-        rrule: d.rrule,
-        startDate: d.date,
-        time: d.time || '09:00',
-        timeZone: tz,
-        mode: d.mode,
-        ...(recurring ? {} : { paused: false }),
-      });
-      toast({ title: 'Scheduled', body: describeSpec(parseRepeat(d.rrule)!), tone: 'success' });
-    } else {
+    {
       const at = occurredAtFor({ date: d.date, time: d.time || null }, new Date(), tz);
       const between = d.between ?? '';
       let iouId: string | null = null;
@@ -226,14 +183,14 @@ export function AddTransactionSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={recurring ? 'Scheduled' : 'Add transaction'}
+      title="Add transaction"
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form="add-tx-form" variant="primary">
-            {repeats ? 'Save schedule' : 'Add'}
+            Add
           </Button>
         </>
       }
@@ -292,50 +249,48 @@ export function AddTransactionSheet({
             />
           )}
         </Field>
-        {!repeats ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Between you and someone?">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Between you and someone?">
+            {(id) => (
+              <select
+                id={id}
+                className={select}
+                value={d.between ?? ''}
+                onChange={(e) => set({ between: e.target.value })}
+              >
+                <option value="">No, it’s just mine</option>
+                {d.direction === 'debit' ? (
+                  <option value="lent">I lent it / paid for someone</option>
+                ) : (
+                  <option value="borrowed">I borrowed it / holding it for someone</option>
+                )}
+                {ious
+                  .filter(
+                    (x) =>
+                      !x.settledAt && x.direction === (d.direction === 'credit' ? 'owed_to_me' : 'i_owe'),
+                  )
+                  .map((x) => (
+                    <option key={x.id} value={`settle:${x.id}`}>
+                      {d.direction === 'credit' ? `${x.person} paying me back` : `Paying ${x.person} back`} (
+                      {formatMoney(Math.max(0, x.amountMinor - x.paidMinor))} left)
+                    </option>
+                  ))}
+              </select>
+            )}
+          </Field>
+          {d.between === 'lent' || d.between === 'borrowed' ? (
+            <Field label="Who">
               {(id) => (
-                <select
+                <Input
                   id={id}
-                  className={select}
-                  value={d.between ?? ''}
-                  onChange={(e) => set({ between: e.target.value })}
-                >
-                  <option value="">No, it’s just mine</option>
-                  {d.direction === 'debit' ? (
-                    <option value="lent">I lent it / paid for someone</option>
-                  ) : (
-                    <option value="borrowed">I borrowed it / holding it for someone</option>
-                  )}
-                  {ious
-                    .filter(
-                      (x) =>
-                        !x.settledAt && x.direction === (d.direction === 'credit' ? 'owed_to_me' : 'i_owe'),
-                    )
-                    .map((x) => (
-                      <option key={x.id} value={`settle:${x.id}`}>
-                        {d.direction === 'credit' ? `${x.person} paying me back` : `Paying ${x.person} back`}{' '}
-                        ({formatMoney(Math.max(0, x.amountMinor - x.paidMinor))} left)
-                      </option>
-                    ))}
-                </select>
+                  value={d.person ?? ''}
+                  placeholder="Rahul"
+                  onChange={(e) => set({ person: e.target.value })}
+                />
               )}
             </Field>
-            {d.between === 'lent' || d.between === 'borrowed' ? (
-              <Field label="Who">
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={d.person ?? ''}
-                    placeholder="Rahul"
-                    onChange={(e) => set({ person: e.target.value })}
-                  />
-                )}
-              </Field>
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+        </div>
         <SmartFill
           merchant={d.merchant}
           amountMinor={toMinor(d.amount)}
@@ -349,22 +304,20 @@ export function AddTransactionSheet({
           onAmount={(m) => set({ amount: String(m / 100) })}
         />
         <div className="flex flex-col gap-2">
-          <Label>{repeats ? 'Starts' : 'When'}</Label>
+          <Label>When</Label>
           <div className="flex flex-wrap items-center gap-2">
-            {!repeats ? (
-              <>
-                {chip('Today', today)}
-                {chip('Yesterday', shift(today, -1))}
-                {chip(
-                  new Date(Date.parse(`${shift(today, -2)}T12:00:00Z`)).toLocaleDateString(undefined, {
-                    weekday: 'short',
-                    day: 'numeric',
-                    timeZone: 'UTC',
-                  }),
-                  shift(today, -2),
-                )}
-              </>
-            ) : null}
+            <>
+              {chip('Today', today)}
+              {chip('Yesterday', shift(today, -1))}
+              {chip(
+                new Date(Date.parse(`${shift(today, -2)}T12:00:00Z`)).toLocaleDateString(undefined, {
+                  weekday: 'short',
+                  day: 'numeric',
+                  timeZone: 'UTC',
+                }),
+                shift(today, -2),
+              )}
+            </>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Day">
@@ -373,12 +326,12 @@ export function AddTransactionSheet({
                   id={id}
                   type="date"
                   value={d.date}
-                  max={repeats ? undefined : today}
+                  max={today}
                   onChange={(e) => e.target.value && set({ date: e.target.value })}
                 />
               )}
             </Field>
-            <Field label={repeats ? 'Time' : 'Time (optional)'}>
+            <Field label="Time (optional)">
               {(id) => (
                 <Input id={id} type="time" value={d.time} onChange={(e) => set({ time: e.target.value })} />
               )}
@@ -438,44 +391,6 @@ export function AddTransactionSheet({
             <Input id={id} value={d.note} maxLength={2000} onChange={(e) => set({ note: e.target.value })} />
           )}
         </Field>
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-2 text-[14px]">
-            <Repeat size={15} aria-hidden /> Repeats
-          </span>
-          <Switch
-            checked={repeats}
-            label="Repeats"
-            onChange={(v) => {
-              if (!v) set({ rrule: '' });
-              else set({ rrule: 'FREQ=MONTHLY;BYMONTHDAY=' + Number(d.date.slice(8, 10)) });
-            }}
-          />
-        </div>
-        {repeats ? (
-          <>
-            <RepeatBuilder
-              value={d.rrule}
-              onChange={(r) => set({ rrule: r })}
-              startDate={d.date}
-              timeZone={zone()}
-              allowNone={false}
-            />
-            <Segmented
-              label="What happens"
-              value={d.mode}
-              onChange={(v) => set({ mode: v })}
-              options={[
-                { value: 'add', label: 'Add it for me' },
-                { value: 'remind', label: 'Just remind me' },
-              ]}
-            />
-            <p className="text-[12px] text-orv-text3">
-              {d.mode === 'add'
-                ? 'Each time it’s due it appears under “New”, so you can fix the amount if it changed.'
-                : 'You get a reminder on the day and add the real amount yourself.'}
-            </p>
-          </>
-        ) : null}
         {problem ? (
           <p role="alert" className="text-[13px] text-orv-danger">
             {problem}
@@ -486,11 +401,11 @@ export function AddTransactionSheet({
   );
 }
 
-type Tab = 'repeating' | 'accounts' | 'categories' | 'learned';
+type Tab = 'accounts' | 'categories' | 'learned';
 
 /** Everything about how Money is set up: scheduled entries, accounts and categories. */
 export function ManageSheet({ open, onClose }: { open: boolean; onClose(): void }) {
-  const [tab, setTab] = useState<Tab>('repeating');
+  const [tab, setTab] = useState<Tab>('accounts');
   return (
     <Sheet open={open} onClose={onClose} title="Manage money">
       <div className="flex flex-col gap-4">
@@ -499,21 +414,12 @@ export function ManageSheet({ open, onClose }: { open: boolean; onClose(): void 
           value={tab}
           onChange={(v) => setTab(v as Tab)}
           options={[
-            { value: 'repeating', label: 'Repeating' },
             { value: 'accounts', label: 'Accounts' },
             { value: 'categories', label: 'Categories' },
             { value: 'learned', label: 'Learned' },
           ]}
         />
-        {tab === 'repeating' ? (
-          <RepeatingList />
-        ) : tab === 'accounts' ? (
-          <Accounts />
-        ) : tab === 'categories' ? (
-          <Categories />
-        ) : (
-          <Learned />
-        )}
+        {tab === 'accounts' ? <Accounts /> : tab === 'categories' ? <Categories /> : <Learned />}
       </div>
     </Sheet>
   );
@@ -580,86 +486,6 @@ export function Learned() {
         </li>
       ))}
     </ul>
-  );
-}
-
-function RepeatingList() {
-  const { recurring, saveRecurring, removeRecurring, categories } = useMoney();
-  const [edit, setEdit] = useState<Recurring | null>(null);
-  const [adding, setAdding] = useState(false);
-  const toast = useToast();
-  return (
-    <div className="flex flex-col gap-2" aria-label="Repeating">
-      {recurring.length ? (
-        recurring.map((r) => {
-          const spec = parseRepeat(r.rrule);
-          const today = dayOf(new Date(), r.timeZone);
-          const nxt = r.paused
-            ? []
-            : nextDates(
-                r.rrule,
-                r.startDate,
-                1,
-                r.timeZone,
-                r.lastRunOn && r.lastRunOn >= today ? r.lastRunOn : today,
-              );
-          return (
-            <div key={r.id} className="flex items-center gap-2 rounded-orv-md border border-orv-line p-3">
-              <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(r)}>
-                <span className="block truncate text-[14px] font-medium">{r.title}</span>
-                <span className="block truncate text-[12px] text-orv-text2">
-                  {formatMoney(r.amountMinor, r.currency)} · {spec ? describeSpec(spec) : 'custom'}
-                  {nxt[0] ? ` · next ${nxt[0]}` : ''}
-                  {categories.find((c) => c.id === r.categoryId)
-                    ? ` · ${categories.find((c) => c.id === r.categoryId)!.name}`
-                    : ''}
-                </span>
-              </button>
-              {r.paused ? (
-                <Badge tone="warning">Paused</Badge>
-              ) : r.mode === 'remind' ? (
-                <Badge>Reminder</Badge>
-              ) : null}
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={r.paused ? `Resume ${r.title}` : `Pause ${r.title}`}
-                onClick={() => void saveRecurring(r.id, { paused: !r.paused })}
-              >
-                {r.paused ? <Play size={14} /> : <Pause size={14} />}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Delete ${r.title}`}
-                onClick={() => {
-                  void removeRecurring(r.id);
-                  toast({ title: 'Schedule removed', body: 'Entries already added stay.' });
-                }}
-              >
-                <Trash2 size={14} />
-              </Button>
-            </div>
-          );
-        })
-      ) : (
-        <p className="text-small text-orv-text2">
-          Nothing repeats yet. Add rent, a subscription or your salary once and it shows up on its day.
-        </p>
-      )}
-      <Button variant="secondary" onClick={() => setAdding(true)}>
-        <Plus size={14} /> New repeating entry
-      </Button>
-      <AddTransactionSheet
-        open={adding || !!edit}
-        recurring={edit}
-        seed={{ rrule: 'FREQ=MONTHLY;BYMONTHDAY=1' }}
-        onClose={() => {
-          setAdding(false);
-          setEdit(null);
-        }}
-      />
-    </div>
   );
 }
 

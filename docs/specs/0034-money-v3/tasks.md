@@ -53,9 +53,34 @@ Steps from spec §15. Each ships on its own.
   - [x] Web: Cards view (cash, dues, cost of debt, your cards, details, share, shared links, review) and /l/[id]
   - [x] Phone: Cards sheet with the same, no screenshots while details show, WhatsApp with photos (CardShare.kt),
         the review opened from its push; card form gets cash charge, yearly fee and the reminder switch
-- [ ] 6. Spending fixes and insight; remove repeating transactions and bills; drop their tables a release later
+- [x] 6. Spending fixes and insight; remove repeating transactions and bills; drop their tables a release later
+  - [x] `packages/money`: `isSpending` (one rule for every sum), refunds in `summarise`, `spendChange` (six months);
+        the Dart copies in `money.dart`
+  - [x] API: bills and repeating services, their jobs and the from-inbox route removed; old job schedulers cleared at
+        start; Home dues are money owed only; GET /money/insights carries `change`
+  - [x] Web: tabs Now, Spending, Accounts, Cards, History; Spending has budgets and how spending changed beside (or
+        under) the list; repeating, bills and "Track it" removed
+  - [x] Phone: Now, Spending, Accounts; Repeats, bills, Upcoming and "Track it" removed
+  - [ ] Next release: drop `money_recurring` and `money_bills` and their sync entities
 
 ## Choices made while building
+
+Step 6:
+
+- The sync entities for repeating entries and bills stay registered for one release, so an older app syncing them gets
+  no error. Nothing makes, shows or acts on them. Their tables go next release.
+- There is no full Money export to point to, so the tables just stay in the database until then.
+- The old hourly jobs (`money-recurring`, `money-bills-tick`) are cleared from the queue when the server starts.
+- Home's money dues now come only from money owed (IOUs): Remind tomorrow and Open. Mark paid went with bills.
+- A credit filed under Refunds that isn't linked to a payment lowers that month's spending (never below zero), and is
+  never income. A linked refund comes off its payment's category, as before.
+- Spending leaves out cash from a card and a card's costs of debt (interest, fees, GST) everywhere, on both apps.
+- How spending changed is worked out over the six months up to the last full one. The web works it out itself; the
+  phone reads it from GET /money/insights.
+- The phone has three tabs (Now, Spending, Accounts): five don't fit its width. Cards and History open from In hand as
+  before.
+- On the web the Spending panel sits beside the list only on very wide screens; otherwise it goes under the list,
+  where the table keeps its columns.
 
 Step 5:
 
@@ -113,7 +138,7 @@ Step 2:
 - The old single balance on an account still counts, as a point the person gave, until a newer figure arrives.
 - Balance points sync in full for now (see step 3).
 - Left for later steps: asking when a matching credit arrives for expected money (step 5, with groups); the new tab
-  row Now, Spending, Accounts, Cards, History (step 6).
+  row Now, Spending, Accounts, Cards, History (step 6, done).
 
 Step 1:
 

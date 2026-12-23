@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/state.dart';
 import '../sync/sync_client.dart';
 import 'accounts.dart';
+import 'days.dart' show isCostOfDebt;
 import 'match.dart';
 import 'parse.dart';
 import 'spend_date.dart';
@@ -13,9 +14,7 @@ const moneyAccount = 'money.account';
 const moneyCategory = 'money.category';
 const moneyTransaction = 'money.transaction';
 const moneyBudget = 'money.budget';
-const moneyRecurring = 'money.recurring';
 const moneyIou = 'money.iou';
-const moneyBill = 'money.bill';
 // spec 0034 step 2
 const moneyPool = 'money.pool';
 const moneyPoint = 'money.point';
@@ -67,6 +66,9 @@ class TxItem {
 
   /// left out of spending and income: a transfer between your accounts, or not counted
   bool get ignored => transfer || !counted;
+
+  /// part of cash from a card (spec 0034 §5)
+  String? get groupId => data['groupId'] as String?;
 
   /// the name a row shows: your title, else the merchant
   String get label => title.isNotEmpty ? title : merchant;
@@ -165,48 +167,6 @@ class BudgetItem {
   bool get archived => data['archived'] == true;
 }
 
-/// Money that comes on a schedule (rent, subscriptions, salary): the server adds each occurrence on its day, once.
-class RecurringItem {
-  RecurringItem(this.id, this.data);
-  final String id;
-  final Map<String, dynamic> data;
-  String get title => (data['title'] as String?) ?? '';
-  int get amountMinor => (data['amountMinor'] as num?)?.toInt() ?? 0;
-  String get currency => (data['currency'] as String?) ?? 'INR';
-  bool get credit => data['direction'] == 'credit';
-  String get merchant => (data['merchant'] as String?) ?? '';
-  String? get categoryId => data['categoryId'] as String?;
-  String? get accountId => data['accountId'] as String?;
-  String get note => (data['note'] as String?) ?? '';
-  String get rrule => (data['rrule'] as String?) ?? 'FREQ=MONTHLY';
-  String get startDate => (data['startDate'] as String?) ?? '2026-01-01';
-  String get time => (data['time'] as String?) ?? '09:00';
-  String get mode => (data['mode'] as String?) ?? 'add';
-  bool get paused => data['paused'] == true;
-}
-
-/// A bill with a due date (spec 0027 §C): a card statement or utility bill read from mail, an inbox item, or typed.
-class BillItem {
-  BillItem(this.id, this.data);
-  final String id;
-  final Map<String, dynamic> data;
-  String get title => (data['title'] as String?) ?? '';
-  int get amountMinor => (data['amountMinor'] as num?)?.toInt() ?? 0;
-  int? get minDueMinor => (data['minDueMinor'] as num?)?.toInt();
-  String get currency => (data['currency'] as String?) ?? 'INR';
-
-  /// YYYY-MM-DD
-  String get dueDate => (data['dueDate'] as String?) ?? '2000-01-01';
-  String? get accountId => data['accountId'] as String?;
-  String get source => (data['source'] as String?) ?? 'manual';
-
-  /// 'due' | 'paid' | 'dismissed'
-  String get status => (data['status'] as String?) ?? 'due';
-  String? get paidTxId => data['paidTxId'] as String?;
-  String get note => (data['note'] as String?) ?? '';
-  bool get due => status == 'due';
-}
-
 Stream<List<T>> _watch<T>(Ref ref, String entity, T Function(String, Map<String, dynamic>) make) =>
     ref.watch(syncProvider).watch(entity).map((rows) => [for (final r in rows) make(r.id, r.data)]);
 
@@ -219,10 +179,23 @@ final categoriesProvider = StreamProvider<List<CategoryItem>>(
 );
 final accountsProvider = StreamProvider<List<AccountItem>>((ref) => _watch(ref, moneyAccount, AccountItem.new));
 final budgetsProvider = StreamProvider<List<BudgetItem>>((ref) => _watch(ref, moneyBudget, BudgetItem.new));
-final recurringProvider = StreamProvider<List<RecurringItem>>((ref) => _watch(ref, moneyRecurring, RecurringItem.new));
-final billsProvider = StreamProvider<List<BillItem>>(
-  (ref) => _watch(ref, moneyBill, BillItem.new).map((l) => l..sort((a, b) => a.dueDate.compareTo(b.dueDate))),
-);
+
+/// What the spending rule needs (spec 0034 §9): the refunds category, and the cards (their interest and fees are
+/// costs of debt, not spending).
+final spendRulesProvider = Provider<({Set<String> refundCats, Set<String> cardIds})>((ref) {
+  final cats = ref.watch(categoriesProvider).value ?? const <CategoryItem>[];
+  final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
+  return (
+    refundCats: {
+      for (final c in cats)
+        if (c.slug == 'refunds') c.id,
+    },
+    cardIds: {
+      for (final a in accounts)
+        if (a.kind == 'card') a.id,
+    },
+  );
+});
 
 /// A row of one of the step 2 lists (spec 0034): a shared limit, a balance point, a stable debt part, expected money.
 class MoneyRow {
@@ -245,22 +218,34 @@ final iousProvider = StreamProvider<List<IouItem>>(
 
 String monthKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
 
-/// Same rules as `summarise` in packages/money: transfers left out, credits counted as came in; a linked refund
-/// (`refundOf`) is taken off the original's category (at most what it spent that month), never counted as income.
-({int spent, int earned, List<(String?, int)> byCategory}) summarise(List<TxItem> txs, String month) {
+/// Spending, the one rule for both apps (spec 0034 §9; `isSpending` in packages/money): a counted debit that isn't a
+/// move, cash from a card, or a cost of debt on one of [cardIds] (interest, fees, GST).
+bool isSpending(TxItem t, [Set<String> cardIds = const {}]) {
+  if (t.credit || t.ignored || t.groupId != null) return false;
+  return !(t.accountId != null && cardIds.contains(t.accountId) && isCostOfDebt(t.merchant));
+}
+
+/// Same rules as `summarise` in packages/money: spending by [isSpending], counted credits as came in. A refund (linked
+/// by `refundOf`, or filed under one of [refundCats]) is never income, counted or not: a linked one comes off the
+/// original's category in the month it arrives (at most what it spent that month), another off the month.
+({int spent, int earned, List<(String?, int)> byCategory}) summarise(
+  List<TxItem> txs,
+  String month, {
+  Set<String> refundCats = const {},
+  Set<String> cardIds = const {},
+}) {
   var spent = 0, earned = 0;
   final by = <String?, int>{};
   final refunds = <TxItem>[];
   for (final t in txs) {
     if (monthKey(t.occurredAt) != month) continue;
-    if (t.credit && t.refundOf != null && !t.transfer) {
+    if (t.credit && !t.transfer && (t.refundOf != null || refundCats.contains(t.categoryId))) {
       refunds.add(t);
       continue;
     }
-    if (t.ignored) continue;
     if (t.credit) {
-      earned += t.amountMinor;
-    } else {
+      if (!t.ignored) earned += t.amountMinor;
+    } else if (isSpending(t, cardIds)) {
       spent += t.amountMinor;
       by[t.categoryId] = (by[t.categoryId] ?? 0) + t.amountMinor;
     }
@@ -268,6 +253,11 @@ String monthKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.t
   if (refunds.isNotEmpty) {
     final byId = {for (final t in txs) t.id: t};
     for (final r in refunds) {
+      if (r.refundOf == null) {
+        final off = r.amountMinor.clamp(0, spent);
+        spent -= off;
+        continue;
+      }
       final original = byId[r.refundOf];
       final cat = original?.categoryId ?? r.categoryId;
       final back = r.amountMinor.clamp(0, by[cat] ?? 0);
@@ -432,9 +422,6 @@ class MoneyActions {
   Future<void> remove(String id) => _then(sync.remove(moneyTransaction, id));
   Future<String> saveBudget(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyBudget, fields, id: id));
   Future<void> removeBudget(String id) => _then(sync.remove(moneyBudget, id));
-  Future<String> saveRecurring(String? id, Map<String, dynamic> fields) =>
-      _then(sync.upsert(moneyRecurring, fields, id: id));
-  Future<void> removeRecurring(String id) => _then(sync.remove(moneyRecurring, id));
   Future<String> saveAccount(String? id, Map<String, dynamic> fields) =>
       _then(sync.upsert(moneyAccount, fields, id: id));
 
@@ -446,8 +433,6 @@ class MoneyActions {
       _then(sync.upsert(moneyCategory, fields, id: id));
   Future<String> saveIou(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyIou, fields, id: id));
   Future<void> removeIou(String id) => _then(sync.remove(moneyIou, id));
-  Future<String> saveBill(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyBill, fields, id: id));
-  Future<void> removeBill(String id) => _then(sync.remove(moneyBill, id));
 
   Future<T> _then<T>(Future<T> f) async {
     final r = await f;
@@ -488,14 +473,14 @@ String transactionsCsv(List<TxItem> list, List<CategoryItem> cats, List<AccountI
   return '${rows.map((r) => r.map(_csv).join(',')).join('\n')}\n';
 }
 
-/// Spending per day of a month for the dashboard chart (0 for quiet days; transfers and income left out), up to
-/// [upTo] (today). Same as dailySpend in packages/money.
-List<int> dailySpend(List<TxItem> txs, String month, {int? upTo}) {
+/// Spending per day of a month for the dashboard chart (0 for quiet days; [isSpending] only), up to [upTo] (today).
+/// Same as dailySpend in packages/money.
+List<int> dailySpend(List<TxItem> txs, String month, {int? upTo, Set<String> cardIds = const {}}) {
   final y = int.parse(month.substring(0, 4)), m = int.parse(month.substring(5, 7));
   final days = DateTime(y, m + 1, 0).day;
   final by = List<int>.filled(days, 0);
   for (final t in txs) {
-    if (t.transfer || t.credit || monthKey(t.occurredAt) != month) continue;
+    if (!isSpending(t, cardIds) || monthKey(t.occurredAt) != month) continue;
     by[t.occurredAt.day - 1] += t.amountMinor;
   }
   return by.sublist(0, (upTo ?? days).clamp(0, days));

@@ -98,8 +98,8 @@ describe('refunds (spec 0027 §D)', () => {
       title: 'Refund from Myntra for ₹999 (5 Dec)?',
       action: { kind: 'link-refund', txId: back.id, refundOf: shirt.id },
     });
-    // the linked ₹100 is off spending
-    expect(r.pace.spentMinor).toBe(2499_00 + 999_00 - 100_00);
+    // the linked ₹100 is off spending, and so is the ₹300 filed under Refunds (spec 0034 §9): never income
+    expect(r.pace.spentMinor).toBe(2499_00 + 999_00 - 100_00 - 300_00);
   });
 });
 
@@ -205,8 +205,7 @@ describe('upcoming: bills, repeating payments and subscriptions (spec 0027 §C)'
       bills,
     });
     expect(r.upcoming.map((u) => u.title)).toEqual(['Electricity', 'HDFC card bill', 'Netflix']);
-    expect(r.cards.find((c) => c.kind === 'upcoming')!.title).toMatch(
-      /HDFC card bill due this week · ₹18,450/,
-    );
+    // no 'due this week' card any more (spec 0034 §10)
+    expect(r.cards.find((c) => c.kind === 'upcoming')).toBeUndefined();
   });
 });

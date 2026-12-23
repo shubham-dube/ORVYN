@@ -16,11 +16,14 @@ import {
 const fmt = (m: number) => `₹${Math.round(m / 100)}`;
 
 describe('the remembered view', () => {
-  it('reads a known view and falls back to Overview', () => {
-    expect(readMoneyView('plans')).toBe('plans');
-    expect(readMoneyView('activity')).toBe('activity');
-    expect(readMoneyView('board')).toBe('overview');
-    expect(readMoneyView(null)).toBe('overview');
+  it('reads a known view, opens an old one where its things went, and falls back to Now', () => {
+    expect(readMoneyView('accounts')).toBe('accounts');
+    expect(readMoneyView('cards')).toBe('cards');
+    expect(readMoneyView('overview')).toBe('now');
+    expect(readMoneyView('activity')).toBe('spending');
+    expect(readMoneyView('plans')).toBe('spending');
+    expect(readMoneyView('board')).toBe('now');
+    expect(readMoneyView(null)).toBe('now');
   });
 });
 

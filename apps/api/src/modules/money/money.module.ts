@@ -38,7 +38,6 @@ import { AccessService } from '../access/access.service';
 import { ConnectionsModule } from '../connections/connections.module';
 import { InboxModule } from '../inbox/inbox.module';
 import { AccountsService } from './accounts.service';
-import { BillsService } from './bills.service';
 import { StandingService } from './standing.service';
 import { MailCaptureService } from './mail.service';
 import { findRecorded, last4Of, mergeTargetOf } from './sightings';
@@ -63,7 +62,6 @@ import {
 import { StatementsService } from './statements.service';
 import { CardsService } from './cards.service';
 import { DaysService } from './days.service';
-import { RecurringService } from './recurring.service';
 import { ReviewService } from './review.service';
 import { SERVER_DEVICE, serverOrigin, SyncService } from '../sync/sync.service';
 
@@ -242,6 +240,8 @@ class MoneyEntities implements OnModuleInit {
         validate: (tx, ownerId, f) => mine(tx, moneyCategories, ownerId, f.categoryId, 'category'),
       }),
     );
+    // Repeating entries and bills are removed (spec 0034 §10). Their tables stay one release, synced as they are so
+    // older apps don't fail, and are in the export; nothing reads them. Dropped in the next release.
     this.registry.register(
       tableEntity({
         name: MONEY_RECURRING,
@@ -320,12 +320,10 @@ class MoneyEntities implements OnModuleInit {
     CardsService,
     MoneyEntities,
     AccountsService,
-    RecurringService,
     ReviewService,
-    BillsService,
     MailCaptureService,
   ],
   controllers: [MoneyController],
-  exports: [ReviewService, BillsService, AccountsService, StandingService, DaysService],
+  exports: [ReviewService, AccountsService, StandingService, DaysService],
 })
 export class MoneyModule {}

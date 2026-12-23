@@ -34,11 +34,9 @@ import { DB, type Db } from '../../db/db.module';
 import { ZodPipe } from '../../common/zod.pipe';
 import { Auth, type AuthContext, RequireEntitlement } from '../auth/auth.decorators';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
-import { type BillIn, moneyInsights, occurredAtFor, parseSpend, type Upcoming } from '@orvyn/money';
-import { occurrences } from '@orvyn/today-plan';
-import { moneyBills, moneyBudgets, moneyCategories, moneyRecurring, moneyTransactions } from './money.schema';
+import { moneyInsights, occurredAtFor, parseSpend, spendChange } from '@orvyn/money';
+import { moneyAccounts, moneyBudgets, moneyCategories, moneyTransactions } from './money.schema';
 import { AccountsService } from './accounts.service';
-import { BillsService } from './bills.service';
 import { DaysService } from './days.service';
 import { StatementsService } from './statements.service';
 import { CardsService } from './cards.service';
@@ -58,7 +56,6 @@ export class MoneyController {
     private readonly sync: SyncService,
     private readonly review: ReviewService,
     private readonly mail: MailCaptureService,
-    private readonly bills: BillsService,
     private readonly accounts: AccountsService,
     private readonly days: DaysService,
     private readonly statements: StatementsService,
@@ -206,17 +203,6 @@ export class MoneyController {
     return this.mail.saveSettings(a.userId, b);
   }
 
-  /** "Add to Money" on a bill in the smart inbox (spec 0027 §C). The same item twice is one bill. */
-  @Post('bills/from-inbox/:itemId')
-  @HttpCode(200)
-  async billFromInbox(@Auth() a: AuthContext, @Param('itemId', ParseUUIDPipe) itemId: string) {
-    const r = await this.bills.fromInbox(a.userId, itemId);
-    if (r === 'not-found') throw notFound();
-    if (r === 'not-a-bill')
-      throw badRequest('not_a_bill', 'That mail has no amount and due date to add as a bill.');
-    return r;
-  }
-
   /**
    * This month at a glance, for small clients (the Chrome extension): spent and came in (transfers not counted),
    * the latest entries, and how many captured payments wait for a look (spec 0007 C4).
@@ -344,8 +330,8 @@ export class MoneyController {
     const month = monthQ ?? current;
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw badRequest('bad_month', 'Month is YYYY-MM.');
     const [y, m] = month.split('-').map(Number) as [number, number];
-    // this month and the four before it: enough for usual amounts and subscriptions
-    const from = instantAt(y, m - 4, 1, 0, 0, tz);
+    // this month and the five before it: usual amounts, subscriptions, and how spending changed over six months
+    const from = instantAt(y, m - 5, 1, 0, 0, tz);
     const to = instantAt(y, m + 1, 1, 0, 0, tz);
     const rows = await this.db
       .select()
@@ -366,83 +352,58 @@ export class MoneyController {
     const overall = budgets
       .filter((b) => !b.archived && b.categoryId === null && b.from <= month)
       .sort((p, q) => q.from.localeCompare(p.from))[0];
-    const recurring = await this.db
-      .select()
-      .from(moneyRecurring)
-      .where(and(eq(moneyRecurring.ownerId, a.userId), isNull(moneyRecurring.deletedAt)));
-    // still to come: from tomorrow (today's may already be in) to the month's end, and the next 14 days for Upcoming
-    const today = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
-    const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-    const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    const in14 = new Date(Date.parse(`${today}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-    const until = month === current && in14 > monthEnd ? in14 : monthEnd;
-    const upcoming: Upcoming[] = [];
-    for (const r of recurring.filter((r) => !r.paused)) {
-      try {
-        for (const o of occurrences(
-          r.rrule,
-          { date: r.startDate, timeZone: r.timeZone },
-          new Date(`${month === current ? tomorrow : `${month}-01`}T00:00:00Z`),
-          new Date(`${until}T00:00:00Z`),
-        ))
-          if (!r.endDate || o.date! <= r.endDate)
-            upcoming.push({
-              id: r.id,
-              title: r.title,
-              merchant: r.merchant,
-              amountMinor: r.amountMinor,
-              direction: r.direction as 'debit',
-              date: o.date!,
-            });
-      } catch {
-        /* a rule ORVYN can't read: skip it */
-      }
-    }
-    const bills: BillIn[] = (
-      await this.db
-        .select()
-        .from(moneyBills)
-        .where(and(eq(moneyBills.ownerId, a.userId), isNull(moneyBills.deletedAt)))
-    ).map((b) => ({
-      id: b.id,
-      title: b.title,
-      amountMinor: b.amountMinor,
-      minDueMinor: b.minDueMinor,
-      dueDate: b.dueDate,
-      status: b.status,
-    }));
     const cats = await this.db
-      .select({ id: moneyCategories.id, slug: moneyCategories.slug })
+      .select({ id: moneyCategories.id, slug: moneyCategories.slug, name: moneyCategories.name })
       .from(moneyCategories)
       .where(and(eq(moneyCategories.ownerId, a.userId), isNull(moneyCategories.deletedAt)));
     const refundsCat = cats.find((c) => c.slug === 'refunds')?.id;
-    return moneyInsights({
-      txs: rows.map((t) => ({
-        id: t.id,
-        amountMinor: t.amountMinor,
-        direction: t.direction as 'debit' | 'credit',
-        occurredAt: t.occurredAt.toISOString(),
-        merchant: t.merchant,
-        categoryId: t.categoryId,
-        transfer: t.transfer,
-        counted: t.counted,
-        reviewed: t.reviewed,
-        refundOf: t.refundOf,
-        refund: !!refundsCat && t.categoryId === refundsCat,
-        source: t.source,
-        accountId: t.accountId,
-        dedupeKey: t.dedupeKey,
-      })),
-      bills,
-      quietCategoryIds: cats.filter((c) => c.slug === 'rent' || c.slug === 'bills').map((c) => c.id),
-      upcomingDays: 14,
-      month,
-      timeZone: tz,
-      now,
-      budgetMinor: overall?.amountMinor ?? null,
-      upcoming,
-      tracked: recurring.flatMap((r) => [r.title, r.merchant].filter(Boolean)),
-    });
+    const cards = await this.db
+      .select({ id: moneyAccounts.id })
+      .from(moneyAccounts)
+      .where(
+        and(
+          eq(moneyAccounts.ownerId, a.userId),
+          eq(moneyAccounts.kind, 'card'),
+          isNull(moneyAccounts.deletedAt),
+        ),
+      );
+    const cardIds = new Set(cards.map((c) => c.id));
+    const txs = rows.map((t) => ({
+      id: t.id,
+      amountMinor: t.amountMinor,
+      direction: t.direction as 'debit' | 'credit',
+      occurredAt: t.occurredAt.toISOString(),
+      merchant: t.merchant,
+      categoryId: t.categoryId,
+      transfer: t.transfer,
+      counted: t.counted,
+      reviewed: t.reviewed,
+      refundOf: t.refundOf,
+      refund: !!refundsCat && t.categoryId === refundsCat,
+      source: t.source,
+      accountId: t.accountId,
+      groupId: t.groupId,
+      dedupeKey: t.dedupeKey,
+    }));
+    // six months up to the last full one (spec 0034 §9), the same card the web works out for itself
+    const last =
+      month === current ? (m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`) : month;
+    const change = spendChange({ txs, month: last, timeZone: tz, categories: cats, cardIds });
+    return {
+      ...moneyInsights({
+        txs,
+        quietCategoryIds: cats.filter((c) => c.slug === 'rent' || c.slug === 'bills').map((c) => c.id),
+        upcomingDays: 14,
+        month,
+        timeZone: tz,
+        now,
+        budgetMinor: overall?.amountMinor ?? null,
+        // repeating entries and bills are gone (spec 0034 §10)
+        upcoming: [],
+        tracked: [],
+      }),
+      change,
+    };
   }
 
   /** What ORVYN learned about merchants from the person's answers (spec 0007 C1). */

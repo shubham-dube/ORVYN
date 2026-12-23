@@ -2,8 +2,6 @@
 
 import {
   type Account,
-  type Bill,
-  BillFields,
   type Budget,
   type Category,
   type Expected,
@@ -12,7 +10,6 @@ import {
   type MoneyDay,
   type MoneyGroup,
   MONEY_ACCOUNT,
-  MONEY_BILL,
   MONEY_BUDGET,
   MONEY_CATEGORY,
   MONEY_DAY,
@@ -21,12 +18,10 @@ import {
   MONEY_EXPECTED,
   MONEY_POINT,
   MONEY_POOL,
-  MONEY_RECURRING,
   MONEY_STABLE,
   MONEY_TRANSACTION,
   type Point,
   type Pool,
-  type Recurring,
   type StablePart,
   type Transaction,
   TransactionFields,
@@ -51,11 +46,8 @@ interface MoneyCtx {
   categories: Category[];
   transactions: Transaction[];
   budgets: Budget[];
-  recurring: Recurring[];
   /** who owes whom (spec 0014) */
   ious: Iou[];
-  /** bills with a due date (spec 0027 §C) */
-  bills: Bill[];
   /** spec 0034 step 2: shared limits, balance points, stable debt parts, expected money */
   pools: Pool[];
   points: Point[];
@@ -72,7 +64,6 @@ interface MoneyCtx {
     f: Record<string, unknown>,
   ): Promise<string>;
   drop(entity: string, id: string): Promise<void>;
-  saveBill(id: string | null, f: Partial<Bill>): Promise<string>;
   saveIou(id: string | null, f: Partial<Iou>): Promise<string>;
   removeIou(id: string): Promise<void>;
   addTransaction(f: Partial<Transaction> & { amountMinor: number }): Promise<string>;
@@ -82,8 +73,6 @@ interface MoneyCtx {
   saveAccount(id: string | null, f: Partial<Account>): Promise<string>;
   saveBudget(id: string | null, f: Partial<Budget>): Promise<string>;
   removeBudget(id: string): Promise<void>;
-  saveRecurring(id: string | null, f: Partial<Recurring>): Promise<string>;
-  removeRecurring(id: string): Promise<void>;
   /** ORVYN's own export brought back → transactions (rows already recorded are skipped); returns how many were added */
   importStatement(
     rows: StatementRow[],
@@ -101,9 +90,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [recurring, setRecurring] = useState<Recurring[]>([]);
   const [ious, setIous] = useState<Iou[]>([]);
-  const [bills, setBills] = useState<Bill[]>([]);
   const [pools, setPools] = useState<Pool[]>([]);
   const [points, setPoints] = useState<Point[]>([]);
   const [stable, setStable] = useState<StablePart[]>([]);
@@ -114,14 +101,12 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, r, d, bl, po, pt, st, ex, dy, gr] = await Promise.all([
+    const [a, c, t, b, d, po, pt, st, ex, dy, gr] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
       client.list<Budget>(MONEY_BUDGET),
-      client.list<Recurring>(MONEY_RECURRING),
       client.list<Iou>(MONEY_IOU),
-      client.list<Bill>(MONEY_BILL),
       client.list<Pool>(MONEY_POOL),
       client.list<Point>(MONEY_POINT),
       client.list<StablePart>(MONEY_STABLE),
@@ -148,9 +133,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       t.map((x) => ({ ...TX_DEFAULTS, ...x })).sort((x, y) => y.occurredAt.localeCompare(x.occurredAt)),
     );
     setBudgets(b);
-    setRecurring(r);
     setIous(d.map((x) => ({ ...IOU_DEFAULTS, ...x })));
-    setBills(bl.map((x) => ({ ...BILL_DEFAULTS, ...x })).sort((x, y) => x.dueDate.localeCompare(y.dueDate)));
     setReady(true);
     if (!c.length && !setupAsked.current) {
       setupAsked.current = true;
@@ -171,9 +154,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       categories,
       transactions,
       budgets,
-      recurring,
       ious,
-      bills,
       pools,
       points,
       stable,
@@ -183,8 +164,6 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       put: (entity, id, f) =>
         write(async (c) => (id ? (await c.upsert(entity, f, id), id) : c.upsert(entity, f))),
       drop: (entity, id) => write((c) => c.remove(entity, id)),
-      saveBill: (id, f) =>
-        write(async (c) => (id ? (await c.upsert(MONEY_BILL, f, id), id) : c.upsert(MONEY_BILL, f))),
       saveIou: (id, f) =>
         write(async (c) => (id ? (await c.upsert(MONEY_IOU, f, id), id) : c.upsert(MONEY_IOU, f))),
       removeIou: (id) => write((c) => c.remove(MONEY_IOU, id)),
@@ -199,11 +178,6 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       saveBudget: (id, f) =>
         write(async (c) => (id ? (await c.upsert(MONEY_BUDGET, f, id), id) : c.upsert(MONEY_BUDGET, f))),
       removeBudget: (id) => write((c) => c.remove(MONEY_BUDGET, id)),
-      saveRecurring: (id, f) =>
-        write(async (c) =>
-          id ? (await c.upsert(MONEY_RECURRING, f, id), id) : c.upsert(MONEY_RECURRING, f),
-        ),
-      removeRecurring: (id) => write((c) => c.remove(MONEY_RECURRING, id)),
       importStatement: async (rows, accountId) =>
         write(async (c) => {
           const seen = [...transactions];
@@ -275,9 +249,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     categories,
     transactions,
     budgets,
-    recurring,
     ious,
-    bills,
     pools,
     points,
     stable,
@@ -292,7 +264,6 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
 
 /** Defaults for fields a record written offline doesn't carry yet. */
 const TX_DEFAULTS = TransactionFields.omit({ amountMinor: true, occurredAt: true }).parse({});
-const BILL_DEFAULTS = BillFields.omit({ title: true, amountMinor: true, dueDate: true }).parse({});
 const IOU_DEFAULTS = IouFields.omit({
   person: true,
   direction: true,

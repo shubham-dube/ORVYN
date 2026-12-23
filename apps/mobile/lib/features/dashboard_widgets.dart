@@ -367,9 +367,10 @@ class MoneyCard extends ConsumerWidget {
     final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
     final budgets = ref.watch(budgetsProvider).value ?? const <BudgetItem>[];
     final month = monthKey(now);
-    final s = summarise(txs, month);
+    final rules = ref.watch(spendRulesProvider);
+    final s = summarise(txs, month, refundCats: rules.refundCats, cardIds: rules.cardIds);
     final overall = budgetProgress(budgets, txs, month).where((b) => b.budget.categoryId == null).firstOrNull;
-    final daily = dailySpend(txs, month, upTo: now.day);
+    final daily = dailySpend(txs, month, upTo: now.day, cardIds: rules.cardIds);
     final fresh = txs.where((t) => !t.reviewed).length;
     return _card(
       context,

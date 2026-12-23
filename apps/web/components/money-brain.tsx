@@ -12,9 +12,7 @@ import {
   monthOf,
   refundCandidates,
   suggestMerchants,
-  type Upcoming,
 } from '@orvyn/money';
-import { occurrences } from '@orvyn/today-plan';
 import {
   CalendarClock,
   Copy,
@@ -53,59 +51,29 @@ export function useProfiles() {
 }
 
 /**
- * The month read for you (spec 0013, 0027): the pace, the insight cards and what is coming in the next 14 days —
- * bills, repeating payments and subscriptions found — all from the local mirror.
+ * The month read for you (spec 0013, 0027): the pace and the insight cards, all from the local mirror.
  */
 export function useMonthInsights(month: string) {
-  const { transactions, budgets, recurring, bills, categories } = useMoney();
+  const { transactions, budgets, categories } = useMoney();
   return useMemo(() => {
     const tz = zone();
     const now = new Date();
     const overall = budgets
       .filter((b) => !b.archived && b.categoryId === null && b.from <= month)
       .sort((a, b) => b.from.localeCompare(a.from))[0];
-    const [y, m] = month.split('-').map(Number) as [number, number];
-    const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
-    const current = monthOf(now.toISOString(), tz) === month;
-    const from = current ? new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10) : `${month}-01`;
-    // the pace needs this month's; Upcoming looks 14 days ahead, past the month's end
-    const ahead = new Date(Date.parse(`${today}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-    const end = current && ahead > monthEnd ? ahead : monthEnd;
-    const upcoming: Upcoming[] = [];
-    for (const r of recurring.filter((r) => !r.paused))
-      try {
-        for (const o of occurrences(
-          r.rrule,
-          { date: r.startDate, timeZone: r.timeZone },
-          new Date(`${from}T00:00:00Z`),
-          new Date(`${end}T00:00:00Z`),
-        ))
-          if (!r.endDate || o.date! <= r.endDate)
-            upcoming.push({
-              title: r.title,
-              amountMinor: r.amountMinor,
-              direction: r.direction,
-              date: o.date!,
-              id: r.id,
-              merchant: r.merchant,
-            });
-      } catch {
-        /* a rule we can't read */
-      }
     return moneyInsights({
       txs: transactions,
       month,
       timeZone: tz,
       now,
       budgetMinor: overall?.amountMinor ?? null,
-      upcoming,
-      tracked: recurring.flatMap((r) => [r.title, r.merchant].filter(Boolean)),
-      bills: bills.map((b) => ({ ...b, minDueMinor: b.minDueMinor ?? null })),
+      // repeating entries and bills are gone (spec 0034 §10)
+      upcoming: [],
+      tracked: [],
       quietCategoryIds: categories.filter((c) => c.slug === 'bills' || c.slug === 'rent').map((c) => c.id),
       upcomingDays: 14,
     });
-  }, [transactions, budgets, recurring, bills, categories, month]);
+  }, [transactions, budgets, categories, month]);
 }
 
 const ICON: Record<string, React.ReactNode> = {
@@ -129,7 +97,6 @@ const TONE: Record<Insight['tone'], string> = {
 const CTA: Record<string, string> = {
   'open-tx': 'Look at it',
   'open-merchant': 'History',
-  'track-recurring': 'Track it',
   categorise: 'File them',
   'review-duplicates': 'Check them',
   'link-refund': 'Link it',
@@ -142,11 +109,9 @@ const CTA: Record<string, string> = {
 export function InsightCards({
   month,
   onOpenTx,
-  onTrack,
 }: {
   month: string;
   onOpenTx(id: string): void;
-  onTrack(seed: { merchant: string; amountMinor: number; day: number; categoryId: string | null }): void;
 }) {
   const { cards } = useMonthInsights(month);
   const { transactions, categories, updateTransaction } = useMoney();
@@ -172,16 +137,6 @@ export function InsightCards({
           tone: 'success',
           action: { label: 'Undo', run: () => void updateTransaction(a.txId, fields) },
         });
-    } else if (a.kind === 'track-recurring') {
-      const last = transactions
-        .filter((t) => merchantKey(t.merchant) === merchantKey(a.merchant))
-        .sort((x, y) => y.occurredAt.localeCompare(x.occurredAt))[0];
-      onTrack({
-        merchant: a.merchant,
-        amountMinor: a.amountMinor,
-        day: last ? new Date(last.occurredAt).getDate() : 1,
-        categoryId: last?.categoryId ?? null,
-      });
     }
   };
   return (

@@ -49,7 +49,7 @@ export async function openTask(page: Page, title: string) {
 }
 
 /** Money has three views (spec 0027 §E); the choice is remembered, so tests pick the one they read. */
-export async function showMoney(page: Page, view: 'Overview' | 'Activity' | 'Cards' | 'Plans' | 'History') {
+export async function showMoney(page: Page, view: 'Now' | 'Spending' | 'Accounts' | 'Cards' | 'History') {
   await page
     .getByRole('radiogroup', { name: 'Money view' })
     .getByRole('radio', { name: new RegExp(`^${view}`) })

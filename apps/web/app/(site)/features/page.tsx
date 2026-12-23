@@ -30,7 +30,7 @@ const PARTS: { name: string; tag: string; points: string[] }[] = [
     points: [
       'Bank SMS and UPI app alerts become entries on your phone — the messages never leave it.',
       'A notification asks what each payment was: tap a category, reply “split 3”, or “not mine”.',
-      'It learns merchants from your answers; budgets, repeating bills, statements, exports.',
+      'It learns merchants from your answers; budgets, cards, statements, exports.',
     ],
   },
   {

@@ -102,15 +102,15 @@ describe('insights for a month (spec 0013)', () => {
     expect(r.pace.safePerDayMinor).toBe(Math.floor((60_000_00 - r.pace.spentMinor - 15_000_00) / 10));
     expect(kinds.slice(0, 2)).toEqual(['pace', 'safe']);
   });
-  it('spots an unusual charge, a double charge, a price rise, a new subscription and a bill this week', () => {
+  it('spots an unusual charge, a double charge and a price rise; steady charges and bills make no card (spec 0034 §9)', () => {
     expect(r.cards.find((c) => c.kind === 'unusual')).toMatchObject({
       merchant: 'Swiggy',
       title: expect.stringMatching(/usually ₹350/),
     });
     expect(r.cards.find((c) => c.kind === 'duplicate')).toMatchObject({ merchant: 'Uber' });
     expect(r.cards.find((c) => c.kind === 'price')!.title).toMatch(/Netflix went up: ₹499 → ₹649/);
-    expect(r.cards.find((c) => c.kind === 'new-subscription')).toMatchObject({ merchant: 'Netflix' });
-    expect(r.cards.find((c) => c.kind === 'upcoming')!.title).toMatch(/Rent due this week · ₹15,000/);
+    expect(r.cards.find((c) => c.kind === 'new-subscription')).toBeUndefined();
+    expect(r.cards.find((c) => c.kind === 'upcoming')).toBeUndefined();
     expect(r.cards.find((c) => c.kind === 'uncategorised')).toBeTruthy();
     // alerts before warnings, after the pace
     expect(kinds.indexOf('duplicate')).toBeLessThan(kinds.indexOf('unusual'));

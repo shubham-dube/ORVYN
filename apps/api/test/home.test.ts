@@ -123,13 +123,27 @@ beforeAll(async () => {
     source: 'sms',
     reviewed: false,
   });
-  await push(me, 'money.bill', airtel, { title: 'Airtel bill', amountMinor: 99_900, dueDate: day(1) });
-  await push(me, 'money.bill', power, { title: 'Electricity', amountMinor: 210_000, dueDate: TODAY });
-  await push(me, 'money.recurring', netflix, {
-    title: 'Netflix',
+  // what's due on Home: debts with a date (bills and repeating entries are gone, spec 0034 §10)
+  await push(me, 'money.iou', airtel, {
+    person: 'Meera',
+    direction: 'i_owe',
+    startedAt: at(0, '08:00'),
+    amountMinor: 99_900,
+    dueDate: day(1),
+  });
+  await push(me, 'money.iou', power, {
+    person: 'Rohan',
+    direction: 'i_owe',
+    startedAt: at(0, '08:00'),
+    amountMinor: 210_000,
+    dueDate: TODAY,
+  });
+  await push(me, 'money.iou', netflix, {
+    person: 'Kiran',
+    direction: 'owed_to_me',
+    startedAt: at(0, '08:00'),
     amountMinor: 64_900,
-    rrule: 'FREQ=MONTHLY',
-    startDate: day(2),
+    dueDate: day(2),
   });
   await push(me, 'library.doc', doc, {
     kind: 'note',
@@ -212,7 +226,7 @@ describe('Home v2 (spec 0029)', () => {
       monthSpentMinor: 45_000,
       budgetMinor: 5_000_000,
       toCheck: 1,
-      nextDue: { billId: power, title: 'Electricity', amountMinor: 210_000, dueDate: TODAY },
+      nextDue: { title: 'Pay back Rohan', amountMinor: 210_000, dueDate: TODAY },
     });
     expect(v.badges).toMatchObject({ today: 3, money: 1, drop: 1, library: 1, ipo: 1 });
     expect(v.markets).toHaveLength(1);
@@ -222,13 +236,13 @@ describe('Home v2 (spec 0029)', () => {
     const v = await get(me);
     const all = [...v.needsYou, ...v.moreItems];
     expect(new Set(all.map((i: any) => i.id)).size).toBe(all.length);
-    expect(item(v, `due:bill:${power}`)).toMatchObject({
+    expect(item(v, `due:iou:${power}`)).toMatchObject({
       kind: 'due',
       at: TODAY,
       urgency: 0,
-      acts: [{ kind: 'mark_paid' }, { kind: 'remind_tomorrow' }],
+      acts: [{ kind: 'remind_tomorrow' }, { kind: 'open' }],
     });
-    expect(item(v, `due:recurring:${netflix}:${day(2)}`)).toMatchObject({ at: day(2), urgency: 1 });
+    expect(item(v, `due:iou:${netflix}`)).toMatchObject({ at: day(2), urgency: 1 });
     const pay = item(v, 'payments');
     expect(pay.acts[0]).toMatchObject({ kind: 'file_payment', txId: expect.any(String) });
     expect(pay.acts[0].suggestions.length).toBeGreaterThan(0);
@@ -260,7 +274,7 @@ describe('Home v2 (spec 0029)', () => {
     expect(v.ipos).toEqual([]);
     // a module they don't have: no acting on it
     expect((await act(friend, 'payments', { kind: 'file_payment', categoryId: food })).status).toBe(403);
-    expect((await act(friend, `due:bill:${airtel}`, { kind: 'mark_paid' })).status).toBe(403);
+    expect((await act(friend, `due:iou:${airtel}`, { kind: 'remind_tomorrow' })).status).toBe(403);
   });
 
   it('a slow source is answered stale from the last good value, in parallel (AC1)', async () => {
@@ -342,13 +356,10 @@ describe('Home v2 (spec 0029)', () => {
     const pay = item(v, 'payments');
     expect((await act(me, 'payments', { kind: 'file_payment' })).status).toBe(400);
     expect((await act(me, 'payments', { kind: 'file_payment', categoryId: food })).status).toBe(200);
-    // bill: mark paid
-    expect((await act(me, `due:bill:${power}`, { kind: 'mark_paid' })).status).toBe(200);
-    // bill: remind tomorrow (and out of sight till then)
-    expect((await act(me, `due:bill:${airtel}`, { kind: 'remind_tomorrow' })).status).toBe(200);
-    // a schedule's date: paid
-    const nf = `due:recurring:${netflix}:${day(2)}`;
-    expect((await act(me, nf, { kind: 'mark_paid' })).status).toBe(200);
+    // a debt's date: remind tomorrow (and out of sight till then); there's no Mark paid on Home
+    expect((await act(me, `due:iou:${power}`, { kind: 'mark_paid' })).status).toBe(400);
+    expect((await act(me, `due:iou:${power}`, { kind: 'remind_tomorrow' })).status).toBe(200);
+    expect((await act(me, `due:iou:${airtel}`, { kind: 'remind_tomorrow' })).status).toBe(200);
     // drop: confirm the proposal
     const dr = await act(me, `drop:${dropId}`, { kind: 'confirm_drop' });
     expect(dr.status).toBe(200);
@@ -364,7 +375,7 @@ describe('Home v2 (spec 0029)', () => {
     expect((await act(me, 'overdue', { kind: 'move_today' })).status).toBe(200);
     // the wrong act for a kind, or a thing that isn't mine
     expect((await act(me, 'overdue', { kind: 'mark_paid' })).status).toBe(400);
-    expect((await act(me, `due:bill:${v7()}`, { kind: 'mark_paid' })).status).toBe(404);
+    expect((await act(me, `due:iou:${v7()}`, { kind: 'remind_tomorrow' })).status).toBe(404);
     expect((await act(me, `drop:${v7()}`, { kind: 'confirm_drop' })).status).toBe(404);
     // open is the client's own
     expect((await act(me, 'overdue', { kind: 'open' })).status).toBe(200);
@@ -373,9 +384,8 @@ describe('Home v2 (spec 0029)', () => {
     const ids = [...v.needsYou, ...v.moreItems].map((i: any) => i.id);
     for (const gone of [
       'payments',
-      `due:bill:${power}`,
-      `due:bill:${airtel}`,
-      nf,
+      `due:iou:${power}`,
+      `due:iou:${airtel}`,
       `drop:${dropId}`,
       `ipo:${ipoId}`,
       `doc:${doc}`,

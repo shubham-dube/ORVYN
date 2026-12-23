@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/repeat.dart';
 import '../app/state.dart';
-import '../app/today_settings.dart' show todaySettingsProvider;
 import '../design/controls.dart';
 import '../design/theme.dart';
 import '../design/toast.dart';
@@ -18,22 +16,20 @@ import '../money/spend_date.dart';
 import 'money_activity.dart' show capturedSources, seenInWords;
 import 'money_manage.dart' show SmartFill, toMinor;
 import 'money_ui.dart';
-import 'repeat_editor.dart';
 import 'sheets.dart';
 import 'today_kit.dart';
 
 /// Add or change a payment (spec 0014): the amount first, what it was for, who was paid, the category as icons,
-/// then compact rows — when, account, between people, counted or not, a note, repeats. One sheet for add and edit.
-Future<void> openPayment(BuildContext context, {TxItem? tx, RecurringItem? recurring, Map<String, dynamic>? seed}) =>
-    showGlassSheet<void>(context, (_) => PaymentSheet(tx: tx, recurring: recurring, seed: seed));
+/// then compact rows — when, account, between people, counted or not, a note. One sheet for add and edit.
+Future<void> openPayment(BuildContext context, {TxItem? tx, Map<String, dynamic>? seed}) =>
+    showGlassSheet<void>(context, (_) => PaymentSheet(tx: tx, seed: seed));
 
 /// How a payment is between you and someone else.
 enum Between { none, theyOwe, repaidMe, iOwe, iRepaid }
 
 class PaymentSheet extends ConsumerStatefulWidget {
-  const PaymentSheet({super.key, this.tx, this.recurring, this.seed});
+  const PaymentSheet({super.key, this.tx, this.seed});
   final TxItem? tx;
-  final RecurringItem? recurring;
 
   /// amount (rupees text), credit, merchant, title, categoryId, date, time, note, rrule
   final Map<String, dynamic>? seed;
@@ -55,8 +51,6 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   String? _toAccountId;
   late String _date;
   String? _time;
-  String _rrule = '';
-  String _mode = 'add';
   late bool _counted;
   Between _between = Between.none;
   String? _settleIouId;
@@ -73,32 +67,27 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   void initState() {
     super.initState();
     final t = widget.tx;
-    final r = widget.recurring;
     final s = widget.seed ?? const <String, dynamic>{};
     final now = ref.read(clockProvider)();
     String rupees(int minor) => minor % 100 == 0 ? '${minor ~/ 100}' : (minor / 100).toStringAsFixed(2);
-    _amount = TextEditingController(
-      text: t != null ? rupees(t.amountMinor) : (r != null ? rupees(r.amountMinor) : (s['amount'] as String? ?? '')),
-    );
-    _title = TextEditingController(text: t?.title ?? (r?.title ?? (s['title'] as String? ?? '')));
-    _merchant = TextEditingController(text: t?.merchant ?? (r?.merchant ?? (s['merchant'] as String? ?? '')));
-    _note = TextEditingController(text: t?.note ?? (r?.note ?? (s['note'] as String? ?? '')));
+    _amount = TextEditingController(text: t != null ? rupees(t.amountMinor) : (s['amount'] as String? ?? ''));
+    _title = TextEditingController(text: t?.title ?? (s['title'] as String? ?? ''));
+    _merchant = TextEditingController(text: t?.merchant ?? (s['merchant'] as String? ?? ''));
+    _note = TextEditingController(text: t?.note ?? (s['note'] as String? ?? ''));
     _noteOpen = _note.text.isNotEmpty;
     _kind = t != null
         ? (t.transfer ? 'move' : (t.credit ? 'credit' : 'debit'))
-        : ((r?.credit ?? (s['credit'] as bool? ?? false)) ? 'credit' : 'debit');
-    _categoryId = t?.categoryId ?? r?.categoryId ?? s['categoryId'] as String?;
+        : ((s['credit'] as bool? ?? false) ? 'credit' : 'debit');
+    _categoryId = t?.categoryId ?? s['categoryId'] as String?;
     _catTouched = _categoryId != null;
-    _accountId = t?.accountId ?? r?.accountId;
+    _accountId = t?.accountId;
     _acctTouched = _accountId != null;
     _toAccountId = t?.toAccountId;
     final at = t?.occurredAt;
-    _date = at != null ? dayKeyOf(at) : (r?.startDate ?? (s['date'] as String? ?? dayKeyOf(now)));
+    _date = at != null ? dayKeyOf(at) : (s['date'] as String? ?? dayKeyOf(now));
     _time = at != null
         ? '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}'
-        : (r?.time ?? s['time'] as String?);
-    _rrule = r?.rrule ?? (s['rrule'] as String? ?? '');
-    _mode = r?.mode ?? 'add';
+        : s['time'] as String?;
     _counted = t?.counted ?? true;
     _merchant.addListener(_onMerchant);
     _amount.addListener(() => setState(() {}));
@@ -160,10 +149,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     final now = ref.read(clockProvider)();
     final today = dayKeyOf(now);
     final yesterday = dayKeyOf(now.subtract(const Duration(days: 1)));
-    final repeats = _rrule.isNotEmpty;
-    final v = await pickOne<String>(context, repeats ? 'Starts' : 'When', [
+    final v = await pickOne<String>(context, 'When', [
       PickOption(today, 'Today', icon: LucideIcons.sun, selected: _date == today),
-      if (!repeats) PickOption(yesterday, 'Yesterday', icon: LucideIcons.history, selected: _date == yesterday),
+      PickOption(yesterday, 'Yesterday', icon: LucideIcons.history, selected: _date == yesterday),
       const PickOption('pick', 'Pick a day…', icon: LucideIcons.calendarSearch),
       PickOption('time', _time == null ? 'Add a time…' : 'Change the time ($_time)', icon: LucideIcons.clock),
       if (_time != null) const PickOption('notime', 'No time', icon: LucideIcons.circleSlash),
@@ -174,7 +162,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         context: context,
         initialDate: DateTime.parse(_date),
         firstDate: DateTime(now.year - 5),
-        lastDate: repeats ? DateTime(now.year + 5) : now,
+        lastDate: now,
       );
       if (d != null) setState(() => _date = dayKeyOf(d));
     } else if (v == 'time') {
@@ -296,9 +284,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     final now = ref.read(clockProvider)();
     final minor = toMinor(_amount.text);
     if (minor == null) return setState(() => _problem = 'Enter an amount above zero.');
-    final repeats = _rrule.isNotEmpty;
-    if (!repeats && _date.compareTo(dayKeyOf(now)) > 0) {
-      return setState(() => _problem = 'That day hasn’t happened yet. Turn on “Repeats” to schedule it.');
+    if (_date.compareTo(dayKeyOf(now)) > 0) {
+      return setState(() => _problem = 'That day hasn’t happened yet.');
     }
     if (_kind == 'move' && (_accountId == null || _toAccountId == null || _accountId == _toAccountId)) {
       return setState(() => _problem = 'Pick both accounts the money moved between.');
@@ -314,77 +301,52 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     final credit = _kind == 'credit';
     final title = _title.text.trim();
     try {
-      if (repeats) {
-        final tz = (ref.read(todaySettingsProvider).value?['timeZone'] as String?) ?? 'Asia/Kolkata';
-        final cats = ref.read(categoriesProvider).value ?? const <CategoryItem>[];
-        await actions.saveRecurring(widget.recurring?.id, {
-          'title': title.isNotEmpty
-              ? title
-              : (_merchant.text.trim().isNotEmpty
-                    ? _merchant.text.trim()
-                    : (cats.where((c) => c.id == _categoryId).firstOrNull?.name ?? 'Scheduled')),
+      final at = occurredAtFor(date: _date, time: _time, now: now);
+      String? iouId = widget.tx?.iouId;
+      // between people: a new debt, or a payment towards one
+      if (!_editing && (_between == Between.theyOwe || _between == Between.iOwe)) {
+        iouId = await actions.saveIou(null, {
+          'person': _person.text.trim(),
+          'direction': _between == Between.theyOwe ? 'owed_to_me' : 'i_owe',
           'amountMinor': minor,
-          'direction': credit ? 'credit' : 'debit',
-          'merchant': _merchant.text.trim(),
-          'categoryId': _categoryId,
-          'accountId': _accountId,
-          'note': _note.text,
-          'rrule': _rrule,
-          'startDate': _date,
-          'time': _time ?? '09:00',
-          'timeZone': tz,
-          'mode': _mode,
-          if (widget.recurring == null) 'paused': false,
+          'note': title,
+          'startedAt': at.toUtc().toIso8601String(),
         });
-        toaster.show('Scheduled · ${describeSpec(parseRepeat(_rrule)!)}', tone: ToastTone.success);
+      } else if (!_editing && _settleIouId != null) {
+        final d = (ref.read(iousProvider).value ?? const <IouItem>[]).firstWhere((d) => d.id == _settleIouId);
+        final paid = (d.paidMinor + minor).clamp(0, d.amountMinor);
+        await actions.saveIou(d.id, {
+          'paidMinor': paid,
+          if (paid >= d.amountMinor) 'settledAt': now.toUtc().toIso8601String(),
+        });
+        iouId = d.id;
+      }
+      final between = _between != Between.none || (widget.tx?.iouId != null);
+      final fields = <String, dynamic>{
+        'amountMinor': minor,
+        'direction': credit ? 'credit' : 'debit',
+        'title': title,
+        'merchant': _merchant.text.trim(),
+        'categoryId': _kind == 'move' ? null : _categoryId,
+        'accountId': _accountId,
+        'toAccountId': _kind == 'move' ? _toAccountId : null,
+        'transfer': _kind == 'move',
+        'counted': _kind != 'move' && !between && _counted,
+        'iouId': iouId,
+        'note': _note.text,
+        'occurredAt': at.toUtc().toIso8601String(),
+        'reviewed': true,
+      };
+      if (_editing) {
+        await actions.update(widget.tx!.id, fields);
+        toaster.show('Saved', tone: ToastTone.success);
       } else {
-        final at = occurredAtFor(date: _date, time: _time, now: now);
-        String? iouId = widget.tx?.iouId;
-        // between people: a new debt, or a payment towards one
-        if (!_editing && (_between == Between.theyOwe || _between == Between.iOwe)) {
-          iouId = await actions.saveIou(null, {
-            'person': _person.text.trim(),
-            'direction': _between == Between.theyOwe ? 'owed_to_me' : 'i_owe',
-            'amountMinor': minor,
-            'note': title,
-            'startedAt': at.toUtc().toIso8601String(),
-          });
-        } else if (!_editing && _settleIouId != null) {
-          final d = (ref.read(iousProvider).value ?? const <IouItem>[]).firstWhere((d) => d.id == _settleIouId);
-          final paid = (d.paidMinor + minor).clamp(0, d.amountMinor);
-          await actions.saveIou(d.id, {
-            'paidMinor': paid,
-            if (paid >= d.amountMinor) 'settledAt': now.toUtc().toIso8601String(),
-          });
-          iouId = d.id;
-        }
-        final between = _between != Between.none || (widget.tx?.iouId != null);
-        final fields = <String, dynamic>{
-          'amountMinor': minor,
-          'direction': credit ? 'credit' : 'debit',
-          'title': title,
-          'merchant': _merchant.text.trim(),
-          'categoryId': _kind == 'move' ? null : _categoryId,
-          'accountId': _accountId,
-          'toAccountId': _kind == 'move' ? _toAccountId : null,
-          'transfer': _kind == 'move',
-          'counted': _kind != 'move' && !between && _counted,
-          'iouId': iouId,
-          'note': _note.text,
-          'occurredAt': at.toUtc().toIso8601String(),
-          'reviewed': true,
-        };
-        if (_editing) {
-          await actions.update(widget.tx!.id, fields);
-          toaster.show('Saved', tone: ToastTone.success);
-        } else {
-          await actions.add(fields);
-          toaster.show(
-            '${_kind == 'move' ? 'Moved' : (credit ? 'Received' : 'Spent')} ${formatMoney(minor)}',
-            body: title.isEmpty ? (_merchant.text.trim().isEmpty ? null : _merchant.text.trim()) : title,
-            tone: ToastTone.success,
-          );
-        }
+        await actions.add(fields);
+        toaster.show(
+          '${_kind == 'move' ? 'Moved' : (credit ? 'Received' : 'Spent')} ${formatMoney(minor)}',
+          body: title.isEmpty ? (_merchant.text.trim().isEmpty ? null : _merchant.text.trim()) : title,
+          tone: ToastTone.success,
+        );
       }
       if (nav.mounted) nav.pop();
     } finally {
@@ -494,7 +456,6 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         .toList();
     final ious = ref.watch(iousProvider).value ?? const <IouItem>[];
     final linked = ious.where((d) => d.id == (widget.tx?.iouId ?? _settleIouId)).firstOrNull;
-    final repeats = _rrule.isNotEmpty;
     final today = dayKeyOf(now);
     final when = [
       _date == today
@@ -525,7 +486,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetHead(
-            title: _editing ? 'Payment' : (widget.recurring != null ? 'Scheduled' : 'New payment'),
+            title: _editing ? 'Payment' : 'New payment',
             subtitle: _editing && widget.tx!.rawMerchant.isNotEmpty && widget.tx!.rawMerchant != widget.tx!.merchant
                 ? 'The message said: ${widget.tx!.rawMerchant}'
                 : null,
@@ -567,7 +528,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                   options: [
                     ('debit', 'Spent', LucideIcons.arrowUpRight, l.c.danger),
                     ('credit', 'Got', LucideIcons.arrowDownLeft, l.c.success),
-                    if (!repeats) ('move', 'Moved', LucideIcons.arrowLeftRight, l.accent),
+                    ('move', 'Moved', LucideIcons.arrowLeftRight, l.accent),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -619,12 +580,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 const SizedBox(height: 10),
                 SheetCard(
                   children: [
-                    SheetRow(
-                      icon: LucideIcons.calendar,
-                      label: repeats ? 'Starts' : 'When',
-                      value: when,
-                      onTap: _pickWhen,
-                    ),
+                    SheetRow(icon: LucideIcons.calendar, label: 'When', value: when, onTap: _pickWhen),
                     if (accounts.isNotEmpty) ...[
                       const SheetRule(),
                       SheetRow(
@@ -643,7 +599,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                         onTap: () => _pickAccount(to: true),
                       ),
                     ],
-                    if (_kind != 'move' && !repeats) ...[
+                    if (_kind != 'move') ...[
                       const SheetRule(),
                       SheetRow(
                         icon: LucideIcons.users,
@@ -690,39 +646,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                         value: '+ Add',
                         onTap: () => setState(() => _noteOpen = true),
                       ),
-                    if (!_editing && _kind != 'move' && _between == Between.none) ...[
-                      const SheetRule(),
-                      SheetRow(
-                        icon: LucideIcons.repeat,
-                        label: 'Repeats',
-                        trailing: Switch(
-                          value: repeats,
-                          onChanged: (v) => setState(
-                            () => _rrule = v ? 'FREQ=MONTHLY;BYMONTHDAY=${int.parse(_date.substring(8, 10))}' : '',
-                          ),
-                          activeTrackColor: l.accent,
-                          inactiveTrackColor: l.c.line,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
-                if (repeats) ...[
-                  const SizedBox(height: 10),
-                  RepeatEditor(
-                    value: _rrule,
-                    startDate: _date,
-                    allowNone: false,
-                    onChanged: (r) => setState(() => _rrule = r),
-                  ),
-                  const SizedBox(height: 8),
-                  Segment<String>(
-                    dense: true,
-                    value: _mode,
-                    onChanged: (v) => setState(() => _mode = v),
-                    options: const [('add', 'Add it for me', null, null), ('remind', 'Just remind me', null, null)],
-                  ),
-                ],
                 if (_problem != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -735,11 +660,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: OrvButton(
               key: const Key('money-save'),
-              label: repeats
-                  ? 'Save schedule'
-                  : (_editing
-                        ? 'Save'
-                        : '${_kind == 'move' ? 'Move' : (_kind == 'credit' ? 'Add money in' : 'Add spending')}${toMinor(_amount.text) == null ? '' : ' · ${formatMoney(toMinor(_amount.text)!)}'}'),
+              label: (_editing
+                  ? 'Save'
+                  : '${_kind == 'move' ? 'Move' : (_kind == 'credit' ? 'Add money in' : 'Add spending')}${toMinor(_amount.text) == null ? '' : ' · ${formatMoney(toMinor(_amount.text)!)}'}'),
               variant: ButtonVariant.primary,
               expand: true,
               loading: _busy,

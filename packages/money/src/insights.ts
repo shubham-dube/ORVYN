@@ -1,4 +1,6 @@
 /** Month numbers for people (spec 0003): totals, by category, budgets, subscriptions and what changed. */
+import { costKindOf } from './cards';
+
 export interface Tx {
   id: string;
   amountMinor: number;
@@ -9,7 +11,26 @@ export interface Tx {
   transfer: boolean;
   /** a refund: the debit it gives money back for (spec 0027 §D) — it lowers that category's spending, not income */
   refundOf?: string | null;
+  /** a refund not linked to its payment (filed under Refunds): lowers spending, never income */
+  refund?: boolean;
+  /** false: money that only moves (spec 0014) */
+  counted?: boolean;
+  /** part of cash from a card (spec 0034 §5) */
+  groupId?: string | null;
+  accountId?: string | null;
 }
+
+/**
+ * Spending, the one rule for both apps (spec 0034 §9): a counted debit that isn't a move, cash from a card, or a cost
+ * of debt on a card (interest, fees, GST; [cardIds] are the person's cards). A card bill is a move.
+ */
+export function isSpending(t: Tx, cardIds?: ReadonlySet<string>): boolean {
+  if (t.direction !== 'debit' || t.transfer || t.counted === false || t.groupId) return false;
+  return !(cardIds && t.accountId && cardIds.has(t.accountId) && costKindOf(t.merchant ?? ''));
+}
+
+/** A refund: linked to its payment, or filed under Refunds. Counted or not, it is never income. */
+export const isRefund = (t: Tx) => t.direction === 'credit' && !t.transfer && (!!t.refundOf || !!t.refund);
 
 /** YYYY-MM of an instant in a time zone. */
 export function monthOf(iso: string, timeZone: string): string {
@@ -31,29 +52,41 @@ export interface MonthSummary {
   byCategory: { categoryId: string | null; spentMinor: number; count: number }[];
 }
 
-export function summarise(txs: Tx[], month: string, timeZone: string): MonthSummary {
-  const mine = txs.filter((t) => !t.transfer && monthOf(t.occurredAt, timeZone) === month);
+export function summarise(
+  txs: Tx[],
+  month: string,
+  timeZone: string,
+  cardIds?: ReadonlySet<string>,
+): MonthSummary {
+  const mine = txs.filter((t) => monthOf(t.occurredAt, timeZone) === month);
   const by = new Map<string | null, { spentMinor: number; count: number }>();
   let spent = 0;
   let earned = 0;
   const refunds: Tx[] = [];
   for (const t of mine) {
     if (t.direction === 'credit') {
-      if (t.refundOf) refunds.push(t);
-      else earned += t.amountMinor;
+      if (isRefund(t)) refunds.push(t);
+      else if (!t.transfer && t.counted !== false) earned += t.amountMinor;
       continue;
     }
+    if (!isSpending(t, cardIds)) continue;
     spent += t.amountMinor;
     const b = by.get(t.categoryId) ?? { spentMinor: 0, count: 0 };
     b.spentMinor += t.amountMinor;
     b.count++;
     by.set(t.categoryId, b);
   }
-  // a refund takes its amount off the original payment's category (at most what that category spent this month)
+  // a refund takes its amount off the original payment's category in the month it arrives (at most what that
+  // category spent this month); one not linked to its payment takes it off the month's total
   if (refunds.length) {
     const catOf = new Map(txs.map((t) => [t.id, t.categoryId]));
     for (const r of refunds) {
-      const cat = catOf.has(r.refundOf!) ? catOf.get(r.refundOf!)! : r.categoryId;
+      if (!r.refundOf) {
+        const off = Math.min(spent, r.amountMinor);
+        spent -= off;
+        continue;
+      }
+      const cat = catOf.has(r.refundOf) ? catOf.get(r.refundOf)! : r.categoryId;
       const b = by.get(cat);
       if (!b) continue;
       const off = Math.min(b.spentMinor, r.amountMinor);
@@ -183,13 +216,14 @@ export function dailySpend(
   month: string,
   timeZone: string,
   upTo?: number,
+  cardIds?: ReadonlySet<string>,
 ): { day: number; spentMinor: number }[] {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const last = Math.min(upTo ?? days, days);
   const by = new Array<number>(days).fill(0);
   for (const t of txs) {
-    if (t.transfer || t.direction !== 'debit' || monthOf(t.occurredAt, timeZone) !== month) continue;
+    if (!isSpending(t, cardIds) || monthOf(t.occurredAt, timeZone) !== month) continue;
     const d = Number(
       new Intl.DateTimeFormat('en-CA', { timeZone, day: '2-digit' }).format(new Date(t.occurredAt)),
     );

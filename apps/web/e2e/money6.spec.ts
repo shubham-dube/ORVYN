@@ -33,7 +33,7 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
   });
   expect((await r.json()).applied).toHaveLength(1);
   await page.reload();
-  await showMoney(page, 'Overview');
+  await showMoney(page, 'Now');
 
   await moneyMenu(page, 'Import statement');
   await page.getByLabel('Statement file').setInputFiles({
@@ -63,7 +63,7 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
   await expect(sheet.getByRole('region', { name: 'Left out' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Bring in' }).click();
   await expect(page.getByText('2 brought in')).toBeVisible();
-  await showMoney(page, 'Activity');
+  await showMoney(page, 'Spending');
   // the statement is October's: two months back from December
   await page.getByRole('button', { name: 'Previous month' }).click();
   await page.getByRole('button', { name: 'Previous month' }).click();
@@ -71,7 +71,7 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
   await expect(page.getByRole('list', { name: 'Transactions' }).getByText('Zephyr Mart')).toBeVisible();
 
   // the same file again: nothing new in it
-  await showMoney(page, 'Overview');
+  await showMoney(page, 'Now');
   await moneyMenu(page, 'Import statement');
   await page.getByLabel('Statement file').setInputFiles({
     name: 'quill-oct-again.pdf',
@@ -109,6 +109,6 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
   await sheet.getByRole('button', { name: 'Bring in' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Statement taken back')).toBeVisible();
-  await showMoney(page, 'Activity');
+  await showMoney(page, 'Spending');
   await expect(page.getByRole('list', { name: 'Transactions' }).getByText('Orbit Books')).toHaveCount(0);
 });

@@ -39,6 +39,11 @@ import { StandingService } from './standing.service';
 
 const DAY = 86_400_000;
 const QUEUE = 'money-cards';
+/** the removed repeating-entries and bills jobs: [queue, scheduler] */
+const OLD_JOBS = [
+  ['money', 'money-recurring'],
+  ['money-bills', 'money-bills-tick'],
+] as const;
 /** how far back suggestions and the cost of debt look */
 const LOOK_DAYS = 400;
 /** the usual cost when a card has none set: 2 % */
@@ -85,6 +90,15 @@ export class CardsService implements OnModuleInit, OnModuleDestroy {
     await this.queue
       .upsertJobScheduler('money-cards-tick', { every: 3_600_000 }, { name: 'tick', data: {} })
       .catch((e: Error) => this.log.warn(`scheduler: ${e.message}`));
+    // repeating entries and bills are gone (spec 0034 §10): their hourly jobs are stopped and their queues cleared
+    for (const [name, scheduler] of OLD_JOBS) {
+      const old = new Queue(name, { connection });
+      await old
+        .removeJobScheduler(scheduler)
+        .then(() => old.obliterate({ force: true }))
+        .catch((e: Error) => this.log.warn(`old queue ${name}: ${e.message}`))
+        .finally(() => old.close());
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

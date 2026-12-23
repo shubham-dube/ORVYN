@@ -13,7 +13,6 @@ import '../design/toast.dart';
 import '../money/brain.dart';
 import '../money/money.dart';
 import '../money/parse.dart' show cleanMerchant;
-import 'money_manage.dart' show showAddTransaction;
 import 'sheets.dart';
 import 'today_calendar.dart' show labelColour;
 import 'today_kit.dart';
@@ -43,7 +42,6 @@ IconData _icon(String? kind) => switch (kind) {
   'unusual' => LucideIcons.triangleAlert,
   'duplicate' => LucideIcons.copy,
   'price' => LucideIcons.trendingUp,
-  'new-subscription' => LucideIcons.repeat,
   'upcoming' => LucideIcons.calendarClock,
   'top' => LucideIcons.store,
   'uncategorised' => LucideIcons.tags,
@@ -62,8 +60,6 @@ Future<void> actOnInsight(BuildContext context, WidgetRef ref, J card, {required
       onOpenTx(a['txId'] as String);
     case 'open-merchant':
       await openMerchant(context, a['merchant'] as String);
-    case 'track-recurring':
-      await trackRecurring(context, ref, a['merchant'] as String, (a['amountMinor'] as num).toInt());
     case 'categorise':
       await showGlassSheet<void>(context, (_) => const QuickFileSheet());
     case 'review-duplicates':
@@ -87,23 +83,6 @@ Future<void> actOnInsight(BuildContext context, WidgetRef ref, J card, {required
   }
 }
 
-/// Start tracking a charge that keeps coming back (a subscription the brain found) as a repeating payment.
-Future<void> trackRecurring(BuildContext context, WidgetRef ref, String merchant, int minor) async {
-  final txs = ref.read(transactionsProvider).value ?? const <TxItem>[];
-  final last = txs.where((t) => merchantKey(t.merchant) == merchantKey(merchant)).toList()
-    ..sort((x, y) => y.occurredAt.compareTo(x.occurredAt));
-  final day = last.isEmpty ? 1 : last.first.occurredAt.day;
-  await showAddTransaction(
-    context,
-    seed: {
-      'amount': minor % 100 == 0 ? '${minor ~/ 100}' : (minor / 100).toStringAsFixed(2),
-      'merchant': merchant,
-      'categoryId': last.isEmpty ? null : last.first.categoryId,
-      'rrule': 'FREQ=MONTHLY;BYMONTHDAY=$day',
-    },
-  );
-}
-
 /// One insight as a small card for a row of them: a tinted mark, the line, and what a tap does.
 class InsightCard extends ConsumerWidget {
   const InsightCard({super.key, required this.card, required this.onOpenTx});
@@ -118,7 +97,6 @@ class InsightCard extends ConsumerWidget {
     final label = switch (action?['kind']) {
       'open-tx' => 'Look at it',
       'open-merchant' => 'See the history',
-      'track-recurring' => 'Track it',
       'categorise' => 'File them',
       'review-duplicates' => 'Check them',
       'link-refund' => action?['refundOf'] == null ? 'Count as refund' : 'Yes, link it',

@@ -19,3 +19,4 @@ export * from './sheet';
 export * from './statement';
 export * from './cards';
 export * from './card-share';
+export * from './spend-change';

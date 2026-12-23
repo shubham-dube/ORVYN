@@ -21,7 +21,7 @@ import {
   meetingLink,
 } from '@orvyn/contracts';
 import { addDays, instantAt, wallIn } from '@orvyn/today-parse';
-import { expandEvents, occurrences, taskDayIn } from '@orvyn/today-plan';
+import { expandEvents, taskDayIn } from '@orvyn/today-plan';
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm';
 import { v5 } from 'uuid';
 import { DB, type Db } from '../../db/db.module';
@@ -33,8 +33,7 @@ import { dropItems } from '../drop/drop.schema';
 import { InboxService } from '../inbox/inbox.service';
 import { IpoService } from '../ipo/ipo.service';
 import { libraryDocs } from '../library/library.schema';
-import { BillsService } from '../money/bills.service';
-import { moneyBills, moneyBudgets, moneyIous, moneyRecurring } from '../money/money.schema';
+import { moneyBudgets, moneyIous } from '../money/money.schema';
 import { ReviewService } from '../money/review.service';
 import { SERVER_DEVICE, type SyncApplied, SyncService } from '../sync/sync.service';
 import { todayCalendars, todayEvents, todayTasks } from '../today/today.schema';
@@ -65,7 +64,7 @@ const ACTS: Record<AttentionItem['kind'], HomeAct['kind'][]> = {
   mail: ['done', 'task', 'open'],
   overdue: ['move_today', 'open'],
   payments: ['file_payment', 'open'],
-  due: ['mark_paid', 'remind_tomorrow', 'open'],
+  due: ['remind_tomorrow', 'open'],
   drop: ['confirm_drop', 'open'],
   ipo: ['apply', 'applied', 'open'],
   expiring: ['remind', 'open'],
@@ -167,7 +166,6 @@ export class HomeService {
     private readonly ipo: IpoService,
     private readonly outside: BriefOutside,
     private readonly review: ReviewService,
-    private readonly bills: BillsService,
     private readonly drop: DropService,
   ) {}
 
@@ -400,16 +398,10 @@ export class HomeService {
           urgency: d.on <= tomorrowDay ? 0 : 1,
           href: '/money',
           at: d.on,
-          acts:
-            d.kind === 'pay' && !d.id.startsWith('due:iou:')
-              ? [
-                  { kind: 'mark_paid', label: 'Mark paid' },
-                  { kind: 'remind_tomorrow', label: 'Remind tomorrow' },
-                ]
-              : [
-                  { kind: 'remind_tomorrow', label: 'Remind tomorrow' },
-                  { kind: 'open', label: 'Open', href: '/money' },
-                ],
+          acts: [
+            { kind: 'remind_tomorrow', label: 'Remind tomorrow' },
+            { kind: 'open', label: 'Open', href: '/money' },
+          ],
         });
       }
       if (money.toCheck) {
@@ -515,12 +507,7 @@ export class HomeService {
           tasksPlanned: tasks?.open.filter((t) => t.day === tomorrowDay).length ?? 0,
           billsDue: (money?.dues ?? [])
             .filter((d) => d.on === tomorrowDay && d.kind === 'pay')
-            .map((d) => ({
-              title: d.title,
-              amountMinor: d.amountMinor,
-              ...(d.billId ? { billId: d.billId } : {}),
-              ...(d.recurringId ? { recurringId: d.recurringId } : {}),
-            })),
+            .map((d) => ({ title: d.title, amountMinor: d.amountMinor })),
           weatherTomorrow: weather?.tomorrow
             ? {
                 high: weather.tomorrow.high,
@@ -696,7 +683,7 @@ export class HomeService {
     return { today, open };
   }
 
-  /** Money at a glance: in hand, spent, pace, what's due (bills, schedules, debts) and the top payment to check. */
+  /** Money at a glance: in hand, spent, pace, debts due and the top payment to check. */
   private async money(ownerId: string, c: Clock) {
     const w = wallIn(c.now, c.tz);
     const lastStart = instantAt(w.y, w.m - 1, 1, 0, 0, c.tz);
@@ -712,8 +699,6 @@ export class HomeService {
       toCheck,
       top,
       budgets,
-      bills,
-      recurring,
       ious,
     ] = await Promise.all([
       this.brief.inHand(ownerId),
@@ -738,27 +723,6 @@ export class HomeService {
         .limit(1),
       this.db
         .select()
-        .from(moneyBills)
-        .where(
-          and(
-            eq(moneyBills.ownerId, ownerId),
-            isNull(moneyBills.deletedAt),
-            eq(moneyBills.status, 'due'),
-            lte(moneyBills.dueDate, until),
-          ),
-        ),
-      this.db
-        .select()
-        .from(moneyRecurring)
-        .where(
-          and(
-            eq(moneyRecurring.ownerId, ownerId),
-            isNull(moneyRecurring.deletedAt),
-            eq(moneyRecurring.paused, false),
-          ),
-        ),
-      this.db
-        .select()
         .from(moneyIous)
         .where(
           and(
@@ -769,44 +733,8 @@ export class HomeService {
           ),
         ),
     ]);
-    type Due = {
-      id: string;
-      title: string;
-      amountMinor: number;
-      on: string;
-      kind: 'pay' | 'collect';
-      billId?: string;
-      recurringId?: string;
-    };
-    const dues: Due[] = bills.map((b) => ({
-      id: `due:bill:${b.id}`,
-      title: b.title,
-      amountMinor: b.amountMinor,
-      on: b.dueDate,
-      kind: 'pay',
-      billId: b.id,
-    }));
-    for (const r of recurring) {
-      try {
-        for (const o of occurrences(
-          r.rrule,
-          { date: r.startDate, timeZone: r.timeZone },
-          new Date(`${c.today}T00:00:00Z`),
-          new Date(`${until}T00:00:00Z`),
-        ))
-          if (o.date && o.date >= c.today && (!r.endDate || o.date <= r.endDate))
-            dues.push({
-              id: `due:recurring:${r.id}:${o.date}`,
-              title: r.title,
-              amountMinor: r.amountMinor,
-              on: o.date,
-              kind: r.direction === 'credit' ? 'collect' : 'pay',
-              recurringId: r.id,
-            });
-      } catch {
-        /* a rule ORVYN can't read */
-      }
-    }
+    type Due = { id: string; title: string; amountMinor: number; on: string; kind: 'pay' | 'collect' };
+    const dues: Due[] = [];
     for (const i of ious)
       if (i.dueDate)
         dues.push({
@@ -817,7 +745,7 @@ export class HomeService {
           kind: i.direction === 'i_owe' ? 'pay' : 'collect',
         });
     dues.sort((a, b) => a.on.localeCompare(b.on));
-    const next = dues.find((d) => d.kind === 'pay' && (d.billId || d.recurringId));
+    const next = dues.find((d) => d.kind === 'pay');
     return {
       inHandMinor,
       spentTodayMinor,
@@ -829,8 +757,6 @@ export class HomeService {
       dues,
       nextDue: next
         ? {
-            ...(next.billId ? { billId: next.billId } : {}),
-            ...(next.recurringId ? { recurringId: next.recurringId } : {}),
             title: next.title,
             amountMinor: next.amountMinor,
             dueDate: next.on,
@@ -1092,40 +1018,17 @@ export class HomeService {
         return { ok: true, ref: top.tx.id };
       }
       case 'due': {
-        const [, what, id, on] = parts;
-        if (what === 'bill') {
-          if (b.kind === 'mark_paid') {
-            if (!(await this.bills.paidByHand(ownerId, id!))) throw notFound();
-            return { ok: true };
-          }
-          const day = await this.bills.remindTomorrow(ownerId, id!);
-          if (!day) throw notFound();
-          await this.keep(ownerId, itemId, {
-            snoozedUntil: await this.tomorrowMorning(ownerId),
-            dismissedAt: null,
-          });
-          return { ok: true };
-        }
-        // a schedule's or a debt's date: one of the person's own?
+        const [, what, id] = parts;
+        // a debt's date: one of the person's own?
         const mine =
-          what === 'recurring'
+          what === 'iou'
             ? await this.db
-                .select({ id: moneyRecurring.id })
-                .from(moneyRecurring)
-                .where(and(eq(moneyRecurring.id, id!), eq(moneyRecurring.ownerId, ownerId)))
-            : what === 'iou'
-              ? await this.db
-                  .select({ id: moneyIous.id })
-                  .from(moneyIous)
-                  .where(and(eq(moneyIous.id, id!), eq(moneyIous.ownerId, ownerId)))
-              : [];
+                .select({ id: moneyIous.id })
+                .from(moneyIous)
+                .where(and(eq(moneyIous.id, id!), eq(moneyIous.ownerId, ownerId)))
+            : [];
         if (!mine.length) throw notFound();
-        if (b.kind === 'mark_paid') {
-          // a schedule records its own payment on the day (spec 0006): paid here means this date is settled for Home
-          if (what !== 'recurring' || !on) throw badRequest('bad_act', 'That can’t be done to this item.');
-          await this.keep(ownerId, itemId, { dismissedAt: new Date(this.now()), snoozedUntil: null });
-          return { ok: true };
-        }
+        if (b.kind === 'mark_paid') throw badRequest('bad_act', 'That can’t be done to this item.');
         await this.keep(ownerId, itemId, {
           snoozedUntil: await this.tomorrowMorning(ownerId),
           dismissedAt: null,

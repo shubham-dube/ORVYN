@@ -181,14 +181,6 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     ways: [],
   },
   {
-    key: 'money.recurring',
-    module: 'money',
-    label: 'Bill or subscription due',
-    when: 'A recurring payment is due',
-    ways: ['push'],
-    alarm: true,
-  },
-  {
     key: 'vault.link',
     module: 'vault',
     label: 'Someone asks to see card details',
@@ -201,14 +193,6 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     label: 'Card pay-by day',
     when: 'A card you turned this on for is due in 3 days, and on the day, if any is left to pay',
     ways: ['push'],
-  },
-  {
-    key: 'money.bill',
-    module: 'money',
-    label: 'Bill due soon',
-    when: 'A card statement or bill is due in 3 days and in 1 day, unless it is paid',
-    ways: ['push'],
-    alarm: true,
   },
   {
     key: 'money.refund',

@@ -13,7 +13,7 @@ import {
   TODAY_TASK,
 } from '@orvyn/contracts';
 import { addDays, instantAt, wallIn } from '@orvyn/today-parse';
-import { expandEvents, occurrences, taskDayIn } from '@orvyn/today-plan';
+import { expandEvents, taskDayIn } from '@orvyn/today-plan';
 import { z } from 'zod';
 import { Queue, Worker } from 'bullmq';
 import { and, desc, eq, gte, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm';
@@ -33,7 +33,6 @@ import {
   moneyBudgets,
   moneyCategories,
   moneyIous,
-  moneyRecurring,
   moneyTransactions,
 } from '../money/money.schema';
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
@@ -502,35 +501,6 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
   async moneyMore(ownerId: string, c: ReturnType<BriefService['clock']>) {
     const until = addDays(c.today, 3);
     const dues: NonNullable<BriefMoney['dues']> = [];
-    const recurring = await this.db
-      .select()
-      .from(moneyRecurring)
-      .where(
-        and(
-          eq(moneyRecurring.ownerId, ownerId),
-          isNull(moneyRecurring.deletedAt),
-          eq(moneyRecurring.paused, false),
-        ),
-      );
-    for (const r of recurring) {
-      try {
-        for (const o of occurrences(
-          r.rrule,
-          { date: r.startDate, timeZone: r.timeZone },
-          new Date(`${c.today}T00:00:00Z`),
-          new Date(`${until}T00:00:00Z`),
-        ))
-          if (o.date && (!r.endDate || o.date <= r.endDate))
-            dues.push({
-              title: r.title,
-              amountMinor: r.amountMinor,
-              on: o.date,
-              kind: r.direction === 'credit' ? 'collect' : 'pay',
-            });
-      } catch {
-        /* a rule ORVYN can't read */
-      }
-    }
     const ious = await this.db
       .select()
       .from(moneyIous)

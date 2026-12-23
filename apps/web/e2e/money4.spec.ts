@@ -42,7 +42,7 @@ test('Money v3: check balances moves In hand while typing; stable debt and expec
   const pool = await push('money.pool', { name: 'Zephyr cards', limitMinor: 30000000 });
   await push('money.account', { name: 'Zephyr Gold', kind: 'card', poolId: pool });
   await page.reload();
-  await showMoney(page, 'Overview');
+  await showMoney(page, 'Now');
 
   const now = page.getByRole('region', { name: 'In hand' });
   // figures other tests left behind: everything below is counted from here

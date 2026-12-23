@@ -49,7 +49,7 @@ test('Drop: text, a receipt photo and the command bar become suggestions; confir
 
   // where they landed
   await page.goto('/money');
-  await showMoney(page, 'Activity');
+  await showMoney(page, 'Spending');
   await expect(page.getByRole('list', { name: 'Transactions' }).getByText('Zomato')).toBeVisible();
   await page.goto('/today');
   await showList(page);

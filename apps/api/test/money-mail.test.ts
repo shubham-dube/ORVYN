@@ -13,8 +13,6 @@ import {
   Mailbox,
   type MailboxConfig,
 } from '../src/modules/connections/mailbox';
-import { inboxItems } from '../src/modules/inbox/inbox.schema';
-import { BillsService } from '../src/modules/money/bills.service';
 import { MailCaptureService } from '../src/modules/money/mail.service';
 import { moneyBills, moneyMailSeen, moneyTransactions } from '../src/modules/money/money.schema';
 import { FakeGoogleCalendar } from './fake-google-calendar';
@@ -22,7 +20,7 @@ import { call, type Harness, OWNER, signIn, startApp } from './harness';
 
 /**
  * Money v2 on the server (spec 0027 S1): payments from alert mail in a fake Gmail and a fake IMAP mailbox, one payment
- * seen many times, bills, refunds, and that no mail body is kept, logged or sent to the AI.
+ * seen many times, refunds, and that no mail body is kept, logged or sent to the AI.
  */
 
 /** Words that only ever appear in mail bodies: none may reach the database, the logs or the AI. */
@@ -93,7 +91,6 @@ let me: SessionResponse;
 let friend: SessionResponse;
 let db: Db;
 let mail: MailCaptureService;
-let bills: BillsService;
 let fake: FakeModel;
 let cats: Record<string, string> = {};
 const logs: string[] = [];
@@ -133,7 +130,6 @@ beforeAll(async () => {
   h = await startApp([], g.env(), [{ provide: Mailbox, useValue: imap }]);
   db = h.app.get<Db>(DB);
   mail = h.app.get(MailCaptureService);
-  bills = h.app.get(BillsService);
   fake = h.app.get(AiService).model as FakeModel;
   me = (await signIn(h, OWNER)).body;
   const inv = await api(me, 'POST', '/admin/invites', {
@@ -380,54 +376,6 @@ describe('one payment, many sightings (spec 0027 §B, AC2)', () => {
     expect(await txByAmount(50000)).toHaveLength(2);
   });
 
-  it('a recurring rent and its bank alert are one row (either comes first)', async () => {
-    // the bank SMS came first: the schedule's add joins it
-    const sms = v7();
-    await push(me, 'money.transaction', sms, {
-      amountMinor: 2_500_000,
-      direction: 'debit',
-      occurredAt: new Date(now - 2 * 3_600_000).toISOString(),
-      merchant: 'Rent',
-      source: 'sms',
-      reviewed: false,
-    });
-    await push(me, 'money.recurring', v7(), {
-      title: 'Rent',
-      merchant: 'Rent',
-      amountMinor: 2_500_000,
-      rrule: `FREQ=MONTHLY;BYMONTHDAY=${Number(todayIst.slice(8))}`,
-      startDate: todayIst,
-      timeZone: 'Asia/Kolkata',
-      categoryId: cats.rent,
-    });
-    const rent = await txByAmount(2_500_000);
-    expect(rent).toHaveLength(1);
-    expect(rent[0]).toMatchObject({ id: sms, categoryId: cats.rent });
-    expect(rent[0]!.seenIn.sort()).toEqual(['recurring', 'sms']);
-
-    // the schedule added it first: the SMS for it is the same payment
-    await push(me, 'money.recurring', v7(), {
-      title: 'Gym membership',
-      merchant: 'Cult Gym',
-      amountMinor: 150_000,
-      rrule: `FREQ=MONTHLY;BYMONTHDAY=${Number(todayIst.slice(8))}`,
-      startDate: todayIst,
-      timeZone: 'Asia/Kolkata',
-    });
-    const [added] = await txByAmount(150_000);
-    expect(added).toMatchObject({ source: 'recurring' });
-    const r = await push(me, 'money.transaction', v7(), {
-      amountMinor: 150_000,
-      direction: 'debit',
-      occurredAt: new Date(now - 3_600_000).toISOString(),
-      merchant: 'CULT GYM',
-      source: 'sms',
-      reviewed: false,
-    });
-    expect(r.body.rejected[0]).toMatchObject({ reason: 'duplicate', existingId: added!.id });
-    expect((await txByAmount(150_000))[0]!.seenIn.sort()).toEqual(['recurring', 'sms']);
-  });
-
   it('typed entries keep their own rows, and a refundOf must be the person’s', async () => {
     const theirs = v7();
     await push(friend, 'money.transaction', theirs, {
@@ -445,8 +393,8 @@ describe('one payment, many sightings (spec 0027 §B, AC2)', () => {
   });
 });
 
-describe('bills (spec 0027 §C, AC4)', () => {
-  it('a card statement mail becomes a bill; the payment received on the card marks it paid', async () => {
+describe('bills are gone (spec 0034 §10)', () => {
+  it('a card statement mail is no longer kept as a bill, and the inbox route is gone', async () => {
     const due = plusDays(todayIst, 5);
     gmail({
       from: 'HDFC Bank Credit Cards <emailstatements.cards@hdfcbank.net>',
@@ -461,122 +409,10 @@ describe('bills (spec 0027 §C, AC4)', () => {
       text: `Dear Card Member,\nYour statement for HDFC Bank Credit Card ending 4321 has been generated.\nTotal Amount Due: Rs. 18,450.00\nMinimum Amount Due: Rs. 920.00\nPayment Due Date: ${dmy(due)}\nPlease pay on time.`,
       at: new Date(now - 30 * 60_000).toISOString(),
     });
-    expect(await mail.run(me.user.id)).toMatchObject({ bills: 2, payments: 0 });
-    const mine = () => db.select().from(moneyBills).where(eq(moneyBills.ownerId, me.user.id));
-    const [bill, ...more] = await mine();
-    expect(more).toHaveLength(0);
-    const [card] = await txByAmount(149900);
-    expect(bill).toMatchObject({
-      title: 'HDFC card bill ··4321',
-      amountMinor: 1_845_000,
-      minDueMinor: 92_000,
-      dueDate: due,
-      source: 'email',
-      status: 'due',
-      accountId: card!.accountId,
-    });
-    expect(bill!.ref).toMatch(/^mail:[0-9a-f]{32}$/);
-    // it's in Upcoming
-    const ins = (await api(me, 'GET', '/money/insights')).body;
-    expect(ins.upcoming).toEqual(
-      expect.arrayContaining([expect.objectContaining({ kind: 'bill', id: bill!.id, date: due })]),
-    );
-
-    gmail({
-      from: 'HDFC Bank Credit Cards <alerts@hdfcbank.net>',
-      subject: 'Payment received on your Credit Card',
-      text: `Dear Card Member,\nPayment of Rs 18,450.00 has been received towards your HDFC Bank Credit Card ending 4321 on ${ist(now).date}. Thank you.`,
-      at: new Date(now - 5 * 60_000).toISOString(),
-    });
-    await mail.run(me.user.id);
-    const [paid] = await mine();
-    const [payment] = await txByAmount(1_845_000);
-    expect(paid).toMatchObject({ status: 'paid', paidTxId: payment!.id });
-  });
-
-  it('reminders 3 days and 1 day before; Remind tomorrow and Mark paid work from the notification', async () => {
-    const id = v7();
-    await push(me, 'money.bill', id, {
-      title: 'Airtel broadband bill',
-      amountMinor: 99_900,
-      dueDate: plusDays(todayIst, 3),
-      source: 'manual',
-    });
-    expect(await bills.remind(me.user.id, { anyHour: true })).toBe(1);
-    expect(await bills.remind(me.user.id, { anyHour: true })).toBe(0); // once
-    const n1 = (await moneyInbox()).find((x) => x.kind === 'bill' && x.title.startsWith('Airtel'));
-    expect(n1.actions.map((a: any) => a.id)).toEqual(['bill.paid', 'bill.tomorrow']);
-    await api(me, 'POST', `/notifications/${n1.id}/actions/bill.tomorrow`, {});
-    const [b] = await db.select().from(moneyBills).where(eq(moneyBills.id, id));
-    expect(b!.remindOn).toBe(plusDays(todayIst, 1));
-    await api(me, 'POST', `/notifications/${n1.id}/actions/bill.paid`, {}).catch(() => undefined);
-    // the dismissed one can still be acted on from the inbox history; Mark paid files it
-    const [after] = await db.select().from(moneyBills).where(eq(moneyBills.id, id));
-    expect(after!.status).toBe('paid');
-  });
-
-  it('a bill in the smart inbox is added once; someone else’s item is not found', async () => {
-    const [item] = await db
-      .insert(inboxItems)
-      .values({
-        ownerId: me.user.id,
-        connectionId: 'c1',
-        externalId: 'x1',
-        account: 'asha@zoho.test',
-        provider: 'zoho',
-        fromName: 'BESCOM',
-        subject: 'Electricity bill',
-        category: 'bill',
-        amountMinor: 184_000,
-        dueDate: plusDays(todayIst, 9),
-      })
-      .returning();
-    const first = await api(me, 'POST', `/money/bills/from-inbox/${item!.id}`);
-    expect(first.body).toMatchObject({ created: true });
-    expect((await api(me, 'POST', `/money/bills/from-inbox/${item!.id}`)).body).toEqual({
-      id: first.body.id,
-      created: false,
-    });
-    const [b] = await db.select().from(moneyBills).where(eq(moneyBills.id, first.body.id));
-    expect(b).toMatchObject({ title: 'BESCOM bill', source: 'inbox', amountMinor: 184_000 });
-    expect((await api(friend, 'POST', `/money/bills/from-inbox/${item!.id}`)).status).toBe(404);
-    const [news] = await db
-      .insert(inboxItems)
-      .values({
-        ownerId: me.user.id,
-        connectionId: 'c1',
-        externalId: 'x2',
-        account: 'a',
-        provider: 'zoho',
-        category: 'update',
-      })
-      .returning();
-    expect((await api(me, 'POST', `/money/bills/from-inbox/${news!.id}`)).status).toBe(400);
-
-    // a debit naming the biller marks it paid
-    const pay = v7();
-    await push(me, 'money.transaction', pay, {
-      amountMinor: 184_000,
-      direction: 'debit',
-      occurredAt: new Date().toISOString(),
-      merchant: 'BESCOM',
-      source: 'manual',
-    });
-    const [paid] = await db.select().from(moneyBills).where(eq(moneyBills.id, first.body.id));
-    expect(paid).toMatchObject({ status: 'paid', paidTxId: pay });
-  });
-
-  it('a bill’s card and payment must be the person’s own', async () => {
-    const [card] = await txByAmount(149900);
-    const r = await push(friend, 'money.bill', v7(), {
-      title: 'Not mine',
-      amountMinor: 100,
-      dueDate: todayIst,
-      accountId: card!.accountId,
-    });
-    expect(r.body.rejected[0].reason).toBe('unknown account');
-    const pulled = (await api(friend, 'GET', '/sync/pull?cursor=0')).body.changes as any[];
-    expect(pulled.some((c) => c.entity === 'money.bill')).toBe(false);
+    expect(await mail.run(me.user.id)).toMatchObject({ payments: 0 });
+    const kept = await db.select().from(moneyBills).where(eq(moneyBills.ownerId, me.user.id));
+    expect(kept).toEqual([]);
+    expect((await api(me, 'POST', `/money/bills/from-inbox/${v7()}`)).status).toBe(404);
   });
 });
 

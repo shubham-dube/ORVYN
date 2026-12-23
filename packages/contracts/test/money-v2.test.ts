@@ -47,8 +47,10 @@ describe('money v2 contracts (spec 0027)', () => {
       }),
     ).toMatchObject({ mailExclude: [], mailboxes: [{ id: 'm1' }] });
   });
-  it('bill and refund notifications are in the catalog', () => {
-    expect(NOTIFY_TYPE.get('money.bill')).toMatchObject({ module: 'money', ways: ['push'], alarm: true });
+  it('refund and card pay-by notifications are in the catalog; bills and repeating are gone (spec 0034 §10)', () => {
+    expect(NOTIFY_TYPE.get('money.bill')).toBeUndefined();
+    expect(NOTIFY_TYPE.get('money.recurring')).toBeUndefined();
+    expect(NOTIFY_TYPE.get('money.due')).toMatchObject({ module: 'money', ways: ['push'] });
     expect(NOTIFY_TYPE.get('money.refund')).toMatchObject({ module: 'money', ways: ['push'] });
   });
 });

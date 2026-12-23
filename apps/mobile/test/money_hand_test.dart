@@ -112,8 +112,8 @@ void main() {
     expect(tx, containsPair('title', 'Cash for his rent'));
     expect(sem('Spent this month: ₹0'), findsOneWidget, reason: 'lending is not spending');
     expect(find.textContaining('Rahul owes you ₹2,000'), findsOneWidget, reason: 'the people row shows him');
-    await tapIt(tester, find.bySemanticsLabel('Plans'));
-    expect(find.text('Rahul'), findsWidgets, reason: 'and the people card in Plans');
+    await tapIt(tester, find.bySemanticsLabel('Accounts'));
+    expect(find.text('Rahul'), findsWidgets, reason: 'and the people card in Accounts');
     await finish(tester);
   });
 
@@ -129,7 +129,7 @@ void main() {
       'sure': true,
     });
     await settle(tester);
-    await tapIt(tester, find.bySemanticsLabel('Plans'));
+    await tapIt(tester, find.bySemanticsLabel('Accounts'));
     await tapIt(tester, find.byKey(const Key('iou-add')));
     await tapIt(tester, find.text('I owe them'));
     await tester.enterText(find.byKey(const Key('money-amount')), '1200');

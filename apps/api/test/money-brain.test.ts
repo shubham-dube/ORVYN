@@ -98,12 +98,17 @@ describe('the money brain (spec 0013)', () => {
       txIds: [big],
     });
     expect(r.cards.find((c: any) => c.kind === 'duplicate')).toMatchObject({ merchant: 'Uber' });
+    // how spending changed (spec 0034 §9): six months up to the last full one, the same card the web shows
+    expect(r.change.months).toHaveLength(6);
+    expect(r.change.months.at(-1).month < month).toBe(true);
+    expect(Array.isArray(r.change.sentences)).toBe(true);
 
     const theirs = (
       await call<any>(h, 'GET', `/money/insights?month=${month}`, { token: friend.accessToken })
     ).body;
     expect(theirs.pace.spentMinor).toBe(0);
     expect(theirs.cards).toEqual([]);
+    expect(theirs.change.months.every((x: any) => x.spentMinor === 0)).toBe(true);
     expect((await call(h, 'GET', '/money/insights?month=2026-13', { token: me.accessToken })).status).toBe(
       400,
     );

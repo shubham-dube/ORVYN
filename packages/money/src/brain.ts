@@ -265,7 +265,6 @@ export interface Insight {
   action?:
     | { kind: 'open-tx'; txId: string }
     | { kind: 'open-merchant'; merchant: string }
-    | { kind: 'track-recurring'; merchant: string; amountMinor: number }
     | { kind: 'categorise' }
     | { kind: 'review-duplicates'; txIds: string[] }
     /** Yes links the credit to the payment it refunds (refundOf); null = no original found, count it as a refund */
@@ -663,54 +662,7 @@ export function moneyInsights(input: {
       merchant: s.merchant,
       action: { kind: 'open-merchant', merchant: s.merchant },
     });
-  const tracked = new Set(input.tracked.map(merchantKey));
-  const candidates = [
-    ...steady.map((s) => ({ merchant: s.merchant, amountMinor: s.latestMinor, months: s.months })),
-    ...subscriptions(live, month, tz),
-  ];
-  const seenSub = new Set<string>();
-  for (const s of candidates) {
-    const k = merchantKey(s.merchant);
-    if (tracked.has(k) || seenSub.has(k)) continue;
-    seenSub.add(k);
-    if (seenSub.size > 2) break;
-    cards.push({
-      id: `sub-${k}`,
-      kind: 'new-subscription',
-      tone: 'info',
-      title: `${s.merchant} looks like a subscription`,
-      body: `About ${fmt(s.amountMinor)} in ${s.months} of the last 4 months. Track it to see it coming.`,
-      merchant: s.merchant,
-      amountMinor: s.amountMinor,
-      action: { kind: 'track-recurring', merchant: s.merchant, amountMinor: s.amountMinor },
-    });
-  }
-
-  // -------- bills in the next 7 days
-  if (isCurrent) {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
-    const week = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(
-      new Date(now.getTime() + 7 * 86_400_000),
-    );
-    const soon = [
-      ...input.upcoming.filter((u) => u.direction === 'debit' && u.date >= today && u.date <= week),
-      ...(input.bills ?? [])
-        .filter((b) => b.status === 'due' && b.dueDate >= today && b.dueDate <= week)
-        .map((b) => ({ title: b.title, amountMinor: b.amountMinor, date: b.dueDate })),
-    ].sort((a, b) => a.date.localeCompare(b.date));
-    if (soon.length)
-      cards.push({
-        id: 'upcoming',
-        kind: 'upcoming',
-        tone: 'info',
-        title: `${soon.length === 1 ? soon[0]!.title : `${soon.length} bills`} due this week · ${fmt(soon.reduce((a, u) => a + u.amountMinor, 0))}`,
-        body: soon
-          .slice(0, 4)
-          .map((u) => `${u.title} ${fmt(u.amountMinor)} on ${weekdayIn(`${u.date}T12:00:00Z`, 'UTC')}`)
-          .join(' · '),
-        amountMinor: soon.reduce((a, u) => a + u.amountMinor, 0),
-      });
-  }
+  // charges that come every month are only noted, in what changed (spec 0034 §9): no card, nothing to track
 
   // -------- where it went: the merchant you went to most
   const monthProfiles = merchantProfiles(debits);

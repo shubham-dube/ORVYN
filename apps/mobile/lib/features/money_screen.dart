@@ -17,16 +17,20 @@ import 'money_activity.dart';
 import 'money_card_share.dart' show AskReviewSheet;
 import 'money_manage.dart';
 import 'money_overview.dart';
-import 'money_plans.dart';
+import 'money_spending.dart';
 import 'money_ui.dart';
 import 'sheets.dart';
 
-/// The views of Money, remembered under [moneyViewKey] (spec 0027 §E).
+/// The views of Money, remembered under [moneyViewKey] (spec 0034 §3). On a phone Cards and History open from In hand:
+/// five tabs don't fit its width.
 const moneyViewKey = 'orvyn.money.view';
-const moneyViews = ['overview', 'activity', 'plans'];
-String readMoneyView(String? v) => moneyViews.contains(v) ? v! : 'overview';
+const moneyViews = ['now', 'spending', 'accounts'];
 
-/// Money (spec 0003, v2 in 0027): a sticky header with the month, search and add; Overview · Activity · Plans.
+/// What an older app saved: Overview is Now, Activity is Spending, Plans is Accounts.
+const _oldViews = {'overview': 'now', 'activity': 'spending', 'plans': 'accounts'};
+String readMoneyView(String? v) => moneyViews.contains(v) ? v! : (_oldViews[v] ?? 'now');
+
+/// Money (spec 0003, 0027, 0034): a sticky header with the month, search and add; Now · Spending · Accounts.
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key, this.ask});
 
@@ -38,7 +42,7 @@ class MoneyScreen extends ConsumerStatefulWidget {
 
 class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   late String _month = monthKey(ref.read(clockProvider)());
-  String _view = 'overview';
+  String _view = 'now';
   bool _viewTouched = false;
   ActivityChip _chip = 'all';
   bool _scrolled = false;
@@ -87,7 +91,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   void _activity({ActivityChip chip = 'all', String? search, bool focus = false}) {
     _chip = chip;
     if (search != null) _search.text = search;
-    _setView('activity');
+    _setView('spending');
     if (focus) WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
   }
 
@@ -132,18 +136,24 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                       padding: EdgeInsets.fromLTRB(16, 4, 16, bottom + 120),
                       children: [
                         switch (_view) {
-                          'activity' => MoneyActivity(
-                            month: _month,
-                            search: _search,
-                            searchFocus: _searchFocus,
-                            chip: _chip,
-                            onChip: (c) => setState(() => _chip = c),
+                          'spending' => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SpendingTop(month: _month),
+                              MoneyActivity(
+                                month: _month,
+                                search: _search,
+                                searchFocus: _searchFocus,
+                                chip: _chip,
+                                onChip: (c) => setState(() => _chip = c),
+                              ),
+                            ],
                           ),
-                          'plans' => MoneyPlans(month: _month),
+                          'accounts' => const MoneyAccountsView(),
                           _ => MoneyOverview(
                             month: _month,
                             onActivity: (c) => _activity(chip: c, search: ''),
-                            onPlans: () => _setView('plans'),
+                            onPlans: () => _setView('accounts'),
                             onSearch: (q) => _activity(search: q),
                           ),
                         },
@@ -266,7 +276,7 @@ class _Header extends StatelessWidget {
           Segmented<String>(
             value: view,
             expand: true,
-            options: const [('overview', 'Overview', null), ('activity', 'Activity', null), ('plans', 'Plans', null)],
+            options: const [('now', 'Now', null), ('spending', 'Spending', null), ('accounts', 'Accounts', null)],
             onChanged: onView,
           ),
         ],
@@ -275,7 +285,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Add: type it ("240 lunch at swiggy yesterday"), or the full form; or a bill.
+/// Add: type it ("240 lunch at swiggy yesterday"), or the full form.
 class _AddSheet extends StatelessWidget {
   const _AddSheet({required this.onDone});
   final VoidCallback onDone;
@@ -291,34 +301,15 @@ class _AddSheet extends StatelessWidget {
           const SheetHead(title: 'Add'),
           _QuickEntry(onAdded: onDone),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OrvButton(
-                  label: 'Money in',
-                  icon: LucideIcons.arrowDownLeft,
-                  variant: ButtonVariant.secondary,
-                  expand: true,
-                  onPressed: () {
-                    onDone();
-                    unawaited(showAddTransaction(context, seed: const {'credit': true}));
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OrvButton(
-                  label: 'A bill',
-                  icon: LucideIcons.receipt,
-                  variant: ButtonVariant.secondary,
-                  expand: true,
-                  onPressed: () {
-                    onDone();
-                    unawaited(openBill(context));
-                  },
-                ),
-              ),
-            ],
+          OrvButton(
+            label: 'Money in',
+            icon: LucideIcons.arrowDownLeft,
+            variant: ButtonVariant.secondary,
+            expand: true,
+            onPressed: () {
+              onDone();
+              unawaited(showAddTransaction(context, seed: const {'credit': true}));
+            },
           ),
           const SizedBox(height: 8),
           Text(

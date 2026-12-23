@@ -2,10 +2,10 @@
 
 /**
  * Money → Overview (spec 0027 §E): the month in one card, what waits for a look (one tap or one key each), what is
- * worth a look, the latest payments — and on the side what is coming, where the money went, budgets and people.
+ * worth a look, the latest payments — and on the side where the money went, budgets and people.
  */
 import { type Category, formatMoney, type Iou, type Transaction } from '@orvyn/contracts';
-import { budgetProgress, myShare, refundCandidates, summarise, type UpcomingItem } from '@orvyn/money';
+import { budgetProgress, myShare, refundCandidates, summarise } from '@orvyn/money';
 import {
   ArrowLeftRight,
   Check,
@@ -13,7 +13,6 @@ import {
   Divide,
   HandCoins,
   MoreHorizontal,
-  Plus,
   Undo2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -22,7 +21,7 @@ import { useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
-import { dueWords, monthDelta, paceBar, safeLine, wholeRupees } from '@/lib/money-view';
+import { monthDelta, paceBar, safeLine, wholeRupees } from '@/lib/money-view';
 import { spring } from '@/lib/motion';
 import { acctName, PaymentRow } from './money-activity';
 import { Amount, CardHead, CatTile, catColour, dayIn, Ring, SourceMarks, txName, zone } from './money-bits';
@@ -37,10 +36,22 @@ const prevOf = (m: string) => {
   return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`;
 };
 
-/** Money that only moves stays out of every sum (spec 0014): uncounted rows count as transfers. */
+/**
+ * Money that only moves stays out of every sum (spec 0014): uncounted rows count as transfers. A refund (linked, or
+ * filed under Refunds) stays in, counted or not: it lowers spending in the month it arrives (spec 0034 §9).
+ */
 export function useCounting() {
-  const { transactions } = useMoney();
-  return useMemo(() => transactions.map((t) => (t.counted ? t : { ...t, transfer: true })), [transactions]);
+  const { transactions, categories } = useMoney();
+  const refunds = categories.find((c) => c.slug === 'refunds')?.id;
+  return useMemo(
+    () =>
+      transactions.map((t) => {
+        const refund = t.direction === 'credit' && !!refunds && t.categoryId === refunds;
+        if (t.direction === 'credit' && (t.refundOf || refund)) return { ...t, refund };
+        return t.counted ? t : { ...t, transfer: true };
+      }),
+    [transactions, refunds],
+  );
 }
 
 // ------------------------------------------------------------------ 1. the month in one card
@@ -550,73 +561,7 @@ export function Recent({
   );
 }
 
-// ------------------------------------------------------------------ the side: upcoming, where it went, budgets
-
-export function UpcomingCard({
-  month,
-  onOpen,
-  onAddBill,
-}: {
-  month: string;
-  onOpen(u: UpcomingItem): void;
-  onAddBill(): void;
-}) {
-  const { upcoming } = useMonthInsights(month);
-  const today = dayIn(new Date());
-  return (
-    <section aria-label="Upcoming" className="card flex flex-col gap-1 p-4">
-      <CardHead title="Upcoming · 14 days">
-        <Button size="sm" variant="ghost" aria-label="Add a bill" onClick={onAddBill}>
-          <Plus size={14} />
-        </Button>
-      </CardHead>
-      {upcoming.length ? (
-        <ul className="flex flex-col">
-          {upcoming.slice(0, 6).map((u, i) => {
-            const d = new Date(`${u.date}T12:00:00`);
-            return (
-              <li key={`${u.kind}-${u.id ?? u.title}-${i}`}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(u)}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-orv-sm px-1 py-1.5 text-left transition-colors hover:bg-orv-fill"
-                >
-                  <span
-                    className={cn(
-                      'flex w-10 shrink-0 flex-col items-center rounded-orv-sm py-1 leading-none',
-                      u.overdue ? 'bg-orv-warning-soft text-orv-warning' : 'bg-orv-fill text-orv-text',
-                    )}
-                    aria-hidden
-                  >
-                    <span className="text-label uppercase">
-                      {d.toLocaleDateString(undefined, { month: 'short' })}
-                    </span>
-                    <span className="tabular text-heading">{d.getDate()}</span>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-medium">{u.title}</span>
-                    <span
-                      className={cn(
-                        'block text-caption',
-                        u.overdue ? 'font-semibold text-orv-warning' : 'text-orv-text2',
-                      )}
-                    >
-                      {dueWords(u.date, today)} ·{' '}
-                      {u.kind === 'bill' ? 'Bill' : u.kind === 'repeating' ? 'Repeating' : 'Subscription'}
-                    </span>
-                  </span>
-                  <span className="tabular text-body font-semibold">{fmt(u.amountMinor)}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-callout text-orv-text2">Nothing due in the next two weeks.</p>
-      )}
-    </section>
-  );
-}
+// ------------------------------------------------------------------ the side: where it went, budgets
 
 export function WhereItWent({ month, onAll }: { month: string; onAll(): void }) {
   const { categories, budgets } = useMoney();
@@ -691,7 +636,7 @@ export function WhereItWent({ month, onAll }: { month: string; onAll(): void }) 
   );
 }
 
-export function BudgetsMini({ month, onPlans }: { month: string; onPlans(): void }) {
+export function BudgetsMini({ month, onSpending }: { month: string; onSpending(): void }) {
   const { budgets, categories } = useMoney();
   const counting = useCounting();
   const tz = zone();
@@ -700,7 +645,7 @@ export function BudgetsMini({ month, onPlans }: { month: string; onPlans(): void
   return (
     <section aria-label="Budgets" className="card flex flex-col gap-2 p-4">
       <CardHead title="Budgets">
-        <Button size="sm" variant="ghost" onClick={onPlans}>
+        <Button size="sm" variant="ghost" onClick={onSpending}>
           {prog.length ? 'Edit' : 'Set one'}
         </Button>
       </CardHead>
