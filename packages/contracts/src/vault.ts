@@ -60,6 +60,8 @@ export const MakeLinkRequest = z.object({
   ends: z.enum(LINK_ENDS),
   viewMinutes,
   cardIds: z.array(z.string().uuid()).min(1).max(20),
+  /** who it's for, as the owner calls them ("Rohan"); shown only to the owner */
+  label: z.string().trim().max(40).default(''),
   /** the text parts; photos follow one request each */
   parts: z.array(SealedLinkPart).max(200),
 });
@@ -97,6 +99,8 @@ export interface LinkAskView {
 }
 export interface LinkView {
   id: string;
+  /** who it's for, as the owner calls them; '' when not said */
+  label: string;
   cardIds: string[];
   /** which fields each card has in the link (no contents) */
   fields: { card: string; field: LinkField }[];
@@ -110,6 +114,16 @@ export interface LinkView {
   asks: LinkAskView[];
 }
 
+/** What a link's page sees before the password (nothing about the cards). */
+export interface LinkMeta {
+  salt: string;
+  kdf: { ops: number; memKiB: number };
+  endsAt: string;
+  /** wrong passwords left before the link closes */
+  triesLeft: number;
+  /** the sender's first name, '' when not set */
+  from: string;
+}
 /** What the other person's page gets with the right password: card labels (sealed) and what could be asked for. */
 export interface LinkOpened {
   session: string;

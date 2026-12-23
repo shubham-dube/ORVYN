@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/state.dart' show clockProvider;
 import 'money.dart';
 import 'standing.dart';
+import 'days.dart' show dayMoves;
 
 /// What's in my hand (spec 0014) — the same rules as `packages/money/src/hand.ts`, tested on the same case.
 /// An account's balance is what you last told ORVYN; payments on it after that move it. Cards and loans hold what
@@ -119,6 +120,38 @@ class StandingData {
 
   /// cash taken from cards (spec 0034 §5)
   final List<MoneyRow> groups;
+
+  /// What payments did to In hand on each day from `from` to `to` (YYYY-MM-DD, both kept), summed: came in, spent,
+  /// cost of debt, lent. Moves between my own accounts are zero (spec 0034 §1).
+  ({int cameIn, int spent, int cost, int lent}) movesBetween(String from, String to, String Function(String) dayOf) {
+    final txs = [
+      for (final t in this.txs)
+        if (t.data['occurredAt'] is String) StandingTx.fromJson({...t.data, 'id': t.id}),
+    ];
+    final cash = [
+      for (final g in groups)
+        if (g.data['chargedAt'] is String) CashGroup.fromJson(g.json),
+    ];
+    final cardIds = {
+      for (final a in accounts)
+        if (a.data['kind'] == 'card') a.id,
+    };
+    var cameIn = 0, spent = 0, cost = 0, lent = 0;
+    final days = <String>{
+      for (final t in txs)
+        if (dayOf(t.occurredAt).compareTo(from) >= 0 && dayOf(t.occurredAt).compareTo(to) <= 0) dayOf(t.occurredAt),
+      for (final g in cash)
+        if (dayOf(g.chargedAt).compareTo(from) >= 0 && dayOf(g.chargedAt).compareTo(to) <= 0) dayOf(g.chargedAt),
+    };
+    for (final d in days) {
+      final m = dayMoves(txs, d, dayOf, cash: cash, cardIds: cardIds);
+      cameIn += m.cameIn;
+      spent += m.spent;
+      cost += m.cost;
+      lent += m.lent;
+    }
+    return (cameIn: cameIn, spent: spent, cost: cost, lent: lent);
+  }
 
   /// `extra`: figures being typed in Check balances
   Standing at(DateTime now, [List<BalancePoint> extra = const []]) => standing(

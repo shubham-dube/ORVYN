@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'calendar_screen_test.dart' show seed, sem, tapIt;
 import 'money_screen_test.dart' show openMoney;
+import 'money_screen_test.dart' show openView;
 import 'support/harness.dart';
 
 // spec 0034 §5: cash from a card. Harness clock: Mon 16 Nov 2026, 09:30. Invented names and amounts.
@@ -118,23 +119,22 @@ void main() {
       },
     );
     // In hand: ₹50,000 + ₹29,400 on the way − ₹30,000 on the card: only the ₹600 cost left it
-    expect(sem('In your hand: ₹49,400'), findsOneWidget);
-    await tapIt(tester, sem('In your hand: ₹49,400'));
-    expect(find.byKey(const Key('on-the-way')), findsOneWidget);
+    expect(sem('In hand: ₹49,400'), findsOneWidget);
+    // where my money is: the ₹29,400 on its way, as a row of its own
+    expect(find.text('On the way'), findsOneWidget);
     expect(find.text('₹29,400'), findsWidgets);
-
-    await tapIt(tester, find.byKey(const Key('money-cards')));
-    expect(find.text('WAS THIS CASH FROM A CARD?'), findsOneWidget);
-    expect(find.text('₹10,000 on Yarra card to Nimbus Pay'), findsOneWidget);
-    expect(find.text('₹29,400 from Quickpay Rent'), findsOneWidget);
-    expect(find.text('Yarra card'), findsWidgets);
-    expect(find.text('Cash charges ₹600 · 24.0 % a year'), findsOneWidget);
-    await tapIt(tester, find.byKey(const Key('cash-yes-c2')));
+    // Needs you asks about the other charge; yes makes it cash
+    expect(sem('₹10,000 on Yarra card: cash?'), findsWidgets);
+    await tapIt(tester, find.bySemanticsLabel('Yes, cash'));
     expect(said, {
       'chargeIds': ['c2'],
       'arrivalIds': <String>[],
       'expectedMinor': 980000,
     });
+    expect(find.text('Cash from the card: only the ₹200 counts'), findsOneWidget);
+    // and the card is on Cards
+    await openView(tester, 'Cards');
+    expect(find.text('Yarra card'), findsWidgets);
     await finish(tester);
   });
 }

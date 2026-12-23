@@ -4,7 +4,7 @@ import 'package:orvyn/features/payment_sheet.dart';
 import 'package:orvyn/features/money_manage.dart' show ManageSheet;
 
 import 'calendar_screen_test.dart' show tapIt;
-import 'money_screen_test.dart' show openAdd, openFullForm, openMoney, only, typeEntry;
+import 'money_screen_test.dart' show openAdd, openFullForm, openMoney, openView, only, typeEntry;
 import 'support/harness.dart';
 
 // The harness clock is Monday 16 Nov 2026, 09:30.
@@ -78,8 +78,9 @@ void main() {
     expect(find.textContaining('1 found · ₹240 spent'), findsOneWidget);
     await tapIt(tester, find.text('Clear'));
 
-    await tapIt(tester, find.bySemanticsLabel('Accounts'));
-    await tapIt(tester, find.text('Categories & accounts'));
+    await openView(tester, 'Accounts');
+    await tapIt(tester, find.text('Money settings'));
+    await tapIt(tester, find.bySemanticsLabel('Categories & accounts'));
     expect(find.text('Repeating'), findsNothing);
     await tapIt(tester, find.descendant(of: find.byType(ManageSheet), matching: find.text('Accounts')));
     await tester.enterText(find.widgetWithText(TextField, 'HDFC savings, Cash…').first, 'Cash wallet');

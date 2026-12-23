@@ -9,11 +9,13 @@ import {
   IouFields,
   type MoneyDay,
   type MoneyGroup,
+  type MoneyImport,
   MONEY_ACCOUNT,
   MONEY_BUDGET,
   MONEY_CATEGORY,
   MONEY_DAY,
   MONEY_GROUP,
+  MONEY_IMPORT,
   MONEY_IOU,
   MONEY_EXPECTED,
   MONEY_POINT,
@@ -57,6 +59,8 @@ interface MoneyCtx {
   days: MoneyDay[];
   /** spec 0034 step 5: cash taken from a card (written by the server) */
   groups: MoneyGroup[];
+  /** statements brought in (dates and counts only), newest first */
+  imports: MoneyImport[];
   /** write one of the step 2 lists */
   put(
     entity: typeof MONEY_POOL | typeof MONEY_POINT | typeof MONEY_STABLE | typeof MONEY_EXPECTED,
@@ -97,11 +101,12 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [expected, setExpected] = useState<Expected[]>([]);
   const [days, setDays] = useState<MoneyDay[]>([]);
   const [groups, setGroups] = useState<MoneyGroup[]>([]);
+  const [imports, setImports] = useState<MoneyImport[]>([]);
   const [ready, setReady] = useState(false);
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, d, po, pt, st, ex, dy, gr] = await Promise.all([
+    const [a, c, t, b, d, po, pt, st, ex, dy, gr, im] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
@@ -113,7 +118,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       client.list<Expected>(MONEY_EXPECTED),
       client.list<MoneyDay>(MONEY_DAY),
       client.list<MoneyGroup>(MONEY_GROUP),
+      client.list<MoneyImport>(MONEY_IMPORT),
     ]);
+    setImports([...im].sort((x, y) => (y.to ?? '').localeCompare(x.to ?? '')));
     setGroups(gr.map((g) => ({ ...g, arrivalIds: g.arrivalIds ?? [], state: g.state ?? 'on_the_way' })));
     setDays([...dy].sort((x, y) => x.day.localeCompare(y.day)));
     setPools(po);
@@ -161,6 +168,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       expected,
       days,
       groups,
+      imports,
       put: (entity, id, f) =>
         write(async (c) => (id ? (await c.upsert(entity, f, id), id) : c.upsert(entity, f))),
       drop: (entity, id) => write((c) => c.remove(entity, id)),
@@ -256,6 +264,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     expected,
     days,
     groups,
+    imports,
     write,
   ]);
 

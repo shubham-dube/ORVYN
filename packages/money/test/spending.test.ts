@@ -65,7 +65,11 @@ describe('refunds in the month they arrive', () => {
     expect(s.byCategory).toEqual([{ categoryId: SHOP, spentMinor: 100_00, count: 1 }]);
   });
   it('a refund filed under Refunds but not linked lowers the month, and is never income', () => {
-    const back = tx('Quill Wear', 300, '2026-12-08', { direction: 'credit', refund: true, categoryId: 'cat-refunds' });
+    const back = tx('Quill Wear', 300, '2026-12-08', {
+      direction: 'credit',
+      refund: true,
+      categoryId: 'cat-refunds',
+    });
     const s = summarise([socks, back], '2026-12', TZ);
     expect(s.earnedMinor).toBe(0);
     expect(s.spentMinor).toBe(100_00);
@@ -99,10 +103,73 @@ describe('what changed in how I spend', () => {
     expect(r.sentences[2]).toContain('Charges that come every month: ');
     expect(r.sentences[2]).toContain('Streamly ₹649');
   });
+  it('the same as the page shows it: a title and the figures under it', () => {
+    const txs: Tx[] = [];
+    ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].forEach((m, i) => {
+      txs.push(tx('Leafy Cafe', i < 3 ? 4000 : 9000, `${m}-10`));
+      txs.push(tx('Quill Wear', 2000, `${m}-12`, { categoryId: SHOP }));
+      txs.push(tx('Streamly', 649, `${m}-03`, { categoryId: null }));
+    });
+    const r = spendChange({
+      txs,
+      month: '2026-12',
+      timeZone: TZ,
+      categories: [
+        { id: FOOD, name: 'Food' },
+        { id: SHOP, name: 'Shopping' },
+      ],
+    });
+    expect(r.findings).toEqual([
+      {
+        kind: 'category',
+        categoryId: FOOD,
+        tone: 'up',
+        title: 'Food is up 125%',
+        detail: '₹4,000 a month in Jul–Sep, ₹9,000 now',
+      },
+      {
+        kind: 'steady',
+        tone: 'flat',
+        title: '3 charges come every month',
+        detail: 'Leafy Cafe, Quill Wear, Streamly: ₹11,649',
+      },
+    ]);
+  });
+  it('a third more, and the weekend when it takes far more than two days in seven', () => {
+    const txs: Tx[] = [];
+    // Fridays in each month: 2026-07-03, 08-07, 09-04, 10-02, 11-06, 12-04
+    ['2026-07-03', '2026-08-07', '2026-09-04', '2026-10-02', '2026-11-06', '2026-12-04'].forEach((d, i) => {
+      txs.push(tx('Leafy Cafe', i < 3 ? 6000 : 8000, d));
+      txs.push(tx('Home rent', 20000, `${d.slice(0, 8)}01`, { categoryId: 'cat-rent' }));
+    });
+    const r = spendChange({
+      txs,
+      month: '2026-12',
+      timeZone: TZ,
+      categories: [
+        { id: FOOD, name: 'Eating out' },
+        { id: 'cat-rent', name: 'Rent', slug: 'rent' },
+      ],
+    });
+    expect(r.findings[0]).toMatchObject({
+      title: 'Eating out is up a third',
+      detail: '₹6,000 a month in Jul–Sep, ₹8,000 now',
+    });
+    expect(r.findings[1]).toEqual({
+      kind: 'weekend',
+      tone: 'flat',
+      title: 'Fridays and Saturdays are 100%',
+      detail: 'of everything except rent',
+    });
+  });
   it('says nothing with less than two months', () => {
     expect(
-      spendChange({ txs: [tx('Leafy Cafe', 100, '2026-12-01')], month: '2026-12', timeZone: TZ, categories: [] })
-        .sentences,
+      spendChange({
+        txs: [tx('Leafy Cafe', 100, '2026-12-01')],
+        month: '2026-12',
+        timeZone: TZ,
+        categories: [],
+      }).sentences,
     ).toEqual([]);
   });
 });

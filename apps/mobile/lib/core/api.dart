@@ -147,6 +147,45 @@ class Api {
     return r.data as T;
   }
 
+  /// Sends a file's bytes as they are to [path] (a bank statement, spec 0034 §7). Refreshes the session once on 401.
+  Future<Map<String, dynamic>> postBytes(
+    String path,
+    List<int> bytes, {
+    required String name,
+    required String mime,
+    Map<String, String> headers = const {},
+  }) async {
+    Future<Response<dynamic>> send() => dio.post<dynamic>(
+      path,
+      data: Stream.fromIterable([bytes]),
+      options: Options(
+        contentType: mime,
+        headers: {
+          'content-length': bytes.length,
+          'x-file-name': Uri.encodeComponent(name),
+          ...headers,
+          if (_access != null) 'authorization': 'Bearer $_access',
+        },
+      ),
+    );
+    Response<dynamic> r;
+    try {
+      r = await send();
+      if (r.statusCode == 401 && await refresh() != null) r = await send();
+    } on DioException catch (e) {
+      throw ApiError(0, 'offline', e.message ?? 'Network unavailable');
+    }
+    if ((r.statusCode ?? 0) >= 400) {
+      final err = (r.data is Map ? (r.data as Map)['error'] : null) as Map?;
+      throw ApiError(
+        r.statusCode ?? 0,
+        (err?['code'] as String?) ?? 'http_${r.statusCode}',
+        (err?['message'] as String?) ?? 'The file couldn’t be read.',
+      );
+    }
+    return Map<String, dynamic>.from(r.data as Map);
+  }
+
   /// Uploads a file's bytes (files module, ADR-0011); returns `{id, name, …}`.
   Future<Map<String, dynamic>> upload(
     List<int> bytes, {

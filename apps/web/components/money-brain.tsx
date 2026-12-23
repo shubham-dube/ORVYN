@@ -3,7 +3,6 @@
 import { type Category, formatMoney, type Transaction } from '@orvyn/contracts';
 import {
   cleanMerchant,
-  type Insight,
   merchantKey,
   type MerchantProfile,
   merchantProfiles,
@@ -13,22 +12,7 @@ import {
   refundCandidates,
   suggestMerchants,
 } from '@orvyn/money';
-import {
-  CalendarClock,
-  Copy,
-  Flame,
-  History,
-  PartyPopper,
-  Pencil,
-  Repeat,
-  Sparkles,
-  Store,
-  Tags,
-  Trash2,
-  TrendingUp,
-  TriangleAlert,
-  Undo2,
-} from 'lucide-react';
+import { History, Pencil, Sparkles, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Label, Sheet, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
@@ -74,113 +58,6 @@ export function useMonthInsights(month: string) {
       upcomingDays: 14,
     });
   }, [transactions, budgets, categories, month]);
-}
-
-const ICON: Record<string, React.ReactNode> = {
-  unusual: <TriangleAlert size={15} />,
-  duplicate: <Copy size={15} />,
-  price: <TrendingUp size={15} />,
-  'new-subscription': <Repeat size={15} />,
-  upcoming: <CalendarClock size={15} />,
-  top: <Store size={15} />,
-  uncategorised: <Tags size={15} />,
-  weekend: <PartyPopper size={15} />,
-  streak: <Flame size={15} />,
-  refund: <Undo2 size={15} />,
-};
-const TONE: Record<Insight['tone'], string> = {
-  alert: 'var(--orv-danger)',
-  warn: 'var(--orv-warning)',
-  good: 'var(--orv-success)',
-  info: 'var(--orv-accent)',
-};
-const CTA: Record<string, string> = {
-  'open-tx': 'Look at it',
-  'open-merchant': 'History',
-  categorise: 'File them',
-  'review-duplicates': 'Check them',
-  'link-refund': 'Link it',
-};
-
-/**
- * The cards worth a look (spec 0027 §E Overview 4): one line each, in a row, each with its action — the brain's
- * cards plus refunds ("Link it") and no-spend streaks. Pace and safe-to-spend live in the month summary instead.
- */
-export function InsightCards({
-  month,
-  onOpenTx,
-}: {
-  month: string;
-  onOpenTx(id: string): void;
-}) {
-  const { cards } = useMonthInsights(month);
-  const { transactions, categories, updateTransaction } = useMoney();
-  const toast = useToast();
-  const [merchant, setMerchant] = useState<string | null>(null);
-  const [filing, setFiling] = useState(false);
-  const [dupes, setDupes] = useState<string[] | null>(null);
-  const rest = cards.filter((c) => c.kind !== 'pace' && c.kind !== 'safe');
-  if (!rest.length) return null;
-  const act = async (c: Insight) => {
-    const a = c.action;
-    if (!a) return;
-    if (a.kind === 'open-tx') onOpenTx(a.txId);
-    else if (a.kind === 'open-merchant') setMerchant(a.merchant);
-    else if (a.kind === 'categorise') setFiling(true);
-    else if (a.kind === 'review-duplicates') setDupes(a.txIds);
-    else if (a.kind === 'link-refund') {
-      const fields = await linkRefund(transactions, categories, a.txId, a.refundOf, updateTransaction);
-      if (fields)
-        toast({
-          title: 'Linked as a refund',
-          body: 'It comes off what that payment’s category spent.',
-          tone: 'success',
-          action: { label: 'Undo', run: () => void updateTransaction(a.txId, fields) },
-        });
-    }
-  };
-  return (
-    <section aria-label="Worth a look" className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-1.5 px-1 text-label uppercase text-orv-text2">
-        <Sparkles size={13} className="text-orv-accent-ink" aria-hidden /> Worth a look
-      </h2>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {rest.map((c) => (
-          <li key={c.id} className="flex min-w-0">
-            <div className="card flex w-full min-w-0 items-center gap-3 p-3">
-              <span
-                className="grid size-8 shrink-0 place-items-center rounded-orv-sm"
-                style={{
-                  color: TONE[c.tone],
-                  background: `color-mix(in srgb, ${TONE[c.tone]} var(--orv-tile-mix), transparent)`,
-                }}
-                aria-hidden
-              >
-                {ICON[c.kind] ?? <Sparkles size={15} />}
-              </span>
-              <span className="min-w-0 flex-1" title={c.body}>
-                <span className="line-clamp-2 text-callout font-semibold">{c.title}</span>
-                <span className="block truncate text-caption text-orv-text2">{c.body}</span>
-              </span>
-              {c.action ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="-mr-1 text-orv-accent-ink"
-                  onClick={() => void act(c)}
-                >
-                  {CTA[c.action.kind]}
-                </Button>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <MerchantSheet merchant={merchant} onClose={() => setMerchant(null)} />
-      <QuickFileSheet open={filing} onClose={() => setFiling(false)} />
-      <DuplicatesSheet ids={dupes} onClose={() => setDupes(null)} />
-    </section>
-  );
 }
 
 /**
@@ -431,126 +308,7 @@ export function likelyCategories(
   return out.slice(0, 4);
 }
 
-export function QuickFileSheet({ open, onClose }: { open: boolean; onClose(): void }) {
-  const { transactions, categories, updateTransaction } = useMoney();
-  const profiles = useProfiles();
-  const [done, setDone] = useState(0);
-  const loose = transactions
-    .filter((t) => !t.categoryId && !t.transfer)
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-  const used = new Map<string, number>();
-  for (const t of transactions) if (t.categoryId) used.set(t.categoryId, (used.get(t.categoryId) ?? 0) + 1);
-  const file = async (t: Transaction, categoryId: string) => {
-    const same = loose.filter(
-      (x) => x.id === t.id || (t.merchant && merchantKey(x.merchant) === merchantKey(t.merchant)),
-    );
-    for (const x of same) await updateTransaction(x.id, { categoryId, reviewed: true });
-    setDone((n) => n + same.length);
-  };
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={loose.length ? `File ${loose.length}` : 'All filed'}
-      subtitle="Tap a category — the same merchant is filed along with it."
-      footer={
-        <>
-          <span className="mr-auto text-small text-orv-text2">{done ? `Filed ${done} so far.` : ''}</span>
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </>
-      }
-    >
-      {!loose.length ? (
-        <p className="flex items-center gap-2 py-6 text-[15px]">
-          <PartyPopper size={20} className="text-orv-accent" /> Every payment has a category.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2.5">
-          {loose.slice(0, 30).map((t) => (
-            <li key={t.id} className="glass-pane flex flex-col gap-2 p-3">
-              <div className="flex justify-between gap-2">
-                <span className="font-semibold">{t.merchant || 'Payment'}</span>
-                <span className="tabular font-semibold">{formatMoney(t.amountMinor)}</span>
-              </div>
-              <span className="-mt-1.5 text-[12px] text-orv-text2">
-                {new Date(t.occurredAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {likelyCategories(t, categories, profiles, used).map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => void file(t, c.id)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-orv-line px-3 text-[13px] hover:border-orv-accent"
-                  >
-                    <span className="size-2 rounded-full" style={{ background: colour(c) }} /> {c.name}
-                  </button>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Sheet>
-  );
-}
-
 // ------------------------------------------------------------------ double charges
-
-export function DuplicatesSheet({ ids, onClose }: { ids: string[] | null; onClose(): void }) {
-  const { transactions, removeTransaction } = useMoney();
-  const toast = useToast();
-  const list = transactions
-    .filter((t) => ids?.includes(t.id))
-    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
-  return (
-    <Sheet
-      open={!!ids}
-      onClose={onClose}
-      title="Charged twice?"
-      subtitle="Same amount, same place, minutes apart. If your bank shows only one payment, delete the extra."
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          Keep both
-        </Button>
-      }
-    >
-      <ul className="flex flex-col gap-2">
-        {list.map((t) => (
-          <li key={t.id} className="glass-pane flex items-center gap-3 p-3">
-            <span className="flex flex-1 flex-col">
-              <span className="font-semibold">
-                {formatMoney(t.amountMinor)} · {t.merchant}
-              </span>
-              <span className="text-[12px] text-orv-text2">
-                {new Date(t.occurredAt).toLocaleString(undefined, {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}{' '}
-                · {t.source === 'manual' ? 'typed' : t.source}
-              </span>
-            </span>
-            {list.length > 1 ? (
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={async () => {
-                  await removeTransaction(t.id);
-                  toast({ title: `Deleted the extra ${formatMoney(t.amountMinor)}` });
-                  onClose();
-                }}
-              >
-                <Trash2 size={14} /> Delete
-              </Button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </Sheet>
-  );
-}
 
 // ------------------------------------------------------------------ smart fill (the add form)
 

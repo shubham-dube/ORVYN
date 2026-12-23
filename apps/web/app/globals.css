@@ -27,6 +27,47 @@
   --orv-fill: color-mix(in srgb, var(--orv-text) 6%, transparent);
   --orv-fill-strong: color-mix(in srgb, var(--orv-text) 10%, transparent);
   --orv-tile-mix: 12%;
+  /* Money's charts (spec 0034, the Money redesign): on cards, my money, in hand, not explained, stable debt */
+  --orv-chart-cards: #c9731a;
+  --orv-chart-cards2: #e3a05e;
+  --orv-chart-mine: #0b7950;
+  --orv-chart-hand: #4f46e5;
+  --orv-chart-bad: #b42318;
+  --orv-chart-past: #bdb7aa;
+  --orv-chart-part1: #6c6963;
+  --orv-chart-part2: #bdb7aa;
+  --orv-chart-part3: #cfcabf;
+  --orv-hatch-a: #cfcabf;
+  --orv-hatch-b: #bdb7aa;
+}
+[data-mode='dark'],
+[data-phase='dusk'],
+[data-phase='night'] {
+  --orv-chart-mine: #2e9e72;
+  --orv-chart-hand: #7a72ff;
+  --orv-chart-bad: #ff8a7e;
+  --orv-chart-past: #4a4a55;
+  --orv-chart-part1: #8c8a85;
+  --orv-chart-part2: #4a4a55;
+  --orv-chart-part3: #3a3a43;
+  --orv-hatch-a: #3a3a43;
+  --orv-hatch-b: #4a4a55;
+}
+/* a row you can press: a quiet wash under the pointer, a small give when pressed */
+.orv-row-press {
+  border-radius: 0;
+  transition:
+    background-color 120ms,
+    transform 120ms;
+}
+.orv-row-press:hover {
+  background-color: var(--orv-fill);
+  box-shadow:
+    -8px 0 0 var(--orv-fill),
+    8px 0 0 var(--orv-fill);
+}
+.orv-row-press:active {
+  transform: scale(0.995);
 }
 [data-mode='dark'],
 [data-phase='dusk'],
@@ -163,6 +204,18 @@ kbd.orv-kbd,
 @keyframes orv-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+/* something new arriving in a list: a short rise, once */
+@keyframes orv-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[orv-in_\.2s_ease-out\] {
+    animation: none;
   }
 }
 @keyframes orv-dot {

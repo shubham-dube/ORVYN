@@ -81,21 +81,24 @@ test('Money v3: a waiting payment finds its account with one answer; split accou
   await page.reload();
   await showMoney(page, 'Now');
 
-  const which = page.getByRole('region', { name: 'Which account' });
-  await expect(which.getByText('Which account is Federal ··6611?')).toBeVisible();
-  await expect(which.getByText(/2 payments, ₹733/)).toBeVisible();
-  await which.getByRole('button', { name: 'Federal Savings' }).click();
+  const needs = page.getByRole('region', { name: 'Needs you' });
+  await expect(needs.getByText('Which account is Federal ··6611?')).toBeVisible();
+  await expect(needs.getByText(/2 payments, ₹733/)).toBeVisible();
+  await needs.getByRole('button', { name: 'Federal Savings' }).click();
   await expect(page.getByText('2 payments moved to Federal Savings')).toBeVisible();
-  await expect(which.getByText('Which account is Federal ··6611?')).toBeHidden();
+  await expect(page.getByText('Which account is Federal ··6611?')).toBeHidden();
 
-  const join = page.getByRole('region', { name: 'Accounts to join' });
-  await expect(join.getByText('Union Bank is here 2 times')).toBeVisible();
-  await join.getByRole('button', { name: 'Join them' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Is this the same Union Bank?' });
-  await expect(sheet.getByText('1 payments move to the one you keep.', { exact: false })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Join into one account' }).click();
+  // the doubled bank opens its own page: one to keep, the rest join it
+  await expect(needs.getByText('Union Bank is here 2 times')).toBeVisible();
+  await needs.getByRole('button', { name: 'Join them' }).click();
+  await page.waitForURL(/\/money\/same-bank/);
+  await expect(page.getByRole('heading', { name: 'Is this the same bank?' })).toBeVisible();
+  await expect(page.getByText('ORVYN found two Union Bank accounts')).toBeVisible();
+  await page.getByRole('button', { name: 'Join into one account' }).click();
   await expect(page.getByText('Joined into Union savings')).toBeVisible();
-  await expect(join).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('region', { name: 'Accounts to join' })).toBeVisible({ timeout: 10_000 });
+  await page.goto('/money');
+  await expect(
+    page.getByRole('region', { name: 'Needs you' }).getByText('Union Bank is here 2 times'),
+  ).toBeVisible({ timeout: 10_000 });
 });

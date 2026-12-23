@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, OWNER, showMoney, signInWithEmail } from './helpers';
+import { API, OWNER, signInWithEmail } from './helpers';
 
 /** Money v3 step 3 (spec 0034 §8): the old spreadsheet brought in once, then any day opened in History. */
 test('Money v3: History fills from my old spreadsheet, and a day opens to where the money was', async ({
@@ -34,9 +34,8 @@ test('Money v3: History fills from my old spreadsheet, and a day opens to where 
     },
   });
   expect((await r.json()).applied).toHaveLength(1);
-  await page.reload();
-  await showMoney(page, 'History');
-  await page.getByRole('button', { name: 'My old spreadsheet' }).click();
+  await page.goto('/money/import');
+  await page.getByRole('button', { name: 'Bring in my Excel snapshots' }).click();
   const sheet = page.getByRole('dialog', { name: 'My old spreadsheet' });
   await sheet.getByLabel('Spreadsheet file').setInputFiles({
     name: 'balances.csv',
@@ -59,15 +58,17 @@ test('Money v3: History fills from my old spreadsheet, and a day opens to where 
   await expect(page.getByText('2 figures brought in')).toBeVisible();
   await expect(page.getByText('History now starts on 1 November 2026.')).toBeVisible();
 
-  const first = page.getByRole('row', { name: /^Sunday, 1 November: In hand/ });
-  await expect(first).toBeVisible({ timeout: 15_000 });
-  await expect(first.getByText('from your spreadsheet')).toBeVisible();
-  await first.click();
-  const day = page.getByRole('dialog', { name: 'Sunday, 1 November 2026' });
-  await expect(day.getByText('From your old spreadsheet.')).toBeVisible();
-  const where = day.getByRole('region', { name: 'Where it was' });
-  await expect(where.getByText('Ember Savings')).toBeVisible();
-  await expect(where.getByText('Your spreadsheet').first()).toBeVisible();
-  await expect(where.getByText('₹20,000')).toBeVisible();
-  await expect(where.getByText('Gold loan')).toBeVisible();
+  // History: the day is in the year, and opens to where the money was
+  await page.goto('/money?view=history');
+  const row = page.getByRole('button', { name: 'Sun 1 Nov', exact: true });
+  for (let i = 0; i < 8 && !(await row.isVisible()); i++) {
+    const more = page.getByRole('button', { name: 'Show more days' });
+    if (!(await more.isVisible())) break;
+    await more.click();
+  }
+  await row.click();
+  const day = page.getByRole('region', { name: 'Sunday 1 November' });
+  await expect(day).toBeVisible();
+  const ember = day.getByRole('row', { name: /Ember Savings/ });
+  await expect(ember.getByText('₹20,000')).toBeVisible();
 });

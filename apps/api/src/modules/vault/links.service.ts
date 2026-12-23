@@ -1,7 +1,9 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import {
   LINK_ASK_SECONDS,
+  LINK_FIELDS,
   LINK_TRIES,
   type LinkAnswerRequest,
   type LinkAskRequest,
@@ -9,6 +11,7 @@ import {
   type LinkAskStatus,
   type LinkAskView,
   type LinkField,
+  type LinkMeta,
   type LinkOpened,
   type LinkPartsRequest,
   type LinkView,
@@ -18,11 +21,21 @@ import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { AppError, badRequest, notFound, tooMany } from '../../common/errors';
 import { RateLimiter } from '../../common/redis.module';
 import { DB, type Db } from '../../db/db.module';
-import { NotifyService } from '../notify/notify.service';
+import { users } from '../auth/auth.schema';
+import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { vaultLinkAsks, vaultLinkParts, vaultLinkSessions, vaultLinks } from './vault.schema';
 
 const ENDS_MS = { '15m': 15 * 60_000, '1h': 60 * 60_000, '1d': 24 * 60 * 60_000 } as const;
 const KEEP_DAYS = 90;
+const FIELD_WORD: Record<LinkField, string> = {
+  label: 'name',
+  name: 'name',
+  number: 'number',
+  expiry: 'valid till',
+  cvv: 'CVV',
+  front: 'front photo',
+  back: 'back photo',
+};
 const sha = (s: string) => createHash('sha256').update(s).digest('base64url');
 const gone = () => new AppError(410, 'link_ended', 'This link has ended.');
 
@@ -112,6 +125,7 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
       kdf: r.kdf,
       check: r.check,
       cardIds: r.cardIds,
+      label: r.label ?? '',
       endsAt,
       viewMinutes: r.viewMinutes,
     });
@@ -178,6 +192,15 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
     if (l.state === 'open') await this.end(l, 'owner');
   }
 
+  /** "Add 1 hour": an open link lasts an hour longer, never more than a day from now. */
+  async longer(ownerId: string, id: string): Promise<{ endsAt: string }> {
+    const l = await this.expire(await this.mine(ownerId, id));
+    if (l.state !== 'open') throw badRequest('ended', 'That link has ended.');
+    const endsAt = new Date(Math.min(l.endsAt.getTime() + ENDS_MS['1h'], this.now() + ENDS_MS['1d']));
+    await this.db.update(vaultLinks).set({ endsAt, updatedAt: new Date() }).where(eq(vaultLinks.id, l.id));
+    return { endsAt: endsAt.toISOString() };
+  }
+
   /** Shared links: each link and what happened, newest first, for 90 days. */
   async list(ownerId: string): Promise<LinkView[]> {
     const since = new Date(this.now() - KEEP_DAYS * 86_400_000);
@@ -202,6 +225,7 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
     ]);
     return live.map((l) => ({
       id: l.id,
+      label: l.label ?? '',
       cardIds: l.cardIds,
       fields: parts
         .filter((p) => p.linkId === l.id && p.field !== 'label')
@@ -237,6 +261,17 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
       shownUntil: a.shownUntil?.toISOString() ?? null,
       allowed: a.allowed.map((x) => ({ card: x.card, field: x.field as LinkField })),
     };
+  }
+
+  /** Deny from the notification, on any device. Allow is never a notification action (ADR-0025). */
+  @OnEvent('notify.action', { async: true, promisify: true })
+  async onAction(e: NotifyAction): Promise<void> {
+    if (e.notification.module !== 'vault' || e.actionId !== 'deny') return;
+    const ref = e.notification.ref ?? '';
+    if (!ref.startsWith('vault.ask:')) return;
+    await this.answer(e.ownerId, ref.slice('vault.ask:'.length), { allow: [], minutes: 2 }).catch(
+      () => undefined,
+    );
   }
 
   /** The owner's answer: some cards and fields (none is no), for some minutes. Only while the ask is fresh. */
@@ -280,10 +315,21 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
     return e;
   }
 
-  /** What the page needs before the password: the salt and the Argon2id settings (neither is secret). */
-  async meta(id: string): Promise<{ salt: string; kdf: { ops: number; memKiB: number }; endsAt: string }> {
+  /**
+   * What the page needs before the password: the salt and the Argon2id settings (neither is secret), when it ends,
+   * the tries left, and the sender's first name, the way the link was sent ("Aarav shared card details with you").
+   * Nothing about the cards.
+   */
+  async meta(id: string): Promise<LinkMeta> {
     const l = await this.link(id);
-    return { salt: l.salt, kdf: l.kdf, endsAt: l.endsAt.toISOString() };
+    const [u] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, l.ownerId));
+    return {
+      salt: l.salt,
+      kdf: l.kdf,
+      endsAt: l.endsAt.toISOString(),
+      triesLeft: Math.max(0, LINK_TRIES - l.tries),
+      from: (u?.name ?? '').trim().split(/\s+/)[0] ?? '',
+    };
   }
 
   /** The password, as a check value. Five wrong ones close the link and tell the owner. */
@@ -330,6 +376,21 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
       .select({ card: vaultLinkParts.card, field: vaultLinkParts.field, blob: vaultLinkParts.blob })
       .from(vaultLinkParts)
       .where(eq(vaultLinkParts.linkId, l.id));
+    // the owner hears it opened (board PAskNote); quiet, nothing to do yet
+    await this.notify
+      .send({
+        userId: l.ownerId,
+        module: 'vault',
+        kind: 'link.opened',
+        type: 'vault.opened',
+        title: `${l.label || 'Someone'} opened your link`,
+        body: 'The password was right. Nothing shows until you allow it.',
+        url: '/money?view=cards',
+        ref: `vault.link:${l.id}`,
+        dedupeKey: `vault.opened:${l.id}`,
+        priority: 'normal',
+      })
+      .catch(() => undefined);
     return {
       session: token,
       endsAt: l.endsAt.toISOString(),
@@ -369,18 +430,34 @@ export class VaultLinksService implements OnModuleInit, OnModuleDestroy {
       browser: s.browser,
       place: s.place,
     });
+    // what is asked for, by field name only: never a card's name or anything from its details (they show on a lock
+    // screen and pass through the push service). Allow needs the fingerprint in the app; Deny can come from anywhere.
+    const cards = r.cards && r.cards.length ? r.cards : l.cardIds;
+    const fields = await this.db
+      .selectDistinct({ field: vaultLinkParts.field })
+      .from(vaultLinkParts)
+      .where(and(eq(vaultLinkParts.linkId, l.id), inArray(vaultLinkParts.card, cards)));
+    const words = LINK_FIELDS.filter((f) => f !== 'label' && fields.some((x) => x.field === f)).map(
+      (f) => FIELD_WORD[f],
+    );
+    const what = words.length ? `${words.join(', ').replace(/^./, (c) => c.toUpperCase())}. ` : '';
+    const where = [s.browser, s.place ? `near ${s.place}` : null].filter(Boolean).join(', ');
     await this.notify
       .send({
         userId: l.ownerId,
         module: 'vault',
         kind: 'link.ask',
         type: 'vault.link',
-        title: 'Someone asks to see card details',
-        body: 'Review it in ORVYN within 2 minutes.',
+        title: `${l.label || 'Someone'} wants to see ${cards.length === 1 ? 'a card' : `${cards.length} cards`}`,
+        body: `${what}${where ? `${where}. ` : ''}Answer in 2 minutes.`,
         url: `/money?view=cards&ask=${askId}`,
         ref: `vault.ask:${askId}`,
         dedupeKey: `vault.ask:${askId}`,
         priority: 'urgent',
+        actions: [
+          { id: 'review', label: 'Review', open: `/money?view=cards&ask=${askId}` },
+          { id: 'deny', label: 'Deny' },
+        ],
       })
       .catch((e: Error) => this.log.warn(`ask ${askId}: push failed (${e.message})`));
     return { askId };

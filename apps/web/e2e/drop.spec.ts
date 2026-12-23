@@ -43,7 +43,7 @@ test('Drop: text, a receipt photo and the command bar become suggestions; confir
 
   // from anywhere: the command bar drops too
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Command' }).fill('read the dune sequel');
+  await page.getByRole('combobox', { name: 'Capture' }).fill('read the dune sequel');
   await page.getByRole('option', { name: /Drop “read the dune sequel”/ }).click();
   await expect(page.getByLabel('Dropped: read the dune sequel')).toBeVisible();
 

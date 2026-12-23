@@ -404,9 +404,7 @@ class _CaptureCardState extends ConsumerState<CaptureCard> with WidgetsBindingOb
       if (mailLine != null && (!widget.compact || !mailOn))
         row(icon: LucideIcons.mail, title: 'Payments from mail', line: mailLine, on: mailOn, action: mailAction()),
     ];
-    return Glass(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
-      child: Column(
+    final body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.compact)
@@ -431,7 +429,18 @@ class _CaptureCardState extends ConsumerState<CaptureCard> with WidgetsBindingOb
               ),
             ),
         ],
+      );
+    // in Money settings it sits inside a panel; on Now it is its own, like the panels around it
+    if (!widget.compact) return body;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: l.c.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: l.c.line),
       ),
+      child: body,
     );
   }
 }

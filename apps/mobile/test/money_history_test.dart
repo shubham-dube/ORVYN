@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'calendar_screen_test.dart' show seed, sem, tapIt;
-import 'money_screen_test.dart' show openMoney;
+import 'calendar_screen_test.dart' show seed, tapIt;
+import 'money_screen_test.dart' show openMoney, openView;
 import 'support/harness.dart';
 
 // spec 0034 §8: every day, kept. Harness clock: Mon 16 Nov 2026, 09:30. Invented names and amounts.
@@ -34,7 +34,7 @@ Map<String, dynamic> _f(String day, int inHand, {int spent = 0, int notExplained
 };
 
 void main() {
-  testWidgets('History: each kept day, why it changed, what was unusual, and the corrected one says so', (
+  testWidgets('History: each kept day as corrected, what changed, and the day opens with its payments', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 4800);
@@ -72,25 +72,26 @@ void main() {
         }
       },
     );
-    await tapIt(tester, find.byKey(const Key('hand-setup')));
-    await tapIt(tester, find.byKey(const Key('money-history')));
-    expect(find.text('History'), findsWidgets);
-    expect(find.text('from your spreadsheet'), findsOneWidget);
-    expect(find.text('corrected on Mon, 16 Nov'), findsOneWidget);
-    expect(find.text('−₹5,000'), findsOneWidget); // the change from the day before
+    await openView(tester, 'History');
+    expect(find.text('Every day'), findsOneWidget);
+    // the kept 15 Nov is the corrected one: ₹20,000, ₹4,900 not explained, ₹5,000 less than the day before
+    final row = find.byKey(const Key('day-2026-11-15'));
+    expect(find.descendant(of: row, matching: find.text('Sun 15 Nov')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('₹4,900 not explained')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('₹20,000')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('−₹5,000')), findsOneWidget);
+    expect(find.byKey(const Key('day-2026-11-14')), findsOneWidget);
 
-    await tapIt(tester, find.byKey(const Key('day-2026-11-15')));
-    expect(sem('In hand: ₹20,000'), findsOneWidget);
-    expect(find.text('Corrected on Mon, 16 Nov, after a later import or edit.'), findsOneWidget);
-    expect(find.text('SINCE THE DAY BEFORE: −₹5,000'), findsOneWidget);
-    expect(find.text('Spent'), findsOneWidget);
-    expect(find.text('Not explained'), findsOneWidget);
-    expect(find.text('₹4,900 less than the payments explain'), findsOneWidget);
-    expect(find.text('₹50 at Metro card twice within 10 minutes'), findsOneWidget);
+    await tapIt(tester, row);
+    expect(find.text('₹20,000'), findsWidgets);
+    expect(
+      find.textContaining('₹5,000 less than the day before'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('₹4,900 is not explained yet.'), findsOneWidget);
+    expect(find.text('That day'), findsOneWidget);
+    expect(find.text('Metro card'), findsNWidgets(2));
     expect(find.text('Quill Savings'), findsWidgets);
-
-    await tapIt(tester, find.text('As known that night'));
-    expect(sem('In hand: ₹21,000'), findsOneWidget);
     await finish(tester);
   });
 }

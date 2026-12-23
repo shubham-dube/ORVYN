@@ -15,6 +15,7 @@ import 'package:orvyn/vault/vault_crypto.dart';
 
 import 'calendar_screen_test.dart' show seed, tapIt;
 import 'money_screen_test.dart' show openMoney;
+import 'money_screens_test.dart' show screenFonts;
 import 'support/fake_server.dart';
 import 'support/harness.dart';
 
@@ -38,6 +39,16 @@ class FakeCardNative implements CardNative {
   }
 }
 
+/// The Vault check's Open button.
+const _screens = String.fromEnvironment('SCREENS') != '';
+Future<void> _shot(WidgetTester tester, String name) async {
+  if (!_screens) return;
+  await tester.pumpAndSettle(const Duration(milliseconds: 100));
+  await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('screens/phone-$name.png'));
+}
+
+final _open = find.descendant(of: find.byType(VaultCheck), matching: find.text('Open'));
+
 /// Scrolled into the sheet first, then tapped.
 Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
@@ -47,6 +58,7 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 
 void main() {
   testWidgets('Card details kept in the Vault, shared to WhatsApp, and by a link the owner allows', (tester) async {
+    if (_screens) await tester.runAsync(screenFonts);
     final native = FakeCardNative();
     final h = AppHarness()
       ..signedInAs(userJson(ent: ['money', 'vault']))
@@ -105,12 +117,13 @@ void main() {
     // details: the Vault password every time; no screenshots while open
     await tapIt(tester, find.byKey(const Key('card-k1')));
     expect(native.secured, [true]);
+    await _shot(tester, 'unlock');
     await tester.enterText(find.byKey(const Key('vault-check-pass')), 'not it');
-    await tapIt(tester, find.text('Unlock'));
+    await tapIt(tester, _open);
     await settle(tester);
     expect(find.text('That isn’t your Vault password.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('vault-check-pass')), 'kiran vault passphrase');
-    await tapIt(tester, find.text('Unlock'));
+    await tapIt(tester, _open);
     await settle(tester);
     await tester.enterText(find.byKey(const Key('card-holder')), 'KIRAN RAO');
     await tester.enterText(find.byKey(const Key('card-number')), '4111111111111111');
@@ -120,11 +133,14 @@ void main() {
     await tapIt(tester, find.bySemanticsLabel('Take the front photo'));
     await settle(tester);
     expect(find.text('Front photo ✓'), findsOneWidget);
+    await _shot(tester, 'addcard');
     await tapIt(tester, find.byKey(const Key('card-save')));
     await settle(tester, 20);
-    expect(find.textContaining(RegExp(r'Closes in \d+ s')), findsOneWidget);
+    expect(find.text('Hides in'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^0:\d\d$')), findsOneWidget);
     expect(find.text('KIRAN RAO'), findsOneWidget);
     expect(find.text('4111 1111 1111 1111'), findsNothing); // hidden until Show
+    await _shot(tester, 'details');
     // kept encrypted: the server holds a blob, and the card only the item's id
     final itemKey = b.rows.keys.singleWhere((k) => k.startsWith('vault.item/'));
     expect(jsonEncode(b.rows[itemKey]), isNot(contains('4111')));
@@ -137,14 +153,18 @@ void main() {
     await tapIt(tester, find.byKey(const Key('card-pick-k1')));
     await tapIt(tester, find.byKey(const Key('cards-share')));
     await tester.enterText(find.byKey(const Key('vault-check-pass')), 'kiran vault passphrase');
-    await tapIt(tester, find.text('Unlock'));
+    await tapIt(tester, _open);
     await settle(tester);
-    final text = tester.widget<Text>(find.byKey(const Key('share-text'))).data!;
-    expect(text, 'Yarra card · Visa\nName: KIRAN RAO\nNumber: 4111 1111 1111 1111\nValid till: 08/29');
     await _tap(tester, find.descendant(of: find.byKey(const Key('share-cvv')), matching: find.byType(Switch)));
     expect(find.textContaining('anyone who sees it can pay'), findsOneWidget);
+    await _shot(tester, 'share');
     await _tap(tester, find.descendant(of: find.byKey(const Key('share-cvv')), matching: find.byType(Switch)));
-    await _tap(tester, find.byKey(const Key('share-whatsapp')));
+    await _tap(tester, find.bySemanticsLabel('WhatsApp message'));
+    await tapIt(tester, find.byKey(const Key('share-next')));
+    final text = tester.widget<Text>(find.byKey(const Key('share-text'))).data!;
+    expect(text, 'Yarra card · Visa\nName: KIRAN RAO\nNumber: 4111 1111 1111 1111\nValid till: 08/29');
+    await _shot(tester, 'whatsapp');
+    await tapIt(tester, find.byKey(const Key('share-whatsapp')));
     await settle(tester);
     expect(native.shared.single.whatsapp, isTrue);
     expect(native.shared.single.text, isNot(contains('4321')));
@@ -154,10 +174,12 @@ void main() {
     await tapIt(tester, find.byKey(const Key('card-pick-k1')));
     await tapIt(tester, find.byKey(const Key('cards-share')));
     await tester.enterText(find.byKey(const Key('vault-check-pass')), 'kiran vault passphrase');
-    await tapIt(tester, find.text('Unlock'));
+    await tapIt(tester, _open);
     await settle(tester);
-    await _tap(tester, find.text('Secure link'));
+    expect(find.bySemanticsLabel('Secure link'), findsOneWidget); // the safer way is chosen at first
+    await tapIt(tester, find.byKey(const Key('share-next')));
     await tester.enterText(find.byKey(const Key('link-words')), 'amber otter quill tango');
+    await _shot(tester, 'link');
     await tester.runAsync(() async {
       await tester.ensureVisible(find.byKey(const Key('link-make')));
       await tester.pump();
@@ -174,7 +196,11 @@ void main() {
     expect(((photoParts.single! as Map)['parts'] as List).single['field'], 'front');
     final url = tester.widget<SelectableText>(find.byKey(const Key('link-url'))).data!;
     expect(url, matches(RegExp('/l/${body['id']}#[A-Za-z0-9_-]{43}\$')));
-    Navigator.of(tester.element(find.byKey(const Key('link-url')))).pop();
+    expect(body['label'], '');
+    await _shot(tester, 'link-made');
+    Navigator.of(tester.element(find.byKey(const Key('link-url')))).pop(); // the link screen
+    await settle(tester);
+    Navigator.of(tester.element(find.byType(ShareScreen))).pop();
     await settle(tester);
     Navigator.of(tester.element(find.text('YOUR CARDS'))).pop();
     await settle(tester);
@@ -209,15 +235,21 @@ void main() {
     ];
     c.read(routerProvider).go('/money?view=cards&ask=a1');
     await settle(tester, 20);
-    expect(find.text('Someone asks to see card details'), findsOneWidget);
+    expect(find.text('Allow them?'), findsOneWidget);
+    expect(find.text('Chrome on Windows'), findsOneWidget);
+    // the CVV is asked for but off until turned on
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'Yarra card: CVV' && w.properties.checked == false,
+      ),
+      findsOneWidget,
+    );
+    await _shot(tester, 'approve');
+    await _tap(tester, find.byKey(const Key('allow-k1-name')));
     final prompts = h.auth.prompts;
-    await _tap(tester, find.byKey(const Key('ask-finger')));
-    await settle(tester);
-    expect(h.auth.prompts, prompts + 1);
-    expect(find.text('Yarra card: CVV'), findsOneWidget);
-    await _tap(tester, find.descendant(of: find.byKey(const Key('allow-k1-name')), matching: find.byType(Switch)));
     await _tap(tester, find.byKey(const Key('ask-yes')));
     await settle(tester);
+    expect(h.auth.prompts, prompts + 1, reason: 'Allow asks for the fingerprint first');
     expect(answered, {
       'allow': [
         {'card': 'k1', 'field': 'number'},

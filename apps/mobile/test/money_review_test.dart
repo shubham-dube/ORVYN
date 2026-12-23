@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orvyn/money/capture.dart';
 
 import 'calendar_screen_test.dart' show seed, tapIt;
-import 'money_screen_test.dart' show openMoney;
+import 'money_screen_test.dart' show openMoney, openView;
 import 'support/fake_server.dart';
 import 'support/harness.dart';
 
@@ -62,11 +62,12 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the stack: swipe right files the first suggestion, left says not mine; credits ask their own way', (
+  testWidgets('to check: the pill counts and filters them; opening one and saving files it (spec 0034 §5)', (
     tester,
   ) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.capture.on = true;
+    h.store.values['orvyn.money.view'] = 'spending';
     final b = await _open(tester, h, (b) {
       seed(
         b,
@@ -74,46 +75,17 @@ void main() {
         'uber',
         _tx('Uber', 180, DateTime(2026, 11, 16, 9), more: {'categoryId': 'c-transport'}),
       );
-      seed(b, 'money.transaction', 'odd', _tx('Unknown shop', 999, DateTime(2026, 11, 16, 8)));
-      seed(b, 'money.transaction', 'in', _tx('Rahul', 500, DateTime(2026, 11, 16, 7), credit: true));
+      seed(b, 'money.transaction', 'tea', {..._tx('Chai Point', 45, DateTime(2026, 11, 16, 8)), 'reviewed': true});
     });
-    expect(find.text('TO CHECK'), findsOneWidget);
-    expect(find.text('2 more to check'), findsOneWidget);
-
-    // right: the first suggestion
-    await tester.drag(find.text('Uber').first, const Offset(400, 0));
-    await settle(tester);
+    expect(find.text('1 to check'), findsOneWidget);
+    expect(find.text('to check'), findsOneWidget, reason: 'the row says so');
+    await tapIt(tester, find.text('1 to check'));
+    expect(find.text('Chai Point'), findsNothing, reason: 'only the ones to check');
+    await tapIt(tester, find.text('Uber').first);
+    await tapIt(tester, find.byKey(const Key('money-save')));
     expect(b.rows['money.transaction/uber'], containsPair('reviewed', true));
     expect(b.rows['money.transaction/uber'], containsPair('categoryId', 'c-transport'));
-
-    // left: not mine (removed, with undo)
-    await tester.drag(find.text('Unknown shop').first, const Offset(-400, 0));
-    await settle(tester);
-    expect(b.deleted, contains('money.transaction/odd'));
-    expect(find.text('Undo'), findsOneWidget);
-
-    // money in: counts as income, or not
-    expect(find.text('Counts as income'), findsOneWidget);
-    await tapIt(tester, find.text('Don’t count'));
-    expect(b.rows['money.transaction/in'], containsPair('counted', false));
-    expect(b.rows['money.transaction/in'], containsPair('reviewed', true));
-    expect(find.text('TO CHECK'), findsNothing);
-    await finish(tester);
-  });
-
-  testWidgets('All fine files every payment out with its first suggestion; money in still waits', (tester) async {
-    final h = AppHarness()..signedInAs(userJson(ent: ['money']));
-    h.capture.on = true;
-    final b = await _open(tester, h, (b) {
-      seed(b, 'money.transaction', 'a', _tx('Swiggy', 240, DateTime(2026, 11, 16, 9)));
-      seed(b, 'money.transaction', 'b', _tx('Uber', 180, DateTime(2026, 11, 16, 8)));
-      seed(b, 'money.transaction', 'c', _tx('Salary', 50000, DateTime(2026, 11, 16, 7), credit: true));
-    });
-    await tapIt(tester, find.bySemanticsLabel('All fine'));
-    expect(b.rows['money.transaction/a'], containsPair('reviewed', true));
-    expect(b.rows['money.transaction/a'], containsPair('categoryId', 'c-food'));
-    expect(b.rows['money.transaction/b'], containsPair('categoryId', 'c-transport'));
-    expect(b.rows['money.transaction/c'], containsPair('reviewed', false));
+    expect(find.text('1 to check'), findsNothing);
     await finish(tester);
   });
 
@@ -140,28 +112,10 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a refund card links the money back to the payment; it comes off that category', (tester) async {
+  testWidgets('a refund is linked from its payment sheet; it comes off that category', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.capture.on = true;
-    h.server.on(
-      'GET /money/insights',
-      (_) => {
-        'pace': {'month': '2026-11', 'day': 16, 'daysInMonth': 30, 'spentMinor': 49900, 'projectedMinor': 90000},
-        'cards': [
-          {
-            'id': 'refund-r',
-            'kind': 'refund',
-            'tone': 'good',
-            'title': 'Refund from Amazon for ₹499 (12 Nov)?',
-            'body': 'Looks like money back.',
-            'merchant': 'Amazon',
-            'action': {'kind': 'link-refund', 'txId': 'r', 'refundOf': 'buy'},
-          },
-          {'id': 'streak', 'kind': 'streak', 'tone': 'good', 'title': '3 days without spending', 'body': 'Nice run.'},
-        ],
-        'upcoming': <Object>[],
-      },
-    );
+    h.store.values['orvyn.money.view'] = 'spending';
     final b = await _open(tester, h, (b) {
       seed(b, 'money.transaction', 'buy', {
         ..._tx('Amazon', 499, DateTime(2026, 11, 12, 10)),
@@ -170,10 +124,13 @@ void main() {
       });
       seed(b, 'money.transaction', 'r', {..._tx('Amazon', 499, DateTime(2026, 11, 15, 10), credit: true)});
     });
-    expect(find.text('3 days without spending'), findsOneWidget);
-    await tapIt(tester, find.bySemanticsLabel('Refund from Amazon for ₹499 (12 Nov)?. Yes, link it'));
+    await tapIt(tester, find.text('+₹499'));
+    await tapIt(tester, find.text('Refund of'));
+    await tapIt(tester, find.textContaining('₹499 · ').last);
     expect(b.rows['money.transaction/r'], containsPair('refundOf', 'buy'));
     expect(b.rows['money.transaction/r'], containsPair('counted', true));
+    await tester.tapAt(const Offset(10, 10)); // close the sheet
+    await settle(tester);
     expect(
       find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Spent this month: ₹0'),
       findsOneWidget,
@@ -182,7 +139,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the view is remembered (an older app\'s Plans opens Accounts); Accounts has the mail switch', (
+  testWidgets('the view is remembered (an older app\'s Plans opens Accounts); Money settings has the mail switch', (
     tester,
   ) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
@@ -205,16 +162,18 @@ void main() {
       return {'mailCapture': mail, 'mailExclude': <String>[], 'mailboxes': <Object>[]};
     });
     await _open(tester, h);
+    await tapIt(tester, find.text('Money settings'));
     expect(find.text('Payments from mail'), findsOneWidget);
     await tapIt(tester, find.byKey(const Key('mail-capture')));
     expect(h.server.count('PUT /money/settings'), 1);
     expect(mail, isTrue);
-    await tapIt(tester, find.bySemanticsLabel('Spending'));
+    await tapIt(tester, find.bySemanticsLabel('Back'));
+    await openView(tester, 'Spending');
     expect(h.store.values['orvyn.money.view'], 'spending');
     await finish(tester);
   });
 
-  testWidgets('Spending: the From mail chip, and search reads the words', (tester) async {
+  testWidgets('Spending: search reads the words, "from mail" and "<100" alike', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['money']));
     h.capture.on = true;
     h.store.values['orvyn.money.view'] = 'spending';
@@ -229,10 +188,11 @@ void main() {
     });
     expect(find.text('Zomato'), findsOneWidget);
     expect(find.text('Chai Point'), findsOneWidget);
-    await tapIt(tester, find.bySemanticsLabel('From mail'));
+    await tapIt(tester, find.byKey(const Key('money-open-search')));
+    await tester.enterText(find.byKey(const Key('money-search')), 'from mail');
+    await settle(tester);
     expect(find.text('Zomato'), findsOneWidget);
     expect(find.text('Chai Point'), findsNothing);
-    await tapIt(tester, find.bySemanticsLabel('From mail'));
     await tester.enterText(find.byKey(const Key('money-search')), '<100');
     await settle(tester);
     expect(find.text('Zomato'), findsNothing);

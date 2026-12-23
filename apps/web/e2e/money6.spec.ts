@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, moneyMenu, OWNER, showMoney, signInWithEmail } from './helpers';
+import { API, importStatement, OWNER, signInWithEmail } from './helpers';
 import { bankStatementPdf } from './pdf';
 
 /** Money v3 step 4 (spec 0034 §7): a PDF statement read on the server, looked at, brought in, and taken back. */
@@ -32,12 +32,8 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
     },
   });
   expect((await r.json()).applied).toHaveLength(1);
-  await page.reload();
-  await showMoney(page, 'Now');
-
-  await moneyMenu(page, 'Import statement');
-  await page.getByLabel('Statement file').setInputFiles({
-    name: 'quill-oct.pdf',
+  const oct = (name: string) => ({
+    name,
     mimeType: 'application/pdf',
     buffer: bankStatementPdf(
       'Federal Bank',
@@ -51,50 +47,33 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
       '40,750.00',
     ),
   });
-  const sheet = page.getByRole('dialog', { name: 'Import statement' });
-  await expect(sheet.getByText('3 rows. Opening + rows = closing.')).toBeVisible();
-  await expect(sheet.getByLabel('Into account')).toHaveValue(/.+/);
-  await expect(sheet.getByLabel('Into account').locator('option:checked')).toHaveText('Quill Current');
-  await expect(sheet.getByRole('region', { name: 'New spending' }).getByText('Zephyr Mart')).toBeVisible();
-  const moved = sheet.getByRole('region', { name: 'Money moved' });
+
+  // read, matched to its account by the header, grouped
+  await importStatement(page, oct('quill-oct.pdf'));
+  await expect(page.getByRole('heading', { name: /^Quill Current/ })).toBeVisible();
+  await expect(page.getByText('to the rupee')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'New spending' }).getByText('Zephyr Mart')).toBeVisible();
+  const moved = page.getByRole('region', { name: 'Money moved' });
   await expect(moved.getByText('Cash from an ATM: it moves to Cash')).toBeVisible();
   // the person says the ATM row is to be left out
-  await moved.getByLabel('Cash withdrawal 4 Oct').selectOption('leave');
-  await expect(sheet.getByRole('region', { name: 'Left out' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Bring in' }).click();
+  await moved.getByLabel('Cash withdrawal 4 Oct is').selectOption('leave');
+  await page.getByRole('button', { name: /^Bring in 2 payments/ }).click();
   await expect(page.getByText('2 brought in')).toBeVisible();
-  await showMoney(page, 'Spending');
-  // the statement is October's: two months back from December
-  await page.getByRole('button', { name: 'Previous month' }).click();
-  await page.getByRole('button', { name: 'Previous month' }).click();
-  await expect(page.getByText('October 2026')).toBeVisible();
+  // the statement is October's
+  await page.goto('/money?view=spending');
+  await page.getByLabel('Month', { exact: true }).selectOption('2026-10');
   await expect(page.getByRole('list', { name: 'Transactions' }).getByText('Zephyr Mart')).toBeVisible();
 
   // the same file again: nothing new in it
-  await showMoney(page, 'Now');
-  await moneyMenu(page, 'Import statement');
-  await page.getByLabel('Statement file').setInputFiles({
-    name: 'quill-oct-again.pdf',
-    mimeType: 'application/pdf',
-    buffer: bankStatementPdf(
-      'Federal Bank',
-      '7781',
-      [
-        ['02/10/2026', 'NEFT CR-ACME SALARY', '', '40,000.00', '45,000.00'],
-        ['03/10/2026', 'UPI-ZEPHYR MART-432199990001', '1,250.00', '', '43,750.00'],
-        ['04/10/2026', 'ATM CASH WDL CHURCH ST', '3,000.00', '', '40,750.00'],
-      ],
-      '5,000.00',
-      '40,750.00',
-    ),
-  });
-  await expect(sheet.getByText('This very file was brought in before: nothing new in it.')).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Bring in' })).toBeDisabled();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await page.goto('/money/import');
+  await page.getByLabel('Statement files').setInputFiles(oct('quill-oct-again.pdf'));
+  await expect(
+    page.getByText('The same file, so there’s nothing new in it.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Look and bring in' })).toHaveCount(0);
 
   // another month brought in, then taken back from the toast
-  await moneyMenu(page, 'Import statement');
-  await page.getByLabel('Statement file').setInputFiles({
+  await importStatement(page, {
     name: 'quill-nov.pdf',
     mimeType: 'application/pdf',
     buffer: bankStatementPdf(
@@ -105,10 +84,12 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
       '40,110.00',
     ),
   });
-  await expect(sheet.getByText('1 row. Opening + rows = closing.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Bring in' }).click();
+  await page.getByRole('button', { name: /^Bring in 1 payment/ }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Statement taken back')).toBeVisible();
-  await showMoney(page, 'Spending');
-  await expect(page.getByRole('list', { name: 'Transactions' }).getByText('Orbit Books')).toHaveCount(0);
+  await page.goto('/money?view=spending');
+  // searched across every month: gone
+  await page.getByRole('button', { name: 'Search payments' }).click();
+  await page.getByRole('textbox', { name: 'Search payments' }).fill('orbit books');
+  await expect(page.getByText('Nothing matches')).toBeVisible();
 });

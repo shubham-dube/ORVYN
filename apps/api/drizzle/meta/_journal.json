@@ -309,6 +309,13 @@
       "when": 1797975183849,
       "tag": "0043_vault_links",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798011917459,
+      "tag": "0044_vault_link_label",
+      "breakpoints": true
     }
   ]
 }

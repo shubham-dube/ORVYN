@@ -120,11 +120,15 @@ time**.
   encrypted on its own (XChaCha20-Poly1305) with a key from both, so the owner can allow one field of one card.
 - The server stores only ciphertext, an end time (15 minutes, 1 hour or 1 day), the view length (2, 5 or 15 minutes)
   and a check value made from link key and password together. Without the fragment it can't test passwords offline.
-- Opening: the page asks for the password; the server compares check values and allows 5 tries, then closes the link
-  and tells the owner. After that the page shows card names and last digits only.
-- Asking: the other person taps "Ask to see" on one card, or "Ask for all". The owner's phones get a push holding only
-  ids: the app shows who asks, for what, the browser, a rough place from the internet address, and 2 minutes to answer.
-  **Allow never works from the lock screen**: Review opens the app and needs the fingerprint. The owner can untick any
+- Opening: the page names the sender by first name ("Aarav shared card details with you"), says when the link ends and
+  how many tries are left, and asks for the password; the server compares check values and allows 5 tries, then
+  closes the link and tells the owner. After that the page shows card names and last digits only.
+- Opening: the owner gets a quiet notice, "Rohan opened your link": the password was right, nothing shows yet.
+- Asking: the other person taps "Ask to see" on one card, or "Ask for all". The owner's phones get a push that says who
+  (the name the owner gave the link), how many cards, which fields by name only, the browser and a rough place from the
+  internet address, and 2 minutes to answer. **Never a card's name or any detail**: a push shows on a lock screen and
+  passes through the push service. **Allow never works from the lock screen**: Review opens the app and needs the
+  fingerprint. Deny works from the notification. The owner can untick any
   card or field and choose how long it shows. Web can answer too, with a passkey or the Vault password.
 - Showing: only the allowed pieces, only to that browser's session, only for the chosen minutes, then the page wipes
   them and the server refuses them. Asking again makes a new request.

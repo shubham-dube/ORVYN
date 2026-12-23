@@ -36,7 +36,7 @@ test('a notification arrives live and dismissing it clears it', async ({ page })
 test('the command bar opens with Ctrl-K and navigates', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Command' }).fill('settings');
+  await page.getByRole('combobox', { name: 'Capture' }).fill('settings');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: 'Security' })).toBeVisible();

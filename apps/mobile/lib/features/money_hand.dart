@@ -15,7 +15,8 @@ import '../money/accounts.dart' show institutionOf;
 import '../money/hand.dart';
 import '../money/money.dart';
 import 'money_manage.dart' show toMinor;
-import 'money_now.dart' show CheckBalancesSheet, NowSheet, NowSummary;
+import 'money_now.dart' show NowSheet, NowSummary;
+import 'money_check_page.dart' show openCheckBalances;
 import 'money_ui.dart';
 import 'payment_sheet.dart' show accountIcon;
 import 'sheets.dart';
@@ -87,7 +88,7 @@ class HandCard extends ConsumerWidget {
               ),
               const Spacer(),
               TextButton(
-                onPressed: () => showGlassSheet<void>(context, (_) => const CheckBalancesSheet()),
+                onPressed: () => openCheckBalances(context),
                 child: Text(
                   'Check balances',
                   style: OrvText.callout(l).copyWith(color: l.accent, fontWeight: FontWeight.w600),

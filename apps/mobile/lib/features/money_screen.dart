@@ -14,17 +14,23 @@ import '../money/brain.dart';
 import '../money/money.dart';
 import '../money/spend_date.dart';
 import 'money_activity.dart';
-import 'money_card_share.dart' show AskReviewSheet;
+import 'money_card_share.dart' show openAsk;
 import 'money_manage.dart';
-import 'money_overview.dart';
+import 'money_cards_page.dart';
+import 'money_history_page.dart';
+import 'money_import.dart';
+import 'money_kit.dart';
+import 'money_check_page.dart' show openCheckBalances;
+import 'money_now_page.dart';
+import 'money_accounts_page.dart';
+import 'money_spending_page.dart';
 import 'money_spending.dart';
 import 'money_ui.dart';
 import 'sheets.dart';
 
-/// The views of Money, remembered under [moneyViewKey] (spec 0034 §3). On a phone Cards and History open from In hand:
-/// five tabs don't fit its width.
+/// The views of Money, remembered under [moneyViewKey] (spec 0034 §3): five pills that scroll sideways on a narrow phone.
 const moneyViewKey = 'orvyn.money.view';
-const moneyViews = ['now', 'spending', 'accounts'];
+const moneyViews = ['now', 'spending', 'accounts', 'cards', 'history'];
 
 /// What an older app saved: Overview is Now, Activity is Spending, Plans is Accounts.
 const _oldViews = {'overview': 'now', 'activity': 'spending', 'plans': 'accounts'};
@@ -45,6 +51,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   String _view = 'now';
   bool _viewTouched = false;
   ActivityChip _chip = 'all';
+  bool _searching = false;
   bool _scrolled = false;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
@@ -69,7 +76,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   void _review(String? ask) {
     if (ask == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(showGlassSheet<void>(context, (_) => AskReviewSheet(askId: ask)));
+      if (mounted) unawaited(openAsk(context, ask));
     });
   }
 
@@ -90,6 +97,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
 
   void _activity({ActivityChip chip = 'all', String? search, bool focus = false}) {
     _chip = chip;
+    _searching = focus;
     if (search != null) _search.text = search;
     _setView('spending');
     if (focus) WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
@@ -97,8 +105,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final now = ref.watch(clockProvider)();
-    final thisMonth = monthKey(now);
     final bottom = MediaQuery.paddingOf(context).bottom;
     return OrvModule(
       module: 'money',
@@ -108,14 +114,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
           return Column(
             children: [
               _Header(
-                month: _month,
-                thisMonth: thisMonth,
                 view: _view,
                 scrolled: _scrolled,
-                onMonth: (m) => setState(() => _month = m),
                 onView: _setView,
+                onCheck: () => openCheckBalances(context),
+                onImport: () => openImport(context),
                 onSearch: () => _activity(chip: _chip, focus: true),
-                onAdd: () => showGlassSheet<void>(context, (ctx) => _AddSheet(onDone: () => Navigator.of(ctx).pop())),
               ),
               Expanded(
                 child: NotificationListener<ScrollNotification>(
@@ -133,29 +137,24 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     child: ListView(
                       controller: _scroll,
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(16, 4, 16, bottom + 120),
+                      padding: EdgeInsets.fromLTRB(14, 4, 14, bottom + 120),
                       children: [
                         switch (_view) {
-                          'spending' => Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SpendingTop(month: _month),
-                              MoneyActivity(
-                                month: _month,
-                                search: _search,
-                                searchFocus: _searchFocus,
-                                chip: _chip,
-                                onChip: (c) => setState(() => _chip = c),
-                              ),
-                            ],
-                          ),
-                          'accounts' => const MoneyAccountsView(),
-                          _ => MoneyOverview(
+                          'spending' => SpendingPage(
                             month: _month,
-                            onActivity: (c) => _activity(chip: c, search: ''),
-                            onPlans: () => _setView('accounts'),
-                            onSearch: (q) => _activity(search: q),
+                            onMonth: (m) => setState(() => _month = m),
+                            search: _search,
+                            searchFocus: _searchFocus,
+                            searching: _searching,
+                            onAdd: () => showGlassSheet<void>(
+                              context,
+                              (ctx) => AddPaymentSheet(onDone: () => Navigator.of(ctx).pop()),
+                            ),
                           ),
+                          'accounts' => const AccountsPage(),
+                          'cards' => const CardsPage(),
+                          'history' => const HistoryPage(),
+                          _ => NowPage(onView: _setView),
                         },
                       ],
                     ),
@@ -170,36 +169,42 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   }
 }
 
-/// The sticky header: the month (tap for any month), the title, search and add; the views under it.
+/// The sticky header (board PNow): Money, then Check balances, Import and Search; the five views as pills under it.
 class _Header extends StatelessWidget {
   const _Header({
-    required this.month,
-    required this.thisMonth,
     required this.view,
     required this.scrolled,
-    required this.onMonth,
     required this.onView,
+    required this.onCheck,
+    required this.onImport,
     required this.onSearch,
-    required this.onAdd,
   });
-  final String month;
-  final String thisMonth;
   final String view;
   final bool scrolled;
-  final ValueChanged<String> onMonth;
   final ValueChanged<String> onView;
+  final VoidCallback onCheck;
+  final VoidCallback onImport;
   final VoidCallback onSearch;
-  final VoidCallback onAdd;
+
+  static const _names = {'now': 'Now', 'spending': 'Spending', 'accounts': 'Accounts', 'cards': 'Cards', 'history': 'History'};
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final loc = MaterialLocalizations.of(context);
     final top = MediaQuery.paddingOf(context).top;
-    final atNow = month == thisMonth;
+    Widget icon(IconData i, String label, VoidCallback onTap, {Key? key}) => Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Press(
+        key: key,
+        onTap: onTap,
+        child: SizedBox(width: 44, height: 44, child: Icon(i, size: 24, color: l.c.text)),
+      ),
+    );
     return AnimatedContainer(
       duration: OrvTokens.durationBase,
-      padding: EdgeInsets.fromLTRB(16, (top + 12).clamp(52, 120).toDouble(), 16, 10),
+      padding: EdgeInsets.fromLTRB(0, (top + 8).clamp(44, 120).toDouble(), 0, 10),
       decoration: BoxDecoration(
         color: l.c.bg,
         border: Border(bottom: BorderSide(color: scrolled ? l.c.line : l.c.bg)),
@@ -207,77 +212,64 @@ class _Header extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      container: true,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 10, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Money',
+                      style: OrvText.display(l).copyWith(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.8),
+                    ),
+                  ),
+                ),
+                icon(LucideIcons.listChecks, 'Check balances', onCheck),
+                icon(LucideIcons.fileDown, 'Import a statement', onImport),
+                icon(LucideIcons.search, 'Search payments', onSearch, key: const Key('money-open-search')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                for (final v in moneyViews)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Semantics(
                       button: true,
-                      label: 'Month: ${loc.formatMonthYear(DateTime.parse('$month-01'))}. Pick a month',
+                      selected: v == view,
+                      label: _names[v],
                       excludeSemantics: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () async {
-                          unawaited(HapticFeedback.selectionClick());
-                          final m = await pickMonth(context, month: month, thisMonth: thisMonth);
-                          if (m != null) onMonth(m);
-                        },
-                        onHorizontalDragEnd: (d) {
-                          final v = d.primaryVelocity ?? 0;
-                          if (v > 300) onMonth(shiftMonth(month, -1));
-                          if (v < -300 && !atNow) onMonth(shiftMonth(month, 1));
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                loc.formatMonthYear(DateTime.parse('$month-01')),
-                                style: OrvText.small(l)
-                                    .copyWith(fontWeight: FontWeight.w500, color: atNow ? l.c.text2 : l.accent),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(LucideIcons.chevronDown, size: 14, color: atNow ? l.c.text2 : l.accent),
-                              if (!atNow) ...[
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: () => onMonth(thisMonth),
-                                  child: Text(
-                                    'Back to now',
-                                    style: OrvText.caption(l).copyWith(color: l.accent, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ],
-                            ],
+                      child: Press(
+                        onTap: () => onView(v),
+                        child: AnimatedContainer(
+                          duration: OrvTokens.durationFast,
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: v == view ? l.c.inverse : l.c.sunken,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            _names[v]!,
+                            style: OrvText.body(l).copyWith(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                              color: v == view ? l.c.onInverse : l.c.text2,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    Semantics(header: true, child: Text('Money', style: OrvText.title(l))),
-                  ],
-                ),
-              ),
-              OrvIconButton(icon: LucideIcons.search, label: 'Search payments', onTap: onSearch),
-              const SizedBox(width: 8),
-              OrvIconButton(
-                key: const Key('money-open-quick'),
-                icon: LucideIcons.plus,
-                label: 'Add a payment',
-                onTap: onAdd,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Segmented<String>(
-            value: view,
-            expand: true,
-            options: const [('now', 'Now', null), ('spending', 'Spending', null), ('accounts', 'Accounts', null)],
-            onChanged: onView,
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -286,8 +278,8 @@ class _Header extends StatelessWidget {
 }
 
 /// Add: type it ("240 lunch at swiggy yesterday"), or the full form.
-class _AddSheet extends StatelessWidget {
-  const _AddSheet({required this.onDone});
+class AddPaymentSheet extends StatelessWidget {
+  const AddPaymentSheet({super.key, required this.onDone});
   final VoidCallback onDone;
   @override
   Widget build(BuildContext context) {

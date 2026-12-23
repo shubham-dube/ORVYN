@@ -401,30 +401,6 @@ export function AddTransactionSheet({
   );
 }
 
-type Tab = 'accounts' | 'categories' | 'learned';
-
-/** Everything about how Money is set up: scheduled entries, accounts and categories. */
-export function ManageSheet({ open, onClose }: { open: boolean; onClose(): void }) {
-  const [tab, setTab] = useState<Tab>('accounts');
-  return (
-    <Sheet open={open} onClose={onClose} title="Manage money">
-      <div className="flex flex-col gap-4">
-        <Segmented
-          label="Manage"
-          value={tab}
-          onChange={(v) => setTab(v as Tab)}
-          options={[
-            { value: 'accounts', label: 'Accounts' },
-            { value: 'categories', label: 'Categories' },
-            { value: 'learned', label: 'Learned' },
-          ]}
-        />
-        {tab === 'accounts' ? <Accounts /> : tab === 'categories' ? <Categories /> : <Learned />}
-      </div>
-    </Sheet>
-  );
-}
-
 interface MerchantRule {
   id: string;
   merchant: string;
@@ -499,7 +475,7 @@ const KIND_LABEL: Record<Account['kind'], string> = {
   loan: 'Loan',
 };
 
-function Accounts() {
+export function ManageAccounts() {
   const { accounts, saveAccount } = useMoney();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<Account['kind']>('bank');
@@ -582,14 +558,14 @@ function Accounts() {
   );
 }
 
-function Categories() {
+export function Categories() {
   const { categories, saveCategory } = useMoney();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<Category['kind']>('expense');
   const [colour, setColour] = useState<Category['colour']>('sky');
   const live = categories.filter((c) => !c.archived);
   return (
-    <div className="flex flex-col gap-2" aria-label="Categories">
+    <div className="grid gap-2 sm:grid-cols-2" aria-label="Categories">
       {live.map((c) => (
         <div key={c.id} className="flex items-center gap-2 rounded-orv-md border border-orv-line px-3 py-2">
           <span

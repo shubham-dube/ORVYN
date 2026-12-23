@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, OWNER, showMoney, signInWithEmail } from './helpers';
+import { API, OWNER, signInWithEmail } from './helpers';
 
 /** Money v3 step 5 (spec 0034 §5): cash from a card is suggested, said yes to, and only its cost is a cost. */
 test('Money v3: cash from a card, suggested and said yes to', async ({ page }) => {
@@ -31,7 +31,12 @@ test('Money v3: cash from a card, suggested and said yes to', async ({ page }) =
     headers: { authorization: `Bearer ${token}` },
     data: {
       mutations: [
-        m('money.account', bank, { name: 'Tern Savings', kind: 'bank', balanceMinor: 5_000_000, balanceAt: ago(10) }),
+        m('money.account', bank, {
+          name: 'Tern Savings',
+          kind: 'bank',
+          balanceMinor: 5_000_000,
+          balanceAt: ago(10),
+        }),
         m('money.account', card, {
           name: 'Kestrel card',
           kind: 'card',
@@ -60,19 +65,29 @@ test('Money v3: cash from a card, suggested and said yes to', async ({ page }) =
   });
   expect((await r.json()).applied).toHaveLength(4);
   await page.reload();
-  await showMoney(page, 'Cards');
+  await page.goto('/money');
 
-  const cash = page.getByRole('region', { name: 'Cash from a card' });
-  const asked = cash.getByRole('list', { name: 'Was this cash from a card?' });
-  await expect(asked.getByText('Lumen Rentpay', { exact: false }).first()).toBeVisible();
-  await expect(asked.getByText('Cost ₹600.', { exact: false })).toBeVisible();
-  await asked.getByRole('button', { name: /^Yes, cash from the card: Lumen Rentpay/ }).click();
-  await expect(page.getByText('Cash from the card: only the cost counts')).toBeVisible();
-  await expect(cash.getByText('₹30,000 → ₹29,400')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Cost of debt' }).getByText(/Cash charges ₹600/)).toBeVisible();
+  // Needs you asks: a big card payment, and almost the same back in a bank a day later
+  const needs = page.getByRole('region', { name: 'Needs you' });
+  const ask = needs.getByText('₹30,000 on Kestrel card: cash?');
+  await expect(ask).toBeVisible();
+  await expect(needs.getByText('₹29,400 should reach a bank, cost ₹600')).toBeVisible();
+  const yes = async () => {
+    await needs
+      .getByRole('group', { name: '₹30,000 on Kestrel card: cash?' })
+      .getByRole('button', { name: 'Yes, cash' })
+      .click();
+    await expect(page.getByText('Cash from Kestrel card: only the ₹600 counts')).toBeVisible();
+    await expect(ask).toHaveCount(0);
+  };
+  await yes();
+  // a wrong answer is one tap from undone: the question comes back
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(ask).toBeVisible({ timeout: 10_000 });
+  await yes();
 
-  // taken back: asked again
-  await cash.getByRole('button', { name: /^Undo cash from Lumen Rentpay/ }).click();
-  await expect(page.getByText('Taken back')).toBeVisible();
-  await expect(asked.getByText('Lumen Rentpay', { exact: false }).first()).toBeVisible();
+  // the cost shows on Cost of debt, this month
+  await page.goto('/money/cost');
+  const cash = page.getByRole('region', { name: /^[A-Z][a-z]+$/ }).filter({ hasText: 'Cash from cards' });
+  await expect(cash.getByText(/^\d+ times?/)).toBeVisible();
 });

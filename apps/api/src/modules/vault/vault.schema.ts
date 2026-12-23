@@ -43,6 +43,8 @@ export const vaultLinks = pgTable(
     kdf: jsonb('kdf').$type<{ ops: number; memKiB: number }>().notNull(),
     check: text('check_value').notNull(),
     cardIds: jsonb('card_ids').$type<string[]>().notNull(),
+    /** who it's for, as the owner calls them */
+    label: text('label').notNull().default(''),
     endsAt: ts('ends_at').notNull(),
     viewMinutes: integer('view_minutes').notNull(),
     tries: integer('tries').notNull().default(0),

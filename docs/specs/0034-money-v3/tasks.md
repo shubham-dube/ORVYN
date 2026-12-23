@@ -63,7 +63,36 @@ Steps from spec §15. Each ships on its own.
   - [x] Phone: Now, Spending, Accounts; Repeats, bills, Upcoming and "Track it" removed
   - [ ] Next release: drop `money_recurring` and `money_bills` and their sync entities
 
+- [x] 7. Every screen to the Money redesign boards, web and phone
+  - [x] Phone: the five tabs and their pages (Now, Spending, Accounts, Cards, History), an account, a card, cash from a
+        card, choose cards, a day, Import and its review, Which account, Check balances, and sharing (unlock, add a
+        card, share, WhatsApp message, secure link, shared links, allow)
+  - [x] Web: their page `/l/[id]` (password, ask, shown); Now when short
+  - [x] Now when short, both apps: "Crossed zero on …", How it happened since then, and Back above zero
+  - [x] API: `GET /l/:id` gives the sender's first name and the tries left; the ask push names who, how many cards and
+        which fields, with Review and Deny; a quiet notice when a link is opened (`vault.opened`)
+
 ## Choices made while building
+
+Step 7:
+
+- The phone has the five tabs now, as the boards draw them. Money settings (capture, rules, categories, people) is a
+  link at the foot of Accounts on the phone, and `/money/settings` on the web.
+- Spending's Payments panel has a + to add a payment: the boards draw no Add on the phone, and typing one in is the
+  fastest way in.
+- The review stack and the month's insight cards are gone, as on the boards and the web. A payment to check says so on
+  its row; "N to check" filters them, and opening one and saving files it.
+- Which account has no "Someone else's" answer yet: nothing can hold a payment for someone else's account.
+- Card details open in a sheet over the card (board PUnlock), with the countdown, rather than inside the card page.
+- Check balances asks what is used on a shared limit, as the bank app shows it, not what is free. On the way is shown
+  there, not typed: it comes from the payments.
+- Shared links offer "An hour longer" where the board drew "Copy link": the link's key is never kept anywhere, so a
+  link can't be copied again after it is made.
+- The ask push never names a card (see §4); the board's "HDFC Regalia:" is left out on purpose.
+- Their page shows the full number on the card's face once allowed, and the clipboard is cleared after a minute where
+  the browser lets a page do it.
+- Web e2e specs outside Money still fail on older changes (the command bar's label, Home, the brief, the assistant,
+  chat); they are not part of this step.
 
 Step 6:
 
@@ -77,8 +106,8 @@ Step 6:
 - Spending leaves out cash from a card and a card's costs of debt (interest, fees, GST) everywhere, on both apps.
 - How spending changed is worked out over the six months up to the last full one. The web works it out itself; the
   phone reads it from GET /money/insights.
-- The phone has three tabs (Now, Spending, Accounts): five don't fit its width. Cards and History open from In hand as
-  before.
+- The phone had three tabs (Now, Spending, Accounts) here; step 7 brought it to the boards' five, the pills scrolling
+  sideways.
 - On the web the Spending panel sits beside the list only on very wide screens; otherwise it goes under the list,
   where the table keeps its columns.
 

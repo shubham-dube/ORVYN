@@ -27,6 +27,9 @@ const moneyDay = 'money.day';
 /// spec 0034 step 5: cash taken from a card (charge, arrival, cost), written by the server only
 const moneyGroup = 'money.group';
 
+/// spec 0034 §7: a statement read and maybe brought in, written by the server only (counts and dates, never a row)
+const moneyImport = 'money.import';
+
 class TxItem {
   TxItem(this.id, this.data);
   final String id;
@@ -211,6 +214,7 @@ final stableProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, money
 final expectedProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyExpected, MoneyRow.new));
 final daysRowsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyDay, MoneyRow.new));
 final groupsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyGroup, MoneyRow.new));
+final importsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyImport, MoneyRow.new));
 
 final iousProvider = StreamProvider<List<IouItem>>(
   (ref) => _watch(ref, moneyIou, IouItem.new).map((l) => l..sort((a, b) => b.startedAt.compareTo(a.startedAt))),

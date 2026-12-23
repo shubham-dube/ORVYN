@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orvyn/features/money_screen.dart' show quickTitle;
 
 import 'calendar_screen_test.dart' show seed, sem, tapIt;
-import 'money_screen_test.dart' show openFullForm, openMoney;
+import 'money_screen_test.dart' show openFullForm, openMoney, openView;
 import 'support/fake_server.dart';
 import 'support/harness.dart';
 
@@ -50,7 +50,7 @@ void main() {
     expect(point, containsPair('kind', 'balance'));
     await tester.tapAt(const Offset(10, 10)); // close the sheet
     await settle(tester);
-    expect(sem('In your hand: ₹50,000'), findsOneWidget);
+    expect(sem('In hand: ₹50,000'), findsOneWidget);
     await finish(tester);
   });
 
@@ -70,13 +70,14 @@ void main() {
     await tapIt(tester, find.byKey(const Key('hand-setup')));
     await tapIt(tester, find.byKey(const Key('check-balances')));
     await tester.enterText(find.byKey(const Key('check-b1')), '90400');
-    await tester.enterText(find.byKey(const Key('check-p1')), '3100');
+    await tester.enterText(find.byKey(const Key('check-p1')), '296900'); // used on the shared limit, as the bank app shows it
     await settle(tester);
     expect(sem('In hand while checking: −₹2,06,500'), findsOneWidget);
     await tapIt(tester, find.byKey(const Key('check-save')));
     final points = _rows(b, 'money.point').toList();
     expect(points, hasLength(2));
-    expect(points.firstWhere((p) => p['poolId'] == 'p1'), containsPair('kind', 'free'));
+    expect(points.firstWhere((p) => p['poolId'] == 'p1'), containsPair('kind', 'balance'));
+    expect(points.firstWhere((p) => p['poolId'] == 'p1'), containsPair('amountMinor', 29690000));
     expect(sem('Short: −₹2,06,500'), findsWidgets);
 
     await tapIt(tester, find.byKey(const Key('stable-new')));
@@ -84,7 +85,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('stable-amount')), '220000');
     await tapIt(tester, find.byKey(const Key('stable-add')));
     expect(_rows(b, 'money.stable').single, containsPair('amountMinor', 22000000));
-    expect(sem('In your hand: ₹13,500'), findsWidgets);
+    expect(sem('In hand: ₹13,500'), findsWidgets);
     await finish(tester);
   });
 
@@ -111,9 +112,10 @@ void main() {
     );
     expect(tx, containsPair('title', 'Cash for his rent'));
     expect(sem('Spent this month: ₹0'), findsOneWidget, reason: 'lending is not spending');
-    expect(find.textContaining('Rahul owes you ₹2,000'), findsOneWidget, reason: 'the people row shows him');
-    await tapIt(tester, find.bySemanticsLabel('Accounts'));
-    expect(find.text('Rahul'), findsWidgets, reason: 'and the people card in Accounts');
+    await openView(tester, 'Accounts');
+    await tapIt(tester, find.text('Money settings'));
+    expect(find.text('Rahul'), findsWidgets, reason: 'the people card in Money settings shows him');
+    expect(find.textContaining('owes you'), findsWidgets);
     await finish(tester);
   });
 
@@ -129,7 +131,8 @@ void main() {
       'sure': true,
     });
     await settle(tester);
-    await tapIt(tester, find.bySemanticsLabel('Accounts'));
+    await openView(tester, 'Accounts');
+    await tapIt(tester, find.text('Money settings'));
     await tapIt(tester, find.byKey(const Key('iou-add')));
     await tapIt(tester, find.text('I owe them'));
     await tester.enterText(find.byKey(const Key('money-amount')), '1200');

@@ -56,8 +56,26 @@ export async function showMoney(page: Page, view: 'Now' | 'Spending' | 'Accounts
     .click();
 }
 
-/** The overflow behind ⋯ in Money's header: Import statement, Export to a spreadsheet, Manage. */
-export async function moneyMenu(page: Page, item: RegExp | string) {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+/** A payment through Money's Add, the way a person types one: amount, who, and maybe a category. */
+export async function addPayment(
+  page: Page,
+  p: { amount: string; to: string; came?: boolean; category?: string; account?: string },
+) {
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Add transaction' });
+  await sheet.getByLabel('Amount (₹)').fill(p.amount);
+  if (p.came) await sheet.getByRole('radio', { name: 'Came in' }).click();
+  await sheet.getByLabel(p.came ? 'From' : 'Paid to').fill(p.to);
+  if (p.category) await sheet.getByLabel('Category').selectOption({ label: p.category });
+  if (p.account) await sheet.getByLabel('Account').selectOption({ label: p.account });
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await sheet.waitFor({ state: 'hidden' });
+}
+
+/** A statement dropped on Import, read, and opened for review. */
+export async function importStatement(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto('/money/import');
+  await page.getByLabel('Statement files').setInputFiles(file);
+  await page.getByRole('button', { name: 'Look and bring in' }).click();
+  await page.waitForURL(/review=/);
 }

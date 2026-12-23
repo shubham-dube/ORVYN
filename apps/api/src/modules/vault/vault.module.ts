@@ -123,6 +123,12 @@ export class VaultLinksController {
     await this.links.endNow(a.userId, id);
   }
 
+  @Post(':id/longer')
+  @HttpCode(200)
+  longer(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.links.longer(a.userId, id);
+  }
+
   /** Allow some pieces (approved on the device: fingerprint in the app, the Vault password on the web), or none. */
   @Post('asks/:askId/answer')
   @HttpCode(200)

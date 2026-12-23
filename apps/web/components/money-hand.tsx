@@ -166,18 +166,21 @@ const dayOf = (s: string) => {
   return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
 };
 
-function AccountForm({
+export function AccountForm({
   account,
   nowMinor,
   onDone,
+  kind: startKind,
 }: {
   account: Account | null;
   nowMinor: number | null;
   onDone(): void;
+  /** a new one starts as this kind */
+  kind?: Account['kind'];
 }) {
   const { saveAccount, pools, put } = useMoney();
   const [name, setName] = useState(account?.name ?? '');
-  const [kind, setKind] = useState<string>(account?.kind ?? 'bank');
+  const [kind, setKind] = useState<string>(account?.kind ?? startKind ?? 'bank');
   const [bal, setBal] = useState(nowMinor === null ? '' : rupees(nowMinor));
   const [limit, setLimit] = useState(account?.creditLimitMinor ? rupees(account.creditLimitMinor) : '');
   // spec 0034 §2: the bank and digits are how messages find this account
@@ -564,7 +567,7 @@ export function PeopleCard({ limit = 6 }: { limit?: number }) {
   );
 }
 
-export function DebtSheet({ open, onClose }: { open: boolean; onClose(): void }) {
+function DebtSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const { saveIou, addTransaction, accounts } = useMoney();
   const today = useTodayMaybe();
   const toast = useToast();

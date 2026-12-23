@@ -188,6 +188,13 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     ways: ['push', 'urgent'],
   },
   {
+    key: 'vault.opened',
+    module: 'vault',
+    label: 'Your link was opened',
+    when: 'Someone typed the right password on your secure link; nothing shows until you allow it',
+    ways: ['push'],
+  },
+  {
     key: 'money.due',
     module: 'money',
     label: 'Card pay-by day',

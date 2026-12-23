@@ -1,4 +1,4 @@
-import type { LinkAskStatus, LinkOpened, LinkView, SessionResponse } from '@orvyn/contracts';
+import type { LinkAskStatus, LinkMeta, LinkOpened, LinkView, SessionResponse } from '@orvyn/contracts';
 import { linkMaster, openPart, sealLink } from '@orvyn/vault-crypto';
 import { and, eq } from 'drizzle-orm';
 import { v7 } from 'uuid';
@@ -76,10 +76,16 @@ afterAll(async () => {
 describe('a secure link (ADR-0025)', () => {
   it('opens with the right password only; names come sealed; nothing else before an OK', async () => {
     const { id, sealed } = await makeLink();
+    const m0 = await api<LinkMeta>(null, 'GET', `/l/${id}`);
+    expect(m0.body.triesLeft).toBe(5);
+    expect(typeof m0.body.from).toBe('string');
+    expect(m0.body.from).not.toContain(' '); // a first name only
+    expect(Object.keys(m0.body).sort()).toEqual(['endsAt', 'from', 'kdf', 'salt', 'triesLeft']); // nothing about the cards
     const wrong = await linkMaster(sealed.linkKey, 'amber-otter-quill-tangO', sealed.salt, kdf);
     const w = await api(null, 'POST', `/l/${id}/open`, { check: wrong.check });
     expect(w.status).toBe(401);
     expect(w.body.error.message).toBe('Wrong password. 4 tries left.');
+    expect((await api<LinkMeta>(null, 'GET', `/l/${id}`)).body.triesLeft).toBe(4);
 
     const { master, check } = await linkMaster(sealed.linkKey, password, sealed.salt, kdf);
     const o = await api<LinkOpened>(null, 'POST', `/l/${id}/open`, { check });
@@ -102,8 +108,17 @@ describe('a secure link (ADR-0025)', () => {
       .select()
       .from(notifications)
       .where(and(eq(notifications.ownerId, me.user.id), eq(notifications.ref, `vault.ask:${a.body.askId}`)));
-    expect(n).toMatchObject({ title: 'Someone asks to see card details', priority: 'urgent' });
-    expect(`${n!.title} ${n!.body}`).not.toMatch(/Yarra|4111/);
+    // who, how many cards and which fields, never a card's name or a detail; Allow is never on the notification
+    expect(n).toMatchObject({ title: 'Someone wants to see a card', priority: 'urgent' });
+    expect(n!.body).toMatch(/^Number, CVV\. .*Answer in 2 minutes\.$/);
+    expect(n!.actions.map((x) => x.id)).toEqual(['review', 'deny']);
+    expect(`${n!.title} ${n!.body}`).not.toMatch(/Yarra|Kestrel|4111|123/);
+    // and that it was opened, quietly
+    const [opened] = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.ownerId, me.user.id), eq(notifications.ref, `vault.link:${id}`)));
+    expect(opened).toMatchObject({ title: 'Someone opened your link', priority: 'normal' });
 
     let s = await api<LinkAskStatus>(null, 'GET', `/l/${id}/asks/${a.body.askId}?session=${o.body.session}`);
     expect(s.body).toEqual({ state: 'asking', shownUntil: null, parts: [] });
@@ -132,6 +147,21 @@ describe('a secure link (ADR-0025)', () => {
       404,
     );
 
+    // Deny, straight from the notification: that browser is told no
+    const d = await api(null, 'POST', `/l/${id}/ask`, { session: o2.body.session, cards: null });
+    const [dn] = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.ownerId, me.user.id), eq(notifications.ref, `vault.ask:${d.body.askId}`)));
+    expect(dn!.title).toBe('Someone wants to see 2 cards');
+    expect((await api(me, 'POST', `/notifications/${dn!.id}/actions/deny`)).status).toBeLessThan(300);
+    const ds = await api<LinkAskStatus>(
+      null,
+      'GET',
+      `/l/${id}/asks/${d.body.askId}?session=${o2.body.session}`,
+    );
+    expect(ds.body).toEqual({ state: 'denied', shownUntil: null, parts: [] });
+
     // after the minutes the page is refused
     const t0 = Date.now();
     links.now = () => t0 + 3 * 60_000;
@@ -154,7 +184,7 @@ describe('a secure link (ADR-0025)', () => {
     const mine = list.body.find((l) => l.id === id)!;
     expect(mine.state).toBe('open');
     expect(mine.tries).toBe(1);
-    expect(mine.asks.map((x) => x.state)).toEqual(['lapsed', 'over']);
+    expect(mine.asks.map((x) => x.state)).toEqual(['lapsed', 'denied', 'over']);
     expect(JSON.stringify(mine)).not.toContain('v1.');
     links.now = () => Date.now();
 
@@ -211,6 +241,19 @@ describe('a secure link (ADR-0025)', () => {
     const list = await api<LinkView[]>(me, 'GET', '/vault/links');
     expect(list.body.find((l) => l.id === id)).toMatchObject({ state: 'ended', endedBy: 'time' });
   });
+  it('who it is for, and an hour longer: never past a day from now, never once ended', async () => {
+    const { id } = await makeLink({ label: 'Rohan', ends: '15m' });
+    const before = (await api<LinkView[]>(me, 'GET', '/vault/links')).body.find((l) => l.id === id)!;
+    expect(before.label).toBe('Rohan');
+    const r = await api<{ endsAt: string }>(me, 'POST', `/vault/links/${id}/longer`);
+    expect(r.status).toBe(200);
+    expect(Date.parse(r.body.endsAt) - Date.parse(before.endsAt)).toBe(60 * 60_000);
+    for (let i = 0; i < 30; i++) await api(me, 'POST', `/vault/links/${id}/longer`);
+    const capped = (await api<LinkView[]>(me, 'GET', '/vault/links')).body.find((l) => l.id === id)!;
+    expect(Date.parse(capped.endsAt) - Date.now()).toBeLessThanOrEqual(24 * 60 * 60_000 + 5_000);
+    await api(me, 'POST', `/vault/links/${id}/end`);
+    expect((await api(me, 'POST', `/vault/links/${id}/longer`)).status).toBe(400);
+  });
 });
 
 describe('owner scope', () => {
@@ -228,6 +271,7 @@ describe('owner scope', () => {
       ).status,
     ).toBe(404);
     expect((await api(friend, 'POST', `/vault/links/${id}/end`)).status).toBe(404);
+    expect((await api(friend, 'POST', `/vault/links/${id}/longer`)).status).toBe(404);
     expect(
       (await api(friend, 'POST', `/vault/links/${id}/parts`, { parts: sealed.parts.slice(0, 1) })).status,
     ).toBe(404);

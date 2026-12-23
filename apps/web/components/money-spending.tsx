@@ -5,7 +5,7 @@
  * people, and how payments are captured (SMS on the phone, alert mails on the server).
  */
 import { formatMoney, type MoneySettingsView } from '@orvyn/contracts';
-import { budgetProgress, spendChange, summarise } from '@orvyn/money';
+import { budgetProgress, summarise } from '@orvyn/money';
 import { Mail, MessageSquareText, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,97 +15,16 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
 import { CardHead, catColour, dayIn, Ring, zone } from './money-bits';
-import { Learned } from './money-extras';
-import { AccountsCard, PeopleCard } from './money-hand';
+
 import { useCounting } from './money-overview';
 
 const fmt = (m: number) => formatMoney(m);
 
-/** Spending's side (spec 0034 §12): what changed in six months, budgets, and what ORVYN learned. */
-export function SpendingSide({ month }: { month: string }) {
-  return (
-    <>
-      <SpendChangeCard month={month} />
-      <BudgetsCard month={month} />
-      <section aria-label="Learned" className="card flex flex-col gap-2 p-4">
-        <CardHead title="Learned rules" />
-        <Learned />
-      </section>
-    </>
-  );
-}
-
-/** Accounts (spec 0034 §12): each account and how it is known, the people, and how payments get here. */
-export function AccountsView() {
-  return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-4">
-        <AccountsCard />
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        <CaptureCard />
-        <PeopleCard />
-      </div>
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ what changed (spec 0034 §9)
-
-/** Six months in sentences with figures; charges that come every month are only noted. */
-function SpendChangeCard({ month }: { month: string }) {
-  const { categories, accounts } = useMoney();
-  const counting = useCounting();
-  const tz = zone();
-  const r = useMemo(
-    () =>
-      spendChange({
-        txs: counting,
-        month,
-        timeZone: tz,
-        categories,
-        cardIds: new Set(accounts.filter((a) => a.kind === 'card').map((a) => a.id)),
-      }),
-    [counting, month, tz, categories, accounts],
-  );
-  const top = Math.max(1, ...r.months.map((m) => m.spentMinor));
-  return (
-    <section aria-label="What changed" className="card flex flex-col gap-3 p-4">
-      <CardHead title="What changed, six months" />
-      {r.sentences.length ? (
-        <>
-          <div className="flex h-16 items-end gap-1.5" aria-hidden>
-            {r.months.map((m) => (
-              <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
-                <div
-                  className="w-full rounded-t-[4px] bg-orv-accent-fill"
-                  style={{ height: `${Math.max(2, (m.spentMinor / top) * 48)}px` }}
-                  title={`${m.month}: ${fmt(m.spentMinor)}`}
-                />
-                <span className="text-[10px] text-orv-text3">
-                  {new Date(`${m.month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'short' })}
-                </span>
-              </div>
-            ))}
-          </div>
-          <ul className="flex flex-col gap-1.5">
-            {r.sentences.map((t) => (
-              <li key={t} className="text-callout text-orv-text">
-                {t}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p className="text-callout text-orv-text2">Two months of payments show what changed.</p>
-      )}
-    </section>
-  );
-}
 
 // ------------------------------------------------------------------ budgets
 
-function BudgetsCard({ month }: { month: string }) {
+export function BudgetsCard({ month }: { month: string }) {
   const { budgets, categories, saveBudget, removeBudget } = useMoney();
   const counting = useCounting();
   const tz = zone();

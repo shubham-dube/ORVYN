@@ -28,7 +28,7 @@ test('the Assistant answers from my data, and adds a task only when I confirm it
 
   // from the command bar: a question goes to the Assistant, in the same place
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Command' }).fill('how much did I spend this month?');
+  await page.getByRole('combobox', { name: 'Capture' }).fill('how much did I spend this month?');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/assistant/);
   await expect(page.getByRole('region', { name: 'Assistant' }).getByText(/^You spent ₹/)).toBeVisible();

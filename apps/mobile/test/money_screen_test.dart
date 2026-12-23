@@ -27,8 +27,15 @@ Future<FakeSyncBackend> openMoney(WidgetTester tester, AppHarness h, {void Funct
   return b;
 }
 
-/// The header's + opens Add: typed entries, or the full form.
-Future<void> openAdd(WidgetTester tester) => tapIt(tester, find.bySemanticsLabel('Add a payment'));
+/// Spending's + (on Payments) opens Add: typed entries, or the full form.
+Future<void> openAdd(WidgetTester tester) async {
+  if (find.bySemanticsLabel('Add a payment').evaluate().isEmpty) await openView(tester, 'Spending');
+  await tapIt(tester, find.bySemanticsLabel('Add a payment'));
+}
+
+/// One of Money's five views, by its pill.
+Future<void> openView(WidgetTester tester, String name) =>
+    tapIt(tester, find.byWidgetPredicate((w) => w is Semantics && w.properties.label == name && w.properties.button == true).first);
 
 /// Type an entry in Add and send it ("uber 180"); the sheet closes.
 Future<void> typeEntry(WidgetTester tester, String text) async {
@@ -111,12 +118,11 @@ void main() {
       reason: 'the raw message never leaves the phone',
     );
     expect(tx['seenIn'], ['sms', 'notification'], reason: 'one row, seen in both');
-    expect(find.text('TO CHECK'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Seen in SMS and app'),
-      findsWidgets,
-      reason: 'its marks say where it was seen',
-    );
+    // it waits to be checked: Needs you asks which account, Spending marks it
+    expect(sem('Which account is HDFC'), findsWidgets);
+    await openView(tester, 'Spending');
+    expect(find.bySemanticsLabel('1 to check'), findsOneWidget);
+    expect(find.text('to check'), findsOneWidget);
 
     // later, while open: arrives and is added right away
     h.capture.deliver(
@@ -130,16 +136,11 @@ void main() {
     );
     await settle(tester, 20);
     expect(b.rows.values.where((r) => r['merchant'] == 'Uber'), hasLength(1));
-    // the newest is on top of the stack; one tap files it
-    expect(find.text('2 more to check'), findsNothing);
-    expect(find.text('1 more to check'), findsOneWidget);
-    await tapIt(tester, find.bySemanticsLabel('File as Transport'));
-    final uber = b.rows.values.firstWhere((r) => r['merchant'] == 'Uber');
-    expect(uber['reviewed'], true);
-    expect(uber['categoryId'], 'c-transport');
-    // and the next slides up
-    expect(find.text('Swiggy'), findsWidgets);
-    expect(find.bySemanticsLabel('File as Food & dining'), findsOneWidget);
+    expect(find.bySemanticsLabel('2 to check'), findsOneWidget);
+    // the pill shows only those
+    await tapIt(tester, find.bySemanticsLabel('2 to check'));
+    expect(find.text('Uber'), findsOneWidget);
+    expect(find.text('Swiggy'), findsOneWidget);
     await finish(tester);
   });
 
