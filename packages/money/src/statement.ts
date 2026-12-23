@@ -408,6 +408,8 @@ export interface HeldPayment {
   fingerprint?: string | null;
   /** on no account yet (typed by hand): it may be a row, but the bank not having it says nothing */
   loose?: boolean;
+  /** who it was paid to, as ORVYN has it: settles a tie between equal payments on the same days */
+  name?: string | null;
 }
 
 export type RowMatch =
@@ -419,6 +421,13 @@ export type RowMatch =
 const dayGap = (a: string, b: string) =>
   Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 const refKind = (ref: string) => (/^\d{12}$/.test(ref) ? 'upi' : 'bank');
+const letters = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** the payment's name and the row's payee name the same one ("Swiggy" and "SWIGGY", "Uber" and "UBER INDIA") */
+const sameName = (h: HeldPayment, r: ReadRow) => {
+  const a = letters(h.name ?? '');
+  const b = letters(r.payee || r.description);
+  return a.length >= 3 && b.length >= 3 && (b.includes(a) || a.includes(b));
+};
 
 /**
  * Each row against the payments ORVYN has on that account, one to one, so two equal coffees stay two. Returns a match
@@ -497,8 +506,13 @@ export function matchStatement(
     for (const i of idx) {
       const own = near(i, window);
       const shared = (h: HeldPayment) => idx.some((j) => j !== i && dayGap(h.day, s.rows[j]!.date) <= window);
+      const named = own.filter((h) => sameName(h, s.rows[i]!));
       if (own.length === 1 && !shared(own[0]!)) likely(i, own[0]!);
-      else if (own.length)
+      else if (named.length === 1 && idx.every((j) => j === i || !sameName(named[0]!, s.rows[j]!))) {
+        const h = named[0]!;
+        likely(i, h);
+        matches[i] = { kind: 'likely', txId: h.id, why: 'Same amount and name' };
+      } else if (own.length)
         matches[i] = { kind: 'unsure', txIds: own.map((c) => c.id), why: 'More than one could be it' };
       else {
         const further = near(i, window + 1);

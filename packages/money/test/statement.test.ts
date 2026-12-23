@@ -200,6 +200,21 @@ describe('matching, one to one (spec 0034 §7)', () => {
     expect(missing).toEqual(['cash-lunch']);
   });
 
+  it('two equal payments on the day: the one with the row’s name is it', () => {
+    const held: HeldPayment[] = [
+      { id: 'dropped', day: '2026-12-01', amountMinor: 24000, direction: 'debit', name: 'Tandoor Hut' },
+      { id: 'typed', day: '2026-12-01', amountMinor: 24000, direction: 'debit', name: 'Cafe Nilgiri' },
+    ];
+    expect(matchStatement(s, held).matches[0]).toEqual({
+      kind: 'likely',
+      txId: 'typed',
+      why: 'Same amount and name',
+    });
+    // no names: still asked
+    const bare = held.map(({ name: _, ...h }) => h);
+    expect(matchStatement(s, bare).matches[0]).toMatchObject({ kind: 'unsure', txIds: ['dropped', 'typed'] });
+  });
+
   it('the same statement twice adds nothing: every row is the same by its fingerprint', () => {
     const held = s.rows.map((r, i) => ({
       id: `t${i}`,

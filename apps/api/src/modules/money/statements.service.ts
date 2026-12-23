@@ -220,6 +220,7 @@ export class StatementsService {
         occurredAt: moneyTransactions.occurredAt,
         refNo: moneyTransactions.refNo,
         fingerprint: moneyTransactions.fingerprint,
+        merchant: moneyTransactions.merchant,
         importId: moneyTransactions.importId,
         accountId: moneyTransactions.accountId,
       })
@@ -246,6 +247,7 @@ export class StatementsService {
         ref: r.refNo,
         fingerprint: r.fingerprint?.replace(/^[^|]+\|/, '') ?? null,
         loose: !r.accountId,
+        name: r.merchant,
       };
     });
   }

@@ -504,11 +504,12 @@ class DayScreen extends ConsumerWidget {
     final l = context.orv;
     final figs = ref.watch(figsProvider);
     final i = figs.indexWhere((f) => f.day == day);
-    if (i < 0)
+    if (i < 0) {
       return Scaffold(
         backgroundColor: l.c.bg,
         body: const Column(children: [SubTop('Day')]),
       );
+    }
     final f = figs[i];
     final before = i > 0 ? figs[i - 1] : null;
     final change = before == null ? null : f.inHand - before.inHand;

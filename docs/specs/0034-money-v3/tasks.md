@@ -89,6 +89,8 @@ Step 7:
 - Shared links offer "An hour longer" where the board drew "Copy link": the link's key is never kept anywhere, so a
   link can't be copied again after it is made.
 - The ask push never names a card (see §4); the board's "HDFC Regalia:" is left out on purpose.
+- A statement row with two equal payments that day takes the one whose name matches the row ("SWIGGY" and a typed
+  Swiggy), and only asks when no name or more than one fits.
 - Their page shows the full number on the card's face once allowed, and the clipboard is cleared after a minute where
   the browser lets a page do it.
 - Web e2e specs outside Money still fail on older changes (the command bar's label, Home, the brief, the assistant,

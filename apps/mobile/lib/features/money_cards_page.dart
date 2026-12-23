@@ -591,11 +591,12 @@ class CardScreen extends ConsumerWidget {
     final l = context.orv;
     final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
     final a = accounts.where((x) => x.id == id).firstOrNull;
-    if (a == null)
+    if (a == null) {
       return Scaffold(
         backgroundColor: l.c.bg,
         body: const Column(children: [SubTop('Card')]),
       );
+    }
     final s = ref.watch(standingProvider);
     final used = s.accounts.where((x) => x.id == id).firstOrNull?.nowMinor;
     final view = ref.watch(cardsViewProvider).value;
