@@ -68,7 +68,7 @@ export function Panel({
     <section
       id={id}
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
-      className={cn('min-w-0 rounded-[20px] border border-orv-line bg-orv-surface p-5', className)}
+      className={cn('mv-panel min-w-0 rounded-[20px] border border-orv-line bg-orv-surface p-5', className)}
     >
       {title !== undefined ? (
         <div className={cn('flex min-w-0 items-center gap-2.5', sub ? 'mb-0.5' : 'mb-3')}>
@@ -625,6 +625,137 @@ export function CardFace({
           <span className="text-[13px] font-semibold">{NETWORK[network] ?? network.toUpperCase()}</span>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- loading: the shape of the view that is coming
+
+const Bone = ({ className }: { className?: string }) => (
+  <span aria-hidden className={cn('skeleton block', className)} />
+);
+const BoneCard = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <div className={cn('rounded-[20px] border border-orv-line bg-orv-surface p-5', className)}>{children}</div>
+);
+const BoneRows = ({ n }: { n: number }) => (
+  <div className="flex flex-col">
+    {Array.from({ length: n }, (_, i) => (
+      <div key={i} className="flex items-center gap-3 py-3" style={{ opacity: 1 - i * 0.1 }}>
+        <Bone className="h-[34px] w-[34px] flex-none !rounded-[10px]" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <Bone className="h-3.5 w-1/2" />
+          <Bone className="h-3 w-1/3" />
+        </div>
+        <Bone className="h-4 w-16" />
+      </div>
+    ))}
+  </div>
+);
+const BoneCardFace = () => <Bone className="aspect-[1.586] w-full max-w-[280px] !rounded-[16px]" />;
+
+/**
+ * What shows for the moment before the device's copy is read: the view's own layout in quiet shapes, so nothing jumps
+ * when the numbers land.
+ */
+export function MoneySkeleton({ view }: { view: 'now' | 'spending' | 'accounts' | 'cards' | 'history' }) {
+  return (
+    <div role="status" aria-label="Loading Money" aria-busy className="animate-[orv-in_.2s_ease-out]">
+      {view === 'spending' ? (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-5">
+            <BoneCard>
+              <Bone className="h-3.5 w-28" />
+              <Bone className="mt-3 h-10 w-44" />
+              <Bone className="mt-4 h-6 w-40 !rounded-full" />
+            </BoneCard>
+            <BoneCard>
+              <Bone className="mb-4 h-4 w-32" />
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-3 py-2.5">
+                  <Bone className="h-[34px] w-[34px] flex-none !rounded-[10px]" />
+                  <div className="flex flex-1 flex-col gap-2">
+                    <Bone className="h-3.5 w-1/3" />
+                    <Bone className="h-1.5 w-full !rounded-full" />
+                  </div>
+                </div>
+              ))}
+            </BoneCard>
+          </div>
+          <BoneCard>
+            <Bone className="mb-3 h-4 w-24" />
+            <BoneRows n={7} />
+          </BoneCard>
+        </div>
+      ) : view === 'accounts' ? (
+        <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+          <BoneCard>
+            <Bone className="mb-3 h-4 w-24" />
+            <BoneRows n={7} />
+          </BoneCard>
+          <div className="flex flex-col gap-5">
+            <BoneCard>
+              <div className="flex items-center gap-4">
+                <Bone className="h-[54px] w-[54px] !rounded-[14px]" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Bone className="h-5 w-40" />
+                  <Bone className="h-3.5 w-28" />
+                </div>
+                <Bone className="h-8 w-32" />
+              </div>
+            </BoneCard>
+            <BoneCard>
+              <BoneRows n={4} />
+            </BoneCard>
+          </div>
+        </div>
+      ) : view === 'cards' ? (
+        <div className="flex flex-col gap-5">
+          <BoneCard className="flex flex-wrap items-center gap-8">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex flex-col gap-2">
+                <Bone className="h-3 w-20" />
+                <Bone className="h-6 w-28" />
+              </div>
+            ))}
+          </BoneCard>
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <BoneCard key={i}>
+                <Bone className="mb-4 h-4 w-32" />
+                <BoneCardFace />
+                <Bone className="mt-4 h-2 w-full !rounded-full" />
+              </BoneCard>
+            ))}
+          </div>
+        </div>
+      ) : view === 'history' ? (
+        <div className="flex flex-col gap-5">
+          <BoneCard>
+            <Bone className="mb-4 h-4 w-40" />
+            <Bone className="h-56 w-full !rounded-[12px]" />
+          </BoneCard>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <BoneCard>
+              <BoneRows n={5} />
+            </BoneCard>
+            <BoneCard>
+              <BoneRows n={5} />
+            </BoneCard>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <BoneCard>
+            <Bone className="h-3.5 w-24" />
+            <Bone className="mt-3 h-11 w-52" />
+            <Bone className="mt-6 h-3 w-full !rounded-full" />
+            <Bone className="mt-6 h-32 w-full !rounded-[12px]" />
+          </BoneCard>
+          <BoneCard>
+            <BoneRows n={5} />
+          </BoneCard>
+        </div>
+      )}
     </div>
   );
 }

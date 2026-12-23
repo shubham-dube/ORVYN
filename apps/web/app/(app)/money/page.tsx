@@ -11,7 +11,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CardsPage } from '@/components/money-cards-page';
 import { AddTransactionSheet } from '@/components/money-extras';
 import { HistoryPage } from '@/components/money-history-page';
-import { MoneyHeader } from '@/components/money-kit';
+import { MoneyHeader, MoneySkeleton } from '@/components/money-kit';
 import { NowPage } from '@/components/money-now-page';
 import { TxSheet } from '@/components/money-sheets';
 import { AccountsPage } from '@/components/money-accounts-page';
@@ -44,7 +44,7 @@ function MoneyView() {
   const params = useSearchParams();
   const asked = params.get('view');
   const askedAccount = params.get('account');
-  const [view, setView] = useState<MoneyViewKey>('now');
+  const [view, setView] = useState<MoneyViewKey>('spending');
   const [search, setSearch] = useState(0);
   const [account, setAccount] = useState<string | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -56,7 +56,7 @@ function MoneyView() {
       if (askedAccount) setAccount(askedAccount);
       setView(readMoneyView(asked ?? localStorage.getItem(MONEY_VIEW_KEY)));
     } catch {
-      /* storage blocked: Now */
+      /* storage blocked: Spending */
     }
   }, [asked, askedAccount]);
   const pickView = useCallback((v: MoneyViewKey) => {
@@ -114,20 +114,21 @@ function MoneyView() {
         onAdd={() => setAdding(true)}
       />
       {!ready ? (
-        <div className="flex flex-col gap-4" aria-busy>
-          <div className="h-56 animate-pulse rounded-[20px] border border-orv-line bg-orv-surface" />
-          <div className="h-40 animate-pulse rounded-[20px] border border-orv-line bg-orv-surface" />
-        </div>
-      ) : view === 'now' ? (
-        <NowPage />
-      ) : view === 'spending' ? (
-        <SpendingPage onOpen={setEditing} search={search} />
-      ) : view === 'accounts' ? (
-        <AccountsPage key={account ?? ''} initialId={account} />
-      ) : view === 'cards' ? (
-        <CardsPage />
+        <MoneySkeleton view={view} />
       ) : (
-        <HistoryPage />
+        <div key={view} data-money-view={view}>
+          {view === 'now' ? (
+            <NowPage />
+          ) : view === 'spending' ? (
+            <SpendingPage onOpen={setEditing} search={search} />
+          ) : view === 'accounts' ? (
+            <AccountsPage key={account ?? ''} initialId={account} />
+          ) : view === 'cards' ? (
+            <CardsPage />
+          ) : (
+            <HistoryPage />
+          )}
+        </div>
       )}
 
       <TxSheet tx={editing} onClose={() => setEditing(null)} />

@@ -8,10 +8,12 @@ export const MONEY_VIEWS = ['now', 'spending', 'accounts', 'cards', 'history'] a
 export type MoneyViewKey = (typeof MONEY_VIEWS)[number];
 export const MONEY_VIEW_KEY = 'orvyn.money.view';
 
-/** A saved or asked-for view; the old names (overview, activity, plans) open where their things went. */
+/** A saved or asked-for view; nothing saved opens Spending; the old names (overview, activity, plans) open where their things went. */
 const OLD_VIEWS: Record<string, MoneyViewKey> = { overview: 'now', activity: 'spending', plans: 'spending' };
 export const readMoneyView = (v: string | null | undefined): MoneyViewKey =>
-  (MONEY_VIEWS as readonly string[]).includes(v ?? '') ? (v as MoneyViewKey) : (OLD_VIEWS[v ?? ''] ?? 'now');
+  (MONEY_VIEWS as readonly string[]).includes(v ?? '')
+    ? (v as MoneyViewKey)
+    : (OLD_VIEWS[v ?? ''] ?? 'spending');
 
 // ------------------------------------------------------------------ where a payment was seen (§B)
 

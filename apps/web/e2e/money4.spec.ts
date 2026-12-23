@@ -42,7 +42,7 @@ test('Money v3: check balances moves In hand while typing; stable debt and expec
   const pool = await push('money.pool', { name: 'Zephyr cards', limitMinor: 30000000 });
   await push('money.account', { name: 'Zephyr Gold', kind: 'card', poolId: pool });
   await page.reload();
-  await page.goto('/money');
+  await page.goto('/money?view=now');
 
   const now = page.getByRole('region', { name: 'In hand' });
   const label = await now
@@ -62,6 +62,7 @@ test('Money v3: check balances moves In hand while typing; stable debt and expec
   await page.getByRole('button', { name: 'Save 2 corrections' }).click();
   await expect(page.getByText('2 figures corrected')).toBeVisible();
   await page.waitForURL(/\/money$/);
+  await page.goto('/money?view=now');
   await expect(now.getByLabel(words(base - 20650000))).toBeVisible();
 
   // stable debt: a part kept on cards on purpose lifts In hand from today
@@ -71,7 +72,7 @@ test('Money v3: check balances moves In hand while typing; stable debt and expec
   await page.getByLabel('My own, amount').fill('220000');
   await page.getByRole('button', { name: 'Save from today' }).click();
   await expect(page.getByText('Stable debt is ₹2,20,000 from today')).toBeVisible();
-  await page.goto('/money');
+  await page.goto('/money?view=now');
   await expect(now.getByLabel(words(base + 1350000))).toBeVisible();
 
   // money that will come: never In hand, but After what's coming

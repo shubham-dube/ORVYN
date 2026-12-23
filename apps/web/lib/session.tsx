@@ -20,6 +20,32 @@ export const MEMBER_COOKIE = 'orvyn_member';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
+/**
+ * Who was signed in on this device last (not a secret: no token, only who it is and what they may open). The app
+ * opens from it at once, on the device's own copy of the data, while the session is renewed with the server.
+ */
+const ME_KEY = 'orvyn.me';
+const remember = (s: { user: Me; deviceId: string } | null) => {
+  try {
+    if (s) localStorage.setItem(ME_KEY, JSON.stringify({ user: s.user, deviceId: s.deviceId }));
+    else {
+      localStorage.removeItem(ME_KEY);
+      // figures kept for the last person: not for whoever signs in next
+      localStorage.removeItem('orvyn.money.cards');
+    }
+  } catch {
+    /* storage blocked: wait for the server */
+  }
+};
+const remembered = (): { user: Me; deviceId: string } | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(ME_KEY) ?? 'null') as { user?: Me; deviceId?: string } | null;
+    return v?.user && v.deviceId ? { user: v.user, deviceId: v.deviceId } : null;
+  } catch {
+    return null;
+  }
+};
+
 interface SessionCtx {
   status: Status;
   me: Me | null;
@@ -47,12 +73,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       onSession((s: SessionResponse | null) => {
         if (timer.current) clearTimeout(timer.current);
         if (!s) {
+          remember(null);
           setMe(null);
           setDeviceId(null);
           setStatus('signedOut');
           realtime?.stop();
           return;
         }
+        remember(s);
         setMe(s.user);
         setDeviceId(s.deviceId);
         setStatus('signedIn');
@@ -66,8 +94,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    // open at once as whoever was here last; the server confirms (or signs out) when it answers
+    const last = remembered();
+    if (last) {
+      setMe(last.user);
+      setDeviceId(last.deviceId);
+      setStatus('signedIn');
+    }
     void refreshSession().then((s) => {
-      if (!s) setStatus('signedOut');
+      if (!s && !last) setStatus('signedOut');
     });
   }, []);
 
@@ -132,7 +167,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refreshMe = useCallback(async () => setMe(await api<Me>('/me')), []);
+  const refreshMe = useCallback(async () => {
+    const m = await api<Me>('/me');
+    setMe(m);
+    const last = remembered();
+    if (last) remember({ user: m, deviceId: last.deviceId });
+  }, []);
 
   const value = useMemo(
     () => ({

@@ -17,7 +17,19 @@ import { useCards } from './money-cards';
 import { dueWords, USED } from './money-cards-page';
 import { toMinor } from './money-extras';
 import { AccountForm } from './money-hand';
-import { Btn, BtnLink, CardFace, faceColour, Figure, Key, money, Panel, Row, SubHeader } from './money-kit';
+import {
+  Btn,
+  BtnLink,
+  CardFace,
+  faceColour,
+  Figure,
+  Key,
+  money,
+  MoneySkeleton,
+  Panel,
+  Row,
+  SubHeader,
+} from './money-kit';
 import { useStanding } from './money-now';
 
 const ordinal = (n: number) =>
@@ -71,8 +83,7 @@ export function CardPage({ id }: { id: string }) {
       )
     : null;
 
-  if (!ready)
-    return <div className="h-64 animate-pulse rounded-[20px] border border-orv-line bg-orv-surface" />;
+  if (!ready) return <MoneySkeleton view="cards" />;
   if (!acc)
     return (
       <>

@@ -9,6 +9,7 @@
 import { type Category, formatMoney, type Transaction } from '@orvyn/contracts';
 import {
   budgetProgress,
+  isSpending,
   matchesQuery,
   monthOf,
   parseMoneyQuery,
@@ -26,13 +27,17 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet } from '@/components/ui/bits';
+import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
 import { sourceMarks } from '@/lib/money-view';
 import { CATEGORY_ICONS, dayIn, txName, zone } from './money-bits';
 import { useCards } from './money-cards';
-import { Btn, Figure, Panel, Pill, Tile } from './money-kit';
+import { accountLabel } from './money-accounts';
+import { bankColour, Btn, Figure, Panel, Pill, Tile } from './money-kit';
+import { initial } from './money-now-page';
 import { useCounting } from './money-overview';
 import { BudgetsCard } from './money-spending';
 
@@ -158,6 +163,8 @@ export function SpendingPage({ onOpen, search = 0 }: { onOpen(t: Transaction): v
           onPick={(id) => setCat((c) => (c === id ? undefined : id))}
           onBudgets={() => setBudgetsOpen(true)}
         />
+        <DayByDay txs={counting} month={month} today={today} tz={tz} cardIds={cardIds} />
+        <PaidFrom txs={counting} month={month} tz={tz} cardIds={cardIds} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <Payments
@@ -520,6 +527,209 @@ function WhatChanged({ month }: { month: string }) {
       ) : (
         <p className="text-[13px] text-orv-text2">Two months of payments show what changed.</p>
       )}
+    </Panel>
+  );
+}
+
+type Counted = ReturnType<typeof useCounting>;
+
+/**
+ * Day by day: what each day of the month spent, one thin bar a day (payments that count as spending, before any
+ * refund comes off). Hover or focus a bar for the day and the amount.
+ */
+function DayByDay({
+  txs,
+  month,
+  today,
+  tz,
+  cardIds,
+}: {
+  txs: Counted;
+  month: string;
+  today: string;
+  tz: string;
+  cardIds: ReadonlySet<string>;
+}) {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const per = useMemo(() => {
+    const a = Array.from({ length: days }, () => 0);
+    for (const t of txs) {
+      if (monthOf(t.occurredAt, tz) !== month || !isSpending(t, cardIds)) continue;
+      a[Number(dayIn(new Date(t.occurredAt), tz).slice(8, 10)) - 1]! += t.amountMinor;
+    }
+    return a;
+  }, [txs, month, tz, cardIds, days]);
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(1, ...per);
+  const upTo = month === today.slice(0, 7) ? Number(today.slice(8, 10)) : days;
+  const spentDays = per.slice(0, upTo).filter((v) => v > 0).length;
+  const avg = upTo ? per.slice(0, upTo).reduce((a, v) => a + v, 0) / upTo : 0;
+  const shown = hover ?? null;
+  const dayName = (d: number) =>
+    new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+  return (
+    <Panel
+      title="Day by day"
+      aside={
+        <span className="tabular text-[13px] text-orv-text2">
+          {shown !== null ? (
+            <>
+              {dayName(shown + 1)} · <b className="font-semibold text-orv-text">{formatMoney(per[shown]!)}</b>
+            </>
+          ) : (
+            <>
+              about <b className="font-semibold text-orv-text">{formatMoney(Math.round(avg / 100) * 100)}</b>{' '}
+              a day
+            </>
+          )}
+        </span>
+      }
+    >
+      <div
+        role="list"
+        aria-label={`Spent each day in ${monthWord(month)}`}
+        className="relative flex h-[132px] items-end gap-[3px]"
+        onMouseLeave={() => setHover(null)}
+      >
+        {avg > 0 ? (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-orv-line"
+            style={{ bottom: `${Math.min(100, (avg / max) * 100)}%` }}
+          />
+        ) : null}
+        {per.map((v, i) => {
+          const future = i + 1 > upTo;
+          const isToday = month === today.slice(0, 7) && i + 1 === upTo;
+          return (
+            <span
+              key={i}
+              role="listitem"
+              tabIndex={future ? -1 : 0}
+              aria-label={`${dayName(i + 1)}: ${formatMoney(v)}`}
+              onMouseEnter={() => setHover(i)}
+              onFocus={() => setHover(i)}
+              onBlur={() => setHover(null)}
+              className="group relative flex h-full min-w-0 flex-1 cursor-default items-end outline-none"
+            >
+              <span
+                className={cn(
+                  'block w-full origin-bottom rounded-t-[4px] transition-[height,background-color] duration-500 ease-[cubic-bezier(.2,.8,.2,1)]',
+                  future || v === 0
+                    ? 'bg-orv-sunken'
+                    : isToday || hover === i
+                      ? 'bg-orv-accent-fill'
+                      : 'bg-orv-accent-fill/45 group-hover:bg-orv-accent-fill',
+                )}
+                style={{ height: future || v === 0 ? 3 : `${Math.max(4, (v / max) * 100)}%` }}
+              />
+            </span>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex justify-between text-[12px] text-orv-text2">
+        <span>1</span>
+        <span>{Math.ceil(days / 2)}</span>
+        <span>{days}</span>
+      </div>
+      <p className="mt-2 text-[13px] text-orv-text2">
+        Spent on {spentDays} of {upTo} day{upTo === 1 ? '' : 's'}. The dashed line is the average.
+      </p>
+    </Panel>
+  );
+}
+
+/** Paid from: the month's spending by the bank, card or cash it left; each opens that account. */
+function PaidFrom({
+  txs,
+  month,
+  tz,
+  cardIds,
+}: {
+  txs: Counted;
+  month: string;
+  tz: string;
+  cardIds: ReadonlySet<string>;
+}) {
+  const { accounts } = useMoney();
+  const rows = useMemo(() => {
+    const by = new Map<string | null, { minor: number; n: number }>();
+    for (const t of txs) {
+      if (monthOf(t.occurredAt, tz) !== month || !isSpending(t, cardIds)) continue;
+      const b = by.get(t.accountId) ?? { minor: 0, n: 0 };
+      b.minor += t.amountMinor;
+      b.n++;
+      by.set(t.accountId, b);
+    }
+    return [...by]
+      .map(([id, v]) => ({ id, ...v, acc: accounts.find((a) => a.id === id) }))
+      .sort((a, b) => b.minor - a.minor);
+  }, [txs, month, tz, cardIds, accounts]);
+  const total = rows.reduce((a, r) => a + r.minor, 0);
+  if (!rows.length) return null;
+  return (
+    <Panel title="Paid from" sub={`${monthWord(month)}, by account`}>
+      <div className="flex flex-col">
+        {rows.map((r) => {
+          const a = r.acc;
+          const cash = a?.kind === 'cash';
+          const share = total ? r.minor / total : 0;
+          const inside = (
+            <>
+              <Tile
+                colour={a ? (cash ? '#0B6E49' : bankColour(a.institution, a.kind)) : undefined}
+                soft={a ? undefined : 'neutral'}
+              >
+                {a ? (cash ? '₹' : initial(a.name, a.institution)) : '?'}
+              </Tile>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="flex-1 truncate font-medium">
+                    {a ? accountLabel(a) : 'No account yet'}
+                  </span>
+                  <span className="tabular font-semibold">{formatMoney(r.minor)}</span>
+                </span>
+                <span className="mt-1.5 flex items-center gap-2">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-orv-sunken">
+                    <span
+                      className="block h-full rounded-full bg-orv-accent-fill transition-[width] duration-700 ease-[cubic-bezier(.2,.8,.2,1)]"
+                      style={{ width: `${Math.max(2, share * 100)}%` }}
+                    />
+                  </span>
+                  <span className="tabular w-[86px] text-right text-[12px] text-orv-text2">
+                    {r.n} payment{r.n === 1 ? '' : 's'}
+                  </span>
+                </span>
+              </span>
+            </>
+          );
+          const cls =
+            'orv-row-press flex items-center gap-3 border-t border-orv-line py-2.5 first:border-t-0';
+          return a ? (
+            <Link
+              key={r.id ?? 'none'}
+              href={
+                a.kind === 'card'
+                  ? `/money/cards/${a.id}`
+                  : `/money?view=accounts&account=${encodeURIComponent(a.id)}`
+              }
+              className={cls}
+            >
+              {inside}
+            </Link>
+          ) : (
+            <div key="none" className={cls.replace('orv-row-press ', '')}>
+              {inside}
+            </div>
+          );
+        })}
+      </div>
     </Panel>
   );
 }

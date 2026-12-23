@@ -26,12 +26,14 @@ import {
   Search,
   Settings2,
   Smartphone,
+  Star,
   Type,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet, useToast } from '@/components/ui/bits';
+import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
 import { sourceMarks } from '@/lib/money-view';
 import { accountLabel } from './money-accounts';
@@ -41,6 +43,16 @@ import { AccountForm } from './money-hand';
 import { bankColour, Btn, BtnLink, money, Panel, Tile } from './money-kit';
 import { howKnown, useStanding } from './money-now';
 import { initial } from './money-now-page';
+
+/** The account Accounts opens on, kept in this browser. */
+const DEFAULT_KEY = 'orvyn.money.defaultAccount';
+const readDefault = () => {
+  try {
+    return localStorage.getItem(DEFAULT_KEY);
+  } catch {
+    return null;
+  }
+};
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_WORDS = [
@@ -97,9 +109,20 @@ export function AccountsPage({ initialId }: { initialId?: string | null }) {
         .sort((a, b) => (b.st.nowMinor ?? -Infinity) - (a.st.nowMinor ?? -Infinity)),
     [s, accounts],
   );
-  const [picked, setPicked] = useState<string | null>(initialId ?? null);
+  const [fav, setFav] = useState<string | null>(() => (typeof window === 'undefined' ? null : readDefault()));
+  const [picked, setPicked] = useState<string | null>(initialId ?? fav);
   const [adding, setAdding] = useState(false);
-  const current = mine.find((m) => m.acc.id === picked) ?? mine[0];
+  const current = mine.find((m) => m.acc.id === picked) ?? mine.find((m) => m.acc.id === fav) ?? mine[0];
+  const toggleDefault = (id: string) => {
+    const next = fav === id ? null : id;
+    setFav(next);
+    try {
+      if (next) localStorage.setItem(DEFAULT_KEY, next);
+      else localStorage.removeItem(DEFAULT_KEY);
+    } catch {
+      /* storage blocked: for this visit only */
+    }
+  };
   const pick = (id: string) => {
     setPicked(id);
     try {
@@ -151,8 +174,15 @@ export function AccountsPage({ initialId }: { initialId?: string | null }) {
                   {cash ? '₹' : initial(acc.name, acc.institution)}
                 </Tile>
                 <span className="min-w-0 flex-1">
-                  <span className={'block truncate ' + (on ? 'font-semibold' : 'font-medium')}>
-                    {accountLabel(acc)}
+                  <span className={'flex items-center gap-1.5 ' + (on ? 'font-semibold' : 'font-medium')}>
+                    <span className="truncate">{accountLabel(acc)}</span>
+                    {fav === acc.id ? (
+                      <Star
+                        size={12}
+                        aria-label="Opens first"
+                        className="flex-none fill-orv-accent text-orv-accent"
+                      />
+                    ) : null}
                   </span>
                   <span
                     className={
@@ -208,6 +238,8 @@ export function AccountsPage({ initialId }: { initialId?: string | null }) {
           acc={current.acc}
           st={current.st}
           others={mine.map((m) => m.acc)}
+          isDefault={fav === current.acc.id}
+          onDefault={() => toggleDefault(current.acc.id)}
         />
       ) : (
         <Panel title="No account yet">
@@ -226,7 +258,19 @@ export function AccountsPage({ initialId }: { initialId?: string | null }) {
 
 type St = ReturnType<typeof useStanding>['accounts'][number];
 
-function AccountDetail({ acc, st, others }: { acc: Account; st: St; others: Account[] }) {
+function AccountDetail({
+  acc,
+  st,
+  others,
+  isDefault,
+  onDefault,
+}: {
+  acc: Account;
+  st: St;
+  others: Account[];
+  isDefault: boolean;
+  onDefault: () => void;
+}) {
   const { put, drop } = useMoney();
   const toast = useToast();
   const now = Date.now();
@@ -254,7 +298,28 @@ function AccountDetail({ acc, st, others }: { acc: Account; st: St; others: Acco
             <span className="text-[18px]">{cash ? '₹' : initial(acc.name, acc.institution)}</span>
           </Tile>
           <div className="min-w-0 flex-[1_1_220px]">
-            <h2 className="m-0 text-[20px] font-semibold tracking-[-0.015em]">{acc.name}</h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="m-0 truncate text-[20px] font-semibold tracking-[-0.015em]">{acc.name}</h2>
+              <button
+                type="button"
+                aria-pressed={isDefault}
+                onClick={onDefault}
+                title="Accounts opens on this one in this browser"
+                className={cn(
+                  'inline-flex h-7 flex-none items-center gap-1 rounded-full px-2.5 text-[12.5px] font-medium transition-[background,color,transform] duration-150 active:scale-95',
+                  isDefault
+                    ? 'bg-orv-accent-soft text-orv-accent-ink'
+                    : 'text-orv-text2 hover:bg-orv-sunken hover:text-orv-text',
+                )}
+              >
+                <Star
+                  size={13}
+                  aria-hidden
+                  className={cn('transition-transform duration-300', isDefault && 'scale-110 fill-current')}
+                />
+                {isDefault ? 'Opens first' : 'Open first'}
+              </button>
+            </div>
             <span className="text-orv-text2">
               {[KIND_WORD[acc.kind] ?? 'Account', acc.last4 ? `··${acc.last4}` : null]
                 .filter(Boolean)

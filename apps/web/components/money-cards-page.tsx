@@ -10,6 +10,7 @@ import { AlertTriangle, Banknote, CreditCard, Plus, Share2, Wallet } from 'lucid
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Sheet } from '@/components/ui/bits';
+import { cn } from '@/lib/cn';
 import { useMoney } from '@/lib/money';
 import { dayIn, zone } from './money-bits';
 import { useCards } from './money-cards';
@@ -21,7 +22,6 @@ import {
   CardFace,
   faceColour,
   faceName,
-  Figure,
   money,
   Note,
   Panel,
@@ -130,36 +130,39 @@ export function CardsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Panel label="Cards in short">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
-          <Figure
-            label="Owed on cards"
-            value={money(s.onCardsMinor)}
-            sub={holders.length ? `with ${holders.map((h) => `${h}’s`).join(' and ')} card` : undefined}
-          />
-          <Figure
-            label="Limit left"
-            value={money(limitLeft)}
-            sub={`across ${limits} limit${limits === 1 ? '' : 's'}`}
-          />
-          <Figure
-            label="Due in 30 days"
-            value={money(dues?.totalMinor ?? 0)}
-            sub={`${dueCards.length} card${dueCards.length === 1 ? '' : 's'}`}
-          />
-          <Figure label="Cost this month" value={money(cost)} sub="charges, interest, GST" />
-          <div className="flex flex-wrap gap-2.5">
-            <BtnLink tone="primary" href="/money/cash" className="h-10">
-              <Banknote size={16} aria-hidden />
-              Cash from card
+      <Panel label="Cards in short" className="px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <dl className="flex min-w-0 flex-wrap items-stretch gap-y-3 divide-x divide-orv-line">
+            <Stat
+              label="Owed on cards"
+              value={money(s.onCardsMinor)}
+              sub={holders.length ? `with ${holders.map((h) => `${h}’s`).join(' and ')} card` : undefined}
+              strong
+            />
+            <Stat
+              label="Limit left"
+              value={money(limitLeft)}
+              sub={`across ${limits} limit${limits === 1 ? '' : 's'}`}
+            />
+            <Stat
+              label="Due in 30 days"
+              value={money(dues?.totalMinor ?? 0)}
+              sub={`${dueCards.length} card${dueCards.length === 1 ? '' : 's'}`}
+            />
+            <Stat label="Cost this month" value={money(cost)} sub="charges, interest, GST" />
+          </dl>
+          <div className="ml-auto flex flex-none items-center gap-2">
+            <BtnLink href="/money/cards/share" size="sm">
+              <Share2 size={15} aria-hidden />
+              Share
             </BtnLink>
-            <Btn className="h-10" onClick={() => setAdding(true)}>
-              <Plus size={16} aria-hidden />
+            <Btn size="sm" onClick={() => setAdding(true)}>
+              <Plus size={15} aria-hidden />
               Add card
             </Btn>
-            <BtnLink href="/money/cards/share" className="h-10">
-              <Share2 size={16} aria-hidden />
-              Share
+            <BtnLink tone="primary" size="sm" href="/money/cash">
+              <Banknote size={15} aria-hidden />
+              Cash from card
             </BtnLink>
           </div>
         </div>
@@ -433,5 +436,33 @@ function LimitPanel({ g, due, today }: { g: CardGroup; due?: string; today: stri
         </p>
       )}
     </section>
+  );
+}
+
+/** One figure in the Cards strip: a small label over the amount, a quiet line under it. */
+function Stat({
+  label,
+  value,
+  sub,
+  strong,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  strong?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col px-5 first:pl-0">
+      <dt className="text-[12.5px] text-orv-text2">{label}</dt>
+      <dd
+        className={cn(
+          'tabular mt-0.5 font-semibold tracking-[-0.01em]',
+          strong ? 'text-[22px]' : 'text-[18px]',
+        )}
+      >
+        {value}
+      </dd>
+      {sub ? <dd className="text-[12px] text-orv-text2">{sub}</dd> : null}
+    </div>
   );
 }

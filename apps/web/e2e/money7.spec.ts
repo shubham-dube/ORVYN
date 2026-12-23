@@ -65,7 +65,7 @@ test('Money v3: cash from a card, suggested and said yes to', async ({ page }) =
   });
   expect((await r.json()).applied).toHaveLength(4);
   await page.reload();
-  await page.goto('/money');
+  await page.goto('/money?view=now');
 
   // Needs you asks: a big card payment, and almost the same back in a bank a day later
   const needs = page.getByRole('region', { name: 'Needs you' });

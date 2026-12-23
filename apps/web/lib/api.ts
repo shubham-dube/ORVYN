@@ -54,6 +54,8 @@ export async function api<T>(
   opts: { method?: string; body?: unknown; auth?: boolean; retry?: boolean } = {},
 ): Promise<T> {
   const { method = 'GET', body, auth = true, retry = true } = opts;
+  // the app opened before the session was renewed: wait for it rather than ask, be refused and ask again
+  if (auth && !accessToken && refreshing) await refreshing;
   const res = await fetch(`${API_URL}${path}`, {
     method,
     credentials: 'include',

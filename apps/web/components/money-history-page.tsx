@@ -8,12 +8,14 @@
  */
 import { formatMoney, type MoneyDay } from '@orvyn/contracts';
 import { dayFigures, type DayFigures, whyChanged } from '@orvyn/money';
-import { FileDown } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { ChevronRight, FileDown } from 'lucide-react';
+import Link from 'next/link';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/bits';
 import { useMoney } from '@/lib/money';
 import { dayIn, zone } from './money-bits';
-import { Btn, money, Panel, Pill } from './money-kit';
+import { initial } from './money-now-page';
+import { bankColour, Btn, money, MoneySkeleton, Panel, Pill, Tile } from './money-kit';
 import { useStandingInput } from './money-now';
 
 type Fig = Pick<
@@ -165,30 +167,60 @@ export function HistoryPage() {
 
   const why = prev ? whyChanged(prev as DayFigures, sel as DayFigures, [sel as DayFigures]) : null;
   const where = useMemo(() => {
-    const list: { key: string; name: string; was: number | null; now: number | null; owed: boolean }[] = [];
+    const list: {
+      key: string;
+      name: string;
+      was: number | null;
+      now: number | null;
+      owed: boolean;
+      href: string | null;
+      tile: { colour: string; mark: string } | null;
+    }[] = [];
+    const tileOf = (a: (typeof accounts)[number] | undefined) =>
+      a
+        ? {
+            colour: a.kind === 'cash' ? '#0B6E49' : bankColour(a.institution, a.kind),
+            mark: a.kind === 'cash' ? '₹' : initial(a.name, a.institution),
+          }
+        : null;
+    const hrefOf = (a: (typeof accounts)[number] | undefined) =>
+      !a ? null : a.kind === 'card' ? `/money/cards/${a.id}` : `/money?view=accounts&account=${a.id}`;
     for (const a of sel.accounts ?? []) {
       if (a.side === 'loan') continue;
       const p = prev?.accounts?.find((x) => x.id === a.id);
       const owed = a.side === 'card';
-      if (owed && accounts.find((x) => x.id === a.id)?.poolId) continue;
-      list.push({ key: a.id, name: a.name, was: p?.nowMinor ?? null, now: a.nowMinor, owed });
+      const acc = accounts.find((x) => x.id === a.id);
+      if (owed && acc?.poolId) continue;
+      list.push({
+        key: a.id,
+        name: a.name,
+        was: p?.nowMinor ?? null,
+        now: a.nowMinor,
+        owed,
+        href: hrefOf(acc),
+        tile: tileOf(acc),
+      });
     }
     for (const p of sel.pools ?? []) {
       const q = prev?.pools?.find((x) => x.id === p.id);
-      const n = accounts.filter((a) => a.poolId === p.id && !a.archived).length;
+      const cards = accounts.filter((a) => a.poolId === p.id && !a.archived);
+      const n = cards.length;
       list.push({
         key: p.id,
         name: `${p.name}, ${n} card${n === 1 ? '' : 's'}`,
         was: q?.usedMinor ?? null,
         now: p.usedMinor,
         owed: true,
+        href: cards[0] ? `/money/cards/${cards[0].id}` : '/money?view=cards',
+        tile: cards[0]
+          ? { colour: bankColour(cards[0].institution, 'card'), mark: initial(p.name, cards[0].institution) }
+          : null,
       });
     }
     return list.sort((a, b) => Number(a.owed) - Number(b.owed) || (b.now ?? 0) - (a.now ?? 0));
   }, [sel, prev, accounts]);
 
-  if (!ready)
-    return <div className="h-64 animate-pulse rounded-[20px] border border-orv-line bg-orv-surface" />;
+  if (!ready) return <MoneySkeleton view="history" />;
   return (
     <div className="flex flex-col gap-4">
       <Panel
@@ -370,23 +402,64 @@ export function HistoryPage() {
               </tr>
             </thead>
             <tbody className="[&_td]:border-t [&_td]:border-orv-line [&_td]:px-2.5 [&_td]:py-2.5 [&_th]:border-t [&_th]:border-orv-line">
-              {where.map((w) => {
+              {where.map((w, i) => {
                 const sign = (m: number | null) =>
                   m === null ? '—' : w.owed ? `−${formatMoney(m)}` : money(m);
+                const mark = w.tile ? (
+                  <Tile colour={w.tile.colour} size={28}>
+                    {w.tile.mark}
+                  </Tile>
+                ) : (
+                  <Tile soft="neutral" size={28}>
+                    ?
+                  </Tile>
+                );
+                const group = i === 0 || where[i - 1]!.owed !== w.owed;
                 return (
-                  <tr key={w.key}>
-                    <th scope="row" className="px-2.5 py-2.5 text-left font-medium">
-                      {w.name}
-                    </th>
-                    <td className="tabular text-right text-orv-text2">{sign(w.was)}</td>
-                    <td
-                      className={
-                        'tabular text-right ' + (w.was !== w.now ? 'font-semibold' : 'text-orv-text2')
-                      }
-                    >
-                      {sign(w.now)}
-                    </td>
-                  </tr>
+                  <Fragment key={w.key}>
+                    {group ? (
+                      <tr>
+                        <th
+                          colSpan={3}
+                          scope="colgroup"
+                          className="!border-t-0 px-2.5 pt-4 pb-1.5 text-left text-[12px] font-medium tracking-[0.02em] text-orv-text2 uppercase"
+                        >
+                          {w.owed ? 'On cards' : 'My money'}
+                        </th>
+                      </tr>
+                    ) : null}
+                    <tr className="group transition-colors hover:bg-orv-fill">
+                      <th scope="row" className="px-2.5 py-2 text-left font-medium">
+                        {w.href ? (
+                          <Link
+                            href={w.href}
+                            className="flex min-w-0 items-center gap-2.5 rounded-[8px] outline-offset-2 hover:text-orv-accent-ink"
+                          >
+                            {mark}
+                            <span className="truncate">{w.name}</span>
+                            <ChevronRight
+                              size={14}
+                              aria-hidden
+                              className="flex-none -translate-x-1 text-orv-text2 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+                            />
+                          </Link>
+                        ) : (
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            {mark}
+                            <span className="truncate">{w.name}</span>
+                          </span>
+                        )}
+                      </th>
+                      <td className="tabular text-right text-orv-text2">{sign(w.was)}</td>
+                      <td
+                        className={
+                          'tabular text-right ' + (w.was !== w.now ? 'font-semibold' : 'text-orv-text2')
+                        }
+                      >
+                        {sign(w.now)}
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

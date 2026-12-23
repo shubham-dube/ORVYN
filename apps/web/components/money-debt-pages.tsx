@@ -15,7 +15,7 @@ import { useMoney } from '@/lib/money';
 import { dayIn, zone } from './money-bits';
 import { useCards } from './money-cards';
 import { toMinor } from './money-extras';
-import { Btn, money, Panel, Pill, Row, SubHeader, Tile } from './money-kit';
+import { Btn, money, MoneySkeleton, Panel, Pill, Row, SubHeader, Tile } from './money-kit';
 import { useStanding, useStandingInput } from './money-now';
 
 const monthShort = (m: string) =>
@@ -115,7 +115,7 @@ export function CostPage() {
     return (
       <>
         <SubHeader title="Cost of debt" back="/money?view=cards" />
-        <div className="h-64 animate-pulse rounded-[20px] border border-orv-line bg-orv-surface" />
+        <MoneySkeleton view="cards" />
       </>
     );
   return (

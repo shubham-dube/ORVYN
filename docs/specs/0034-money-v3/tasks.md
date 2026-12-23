@@ -72,6 +72,19 @@ Steps from spec §15. Each ships on its own.
   - [x] API: `GET /l/:id` gives the sender's first name and the tries left; the ask push names who, how many cards and
         which fields, with Review and Deny; a quiet notice when a link is opened (`vault.opened`)
 
+- [x] 8. Web: opens at once, and the screens after using them
+  - [x] The app opens on this device's own copy at once: who was signed in last is kept in the browser (no token), the
+        session is renewed in the background, and requests wait for it rather than fail and retry. Cards' server
+        figures are kept from last time and refreshed quietly. Both are forgotten on sign-out.
+  - [x] Loading shows the shape of the view that is coming, with a soft shimmer, instead of grey blocks
+  - [x] Money opens on Spending when no view was chosen before
+  - [x] Cards: one compact strip, figures on the left and Share, Add card and Cash from card on the right
+  - [x] Accounts: "Open first" marks the account Accounts opens on, in this browser
+  - [x] Spending: Day by day (a bar a day, the average dashed) and Paid from (the month by account, each opening it)
+        under Where it went
+  - [x] History: the day's accounts in My money and On cards, each with its mark and opening its page
+  - [x] Each view's panels rise in one after another when it opens
+
 ## Choices made while building
 
 Step 7:
