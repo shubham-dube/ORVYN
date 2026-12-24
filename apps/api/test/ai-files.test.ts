@@ -41,7 +41,7 @@ describe('the AI gateway (ADR-0010)', () => {
     });
     expect(r).toEqual({ answer: 42 });
     const last = fake.calls.at(-1)!;
-    expect(last.model).toBe('anthropic/claude-haiku-5.5');
+    expect(last.model).toBe('cheap');
     const rows = await h.app.get<Db>(DB).execute(sql`select task, cost_usd, ok from ai_usage`);
     expect(JSON.stringify(rows)).toContain('test.echo');
   });

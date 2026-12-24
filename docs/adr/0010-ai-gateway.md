@@ -1,6 +1,6 @@
 # ADR-0010: One AI gateway with a daily cap
 
-- Status: Accepted
+- Status: Accepted (providers: see ADR-0030)
 - Date: 2026-11-18
 - Related: D13, D19, AGENTS.md ("LLM calls go only through the `ai` module"), spec 0003
 

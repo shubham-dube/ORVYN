@@ -8,30 +8,12 @@ import { ENV, type Env } from '../../config/env';
 import { DB, type Db } from '../../db/db.module';
 import { aiCache, aiUsage } from './ai.schema';
 import { FakeModel } from './fake.model';
+import type { Model, ModelReply, Part } from './model';
+import { ModelHttpError } from './model';
+import { providersFrom, RouterModel, type Tier } from './providers';
 
-/** A part of what is sent: text, or an image (data URL). */
-export type Part =
-  | { type: 'text'; text: string }
-  | { type: 'image'; dataUrl: string; name?: string }
-  /** a document the model reads itself (a PDF) */
-  | { type: 'file'; dataUrl: string; name: string };
-
-export interface ModelReply {
-  text: string;
-  inputTokens: number;
-  outputTokens: number;
-  costUsd: number;
-}
-
-export interface Model {
-  chat(o: {
-    model: string;
-    system: string;
-    parts: Part[];
-    maxTokens: number;
-    task: string;
-  }): Promise<ModelReply>;
-}
+export type { Model, ModelReply, Part } from './model';
+export { MODEL_TIMEOUT_MS, ModelHttpError } from './model';
 
 /** The day's cap (or this person's share of it) is used up: work waits until tomorrow (D19). */
 export class AiPaused extends Error {
@@ -43,8 +25,9 @@ export class AiPaused extends Error {
 export class AiBadAnswer extends Error {}
 export class AiOff extends Error {}
 
-const CHEAP = 'anthropic/claude-haiku-5.5';
-const STRONG = 'anthropic/claude-fable-5.2';
+/** Tiers, not models: each provider names its own model for each (providers.ts, ADR-0030). */
+const CHEAP: Tier = 'cheap';
+const STRONG: Tier = 'strong';
 
 /**
  * Which model does each job (spec 0007 C3): the cheapest that does it well first; `escalate.<task>` is the stronger
@@ -65,75 +48,10 @@ const DEFAULT_ROUTES: Record<string, string> = {
 export const MAX_IMAGE_EDGE = 1568;
 const CACHE_DAYS = 30;
 
-/** A model call that takes longer than this is given up on (and retried once if it looks transient). */
-export const MODEL_TIMEOUT_MS = 45_000;
-
-/** The provider answered with an error status. 408, 429 and 5xx are worth one more try; others are not. */
-export class ModelHttpError extends Error {
-  constructor(readonly status: number) {
-    super(`model call failed: ${status}`);
-  }
-  get transient() {
-    return this.status === 408 || this.status === 429 || this.status >= 500;
-  }
-}
-
 const isTransient = (e: unknown) =>
   e instanceof ModelHttpError
     ? e.transient
     : e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError' || e.name === 'TypeError');
-
-/** Conservative estimate when a provider doesn't report cost: $15 per million tokens. */
-const estimate = (i: number, o: number) => ((i + o) * 15) / 1_000_000;
-
-class OpenRouterModel implements Model {
-  constructor(
-    private readonly url: string,
-    private readonly key: string,
-  ) {}
-
-  async chat(o: { model: string; system: string; parts: Part[]; maxTokens: number }): Promise<ModelReply> {
-    const content = o.parts.map((p) =>
-      p.type === 'text'
-        ? { type: 'text', text: p.text }
-        : p.type === 'file'
-          ? { type: 'file', file: { filename: p.name, file_data: p.dataUrl } }
-          : { type: 'image_url', image_url: { url: p.dataUrl } },
-    );
-    const r = await fetch(`${this.url}/chat/completions`, {
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.key}`,
-        'content-type': 'application/json',
-        'x-title': 'ORVYN',
-      },
-      body: JSON.stringify({
-        model: o.model,
-        max_tokens: o.maxTokens,
-        temperature: 0,
-        usage: { include: true },
-        messages: [
-          { role: 'system', content: o.system },
-          { role: 'user', content },
-        ],
-      }),
-    });
-    if (!r.ok) throw new ModelHttpError(r.status);
-    const j = (await r.json()) as {
-      choices?: { message?: { content?: string } }[];
-      usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
-    };
-    const i = j.usage?.prompt_tokens ?? 0;
-    const out = j.usage?.completion_tokens ?? 0;
-    return {
-      text: j.choices?.[0]?.message?.content ?? '',
-      inputTokens: i,
-      outputTokens: out,
-      costUsd: j.usage?.cost ?? estimate(i, out),
-    };
-  }
-}
 
 /** Pulls the first JSON object out of a reply (models sometimes wrap it in prose or fences). */
 export function firstJson(text: string): unknown {
@@ -177,13 +95,14 @@ export class AiService {
       this.log.warn('AI_ROUTES is not valid JSON; using defaults');
     }
     this.routes = { ...DEFAULT_ROUTES, ...extra };
-    const provider = env.AI_PROVIDER ?? (env.OPENROUTER_API_KEY ? 'openrouter' : 'off');
-    this.model =
-      provider === 'openrouter'
-        ? new OpenRouterModel(env.OPENROUTER_URL, env.OPENROUTER_API_KEY)
-        : provider === 'fake'
-          ? new FakeModel()
-          : null;
+    if (env.AI_PROVIDER === 'fake') this.model = new FakeModel();
+    else if (env.AI_PROVIDER === 'off') this.model = null;
+    else {
+      const providers = providersFrom(env, env.AI_PROVIDER);
+      this.model = providers.length ? new RouterModel(providers) : null;
+      if (providers.length)
+        this.log.log(`AI providers, in order: ${providers.map((p) => p.name).join(', ')}`);
+    }
   }
 
   get available(): boolean {
@@ -239,7 +158,7 @@ export class AiService {
     await this.db.insert(aiUsage).values({
       ownerId,
       task,
-      model,
+      model: r?.model ?? model,
       inputTokens: r?.inputTokens ?? 0,
       outputTokens: r?.outputTokens ?? 0,
       costUsd: r?.costUsd ?? 0,

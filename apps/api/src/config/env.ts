@@ -85,10 +85,16 @@ export const EnvSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   /**
-   * AI (ADR-0010, D13, D19): OpenRouter with ORVYN's own key, routes per task, one daily cap in USD.
-   * AI_PROVIDER "fake" answers deterministically (tests, e2e, offline development); "off" refuses.
+   * AI (ADR-0010, ADR-0030, D13, D19): ORVYN's own keys, routes per task, one daily cap in USD. Every provider with a
+   * key is used, in order Anthropic, Gemini, OpenRouter (AI_PROVIDER names one to put first); one that fails hands the
+   * call to the next. AI_PROVIDER "fake" answers deterministically (tests, e2e, offline development); "off" refuses.
    */
-  AI_PROVIDER: z.enum(['openrouter', 'fake', 'off']).optional(),
+  AI_PROVIDER: z.enum(['anthropic', 'gemini', 'openrouter', 'fake', 'off']).optional(),
+  /** Claude, through Anthropic's own API (ADR-0030); tried first when set. */
+  ANTHROPIC_API_KEY: z.string().default(''),
+  /** Gemini, through Google's Interactions API; the next when Claude can't answer. */
+  GEMINI_API_KEY: z.string().default(''),
+  GEMINI_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta'),
   OPENROUTER_API_KEY: z.string().default(''),
   OPENROUTER_URL: z.string().url().default('https://openrouter.ai/api/v1'),
   AI_DAILY_BUDGET_USD: z.coerce.number().min(0).default(1),
