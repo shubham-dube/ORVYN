@@ -1474,6 +1474,12 @@ chrome.omnibox.onInputEntered.addListener((text) => {
 chrome.idle.setDetectionInterval(60);
 chrome.idle.onStateChanged.addListener(() => void track());
 chrome.tabs.onActivated.addListener(() => void track());
+// “Show the tab” on ORVYN's own Apply page: it only names the application in its address (spec 0036)
+chrome.tabs.onUpdated.addListener((_id, info) => {
+  const m =
+    info.url?.startsWith(`${new URL(WEB_URL).origin}/apply`) && /#tab=([0-9a-f-]{36})$/.exec(info.url);
+  if (m) void conductor.show(m[1]!);
+});
 chrome.tabs.onUpdated.addListener(
   (_id, info, tab) => void ((info.url || info.title) && tab.active && track()),
 );

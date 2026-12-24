@@ -63,10 +63,10 @@ const MODULE_INFO: Record<string, { name: string; line: string; icon: LucideIcon
     href: '/ipo',
   },
   jobs: {
-    name: 'Jobs',
-    line: 'JobOS reviews and applications from your phone',
+    name: 'Apply',
+    line: 'Job links in, applications filled in your own Chrome',
     icon: BriefcaseBusiness,
-    href: '/jobs',
+    href: '/apply',
   },
 };
 /** Modules that are built; the rest show as "soon". */
@@ -81,6 +81,7 @@ const BUILT = new Set([
   'ipo',
   'chat',
   'split',
+  'jobs',
 ]);
 
 /**

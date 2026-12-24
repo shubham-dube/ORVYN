@@ -1,3 +1,4 @@
+import type { SessionResponse } from '@orvyn/contracts';
 import { type Page, expect } from '@playwright/test';
 
 export const API = 'http://localhost:4100';
@@ -28,6 +29,26 @@ export async function signInWithEmail(page: Page, email: string, path = '/sign-i
   await expect(
     page.getByRole('heading', { level: 1, name: /Good (morning|afternoon|evening|night)/ }),
   ).toBeVisible();
+}
+
+/** A session of its own, straight from the API: for what a test sets up, or plays the extension with. */
+export async function session(email: string, platform = 'web'): Promise<SessionResponse> {
+  const post = (path: string, body: unknown) =>
+    fetch(API + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  await post('/auth/email/start', { email });
+  const mail = (await (await fetch(`${API}/dev/mailbox?email=${encodeURIComponent(email)}`)).json()) as {
+    subject: string;
+  };
+  const r = await post('/auth/email/verify', {
+    email,
+    code: /\d{6}/.exec(mail.subject)![0],
+    device: { name: 'Test', platform, appVersion: '0' },
+  });
+  return (await r.json()) as SessionResponse;
 }
 
 /** Today opens on the List (spec 0033) unless another view was picked before. */

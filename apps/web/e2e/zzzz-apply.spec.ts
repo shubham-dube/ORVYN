@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { type ApplyHome, type ApplyView, Hlc, type SessionResponse, VAULT_KEYS } from '@orvyn/contracts';
+import { type ApplyHome, type ApplyView, Hlc, VAULT_KEYS } from '@orvyn/contracts';
 import { createVault } from '@orvyn/vault-crypto';
 import { type BrowserContext, chromium, expect, type Page, test, type Worker } from '@playwright/test';
 import { site } from './apply-site';
-import { API, OWNER } from './helpers';
+import { API, OWNER, session } from './helpers';
 
 /**
  * Apply end to end (spec 0036): the real extension in Chromium, the real API, and local pages that behave like the job
@@ -46,24 +46,6 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text}`);
   return (text ? JSON.parse(text) : null) as T;
 }
-async function session(platform: string): Promise<SessionResponse> {
-  await fetch(`${API}/auth/email/start`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: OWNER }),
-  });
-  const mail = (await (await fetch(`${API}/dev/mailbox?email=${OWNER}`)).json()) as { subject: string };
-  const r = await fetch(`${API}/auth/email/verify`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email: OWNER,
-      code: /\d{6}/.exec(mail.subject)![0],
-      device: { name: 'Test', platform, appVersion: '0' },
-    }),
-  });
-  return (await r.json()) as SessionResponse;
-}
 const items = async () => (await api<ApplyHome>('GET', '/apply')).items;
 const view = (id: string) => api<ApplyView>('GET', `/apply/applications/${id}`);
 async function until(path: string, states: string[], ms = 60_000): Promise<ApplyView> {
@@ -90,7 +72,7 @@ const pageOf = (path: string) => ctx.pages().find((p) => p.url().startsWith(s.ur
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   s = await site(3211);
-  const me = await session('web');
+  const me = await session(OWNER, 'web');
   token = me.accessToken;
   await api('POST', '/apply/profile/md', { name: 'me.md', text: MD });
   await api('POST', '/apply/profile/confirm', { yes: true });
@@ -132,7 +114,7 @@ test.beforeAll(async () => {
   });
   sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
   // connecting through the web is covered by extension.spec; here the session is given
-  const ext = await session('extension');
+  const ext = await session(OWNER, 'extension');
   await sw.evaluate(
     async ([refresh, user]) => chrome.storage.local.set({ refresh, me: user }),
     [ext.refreshToken, JSON.stringify(ext.user)],
