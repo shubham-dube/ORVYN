@@ -6,6 +6,7 @@ import { IpoFeed, IpoGuruFeed, NoFeed } from './feed';
 import { IpoController, PartnerLinkController } from './ipo.controller';
 import { IpoService } from './ipo.service';
 import { PoolService } from './pool.service';
+import { MineService } from './mine.service';
 
 /** The IPO desk and the IPO Pool (spec 0010). Owns every ipo_* table. */
 @Module({
@@ -13,6 +14,7 @@ import { PoolService } from './pool.service';
   providers: [
     IpoService,
     PoolService,
+    MineService,
     {
       provide: IpoFeed,
       inject: [ENV],

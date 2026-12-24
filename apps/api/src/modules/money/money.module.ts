@@ -29,6 +29,8 @@ import {
   MONEY_GROUP,
   MONEY_PERSON,
   MONEY_PERSON_ENTRY,
+  MONEY_HOLD,
+  HoldFields,
   PersonEntryFields,
   PersonFields,
   GroupFields,
@@ -64,10 +66,12 @@ import {
   moneyGroups,
   moneyPeople,
   moneyPeopleEntries,
+  moneyHolds,
 } from './money.schema';
 import { PeopleService } from './people.service';
 import { StatementsService } from './statements.service';
 import { CardsService } from './cards.service';
+import { HoldsService } from './holds.service';
 import { DaysService } from './days.service';
 import { ReviewService } from './review.service';
 import { SERVER_DEVICE, serverOrigin, SyncService } from '../sync/sync.service';
@@ -341,6 +345,17 @@ class MoneyEntities implements OnModuleInit {
           throw new Rejected('IPO entries are written by IPO');
       },
     });
+    // money blocked for an IPO (spec 0035 §6): the phone writes it from the bank's SMS; IPO says which IPO it is
+    this.registry.register(
+      tableEntity({
+        name: MONEY_HOLD,
+        entitlement: 'money',
+        table: moneyHolds,
+        schema: HoldFields,
+        timestamps: ['at', 'endedAt'],
+        validate: (tx, ownerId, f) => mine(tx, moneyAccounts, ownerId, f.accountId, 'account'),
+      }),
+    );
     this.registry.register({
       ...entries,
       async remove(tx, ownerId, id) {
@@ -363,9 +378,18 @@ class MoneyEntities implements OnModuleInit {
     AccountsService,
     ReviewService,
     PeopleService,
+    HoldsService,
     MailCaptureService,
   ],
   controllers: [MoneyController],
-  exports: [ReviewService, AccountsService, StandingService, DaysService, PeopleService],
+  exports: [
+    ReviewService,
+    AccountsService,
+    StandingService,
+    DaysService,
+    PeopleService,
+    CardsService,
+    HoldsService,
+  ],
 })
 export class MoneyModule {}

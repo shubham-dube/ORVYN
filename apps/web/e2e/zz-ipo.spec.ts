@@ -42,6 +42,7 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   await page.getByRole('region', { name: 'Partners' }).getByRole('button', { name: 'Add' }).click();
   const pa = page.getByRole('dialog', { name: 'Add a partner' });
   await pa.getByLabel('Name').fill('Ravi');
+  await pa.getByLabel('UPI ID').fill('ravi.k@okaxis');
   await pa.getByRole('radio', { name: '% of the gain' }).click();
   await pa.getByRole('radio', { name: 'Ready' }).click();
   await pa.getByRole('button', { name: 'Save' }).click();
@@ -56,6 +57,12 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   await plan.getByRole('button', { name: 'Plan it' }).click();
   const ravi = page.getByRole('group', { name: 'Ravi' });
   await expect(ravi.getByText('needs')).toBeVisible();
+  // Send ₹ opens the UPI app with his UPI ID and the amount (spec 0035 §2); Me is always a row (§6)
+  await expect(ravi.getByRole('link', { name: /^Send ₹/ })).toHaveAttribute(
+    'href',
+    /^upi:\/\/pay\?pa=ravi\.k%40okaxis&pn=Ravi&am=\d+\.00&cu=INR/,
+  );
+  await expect(page.getByRole('region', { name: 'Me' })).toContainText('My application');
 
   // Ask and tell: one queue; Ravi is told to apply
   await page.getByRole('button', { name: 'Ask and tell' }).click();

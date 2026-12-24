@@ -26,6 +26,7 @@ import {
   BringInRequest,
   CashArrivedRequest,
   CashGroupRequest,
+  CashPurposeRequest,
   PersonMatchAnswer,
   SettleDirectRequest,
 } from '@orvyn/contracts';
@@ -102,6 +103,17 @@ export class MoneyController {
     @Body(new ZodPipe(CashArrivedRequest)) b: CashArrivedRequest,
   ) {
     await this.cardsSvc.arrived(a, id, b);
+  }
+
+  /** "For IPOs" (spec 0035 §7) */
+  @Post('cash/:id/purpose')
+  @HttpCode(204)
+  async cashPurpose(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(CashPurposeRequest)) b: CashPurposeRequest,
+  ) {
+    await this.cardsSvc.setPurpose(a, id, b.purpose);
   }
 
   @Post('cash/:id/undo')

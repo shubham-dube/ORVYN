@@ -925,6 +925,10 @@ class _CashScreenState extends ConsumerState<CashScreen> {
   final _charge = TextEditingController();
   bool _busy = false;
 
+  /// spec 0035 §7: taken for IPOs, its cost is a cost of that month's IPOs (the cash stays card debt)
+  bool _forIpos = false;
+  final _purpose = <String, bool>{};
+
   @override
   void dispose() {
     _amount.dispose();
@@ -990,6 +994,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
           'chargeIds': [chargeId],
           'expectedMinor': arrives,
           'toAccountId': ?to?.id,
+          if (_forIpos) 'purpose': 'ipo',
         });
         unawaited(sync.sync().catchError((Object _) {}));
         ref.invalidate(cardsViewProvider);
@@ -1172,7 +1177,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                               child: Figure(
                                 label: 'Costs',
                                 value: money(cost),
-                                sub: 'cost of debt',
+                                sub: _forIpos ? 'a cost of this month’s IPOs' : 'cost of debt',
                                 colour: l.c.warning,
                                 size: 28,
                               ),
@@ -1180,9 +1185,35 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'For IPOs',
+                                  style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
+                                ),
+                                Text(
+                                  'Its cost is split over this month’s IPO rounds. The cash is still card debt.',
+                                  style: OrvText.small(l).copyWith(fontSize: 14),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            key: const Key('cash-for-ipos'),
+                            value: _forIpos,
+                            onChanged: (v) => setState(() => _forIpos = v),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+                _LastTimes(purpose: _purpose, onChanged: () => setState(() {})),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                   child: Text.rich(
@@ -1212,6 +1243,79 @@ class _CashScreenState extends ConsumerState<CashScreen> {
               onTap: acc == null || taken <= 0 || !okBp ? null : record,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The last cash taken from cards, each with "For IPOs" (spec 0035 §7): said here, its cost moves to the IPO rounds.
+class _LastTimes extends ConsumerWidget {
+  const _LastTimes({required this.purpose, required this.onChanged});
+  final Map<String, bool> purpose;
+  final VoidCallback onChanged;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.orv;
+    final groups =
+        (ref.watch(groupsProvider).value ?? const <MoneyRow>[]).where((g) => g.data['state'] != 'cancelled').toList()
+          ..sort((a, b) => '${b.data['chargedAt']}'.compareTo('${a.data['chargedAt']}'));
+    if (groups.isEmpty) return const SizedBox.shrink();
+    final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
+    final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
+    return Panel(
+      title: 'Last times',
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      child: Column(
+        children: [
+          for (final g in groups.take(6))
+            Builder(
+              builder: (context) {
+                final ids = [for (final x in (g.data['chargeIds'] as List? ?? const [])) '$x'];
+                final charges = txs.where((t) => ids.contains(t.id)).toList();
+                final charged = charges.fold<int>(0, (s, t) => s + t.amountMinor);
+                final card = accounts.where((a) => a.id == charges.firstOrNull?.accountId).firstOrNull;
+                final on = purpose[g.id] ?? g.data['purpose'] == 'ipo';
+                final label = '${money(charged)} from ${card?.name ?? 'a card'}';
+                Future<void> set(bool v) async {
+                  purpose[g.id] = v;
+                  onChanged();
+                  final toaster = Toaster.of(context);
+                  try {
+                    await ref.read(apiProvider).post<dynamic>('/money/cash/${g.id}/purpose', {
+                      'purpose': v ? 'ipo' : null,
+                    });
+                    unawaited(ref.read(syncProvider).sync().catchError((Object _) {}));
+                  } on Exception catch (e) {
+                    purpose[g.id] = !v;
+                    onChanged();
+                    toaster.show('Not changed', body: e is ApiError ? e.message : null, tone: ToastTone.danger);
+                  }
+                }
+
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: OrvText.body(l).copyWith(fontSize: 15)),
+                          Text(
+                            '${_short(DateTime.parse('${g.data['chargedAt']}').toLocal())}'
+                            '${on ? ' · for IPOs' : ''}',
+                            style: OrvText.small(l).copyWith(fontSize: 14),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Semantics(
+                      label: 'For IPOs: $label',
+                      child: Switch(key: Key('cash-ipo-${g.id}'), value: on, onChanged: (v) => unawaited(set(v))),
+                    ),
+                  ],
+                );
+              },
+            ),
         ],
       ),
     );

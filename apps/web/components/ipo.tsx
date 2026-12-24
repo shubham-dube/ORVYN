@@ -295,6 +295,7 @@ export function DecisionBar({ i, onChange, big }: { i: IpoIssueView; onChange():
         )}
         {DECISION_LABEL[i.decision]}
         {i.decision === 'applying' && i.closeDate ? ` · by ${shortDate(i.closeDate)}` : ''}
+        {i.hold?.state === 'blocked' ? ` · ${formatMoney(i.hold.amountMinor)} blocked` : ''}
       </span>
       {next.map(([d, label]) => (
         <Button
@@ -625,6 +626,16 @@ export function IssueDetailView({
           <p className="min-w-0 flex-1 text-[14px]">{d.verdict}</p>
         </div>
         <DecisionBar i={d} onChange={onChange} big />
+        {d.hold ? (
+          <p className="text-[12.5px] text-orv-text2">
+            {d.hold.state === 'blocked'
+              ? `${formatMoney(d.hold.amountMinor)} blocked in ${d.hold.accountName ?? (d.hold.last4 ? `••${d.hold.last4}` : 'your bank')}. It stays your money until allotment.`
+              : d.hold.state === 'used'
+                ? `${formatMoney(d.hold.amountMinor)} taken for the shares.`
+                : `${formatMoney(d.hold.amountMinor)} released.`}
+            {d.hold.source === 'sms' ? ' Read from your bank’s SMS.' : ''}
+          </p>
+        ) : null}
         {d.decision === 'applying' ? (
           <p className="text-[12.5px] text-orv-text2">
             A task in{' '}

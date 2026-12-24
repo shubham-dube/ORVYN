@@ -456,6 +456,8 @@ export const moneyGroups = pgTable(
     id: uuid('id').primaryKey(),
     ownerId: uuid('owner_id').notNull(),
     kind: text('kind').notNull().default('cash'),
+    /** what it was taken for (spec 0035 §7): 'ipo', or null */
+    purpose: text('purpose'),
     state: text('state').notNull().default('on_the_way'),
     chargeIds: jsonb('charge_ids').$type<string[]>().notNull().default([]),
     arrivalIds: jsonb('arrival_ids').$type<string[]>().notNull().default([]),
@@ -531,4 +533,27 @@ export const moneyPeopleRules = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('money_people_rules_uq').on(t.ownerId, t.key)],
+);
+
+/** Money blocked in an account for an IPO bid, read from the bank's SMS (spec 0035 §6). Synced. */
+export const moneyHolds = pgTable(
+  'money_holds',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    accountId: uuid('account_id'),
+    accountHint: jsonb('account_hint').$type<AccountHint>(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    purpose: text('purpose').notNull().default('ipo'),
+    label: text('label').notNull().default(''),
+    state: text('state').notNull().default('blocked'),
+    at: ts('at').notNull(),
+    endedAt: ts('ended_at'),
+    source: text('source').notNull().default('sms'),
+    issueId: uuid('issue_id'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_holds_owner_idx').on(t.ownerId, t.state)],
 );

@@ -5,6 +5,7 @@ import {
   type CardsView,
   type CashArrivedRequest,
   type CashGroupRequest,
+  type CashPurpose,
   formatMoney,
   MONEY_ACCOUNT,
   MONEY_GROUP,
@@ -281,6 +282,7 @@ export class CardsService implements OnModuleInit, OnModuleDestroy {
         return {
           id: g.id,
           kind: 'cash' as const,
+          purpose: (g.purpose as CashPurpose | null) ?? null,
           state: g.state as 'on_the_way' | 'arrived' | 'cancelled',
           chargeIds: g.chargeIds,
           arrivalIds: g.arrivalIds,
@@ -420,6 +422,7 @@ export class CardsService implements OnModuleInit, OnModuleDestroy {
         op: 'upsert' as const,
         fields: {
           kind: 'cash',
+          purpose: req.purpose ?? null,
           state: arrivals.length ? 'arrived' : 'on_the_way',
           chargeIds: req.chargeIds,
           arrivalIds: req.arrivalIds,
@@ -453,6 +456,43 @@ export class CardsService implements OnModuleInit, OnModuleDestroy {
     await this.correct(auth.userId, first.occurredAt);
     this.log.log(`cash group ${id}: ${charges.length} charge(s), ${arrivals.length} arrival(s)`);
     return { id, costMinor: chargeMinor - expected };
+  }
+
+  /** What the cash was for (spec 0035 §7): "For IPOs" makes its cost a cost of that month's IPOs. */
+  async setPurpose(auth: AuthContext, groupId: string, purpose: CashPurpose | null): Promise<void> {
+    const g = await this.group(auth.userId, groupId);
+    if (g.state === 'cancelled') throw badRequest('not_found', 'That cash from a card is gone.');
+    await this.sync.pushAsServer(auth, [
+      { entity: MONEY_GROUP, entityId: g.id, op: 'upsert', fields: { purpose } },
+    ]);
+  }
+
+  /**
+   * Cash taken from a card for IPOs (spec 0035 §7), for IPO to share its cost over the rounds: what was charged, what
+   * arrived (or should), the cost (charged − arrived), and when. The principal stays card debt in Money.
+   */
+  async forIpos(ownerId: string) {
+    const groups = (await this.groups(ownerId)).filter((g) => g.purpose === 'ipo' && g.state !== 'cancelled');
+    if (!groups.length) return [];
+    const txs = await this.owned(
+      ownerId,
+      groups.flatMap((g) => [...g.chargeIds, ...g.arrivalIds]),
+    );
+    const sum = (ids: string[]) =>
+      ids.reduce((s, id) => s + (txs.find((t) => t.id === id)?.amountMinor ?? 0), 0);
+    return groups.map((g) => {
+      const chargeMinor = sum(g.chargeIds);
+      const cashMinor = g.state === 'arrived' ? sum(g.arrivalIds) : g.expectedMinor;
+      return {
+        id: g.id,
+        state: g.state as 'on_the_way' | 'arrived',
+        chargedAt: g.chargedAt.toISOString(),
+        payee: g.payee,
+        chargeMinor,
+        cashMinor,
+        costMinor: Math.max(0, chargeMinor - cashMinor),
+      };
+    });
   }
 
   /** "No, it wasn't": the suggestion stops, nothing else changes. */

@@ -111,4 +111,38 @@ void main() {
     expect(p.single, containsPair('kind', 'free'));
     expect(p.single, containsPair('amountMinor', 5432150));
   });
+
+  test('an IPO block is a hold, not a payment; read twice it is one; the release ends it (spec 0035 §6)', () async {
+    final hdfc = await sync.upsert(moneyAccount, {'name': 'HDFC savings', 'kind': 'bank', 'last4': '1234'});
+    const block =
+        'Rs.14,964.00 has been blocked in your A/c XX1234 towards IPO application NEXA LTD (UPI Mandate). -HDFC Bank';
+    final added = await processCaptured(sync, [sms(block, 0), sms(block, 1)], syncAfter: false);
+    expect(added, 0);
+    expect(await payments(), isEmpty);
+    Future<List<Map<String, dynamic>>> holds() async => [for (final r in await sync.watch(moneyHold).first) r.data];
+    final h = (await holds()).single;
+    expect(h, containsPair('accountId', hdfc));
+    expect(h, containsPair('amountMinor', 1496400));
+    expect(h, containsPair('label', 'NEXA LTD'));
+    expect(h, containsPair('state', 'blocked'));
+    await processCaptured(sync, [
+      sms('Rs.14,964.00 unblocked in A/c XX1234 for IPO NEXA LTD. The mandate amount is released. -HDFC Bank', 60),
+    ], syncAfter: false);
+    expect((await holds()).single['state'], 'released');
+    expect(await payments(), isEmpty);
+  });
+
+  test('the allotment debit uses the hold and is a payment too', () async {
+    await sync.upsert(moneyAccount, {'name': 'HDFC savings', 'kind': 'bank', 'last4': '1234'});
+    await processCaptured(sync, [
+      sms(
+        'Rs.14,964.00 has been blocked in your A/c XX1234 towards IPO application NEXA LTD (UPI Mandate). -HDFC Bank',
+        0,
+      ),
+      sms('Rs.14,964.00 debited from A/c XX1234 on 05-01-27 towards IPO allotment NEXA LTD. -HDFC Bank', 90),
+    ], syncAfter: false);
+    final hold = [for (final r in await sync.watch(moneyHold).first) r.data].single;
+    expect(hold['state'], 'used');
+    expect((await payments()).single['amountMinor'], 1496400);
+  });
 }

@@ -908,6 +908,8 @@ class _WhereMyMoneyIs extends ConsumerWidget {
     final s = ref.watch(standingProvider);
     final now = ref.read(clockProvider)();
     final accounts = ref.watch(accountsProvider).value ?? const <AccountItem>[];
+    // spec 0035 §6: still my money, but not free until the IPO is decided
+    final blocked = ref.watch(blockedByAccountProvider);
     final mine = s.accounts.where((a) => a.side == 'mine' && a.borrowed == null).toList()
       ..sort((a, b) => (b.nowMinor ?? -1).compareTo(a.nowMinor ?? -1));
     final rows = <Widget>[];
@@ -926,7 +928,7 @@ class _WhereMyMoneyIs extends ConsumerWidget {
             letter: initialOf(a.name, acc?.institution),
           ),
           title: acc != null ? accountLabel(acc) : a.name,
-          sub: knownWords(a.known, now),
+          sub: knownWords(a.known, now) + (blocked[a.id] != null ? ' · ${money(blocked[a.id]!)} blocked for IPO' : ''),
           value: a.nowMinor == null ? '—' : money(a.nowMinor!),
           valueSub: a.stale || a.nowMinor == null ? 'check it' : null,
           valueSubColour: l.c.warning,

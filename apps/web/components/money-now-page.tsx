@@ -6,7 +6,7 @@
  * this month and the card dues of the next 30 days. Everything is worked out on the device from local data, except
  * the dues plan and cash questions, which the server reads with the statements.
  */
-import { type AccountHint, formatMoney } from '@orvyn/contracts';
+import { type AccountHint, blockedByAccount, formatMoney } from '@orvyn/contracts';
 import {
   type DayFigures,
   dayFigures,
@@ -410,8 +410,10 @@ function Bar({ parts }: { parts: { share: number; colour: string; hatch?: boolea
 
 function WhereMyMoneyIs() {
   const s = useStanding();
-  const { accounts, transactions, groups } = useMoney();
+  const { accounts, transactions, groups, holds } = useMoney();
   const now = Date.now();
+  // spec 0035 §6: still my money, but not free until the IPO is decided
+  const blocked = useMemo(() => blockedByAccount(holds), [holds]);
   const rows = useMemo(() => {
     const out: { key: string; minor: number; node: (first: boolean) => React.ReactNode }[] = [];
     for (const a of s.accounts) {
@@ -432,7 +434,10 @@ function WhereMyMoneyIs() {
               </Tile>
             }
             title={accountLabel(acc)}
-            sub={a.nowMinor === null ? 'Not known yet' : howKnown(a.known, now)}
+            sub={
+              (a.nowMinor === null ? 'Not known yet' : howKnown(a.known, now)) +
+              (blocked.get(a.id) ? ` · ${money(blocked.get(a.id)!)} blocked for IPO` : '')
+            }
             value={a.nowMinor === null ? '—' : money(a.nowMinor)}
             note={a.stale ? 'check it' : undefined}
             noteTone="warning"
@@ -465,7 +470,7 @@ function WhereMyMoneyIs() {
       });
     }
     return out.sort((a, b) => b.minor - a.minor);
-  }, [s, accounts, transactions, groups, now]);
+  }, [s, accounts, transactions, groups, now, blocked]);
   return (
     <Panel title="Where my money is" total={money(s.myMoneyMinor)}>
       {rows.length ? (

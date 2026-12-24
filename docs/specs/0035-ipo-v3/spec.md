@@ -1,6 +1,6 @@
 # 0035 — IPO v3: people, money and allotments, without the chasing
 
-Status: **Approved, building** (steps 1–2 shipped; step 3 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Status: **Approved, building** (steps 1–3 shipped; step 4 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
 Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
 
 ## Why
@@ -216,6 +216,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 | `ipo_checks`             | IPO, person, by (pan, application), state, captcha, result, at                              |
 | `ipo_issues`             | + registrar, rhp_url, research (jsonb), estimate (jsonb), gmp_sources (jsonb)               |
 | `money_groups`           | + purpose (`ipo`)                                                                           |
+| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)   |
 | `ipo_book_imports`       | an Excel import: file, mapping, rows, state                                                 |
 
 `ipo_ledger` and `ipo_sources` move into `money_people_entries` (sources become a note or a card cash group).
@@ -244,8 +245,28 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
      10 digits) or, with no phone, the same name is skipped.
    - `POST /ipo/pool/plan` (Plan it) and `POST /ipo/pool/rounds/:id/ask` (Ask and tell: Apply now for Will apply,
      Ask with the link for To ask; asking moves them to Asked). Pick by hand stays.
-   - Not yet: Can't / Applying myself on the partner's link (step 6), Send ₹ opening the UPI app (step 3).
-3. My application and blocked money (§6); card cash for IPOs (§7).
+   - Not yet: Can't / Applying myself on the partner's link (step 6). Send ₹ opening the UPI app came in step 3.
+3. My application and blocked money (§6); card cash for IPOs (§7). **Shipped in v0.2.20**:
+   - The phone reads ASBA blocks, UPI-mandate approvals, releases and the allotment debit (rules only, IPO or ASBA in
+     the text; the same fixtures for the TypeScript and Dart readers). A block or a release is not a payment; the
+     debit is. Each becomes a synced Money hold (`money.hold`): blocked → released or used. Only the amount, the
+     account digits and the company leave the phone.
+   - IPO matches a hold to the IPO by the company the bank named, or with no name by the amount being whole lots of
+     the one IPO taking bids that day. Then the desk decision follows: blocked → Applied, released after the close →
+     Not allotted (before it: withdrawn), used → Allotted; it only moves forward. A notification says so, with
+     **Not this IPO** (never matched to that IPO again). No clear IPO: "₹15,000 blocked for an IPO", tap I applied.
+   - Money's account rows say "₹14,964 blocked for IPO". It stays in My money; In hand doesn't change (the bank's
+     own available balance already leaves it out).
+   - Me is a row on the round page, with the blocked money. "I applied" by hand still sets the decision; it makes no
+     hold (no amount or account is known).
+   - **For IPOs** on Cash from card (new and past ones, `POST /money/cash/:id/purpose`). The cost is split over the
+     rounds by the money sent to each within 30 days of the charge; with nothing sent, by what the rounds open then
+     asked for; with no round, it waits as "not split" in the Pool summary. Each round shows its card cash cost in
+     costs and net. The cash stays card debt in On cards.
+   - Idle IPO cash: arrived, 3 days on, at least ₹1,000 not sent (sends and my own blocks count) → "₹20,400 is idle.
+     Pay it back and save ₹408?" (about 2 % a month of card cash interest), once per cash-out.
+   - **Send ₹15,000** opens the UPI app (`upi://pay`) with their UPI ID, the amount and "IPO"; without a UPI ID only
+     Record transfer shows.
 4. Allotment checks (§5).
 5. Sources, live subscription, research, estimate, Plan the month (§8).
 6. The Book, Excel import and export (§10); the partner link (§11).
@@ -260,8 +281,8 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
       send from what each holds.
 - [ ] AC4 Allotment checks fill results for every person with a PAN or application number. A captcha always goes to me
       and is never solved by machine. PANs never appear in logs or AI calls (tests with fake registrars).
-- [ ] AC5 An ASBA block SMS makes My application and Blocked for IPO; unblock releases it.
-- [ ] AC6 Card cash for IPOs: its cost is split over the month's rounds, and its principal is counted as card debt.
+- [x] AC5 An ASBA block SMS makes My application and Blocked for IPO; unblock releases it.
+- [x] AC6 Card cash for IPOs: its cost is split over the month's rounds, and its principal is counted as card debt.
 - [ ] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.
 - [ ] AC8 Excel import changes nothing until confirmed. Export round-trips.
 - [ ] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).

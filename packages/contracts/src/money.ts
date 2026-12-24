@@ -27,6 +27,8 @@ export const MONEY_GROUP = 'money.group';
 /** spec 0035 §3: people money is with, and every movement with them (ADR-0026) */
 export const MONEY_PERSON = 'money.person';
 export const MONEY_PERSON_ENTRY = 'money.person_entry';
+/** spec 0035 §6: money blocked in a bank account (an IPO bid), read from the bank's SMS on the phone */
+export const MONEY_HOLD = 'money.hold';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -617,8 +619,13 @@ export interface SheetImportResult {
  * Cash taken from a card (spec 0034 §5): one group of three sides, the charge on the card, the money arriving in a
  * bank, and the difference, which is the only cost. Written by the server when the person says yes.
  */
+/** what cash from a card was taken for (spec 0035 §7): its cost then belongs to that, its principal stays card debt */
+export const CASH_PURPOSES = ['ipo'] as const;
+export type CashPurpose = (typeof CASH_PURPOSES)[number];
+
 export const GroupFields = z.object({
   kind: z.enum(['cash']).default('cash'),
+  purpose: z.enum(CASH_PURPOSES).nullable().default(null),
   state: z.enum(['on_the_way', 'arrived', 'cancelled']).default('on_the_way'),
   chargeIds: z.array(z.string().uuid()).min(1).max(6),
   arrivalIds: z.array(z.string().uuid()).max(6).default([]),
@@ -641,8 +648,12 @@ export const CashGroupRequest = z.object({
   expectedMinor: z.number().int().min(0).max(1_000_000_000_00).optional(),
   /** "always for this payee" */
   always: z.boolean().default(false),
+  purpose: z.enum(CASH_PURPOSES).nullable().optional(),
 });
 export type CashGroupRequest = z.infer<typeof CashGroupRequest>;
+
+export const CashPurposeRequest = z.object({ purpose: z.enum(CASH_PURPOSES).nullable() }).strict();
+export type CashPurposeRequest = z.infer<typeof CashPurposeRequest>;
 
 export const CashArrivedRequest = z.object({ arrivalIds: z.array(z.string().uuid()).min(1).max(6) });
 export type CashArrivedRequest = z.infer<typeof CashArrivedRequest>;
@@ -769,3 +780,38 @@ export const PersonMatchAnswer = z
   })
   .strict();
 export type PersonMatchAnswer = z.infer<typeof PersonMatchAnswer>;
+
+// ------------------------------------------------------------------ money blocked in an account (spec 0035 §6)
+
+/**
+ * Money blocked in a bank account: an IPO bid (ASBA or a UPI mandate) read from the bank's SMS on the phone, or said by
+ * hand. It is still mine but not free until it is released (not allotted) or used (allotted: the debit is a payment).
+ */
+export const HOLD_STATES = ['blocked', 'released', 'used'] as const;
+export type HoldState = (typeof HOLD_STATES)[number];
+export const HoldFields = z.object({
+  accountId: z.string().uuid().nullable().default(null),
+  /** what the SMS said about the account, while none is chosen */
+  accountHint: AccountHint.nullable().default(null),
+  amountMinor: z.number().int().positive().max(1_000_000_000_00),
+  purpose: z.enum(['ipo']).default('ipo'),
+  /** the company as the bank wrote it ("NEXA LTD"), or '' */
+  label: z.string().max(120).default(''),
+  state: z.enum(HOLD_STATES).default('blocked'),
+  at: isoDateTime,
+  endedAt: isoDateTime.nullable().default(null),
+  /** 'sms' or 'you' */
+  source: z.enum(['sms', 'you']).default('sms'),
+  /** the IPO it is for, once IPO has matched it (server-written) */
+  issueId: z.string().uuid().nullable().default(null),
+});
+export type HoldFields = z.infer<typeof HoldFields>;
+export type MoneyHold = HoldFields & { id: string };
+
+/** What is blocked right now, per account (null = no account yet). */
+export const blockedByAccount = (holds: Pick<MoneyHold, 'accountId' | 'amountMinor' | 'state'>[]) => {
+  const out = new Map<string | null, number>();
+  for (const h of holds)
+    if (h.state === 'blocked') out.set(h.accountId, (out.get(h.accountId) ?? 0) + h.amountMinor);
+  return out;
+};

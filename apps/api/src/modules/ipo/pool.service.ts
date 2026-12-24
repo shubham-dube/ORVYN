@@ -31,8 +31,12 @@ import { DB, type Db } from '../../db/db.module';
 import { users } from '../auth/auth.schema';
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { type MirroredEntry, PeopleService } from '../money/people.service';
+import { CardsService } from '../money/cards.service';
+import { HoldsService } from '../money/holds.service';
+import { splitCardCost } from './card-cost';
 import {
   ipoApplications,
+  ipoDecisions,
   ipoIssues,
   ipoLedger,
   ipoLinks,
@@ -135,6 +139,8 @@ export class PoolService implements OnApplicationBootstrap {
     @Inject(ENV) private readonly env: Env,
     private readonly notify: NotifyService,
     private readonly people: PeopleService,
+    private readonly cards: CardsService,
+    private readonly holds: HoldsService,
   ) {
     // every change to who holds what is mirrored into Money (spec 0035 §3, ADR-0026)
     const mirrored = [
@@ -540,8 +546,64 @@ export class PoolService implements OnApplicationBootstrap {
     const issues = issueIds.length
       ? await this.db.select().from(ipoIssues).where(inArray(ipoIssues.id, issueIds))
       : [];
-    const moneyEntries = await this.people.entries(ownerId).catch(() => []);
-    return { partners, sources, entries, apps, rounds, issues, moneyEntries };
+    const [moneyEntries, ipoCash, holds, decisions] = await Promise.all([
+      this.people.entries(ownerId).catch(() => []),
+      // Money may be off for this person: IPO's own figures don't depend on it
+      this.cards.forIpos(ownerId).catch(() => []),
+      this.holds.list(ownerId).catch(() => []),
+      this.db.select().from(ipoDecisions).where(eq(ipoDecisions.ownerId, ownerId)),
+    ]);
+    const cardCost = splitCardCost(
+      ipoCash,
+      entries
+        .filter((e) => e.kind === 'fund' && e.roundId)
+        .map((e) => ({ roundId: e.roundId!, at: e.at.toISOString(), amountMinor: e.amountMinor })),
+      rounds.map((r) => {
+        const i = issues.find((x) => x.id === r.issueId);
+        return {
+          id: r.id,
+          openDate: i?.openDate ?? null,
+          closeDate: i?.closeDate ?? null,
+          amountMinor: apps.filter((a) => a.roundId === r.id).reduce((s, a) => s + a.amountMinor, 0),
+        };
+      }),
+    );
+    return {
+      partners,
+      sources,
+      entries,
+      apps,
+      rounds,
+      issues,
+      moneyEntries,
+      ipoCash,
+      cardCost,
+      holds,
+      decisions,
+    };
+  }
+
+  /**
+   * My own application in a round (spec 0035 §6): what I decided on the desk, and the money my bank blocked for it
+   * (read from its SMS), released or used.
+   */
+  private me(d: Awaited<ReturnType<PoolService['everything']>>, issueId: string) {
+    const decision = d.decisions.find((x) => x.issueId === issueId)?.decision ?? null;
+    const h = d.holds.filter((x) => x.issueId === issueId).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    return {
+      decision,
+      hold: h
+        ? {
+            id: h.id,
+            amountMinor: h.amountMinor,
+            state: h.state as 'blocked' | 'released' | 'used',
+            at: h.at.toISOString(),
+            accountName: h.accountName,
+            last4: h.last4,
+            source: h.source,
+          }
+        : null,
+    };
   }
 
   /**
@@ -730,6 +792,8 @@ export class PoolService implements OnApplicationBootstrap {
     const costs = d.entries
       .filter((e) => e.roundId === r.id && e.kind === 'cost')
       .reduce((s, e) => s + e.amountMinor, 0);
+    // its part of the cash taken from cards for IPOs (spec 0035 §7)
+    const cardCost = d.cardCost.byRound.get(r.id) ?? 0;
     const count = (s: ApplicationStatus[]) =>
       apps.filter((a) => s.includes(a.status as ApplicationStatus)).length;
     return {
@@ -754,9 +818,11 @@ export class PoolService implements OnApplicationBootstrap {
       applied: count(['applied', 'mandate', 'allotted', 'not_allotted', 'sold', 'settled']),
       allotted: apps.filter((a) => (a.allottedLots ?? 0) > 0).length,
       gainMinor: gain,
-      costsMinor: costs,
+      costsMinor: costs + cardCost,
+      cardCostMinor: cardCost,
       sharesMinor: shares,
-      netMinor: gain - costs - shares,
+      netMinor: gain - costs - cardCost - shares,
+      me: this.me(d, issue.id),
     };
   }
 
@@ -1299,9 +1365,13 @@ export class PoolService implements OnApplicationBootstrap {
       .reduce((s, e) => s + e.amountMinor, 0);
     return {
       gainMinor: sum('gainMinor'),
-      costsMinor: sum('costsMinor') + otherCosts,
+      costsMinor: sum('costsMinor') + otherCosts + d.cardCost.unsplitMinor,
       sharesMinor: sum('sharesMinor'),
-      netMinor: sum('netMinor') - otherCosts,
+      netMinor: sum('netMinor') - otherCosts - d.cardCost.unsplitMinor,
+      /** cash from cards for IPOs: what it cost, and the part no round could take yet */
+      cardCostMinor: d.ipoCash.reduce((s, g) => s + g.costMinor, 0),
+      cardCostUnsplitMinor: d.cardCost.unsplitMinor,
+      ipoCash: d.ipoCash,
       /** money of yours with partners right now (cash), and in shares not sold yet (at cost) */
       withPartnersMinor: pos.reduce((s, p) => s + p.cash, 0),
       inSharesMinor: pos.reduce((s, p) => s + p.inShares, 0),

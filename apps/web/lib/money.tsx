@@ -17,6 +17,8 @@ import {
   MONEY_GROUP,
   MONEY_PERSON,
   MONEY_PERSON_ENTRY,
+  MONEY_HOLD,
+  type MoneyHold,
   type Person,
   type PersonEntry,
   MONEY_IMPORT,
@@ -66,6 +68,8 @@ interface MoneyCtx {
   /** spec 0035 §3: people money is with, and every movement with them */
   people: Person[];
   personEntries: PersonEntry[];
+  /** spec 0035 §6: money blocked for IPO bids, read from bank SMS on the phone */
+  holds: MoneyHold[];
   savePerson(id: string | null, f: Partial<Person>): Promise<string>;
   addPersonEntry(
     f: Omit<Partial<PersonEntry>, 'id'> & Pick<PersonEntry, 'personId' | 'amountMinor'>,
@@ -115,12 +119,13 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<MoneyGroup[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [personEntries, setPersonEntries] = useState<PersonEntry[]>([]);
+  const [holds, setHolds] = useState<MoneyHold[]>([]);
   const [imports, setImports] = useState<MoneyImport[]>([]);
   const [ready, setReady] = useState(false);
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, d, po, pt, st, ex, dy, gr, im, pe, pen] = await Promise.all([
+    const [a, c, t, b, d, po, pt, st, ex, dy, gr, im, pe, pen, ho] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
@@ -135,7 +140,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       client.list<MoneyImport>(MONEY_IMPORT),
       client.list<Person>(MONEY_PERSON),
       client.list<PersonEntry>(MONEY_PERSON_ENTRY),
+      client.list<MoneyHold>(MONEY_HOLD),
     ]);
+    setHolds(ho.map((x) => ({ ...x, accountId: x.accountId ?? null, state: x.state ?? 'blocked' })));
     setPeople(
       pe.map((x) => ({ ...x, aliases: x.aliases ?? [], sure: x.sure ?? true, archived: !!x.archived })),
     );
@@ -190,6 +197,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       groups,
       people,
       personEntries,
+      holds,
       imports,
       put: (entity, id, f) =>
         write(async (c) => (id ? (await c.upsert(entity, f, id), id) : c.upsert(entity, f))),
@@ -299,6 +307,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     groups,
     people,
     personEntries,
+    holds,
     imports,
     write,
   ]);

@@ -90,4 +90,18 @@ test('Money v3: cash from a card, suggested and said yes to', async ({ page }) =
   await page.goto('/money/cost');
   const cash = page.getByRole('region', { name: /^[A-Z][a-z]+$/ }).filter({ hasText: 'Cash from cards' });
   await expect(cash.getByText(/^\d+ times?/)).toBeVisible();
+
+  // it was taken for IPOs (spec 0035 §7): its cost goes to that month's rounds; the switch is kept
+  await page.goto('/money/cash');
+  const forIpos = page.getByRole('switch', { name: 'For IPOs: ₹30,000 from Kestrel card' });
+  await expect(forIpos).toHaveAttribute('aria-checked', 'false');
+  await forIpos.click();
+  await expect(forIpos).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText(/for IPOs$/).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'For IPOs: ₹30,000 from Kestrel card' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+    { timeout: 10_000 },
+  );
 });

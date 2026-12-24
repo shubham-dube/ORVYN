@@ -74,6 +74,16 @@ export interface IpoOdds {
   basis: 'exact' | 'estimate' | 'none';
 }
 
+export interface IpoHoldView {
+  id: string;
+  amountMinor: number;
+  state: 'blocked' | 'released' | 'used';
+  at: string;
+  accountName: string | null;
+  last4: string | null;
+  source: 'sms' | 'you' | string;
+}
+
 export interface IpoIssueView {
   id: string;
   slug: string;
@@ -111,6 +121,8 @@ export interface IpoIssueView {
   details: IpoDetails | null;
   decision: IpoDecision | null;
   taskId: string | null;
+  /** spec 0035 §6: the money my bank blocked for my own bid (read from its SMS), released or used */
+  hold: IpoHoldView | null;
   source: string;
   sourceUrl: string | null;
   manual: string[];

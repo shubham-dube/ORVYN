@@ -315,6 +315,20 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     when: 'A partner hasn’t replied to the last 3 asks: move them to Quiet?',
     ways: ['push'],
   },
+  {
+    key: 'ipo.mine',
+    module: 'ipo',
+    label: 'My application, from the bank',
+    when: 'Your bank blocks, releases or takes money for an IPO bid',
+    ways: ['push'],
+  },
+  {
+    key: 'ipo.idle',
+    module: 'ipo',
+    label: 'Idle IPO cash',
+    when: 'Cash taken from a card for IPOs hasn’t been sent in 3 days',
+    ways: ['push'],
+  },
 ];
 export const NOTIFY_TYPE = new Map(NOTIFY_CATALOG.map((t) => [t.key, t]));
 export const NOTIFY_MODULES: Record<string, string> = {

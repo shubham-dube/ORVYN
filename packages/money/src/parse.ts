@@ -1,5 +1,6 @@
 import { cleanMerchant } from './merchants';
 import { institutionOf } from './accounts';
+import { readHold } from './holds';
 
 /**
  * Reading bank SMS and UPI/card app notifications (spec 0003 AC1, ADR-0012). Rules only — no AI — so amounts come
@@ -125,6 +126,9 @@ export function payeeOf(t: string, direction: 'debit' | 'credit'): string {
 export function parseMessage(m: MessageIn): ParsedMessage | null {
   const t = `${m.text}`.replace(/\s+/g, ' ').trim();
   if (!t || IGNORE.some((re) => re.test(t)) || IGNORE.some((re) => re.test(m.title ?? ''))) return null;
+  // money blocked for an IPO, or released, is not a payment (spec 0035 §6); the allotment's debit is
+  const hold = m.source === 'sms' ? readHold(t) : null;
+  if (hold && hold.kind !== 'debit') return null;
   const amountMinor = amountOf(t);
   const direction = directionOf(t);
   if (!amountMinor || !direction) return null;

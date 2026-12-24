@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orvyn/features/money_cards_page.dart' show openCash;
 
 import 'calendar_screen_test.dart' show seed, sem, tapIt;
 import 'money_screen_test.dart' show openMoney;
@@ -107,6 +110,16 @@ void main() {
           'groupId': 'g1',
           'counted': false,
         });
+        // spec 0035 §6: an IPO bid's money, blocked in the bank (read from its SMS)
+        seed(b, 'money.hold', 'h1', {
+          'accountId': 'b1',
+          'amountMinor': 1496400,
+          'purpose': 'ipo',
+          'label': 'NEXA LTD',
+          'state': 'blocked',
+          'at': '2026-11-15T06:00:00.000Z',
+          'source': 'sms',
+        });
         seed(b, 'money.group', 'g1', {
           'kind': 'cash',
           'state': 'on_the_way',
@@ -123,6 +136,7 @@ void main() {
     // where my money is: the ₹29,400 on its way, as a row of its own
     expect(find.text('On the way'), findsOneWidget);
     expect(find.text('₹29,400'), findsWidgets);
+    expect(find.textContaining('₹14,964 blocked for IPO'), findsOneWidget);
     // Needs you asks about the other charge; yes makes it cash
     expect(sem('₹10,000 on Yarra card: cash?'), findsWidgets);
     await tapIt(tester, find.bySemanticsLabel('Yes, cash'));
@@ -135,6 +149,18 @@ void main() {
     // and the card is on Cards
     await openView(tester, 'Cards');
     expect(find.text('Yarra card'), findsWidgets);
+    // spec 0035 §7: cash taken for IPOs, said on Cash from card; its cost moves to the IPO rounds
+    Object? purpose;
+    h.server.on('POST /money/cash/g1/purpose', (r) {
+      purpose = r.body;
+      return null;
+    });
+    unawaited(openCash(tester.element(find.text('Yarra card').first)));
+    await settle(tester);
+    expect(find.text('Last times'), findsOneWidget);
+    await tapIt(tester, find.byKey(const Key('cash-ipo-g1')));
+    expect(purpose, {'purpose': 'ipo'});
+    expect(find.textContaining('for IPOs'), findsWidgets);
     await finish(tester);
   });
 }

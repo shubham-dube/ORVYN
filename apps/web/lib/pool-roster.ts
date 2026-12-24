@@ -116,3 +116,23 @@ export function trackRecord(r: { applied: number; of: number; missed: number }) 
   if (!r.of) return 'new to the Pool';
   return `applied ${r.applied} of ${r.of}${r.missed ? ` · missed ${r.missed}` : ''}`;
 }
+
+/**
+ * "Send ₹15,000" (spec 0035 §2): a UPI link that opens the person's UPI app with their UPI ID, the amount and a note
+ * filled in. ORVYN never pays: the app asks for the PIN, and the bank's SMS that follows is matched (§4).
+ */
+export function upiPayUrl(upi: string, name: string, amountMinor: number, note: string): string | null {
+  const vpa = upi.trim();
+  if (!/^[\w.-]{2,256}@[a-zA-Z][\w.-]{1,64}$/.test(vpa) || amountMinor <= 0) return null;
+  const q = [
+    ['pa', vpa],
+    ['pn', name.trim().slice(0, 50)],
+    ['am', (amountMinor / 100).toFixed(2)],
+    ['cu', 'INR'],
+    ['tn', note.trim().slice(0, 50)],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
+    .join('&');
+  return `upi://pay?${q}`;
+}

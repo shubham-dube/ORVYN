@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'calendar_screen_test.dart' show seed, sem, tapIt;
 import 'money_screen_test.dart' show openMoney, openView;
-import 'support/fake_server.dart';
 import 'support/harness.dart';
 
 // spec 0035 §3: money with people counts in My money, and one tap records Sent or Received.

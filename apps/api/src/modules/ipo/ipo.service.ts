@@ -37,6 +37,7 @@ import {
 } from './ipo.schema';
 import { across, expectedGain, odds, verdict } from './odds';
 import { PoolService } from './pool.service';
+import { type Hold, HoldsService } from '../money/holds.service';
 
 type Issue = typeof ipoIssues.$inferSelect;
 const QUEUE = 'ipo';
@@ -69,6 +70,9 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
   private worker?: Worker;
   now: () => number = Date.now;
 
+  /** set by MineService: idle IPO cash, checked on every tick */
+  afterTick: (today: string, hhmm: string) => Promise<unknown> = async () => 0;
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
@@ -78,6 +82,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     private readonly access: AccessService,
     private readonly notify: NotifyService,
     private readonly sync: SyncService,
+    private readonly holds: HoldsService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -94,6 +99,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
         await this.alertAll().catch((e: Error) => this.log.warn(`alerts: ${e.message}`));
         const { today, hhmm } = this.clock();
         await this.pool.closeDue(today, hhmm).catch((e: Error) => this.log.warn(`pool close: ${e.message}`));
+        await this.afterTick(today, hhmm).catch((e: Error) => this.log.warn(`after tick: ${e.message}`));
       },
       { connection, concurrency: 1 },
     );
@@ -325,7 +331,9 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     starred: boolean,
     withPool: boolean,
     decided?: { decision: IpoDecision; taskId: string | null } | null,
+    held: Hold[] = [],
   ): Promise<IpoIssueView> {
+    const h = held.filter((x) => x.issueId === i.id).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
     const price = i.priceMax;
     const o = odds({
       type: i.type,
@@ -395,6 +403,17 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       details: i.details,
       decision: decided?.decision ?? null,
       taskId: decided?.taskId ?? null,
+      hold: h
+        ? {
+            id: h.id,
+            amountMinor: h.amountMinor,
+            state: h.state as 'blocked' | 'released' | 'used',
+            at: h.at.toISOString(),
+            accountName: h.accountName,
+            last4: h.last4,
+            source: h.source,
+          }
+        : null,
       source: i.source,
       sourceUrl: i.source === 'manual' ? null : (this.feed.credit ?? null),
       manual: i.manual,
@@ -411,6 +430,11 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
         await this.db.select({ id: ipoStars.issueId }).from(ipoStars).where(eq(ipoStars.ownerId, ownerId))
       ).map((s) => s.id),
     );
+  }
+
+  /** my own bids' blocked money (Money may be off for this person: then there is none) */
+  private async held(ownerId: string): Promise<Hold[]> {
+    return (await this.holds.list(ownerId).catch(() => [])).filter((h) => h.issueId);
   }
 
   private async decisions(ownerId: string) {
@@ -437,9 +461,10 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       .limit(80);
     const starred = await this.stars(ownerId);
     const decided = await this.decisions(ownerId);
+    const held = await this.held(ownerId);
     const out: IpoIssueView[] = [];
     for (const r of rows)
-      out.push(await this.view(ownerId, r, starred.has(r.id), when === 'current', decided.get(r.id)));
+      out.push(await this.view(ownerId, r, starred.has(r.id), when === 'current', decided.get(r.id), held));
     return {
       show,
       issues: out,
@@ -467,7 +492,14 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       .from(ipoRounds)
       .where(and(eq(ipoRounds.ownerId, ownerId), eq(ipoRounds.issueId, id)));
     return {
-      ...(await this.view(ownerId, i, starred.has(i.id), true, (await this.decisions(ownerId)).get(i.id))),
+      ...(await this.view(
+        ownerId,
+        i,
+        starred.has(i.id),
+        true,
+        (await this.decisions(ownerId)).get(i.id),
+        await this.held(ownerId),
+      )),
       history: history.map((h) => ({
         at: h.createdAt.toISOString(),
         gmp: h.gmp,

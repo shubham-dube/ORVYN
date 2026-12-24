@@ -1,4 +1,5 @@
 import 'accounts.dart' show institutionOf;
+import 'holds.dart';
 import 'merchants.g.dart' as table;
 
 /// Reading bank SMS and UPI/card app notifications on the phone (spec 0003 AC1, ADR-0012). The same rules as
@@ -59,6 +60,10 @@ const _apps = {'gpay': 'GPay', 'phonepe': 'PhonePe', 'paytm': 'Paytm'};
 int _minor(String s) => (double.parse(s.replaceAll(',', '')) * 100).round();
 const _amt = r'([\d,]+(?:\.\d{1,2})?)';
 const _cur = r'(?:rs\.?|inr|₹)\s*';
+
+/// The amount and the account digits a message names (for the IPO hold reader).
+int? amountIn(String t) => _amountOf(t);
+String? last4In(String t) => _last4Of(t);
 
 int? _amountOf(String t) {
   final m = _i('$_cur$_amt').firstMatch(t) ?? _i(r'(?:debited|credited) by\s*(?:rs\.?|inr)?\s*' + _amt).firstMatch(t);
@@ -160,6 +165,8 @@ String _titleCase(String s) => s
 ParsedMessage? parseMessage({required String source, String? app, String? title, required String text}) {
   final t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (t.isEmpty || _ignore.any((re) => re.hasMatch(t)) || _ignore.any((re) => re.hasMatch(title ?? ''))) return null;
+  // money blocked for an IPO, or released, is not a payment (spec 0035 §6); the allotment's debit is
+  if (source == 'sms' && const {'block', 'release'}.contains(readHold(t)?.kind)) return null;
   final amount = _amountOf(t);
   final direction = _directionOf(t);
   if (amount == null || direction == null) return null;

@@ -17,6 +17,7 @@ import '../core/session_store.dart';
 import '../sync/db.dart';
 import '../sync/sync_client.dart';
 import 'accounts.dart';
+import 'holds.dart';
 import 'match.dart';
 import 'money.dart';
 import 'parse.dart';
@@ -126,11 +127,18 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
   final accounts = [for (final r in await sync.watch(moneyAccount).first) AccountItem(r.id, r.data)];
   final categories = [for (final r in await sync.watch(moneyCategory).first) CategoryItem(r.id, r.data)];
   final points = [for (final r in await sync.watch(moneyPoint).first) BalancePoint.fromJson(r.data)];
+  final holds = [for (final r in await sync.watch(moneyHold).first) (id: r.id, data: r.data)];
   String? last4Of(String? accountId) => accounts.where((a) => a.id == accountId).firstOrNull?.last4;
   final rows = {for (final t in txs) t.id: t.data};
   final seen = [for (final t in txs) t.sighting(last4: last4Of(t.accountId))];
   var added = 0;
   for (final c in items) {
+    // spec 0035 §6: money blocked for an IPO (or released) is kept as a hold; the allotment's debit is also a payment
+    final hold = c.source == 'sms' ? readHold(c.text) : null;
+    if (hold != null) {
+      await _hold(sync, accounts, holds, hold, c.at);
+      if (hold.kind != 'debit') continue;
+    }
     final m = parseMessage(source: c.source, app: c.app, title: c.title, text: c.text);
     // spec 0034 §3: the balance or free limit a bank SMS prints — only the figure leaves the phone
     final figure = c.source == 'sms' ? readBalance(c.text) : null;
@@ -208,6 +216,76 @@ Future<int> processCaptured(SyncClient sync, List<Captured> items, {bool syncAft
   }
   if (syncAfter) unawaited(sync.sync().catchError((Object _) {}));
   return added;
+}
+
+/// Money blocked for an IPO (spec 0035 §6). A block is kept once (the same SMS read twice, or the bank's two messages
+/// for one bid, are one); a release or the allotment's debit ends the newest block it fits. A release whose block was
+/// never seen is kept as it is, so IPO still learns the outcome. Only the amount, the digits and the company leave the
+/// phone, never the message.
+Future<void> _hold(
+  SyncClient sync,
+  List<AccountItem> accounts,
+  List<({String id, Map<String, dynamic> data})> holds,
+  HoldMessage h,
+  DateTime at,
+) async {
+  final hint = AccountHint(institution: h.institution, last4: h.last4, kind: 'bank');
+  final r = resolveAccount(hint, [for (final a in accounts) a.ref]);
+  final accountId = r.to == 'account' ? r.id : null;
+  bool sameAccount(Map<String, dynamic> d) =>
+      accountId == null || d['accountId'] == null || d['accountId'] == accountId;
+  bool sameLabel(Map<String, dynamic> d) => h.label.isEmpty || '${d['label'] ?? ''}'.isEmpty || d['label'] == h.label;
+  int amountOf(Map<String, dynamic> d) => (d['amountMinor'] as num?)?.toInt() ?? 0;
+  DateTime atOf(Map<String, dynamic> d) => DateTime.tryParse('${d['at']}') ?? DateTime(2000);
+  bool near(Map<String, dynamic> d) => atOf(d).difference(at).inHours.abs() < 24;
+  final state = switch (h.kind) {
+    'block' => 'blocked',
+    'release' => 'released',
+    _ => 'used',
+  };
+  if (h.kind != 'block') {
+    final open =
+        holds
+            .where(
+              (x) =>
+                  x.data['state'] == 'blocked' &&
+                  sameAccount(x.data) &&
+                  sameLabel(x.data) &&
+                  (h.kind == 'release' ? amountOf(x.data) == h.amountMinor : amountOf(x.data) >= h.amountMinor),
+            )
+            .toList()
+          ..sort((a, b) => atOf(b.data).compareTo(atOf(a.data)));
+    if (open.isNotEmpty) {
+      final end = {'state': state, 'endedAt': at.toUtc().toIso8601String()};
+      await sync.upsert(moneyHold, end, id: open.first.id);
+      final i = holds.indexWhere((x) => x.id == open.first.id);
+      holds[i] = (id: open.first.id, data: {...open.first.data, ...end});
+      return;
+    }
+  }
+  if (holds.any(
+    (x) =>
+        x.data['state'] == state &&
+        amountOf(x.data) == h.amountMinor &&
+        sameAccount(x.data) &&
+        sameLabel(x.data) &&
+        near(x.data),
+  )) {
+    return;
+  }
+  final fields = <String, dynamic>{
+    'accountId': accountId,
+    'accountHint': accountId == null && (h.institution != null || h.last4 != null) ? hint.toJson() : null,
+    'amountMinor': h.amountMinor,
+    'purpose': 'ipo',
+    'label': h.label,
+    'state': state,
+    'at': at.toUtc().toIso8601String(),
+    'endedAt': state == 'blocked' ? null : at.toUtc().toIso8601String(),
+    'source': 'sms',
+  };
+  final id = await sync.upsert(moneyHold, fields);
+  holds.add((id: id, data: fields));
 }
 
 AccountHint _hint(ParsedMessage m) => AccountHint(institution: m.institution, last4: m.last4, kind: m.accountKind);

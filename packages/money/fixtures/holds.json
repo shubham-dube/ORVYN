@@ -1,0 +1,93 @@
+{
+  "$comment": "Made-up IPO block, release and allotment SMS in banks' formats (no real data). Shared by the TypeScript and Dart readers (spec 0035 §6). 'expect: null' = not an IPO hold. 'parsed' = what parseMessage must give: null for a block or a release (not a payment), a debit for the allotment.",
+  "cases": [
+    {
+      "id": "hdfc-asba-block",
+      "text": "Rs.14,964.00 has been blocked in your A/c XX1234 towards IPO application NEXA LTD (UPI Mandate). -HDFC Bank",
+      "expect": {
+        "kind": "block",
+        "amountMinor": 1496400,
+        "last4": "1234",
+        "institution": "HDFC",
+        "label": "NEXA LTD"
+      },
+      "parsed": null
+    },
+    {
+      "id": "sbi-mandate-created",
+      "text": "Dear Customer, UPI mandate for Rs 14964 for NEXA LIMITED IPO has been successfully created and the amount is blocked in your SBI A/c XX5678.",
+      "expect": {
+        "kind": "block",
+        "amountMinor": 1496400,
+        "last4": "5678",
+        "institution": "SBI",
+        "label": "NEXA LIMITED"
+      },
+      "parsed": null
+    },
+    {
+      "id": "icici-mandate-approved",
+      "text": "Your mandate request for IPO of INR 29,928.00 is approved. Amount blocked in A/c XXXX4321 for ORBIT FOODS LIMITED. -ICICI Bank",
+      "expect": {
+        "kind": "block",
+        "amountMinor": 2992800,
+        "last4": "4321",
+        "institution": "ICICI",
+        "label": "ORBIT FOODS LIMITED"
+      },
+      "parsed": null
+    },
+    {
+      "id": "hdfc-unblock",
+      "text": "Rs.14,964.00 unblocked in A/c XX1234 for IPO NEXA LTD. The mandate amount is released. -HDFC Bank",
+      "expect": {
+        "kind": "release",
+        "amountMinor": 1496400,
+        "last4": "1234",
+        "institution": "HDFC",
+        "label": "NEXA LTD"
+      },
+      "parsed": null
+    },
+    {
+      "id": "sbi-asba-released",
+      "text": "ASBA: Amount of Rs.14,964 released in your SBI a/c XX5678 for NEXA LIMITED.",
+      "expect": {
+        "kind": "release",
+        "amountMinor": 1496400,
+        "last4": "5678",
+        "institution": "SBI",
+        "label": "NEXA LIMITED"
+      },
+      "parsed": null
+    },
+    {
+      "id": "hdfc-allotment-debit",
+      "text": "Rs.14,964.00 debited from A/c XX1234 on 05-01-27 towards IPO allotment NEXA LTD. -HDFC Bank",
+      "expect": {
+        "kind": "debit",
+        "amountMinor": 1496400,
+        "last4": "1234",
+        "institution": "HDFC",
+        "label": "NEXA LTD"
+      },
+      "parsed": { "amountMinor": 1496400, "direction": "debit", "last4": "1234" }
+    },
+    {
+      "id": "netflix-autopay-mandate",
+      "text": "UPI mandate of Rs 499.00 created for NETFLIX autopay from A/c XX1234. -HDFC Bank",
+      "expect": null
+    },
+    {
+      "id": "hotel-preauth-block",
+      "text": "Rs.5,000 blocked on your HDFC Bank Credit Card XX9876 at GRAND HOTEL for pre-authorisation.",
+      "expect": null
+    },
+    {
+      "id": "ipo-otp",
+      "text": "123456 is your OTP to approve the IPO mandate of Rs 14,964. Do not share it. -HDFC Bank",
+      "expect": null,
+      "parsed": null
+    }
+  ]
+}

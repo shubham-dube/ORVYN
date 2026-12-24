@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:orvyn/features/ipo_contacts.dart' show contactsReaderProvider;
+import 'package:orvyn/features/ipo_screen.dart' show upiPayUri;
 
 import 'calendar_screen_test.dart' show tapIt;
 import 'support/harness.dart';
@@ -43,6 +44,7 @@ Map<String, dynamic> _issue({bool starred = false}) => {
   'logo': null,
   'decision': null,
   'taskId': null,
+  'hold': null,
   'source': 'IPO Guru',
   'sourceUrl': 'https://www.ipoguru.in',
   'manual': <String>[],
@@ -107,6 +109,19 @@ void main() {
         'netMinor': 0,
         'toSendMinor': 1494800,
         'feesIfCheapestMinor': 37370,
+        'cardCostMinor': 60000,
+        'me': {
+          'decision': 'applied',
+          'hold': {
+            'id': 'h1',
+            'amountMinor': 1494800,
+            'state': 'blocked',
+            'at': '2026-11-20T05:00:00Z',
+            'accountName': 'HDFC savings',
+            'last4': '1234',
+            'source': 'sms',
+          },
+        },
         'closed': false,
         'closesAt': '5 pm, Fri 21 Nov',
         'board': {
@@ -126,7 +141,7 @@ void main() {
             'record': {'applied': 3, 'of': 4, 'missed': 1, 'lastMissed': 'Tiny Foods', 'missedLast': true},
           },
           {
-            'partner': {'id': 'p2', 'name': 'Amit', 'upi': '', 'phone': '', 'relation': ''},
+            'partner': {'id': 'p2', 'name': 'Amit', 'upi': 'amit@okaxis', 'phone': '', 'relation': ''},
             'applicationId': 'a2',
             'status': 'planned',
             'stage': 'will_apply',
@@ -189,6 +204,7 @@ void main() {
       updates.add(r.body);
       return {'ok': true};
     });
+    h.server.on('POST /ipo/mine/holds/h1/not-this', (_) => null);
     final moved = <dynamic>[];
     h.server.on('PUT /ipo/pool/rounds/r1/partners', (r) {
       moved.add(r.body);
@@ -224,6 +240,15 @@ void main() {
     await tapIt(tester, find.text('Open your round'));
     expect(find.text('Already holds enough — nothing to send.'), findsOneWidget);
     expect(find.text('Needs ₹14,948 — cheapest: HDFC card cash'), findsOneWidget);
+    // Send ₹ opens the UPI app with Amit's UPI ID and what he needs (spec 0035 §2)
+    await tapIt(tester, find.byKey(const Key('send-upi-p2')));
+    expect(h.opened.last.toString(), 'upi://pay?pa=amit%40okaxis&pn=Amit&am=14948.00&cu=INR&tn=IPO');
+    // Me: my own application, read from my bank's SMS (§6); this round's part of the card cash (§7)
+    expect(find.text('My application · Applied'), findsOneWidget);
+    expect(find.textContaining('₹14,948 blocked in HDFC savings'), findsOneWidget);
+    expect(find.text('CARD CASH'), findsOneWidget);
+    await tapIt(tester, find.byKey(const Key('me-not-this')));
+    expect(h.server.count('POST /ipo/mine/holds/h1/not-this'), 1);
     // the board: who missed last time, who isn't in yet (spec 0018)
     expect(find.text('0 of 2 applied · 0 mandates'), findsOneWidget);
     expect(find.text('missed Tiny Foods last time'), findsOneWidget);
@@ -453,5 +478,14 @@ void main() {
     });
     expect(find.text('Added 1 person'), findsOneWidget);
     await finish(tester);
+  });
+
+  test('Send ₹: a UPI link only with a real UPI ID and an amount', () {
+    expect(
+      upiPayUri('ravi.k@okaxis', 'Ravi Kumar', 1500000, 'IPO Nexa').toString(),
+      'upi://pay?pa=ravi.k%40okaxis&pn=Ravi%20Kumar&am=15000.00&cu=INR&tn=IPO%20Nexa',
+    );
+    expect(upiPayUri('', 'Ravi', 1500000, ''), isNull);
+    expect(upiPayUri('ravi@upi', 'Ravi', 0, ''), isNull);
   });
 }

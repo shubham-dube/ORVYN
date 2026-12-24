@@ -34,6 +34,9 @@ const moneyImport = 'money.import';
 const moneyPerson = 'money.person';
 const moneyPersonEntry = 'money.person_entry';
 
+/// spec 0035 §6: money blocked in an account for an IPO bid, read from the bank's SMS
+const moneyHold = 'money.hold';
+
 class TxItem {
   TxItem(this.id, this.data);
   final String id;
@@ -227,6 +230,19 @@ final personEntriesProvider = StreamProvider<List<MoneyRow>>(
     MoneyRow.new,
   ).map((l) => l..sort((a, b) => '${b.data['on']}'.compareTo('${a.data['on']}'))),
 );
+
+final holdsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyHold, MoneyRow.new));
+
+/// What is blocked for IPOs right now, per account (null: no account yet).
+final blockedByAccountProvider = Provider<Map<String?, int>>((ref) {
+  final out = <String?, int>{};
+  for (final h in ref.watch(holdsProvider).value ?? const <MoneyRow>[]) {
+    if (h.data['state'] != 'blocked') continue;
+    final a = h.data['accountId'] as String?;
+    out[a] = (out[a] ?? 0) + ((h.data['amountMinor'] as num?)?.toInt() ?? 0);
+  }
+  return out;
+});
 
 /// Each person and their balance: the sum of their entries. Biggest first.
 final peopleBalancesProvider = Provider<List<({MoneyRow person, int balanceMinor})>>((ref) {

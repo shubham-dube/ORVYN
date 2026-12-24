@@ -66,6 +66,35 @@ String _group(int n) {
 }
 
 String _m(num minor) => formatMoney(minor.toInt());
+
+/// "Send ₹15,000" (spec 0035 §2): opens the UPI app with their UPI ID, the amount and a note filled in. ORVYN never
+/// pays: the app asks for the PIN, and the bank's SMS that follows is matched. The same link as the web's upiPayUrl.
+Uri? upiPayUri(String upi, String name, int amountMinor, String note) {
+  final vpa = upi.trim();
+  if (!RegExp(r'^[\w.-]{2,256}@[a-zA-Z][\w.-]{1,64}$').hasMatch(vpa) || amountMinor <= 0) return null;
+  String cut(String v) => v.trim().length > 50 ? v.trim().substring(0, 50) : v.trim();
+  final q = [
+    ('pa', vpa),
+    ('pn', cut(name)),
+    ('am', (amountMinor / 100).toStringAsFixed(2)),
+    ('cu', 'INR'),
+    ('tn', cut(note)),
+  ].where((e) => e.$2.isNotEmpty).map((e) => '${e.$1}=${Uri.encodeComponent(e.$2)}').join('&');
+  return Uri.parse('upi://pay?$q');
+}
+
+/// The money my bank blocked for my own bid, in words (spec 0035 §6).
+String? holdWords(J? h) {
+  if (h == null) return null;
+  final where = h['accountName'] as String? ?? (h['last4'] != null ? '••${h['last4']}' : 'your bank');
+  final amount = _m(h['amountMinor'] as num);
+  return switch (h['state']) {
+    'blocked' => '$amount blocked in $where. Still your money until allotment.',
+    'used' => '$amount taken from $where for the shares.',
+    _ => '$amount released in $where.',
+  };
+}
+
 String _chance(num? p) => p == null
     ? '—'
     : p >= 0.995
@@ -486,7 +515,8 @@ class _DecisionBarState extends ConsumerState<_DecisionBar> {
               ),
               const SizedBox(width: 5),
               Text(
-                '${_decisionLabel[d] ?? d}${d == 'applying' && i['closeDate'] != null ? ' · by ${_day(i['closeDate'] as String?)}' : ''}',
+                '${_decisionLabel[d] ?? d}${d == 'applying' && i['closeDate'] != null ? ' · by ${_day(i['closeDate'] as String?)}' : ''}'
+                '${(i['hold'] as J?)?['state'] == 'blocked' ? ' · ${_m((i['hold'] as J)['amountMinor'] as num)} blocked' : ''}',
                 style: OrvText.body(l)
                     .copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: quiet ? l.c.text2 : l.accent),
               ),
@@ -976,6 +1006,15 @@ class IpoDetailScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 10),
                           _DecisionBar(i: d, big: true),
+                          if (holdWords(d['hold'] as J?) != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                '${holdWords(d['hold'] as J?)}'
+                                '${(d['hold'] as J)['source'] == 'sms' ? ' Read from your bank’s SMS.' : ''}',
+                                style: OrvText.muted(l).copyWith(fontSize: 12),
+                              ),
+                            ),
                           if (d['decision'] == 'applying')
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
@@ -2890,13 +2929,18 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                           Row(
                             children: [
                               Expanded(child: _fact(l, 'To send', _m(r['toSendMinor'] as num))),
-                              Expanded(child: _fact(l, 'Card cost', _m(r['feesIfCheapestMinor'] as num))),
+                              Expanded(
+                                child: ((r['cardCostMinor'] as num?) ?? 0) > 0
+                                    ? _fact(l, 'Card cash', _m(r['cardCostMinor'] as num))
+                                    : _fact(l, 'Card cost', _m(r['feesIfCheapestMinor'] as num)),
+                              ),
                               Expanded(child: _fact(l, 'Net to you', _m(r['netMinor'] as num))),
                             ],
                           ),
                         ],
                       ),
                     ),
+                    _MeCard(r: r, onChanged: () => ref.invalidate(poolRoundProvider(id))),
                     if (closed) _CloseCard(board: board),
                     for (final (k, label, hint) in _stages)
                       if (inRound.any((x) => x['stage'] == k)) ...[
@@ -3137,6 +3181,14 @@ class _PersonTile extends ConsumerWidget {
                           style: OrvText.body(l).copyWith(fontSize: 13, color: need > 0 ? l.c.warning : null),
                         ),
                       ),
+                      if (need > 0 && upiPayUri('${p['upi'] ?? ''}', p['name'] as String, need.toInt(), 'IPO') != null)
+                        TextButton(
+                          key: Key('send-upi-${p['id']}'),
+                          onPressed: () => ref.read(urlOpenerProvider)(
+                            upiPayUri('${p['upi']}', p['name'] as String, need.toInt(), 'IPO')!,
+                          ),
+                          child: Text('Send ${_m(need)}'),
+                        ),
                       if (need > 0)
                         TextButton(
                           onPressed: () => showGlassSheet<void>(
@@ -3677,4 +3729,81 @@ class _SaleSheetState extends State<_SaleSheet> {
     ),
     children: [OrvField(label: '₹ a share', controller: _price, keyboardType: TextInputType.number, autofocus: true)],
   );
+}
+
+const _meWord = {
+  'applying': 'Will apply',
+  'applied': 'Applied',
+  'allotted': 'Allotted',
+  'not_allotted': 'Not allotted',
+  'skipped': 'Skipped',
+};
+
+/// Me, always a row (spec 0035 §2, §6): my own decision, and what my bank blocked, released or took for it.
+class _MeCard extends ConsumerWidget {
+  const _MeCard({required this.r, required this.onChanged});
+  final J r;
+  final VoidCallback onChanged;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.orv;
+    final me = (r['me'] as J?) ?? const {};
+    final h = me['hold'] as J?;
+    final d = me['decision'] as String?;
+    final line =
+        holdWords(h) ??
+        (d != null
+            ? 'Set on the IPO’s page'
+            : 'Not applied. Your bank’s SMS sets this when it blocks the money, or tap I’ll apply on the IPO.');
+    return Semantics(
+      container: true,
+      label: 'Me',
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Glass(
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: l.c.accentSoft,
+                child: Text('Me', style: OrvText.body(l).copyWith(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'My application${d != null ? ' · ${_meWord[d] ?? d}' : ''}',
+                      style: OrvText.body(l).copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      '$line${h?['source'] == 'sms' ? ' From your bank’s SMS.' : ''}',
+                      style: OrvText.muted(l).copyWith(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              if (h?['source'] == 'sms')
+                TextButton(
+                  key: const Key('me-not-this'),
+                  onPressed: () async {
+                    final toaster = Toaster.of(context);
+                    try {
+                      await ref.read(apiProvider).post<dynamic>('/ipo/mine/holds/${h!['id']}/not-this');
+                      toaster.show('Taken off this IPO', tone: ToastTone.success);
+                    } on ApiError catch (e) {
+                      toaster.show(e.message, tone: ToastTone.danger);
+                    }
+                    onChanged();
+                  },
+                  child: const Text('Not this IPO'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

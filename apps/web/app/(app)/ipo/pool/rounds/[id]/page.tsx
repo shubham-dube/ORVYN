@@ -30,6 +30,7 @@ import {
   type Stage,
   STATUS_WORD,
   trackRecord,
+  upiPayUrl,
 } from '@/lib/pool-roster';
 
 interface App {
@@ -77,8 +78,22 @@ interface Round {
   allotted: number;
   gainMinor: number;
   costsMinor: number;
+  /** spec 0035 §7: this round's part of the cash taken from cards for IPOs */
+  cardCostMinor: number;
   sharesMinor: number;
   netMinor: number;
+  /** spec 0035 §6: my own application, and the money my bank blocked for it */
+  me: {
+    decision: string | null;
+    hold: {
+      id: string;
+      amountMinor: number;
+      state: 'blocked' | 'released' | 'used';
+      accountName: string | null;
+      last4: string | null;
+      source: string;
+    } | null;
+  };
   applications: App[];
   roster: RosterRow[];
   board: {
@@ -288,7 +303,11 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
         </div>
         <div className="grid grid-cols-2 gap-4 border-t border-orv-line pt-3 sm:grid-cols-4">
           <Stat k="Still to send" v={m(r.toSendMinor)} />
-          <Stat k="Card cost if cheapest" v={m(r.feesIfCheapestMinor)} />
+          {r.cardCostMinor ? (
+            <Stat k="Card cash cost" v={m(r.cardCostMinor)} />
+          ) : (
+            <Stat k="Card cost if cheapest" v={m(r.feesIfCheapestMinor)} />
+          )}
           <Stat k="Gains" v={m(r.gainMinor)} />
           <Stat
             k="Net to you"
@@ -300,6 +319,8 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
           />
         </div>
       </Glass>
+
+      <MeRow r={r} onChange={() => void load()} />
 
       {r.closed ? <CloseSummary r={r} /> : null}
 
@@ -642,9 +663,22 @@ function PersonRow({
             </span>
           )}
           <div className="flex-1" />
+          {a.needMinor > 0 && upiPayUrl(a.partner.upi, a.partner.name, a.needMinor, 'IPO') ? (
+            <a
+              href={upiPayUrl(a.partner.upi, a.partner.name, a.needMinor, 'IPO')!}
+              className="inline-flex h-8 items-center gap-1.5 rounded-orv-md bg-orv-accent-fill px-3 text-[13px] font-medium text-orv-on-accent"
+            >
+              <Send size={13} /> Send {m(a.needMinor)}
+            </a>
+          ) : null}
           {a.needMinor > 0 ? (
-            <Button size="sm" variant="primary" onClick={() => onFund(a)}>
-              <Send size={13} /> Record transfer
+            <Button
+              size="sm"
+              variant={a.partner.upi ? 'ghost' : 'primary'}
+              onClick={() => onFund(a)}
+              title={a.partner.upi ? undefined : 'Add their UPI ID to send from your UPI app'}
+            >
+              {a.partner.upi ? null : <Send size={13} />} Record transfer
             </Button>
           ) : null}
         </div>
@@ -662,6 +696,64 @@ function PersonRow({
         </p>
       ) : null}
     </div>
+  );
+}
+
+const ME_WORD: Record<string, string> = {
+  applying: 'Will apply',
+  applied: 'Applied',
+  allotted: 'Allotted',
+  not_allotted: 'Not allotted',
+  skipped: 'Skipped',
+};
+
+/** Me, always a row (spec 0035 §2, §6): my own decision, and what my bank blocked, released or took for it. */
+function MeRow({ r, onChange }: { r: Round; onChange(): void }) {
+  const toast = useToast();
+  const h = r.me.hold;
+  const where = h ? (h.accountName ?? (h.last4 ? `••${h.last4}` : 'your bank')) : '';
+  const line = !h
+    ? r.me.decision
+      ? 'Set on the IPO’s page'
+      : 'Not applied. Your bank’s SMS sets this when it blocks the money, or tap I’ll apply on the IPO.'
+    : h.state === 'blocked'
+      ? `${m(h.amountMinor)} blocked in ${where}. Still your money until allotment.`
+      : h.state === 'used'
+        ? `${m(h.amountMinor)} taken from ${where} for the shares.`
+        : `${m(h.amountMinor)} released in ${where}.`;
+  const notThis = async () => {
+    try {
+      await api(`/ipo/mine/holds/${h!.id}/not-this`, { method: 'POST' });
+      toast({ title: 'Taken off this IPO', tone: 'success' });
+      onChange();
+    } catch (e) {
+      toast({ title: e instanceof ApiError ? e.message : 'That didn’t work', tone: 'danger' });
+    }
+  };
+  return (
+    <Glass level="pane" as="section" aria-label="Me" className="flex items-center gap-3 px-4 py-3">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orv-accent-soft text-[13px] font-semibold text-orv-accent-ink">
+        Me
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-medium">
+          My application{r.me.decision ? ` · ${ME_WORD[r.me.decision] ?? r.me.decision}` : ''}
+        </p>
+        <p className="text-[12.5px] text-orv-text2">
+          {line}
+          {h?.source === 'sms' ? ' From your bank’s SMS.' : ''}
+        </p>
+      </div>
+      {h?.source === 'sms' ? (
+        <Button size="sm" variant="ghost" onClick={() => void notThis()}>
+          Not this IPO
+        </Button>
+      ) : (
+        <Link href={`/ipo/${r.issue.id}`} className="text-[13px] text-orv-accent hover:underline">
+          {r.me.decision ? 'Change' : 'I’ll apply'}
+        </Link>
+      )}
+    </Glass>
   );
 }
 

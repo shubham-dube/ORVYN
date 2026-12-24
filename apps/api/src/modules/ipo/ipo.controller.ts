@@ -36,6 +36,7 @@ import { ZodPipe } from '../../common/zod.pipe';
 import { Auth, type AuthContext, Public, RequireEntitlement } from '../auth/auth.decorators';
 import { IpoService } from './ipo.service';
 import { PoolService } from './pool.service';
+import { MineService } from './mine.service';
 
 const id = new ParseUUIDPipe();
 
@@ -46,6 +47,7 @@ export class IpoController {
   constructor(
     private readonly ipo: IpoService,
     private readonly pool: PoolService,
+    private readonly mine: MineService,
   ) {}
 
   @Get('issues')
@@ -222,6 +224,13 @@ export class IpoController {
   @Post('pool/rounds')
   createRound(@Auth() a: AuthContext, @Body(new ZodPipe(NewRound)) b: NewRound) {
     return this.pool.createRound(a.userId, b);
+  }
+
+  /** "Not this IPO" (spec 0035 §6): the blocked money read from my bank isn't for this one. */
+  @Post('mine/holds/:id/not-this')
+  @HttpCode(204)
+  async notThis(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    if (!(await this.mine.notThis(a.userId, id))) throw notFound();
   }
 
   /** Plan it (spec 0035 §2): the round fills itself from each partner's way of working. */

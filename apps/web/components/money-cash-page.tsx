@@ -9,7 +9,7 @@ import { formatMoney } from '@orvyn/contracts';
 import { BadgePercent, Clock, Coins, CreditCard } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { useToast } from '@/components/ui/bits';
+import { Switch, useToast } from '@/components/ui/bits';
 import { api } from '@/lib/api';
 import { useMoney } from '@/lib/money';
 import { useSync } from '@/lib/sync';
@@ -54,6 +54,9 @@ export function CashPage() {
   const [charge, setCharge] = useState('');
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
+  // spec 0035 §7: taken for IPOs, its cost is a cost of that month's IPOs (the cash stays card debt)
+  const [forIpos, setForIpos] = useState(false);
+  const [purposeOf, setPurposeOf] = useState<Record<string, boolean>>({});
   useEffect(() => {
     if (!ready) return;
     const asked = params.get('card');
@@ -62,6 +65,7 @@ export function CashPage() {
       [...cards].sort((a, b) => (freeOf(b.id) ?? 0) - (freeOf(a.id) ?? 0))[0];
     if (first && !card) setCard(first.id);
     if (params.get('amount') && !amount) setAmount(params.get('amount')!);
+    if (params.get('for') === 'ipo') setForIpos(true);
     if (!to && banks[0]) setTo(banks[0].id);
     // once the data is here; the picks are kept after
   }, [ready, cards.length, banks.length]);
@@ -119,7 +123,12 @@ export function CashPage() {
       await client.sync().catch(() => undefined);
       const r = await api<{ id: string; costMinor: number }>('/money/cash', {
         method: 'POST',
-        body: { chargeIds: [chargeId], expectedMinor: arrives, ...(to ? { toAccountId: to } : {}) },
+        body: {
+          chargeIds: [chargeId],
+          expectedMinor: arrives,
+          ...(to ? { toAccountId: to } : {}),
+          ...(forIpos ? { purpose: 'ipo' } : {}),
+        },
       });
       await client.sync().catch(() => undefined);
       toast({
@@ -242,8 +251,19 @@ export function CashPage() {
                 <span className="tabular block text-[22px] font-semibold tracking-[-0.015em] text-orv-warning">
                   {money(cost)}
                 </span>
-                <span className="block text-[13px] text-orv-text2">cost of debt</span>
+                <span className="block text-[13px] text-orv-text2">
+                  {forIpos ? 'a cost of this month’s IPOs' : 'cost of debt'}
+                </span>
               </div>
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium">For IPOs</span>
+                <span className="block text-[12px] text-orv-text2">
+                  Its cost is split over this month’s IPO rounds. The cash is still card debt.
+                </span>
+              </span>
+              <Switch checked={forIpos} onChange={setForIpos} label="For IPOs" />
             </div>
           </Panel>
 
@@ -261,24 +281,47 @@ export function CashPage() {
                     : null;
                   const when =
                     dayIn(new Date(g.chargedAt), tz) === today ? 'Today' : shortDay(g.chargedAt, tz);
+                  const ipo = purposeOf[g.id] ?? g.purpose === 'ipo';
+                  const setIpo = (on: boolean) => {
+                    setPurposeOf((m) => ({ ...m, [g.id]: on }));
+                    void api(`/money/cash/${g.id}/purpose`, {
+                      method: 'POST',
+                      body: { purpose: on ? 'ipo' : null },
+                    })
+                      .then(() => client.sync().catch(() => undefined))
+                      .catch((e: Error) => {
+                        setPurposeOf((m) => ({ ...m, [g.id]: !on }));
+                        toast({ title: 'Not changed', body: e.message, tone: 'danger' });
+                      });
+                  };
                   return (
-                    <Row
-                      key={g.id}
-                      tile={
-                        <Tile colour={bankColour(c?.institution, 'card')} bank={c?.institution}>
-                          {initial(c?.name ?? '?', c?.institution)}
-                        </Tile>
-                      }
-                      title={`${formatMoney(chargeMinor)} from ${c?.name ?? 'a card'}`}
-                      sub={
-                        g.state === 'arrived'
-                          ? `${when}, arrived ${days === 0 ? 'the same day' : days === 1 ? 'the next day' : `in ${days} days`}`
-                          : `${when}, ${formatMoney(g.expectedMinor)} on the way`
-                      }
-                      value={money(costMinor)}
-                      note={chargeMinor ? pctWord(Math.round((costMinor / chargeMinor) * 10_000)) : undefined}
-                      noteTone="muted"
-                    />
+                    <div key={g.id} className="flex items-center gap-2">
+                      <Row
+                        className="min-w-0 flex-1"
+                        tile={
+                          <Tile colour={bankColour(c?.institution, 'card')} bank={c?.institution}>
+                            {initial(c?.name ?? '?', c?.institution)}
+                          </Tile>
+                        }
+                        title={`${formatMoney(chargeMinor)} from ${c?.name ?? 'a card'}`}
+                        sub={
+                          (g.state === 'arrived'
+                            ? `${when}, arrived ${days === 0 ? 'the same day' : days === 1 ? 'the next day' : `in ${days} days`}`
+                            : `${when}, ${formatMoney(g.expectedMinor)} on the way`) +
+                          (ipo ? ' · for IPOs' : '')
+                        }
+                        value={money(costMinor)}
+                        note={
+                          chargeMinor ? pctWord(Math.round((costMinor / chargeMinor) * 10_000)) : undefined
+                        }
+                        noteTone="muted"
+                      />
+                      <Switch
+                        checked={ipo}
+                        onChange={setIpo}
+                        label={`For IPOs: ${formatMoney(chargeMinor)} from ${c?.name ?? 'a card'}`}
+                      />
+                    </div>
                   );
                 })}
               </div>

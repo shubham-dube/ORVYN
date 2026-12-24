@@ -1,9 +1,12 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { SessionResponse } from '@orvyn/contracts';
+import { Hlc, type SessionResponse } from '@orvyn/contracts';
+import { v7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IpoService } from '../src/modules/ipo/ipo.service';
+import { MineService } from '../src/modules/ipo/mine.service';
 import { PoolService } from '../src/modules/ipo/pool.service';
+import { StandingService } from '../src/modules/money/standing.service';
 import { call, type Harness, OWNER, signIn, startApp } from './harness';
 
 /** "Now" is 11:00 in Kolkata today. */
@@ -823,5 +826,200 @@ describe('people and ways of working; Plan it and Ask (spec 0035 §2, §9)', () 
     // each one is a Money person too (spec 0035 §3)
     const people = (await api(me, 'GET', '/money/people')).body;
     expect(JSON.stringify(people)).toContain('Kiran Contact');
+  });
+});
+
+describe('my application from the bank; cash from a card for IPOs (spec 0035 §6, §7)', () => {
+  const clock = new Hlc('dev');
+  const push = (who: SessionResponse, entity: string, id: string, fields: Record<string, unknown>) =>
+    api(who, 'POST', '/sync/push', {
+      mutations: [{ mutationId: v7(), entity, entityId: id, op: 'upsert', fields, hlc: clock.tick() }],
+    });
+  const make = async (who: SessionResponse, entity: string, fields: Record<string, unknown>) => {
+    const id = v7();
+    const r = await push(who, entity, id, fields);
+    expect(r.body.rejected, entity).toEqual([]);
+    return id;
+  };
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const issue = async (name: string, priceMax = 100, lotSize = 150, who = me) =>
+    (
+      await api(who, 'POST', '/ipo/issues', {
+        name,
+        openDate: TODAY,
+        closeDate: day(2),
+        allotmentDate: day(3),
+        priceMax,
+        lotSize,
+        issueSizeCr: 500,
+      })
+    ).body;
+  const titles = async (who = me) =>
+    ((await api(who, 'GET', '/notifications')).body.items as any[])
+      .filter((n) => n.module === 'ipo')
+      .map((n) => n.title as string);
+  let bank = '';
+  let hold = '';
+  let nexa: any;
+
+  it('an ASBA block SMS makes My application and Blocked for IPO; the release makes it Not allotted (AC5)', async () => {
+    nexa = await issue('Nexa Industries');
+    bank = await make(me, 'money.account', { name: 'Lumen Savings', kind: 'bank', last4: '1234' });
+    hold = v7();
+    // the phone read "Rs.15,000.00 has been blocked in your A/c XX1234 towards IPO application NEXA LTD"
+    const at = new Date().toISOString();
+    const r = await push(me, 'money.hold', hold, {
+      accountId: bank,
+      amountMinor: 1_500_000,
+      label: 'NEXA LTD',
+      state: 'blocked',
+      at,
+    });
+    expect(r.body.rejected).toEqual([]);
+    let v = (await api(me, 'GET', `/ipo/issues/${nexa.id}`)).body;
+    expect(v.decision).toBe('applied');
+    expect(v.hold).toMatchObject({ amountMinor: 1_500_000, state: 'blocked', accountName: 'Lumen Savings' });
+    expect(await titles()).toContain('Nexa Industries: your application is in');
+
+    // the same SMS read again changes nothing and says nothing twice
+    await push(me, 'money.hold', hold, { accountId: bank, amountMinor: 1_500_000, label: 'NEXA LTD', at });
+    expect((await titles()).filter((t) => t === 'Nexa Industries: your application is in')).toHaveLength(1);
+
+    // the round shows Me with the blocked money
+    const round = (await api(me, 'POST', '/ipo/pool/rounds', { issueId: nexa.id, partnerIds: [] })).body;
+    expect(round.me).toMatchObject({
+      decision: 'applied',
+      hold: { state: 'blocked', amountMinor: 1_500_000 },
+    });
+
+    // released after the close: nothing allotted, and the money is free again
+    await push(me, 'money.hold', hold, { state: 'released', endedAt: `${day(3)}T12:00:00Z` });
+    v = (await api(me, 'GET', `/ipo/issues/${nexa.id}`)).body;
+    expect(v.decision).toBe('not_allotted');
+    expect(v.hold.state).toBe('released');
+    expect(await titles()).toContain('Nexa Industries: not allotted');
+  });
+
+  it('the debit on allotment day makes it Allotted; it never goes back to Applied', async () => {
+    const i = await issue('Pebble Mills', 200, 75);
+    const id = await make(me, 'money.hold', {
+      accountId: bank,
+      amountMinor: 1_500_000,
+      label: 'PEBBLE MILLS LIMITED',
+      state: 'used',
+      at: new Date().toISOString(),
+      endedAt: new Date().toISOString(),
+    });
+    expect((await api(me, 'GET', `/ipo/issues/${i.id}`)).body.decision).toBe('allotted');
+    await push(me, 'money.hold', id, { state: 'blocked' });
+    expect((await api(me, 'GET', `/ipo/issues/${i.id}`)).body.decision).toBe('allotted');
+  });
+
+  it('with no name, whole lots of the one IPO open that day; otherwise it asks; Not this IPO takes it back', async () => {
+    const q = await issue('Quartz Labs', 123, 77);
+    const id = await make(me, 'money.hold', {
+      accountId: bank,
+      amountMinor: 2 * 947_100,
+      state: 'blocked',
+      at: new Date().toISOString(),
+    });
+    expect((await api(me, 'GET', `/ipo/issues/${q.id}`)).body.decision).toBe('applied');
+
+    // ₹15,000 fits several IPOs open today: ORVYN can't tell, so it asks
+    await make(me, 'money.hold', { amountMinor: 1_500_000, state: 'blocked', at: new Date().toISOString() });
+    expect(await titles()).toContain('₹15,000 blocked for an IPO');
+
+    // the friend can't touch my hold
+    expect((await api(friend, 'POST', `/ipo/mine/holds/${id}/not-this`)).status).toBe(404);
+    expect((await api(me, 'POST', `/ipo/mine/holds/${id}/not-this`)).status).toBe(204);
+    const v = (await api(me, 'GET', `/ipo/issues/${q.id}`)).body;
+    expect(v.decision).toBeNull();
+    expect(v.hold).toBeNull();
+    // read again, it is never put on Quartz Labs again
+    await push(me, 'money.hold', id, { state: 'blocked' });
+    expect((await api(me, 'GET', `/ipo/issues/${q.id}`)).body.decision).toBeNull();
+    // the friend sees none of it
+    expect((await api(friend, 'GET', `/ipo/issues/${nexa.id}`)).body).toMatchObject({
+      decision: null,
+      hold: null,
+    });
+  });
+
+  it('card cash for IPOs: its cost is split over the rounds by what was sent; it stays card debt; idle cash is told (AC6)', async () => {
+    const inv = await api(me, 'POST', '/admin/invites', {
+      email: 'cashy@example.test',
+      entitlements: ['ipo', 'money'],
+    });
+    const cashy = (await signIn(h, 'cashy@example.test', { invite: inv.body.link.split('/join/')[1] })).body;
+    const bankC = await make(cashy, 'money.account', { name: 'Tern Savings', kind: 'bank' });
+    const card = await make(cashy, 'money.account', {
+      name: 'Heron card',
+      kind: 'card',
+      creditLimitMinor: 10_000_000,
+      balanceMinor: 0,
+      balanceAt: ago(10),
+      cashChargeBp: 200,
+    });
+    const tx = (f: Record<string, unknown>) =>
+      make(cashy, 'money.transaction', { currency: 'INR', source: 'sms', ...f });
+    const standing = h.app.get(StandingService);
+    const before = (await standing.of(cashy.user.id)).onCardsMinor;
+    const charge = await tx({
+      amountMinor: 3_000_000,
+      direction: 'debit',
+      occurredAt: ago(4),
+      accountId: card,
+      merchant: 'Quickpay',
+    });
+    const arrival = await tx({
+      amountMinor: 2_940_000,
+      direction: 'credit',
+      occurredAt: ago(4),
+      accountId: bankC,
+      merchant: 'Quickpay',
+    });
+    const g = await api(cashy, 'POST', '/money/cash', {
+      chargeIds: [charge],
+      arrivalIds: [arrival],
+      purpose: 'ipo',
+    });
+    expect(g.body.costMinor).toBe(60_000);
+    // the cash itself is card debt, like any other
+    expect((await standing.of(cashy.user.id)).onCardsMinor - before).toBe(3_000_000);
+
+    const [a, b] = [await issue('Alder Cost', 100, 100, cashy), await issue('Birch Cost', 100, 100, cashy)];
+    const pa = (await api(cashy, 'POST', '/ipo/pool/partners', { name: 'Pia One', way: 'ready' })).body.id;
+    const pb = (await api(cashy, 'POST', '/ipo/pool/partners', { name: 'Pax Two', way: 'ready' })).body.id;
+    const ra = (await api(cashy, 'POST', '/ipo/pool/rounds', { issueId: a.id, partnerIds: [pa] })).body;
+    const rb = (await api(cashy, 'POST', '/ipo/pool/rounds', { issueId: b.id, partnerIds: [pb] })).body;
+    const self = (await api(cashy, 'GET', '/ipo/pool/sources')).body.find((x: any) => x.kind === 'self').id;
+    for (const [pid, rid, amount] of [
+      [pa, ra.id, 6000],
+      [pb, rb.id, 3000],
+    ] as const) {
+      const f = { kind: 'fund', amount, partnerId: pid, roundId: rid, sourceId: self, at: ago(3) };
+      expect((await api(cashy, 'POST', '/ipo/pool/ledger', f)).status).toBe(201);
+    }
+    const [va, vb] = [
+      (await api(cashy, 'GET', `/ipo/pool/rounds/${ra.id}`)).body,
+      (await api(cashy, 'GET', `/ipo/pool/rounds/${rb.id}`)).body,
+    ];
+    expect([va.cardCostMinor, vb.cardCostMinor]).toEqual([40_000, 20_000]);
+    expect(va.netMinor).toBe(-40_000);
+    const sum = (await api(cashy, 'GET', '/ipo/pool/summary')).body;
+    expect(sum).toMatchObject({ cardCostMinor: 60_000, cardCostUnsplitMinor: 0 });
+
+    // ₹29,400 arrived, ₹9,000 sent: ₹20,400 idle for 4 days
+    const mine = h.app.get(MineService);
+    mine.now = () => Date.now();
+    expect(await mine.idle(cashy.user.id)).toBe(1);
+    expect(await mine.idle(cashy.user.id)).toBe(0); // once
+    expect(await titles(cashy)).toContain('₹20,400 is idle. Pay it back and save ₹408?');
+    // only the owner can say what it was for
+    expect((await api(me, 'POST', `/money/cash/${g.body.id}/purpose`, { purpose: null })).status).toBe(400);
+    expect((await api(cashy, 'POST', `/money/cash/${g.body.id}/purpose`, { purpose: null })).status).toBe(
+      204,
+    );
+    expect((await api(cashy, 'GET', `/ipo/pool/rounds/${ra.id}`)).body.cardCostMinor).toBe(0);
   });
 });
