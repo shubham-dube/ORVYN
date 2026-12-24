@@ -1,0 +1,260 @@
+# 0035 — IPO v3: people, money and allotments, without the chasing
+
+Status: **Draft, for review** · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
+
+## Why
+
+I apply to IPOs through friends' and family's accounts. Today it takes four places and a lot of chasing:
+
+| What hurts                                                                  | What fixes it                                   |
+| --------------------------------------------------------------------------- | ----------------------------------------------- |
+| Asking each partner, not knowing who is ready, who applies on their own     | People with a **way of working**; one Ask       |
+| Checking allotment PAN by PAN on registrar sites                            | **Allotment checks** for everyone at once       |
+| Who holds how much of my money; sending ₹15,000 again and again             | **Money with people**, in Money, read from SMS  |
+| Money someone gave me to apply for them; my brother paying from his account | **On behalf of** and **paid by** on each entry  |
+| Card cash taken for IPOs: is it a cost or a debt?                           | Cash from a card **for IPOs**: both, kept apart |
+| Is this IPO worth card cash, and how much this month?                       | **Estimate** and **Plan the month**             |
+| An Excel sheet of who got what and what it made                             | The **Book**                                    |
+| No live subscription; GMP stops; no research                                | More sources, and **Research** from the RHP     |
+| Nothing says that I applied myself, or that money is blocked                | **My application** read from bank SMS           |
+
+## 1. Words
+
+- **Person**: anyone in IPO: name, phone, PAN, application numbers per IPO, UPI, relation. One person can be:
+  - a **partner** (applies for me),
+  - **checked only** (family whose allotment I check),
+  - a **backer** (gives me money to apply for them).
+- **Way of working**, per partner:
+  - **Ready**: just tell them;
+  - **Ask first**;
+  - **Quiet**: rarely replies, kept at the bottom, never asked automatically;
+  - **Archived**: hidden.
+- **Round**: one IPO and the people in it. **Me** is always a row.
+- **Application**: one person in one round, moving through
+  To ask → Asked → Will apply → Money ok → Applied → Allotted / Not → Sold → Settled.
+  Off the path: Can't, Applying themselves, No reply, Missed. The 0018 statuses and history stay.
+- **Money with people**: what each person holds of mine (+) or I hold of theirs (−). It is Money's, not IPO's (§3).
+
+## 2. The journeys
+
+1. **An IPO opens.** The Desk card shows the estimate and the verdict. One tap: **Plan it**.
+2. **Plan it.** The round fills itself:
+   - Ready partners → Will apply.
+   - Ask-first partners → To ask.
+   - Quiet partners are left out unless added.
+   - Each row says what to send: "holds ₹15,000, nothing to send" or "send ₹15,000".
+3. **Ask and tell.** One button opens a WhatsApp queue in my words (0018 templates):
+   - Ready partners get **Apply now**.
+   - The others get **Ask**, with their link.
+   - On the link they answer **Yes**, **Can't**, or **Applying myself** (they're out, no chasing).
+4. **Send money.** **Send ₹15,000** opens the UPI app with the amount and their UPI ID. The bank SMS that follows is
+   matched (§4) and the row moves to Money ok.
+5. **Apply.**
+   - Partners tap **Applied** on their link, or I set it.
+   - My own application is seen from my bank's ASBA/mandate SMS (§6).
+   - The last-day nudge and the closing summary stay (0018).
+6. **Allotment day.**
+   - ORVYN checks every PAN and application number at the registrar (§5).
+   - "Nexa: 3 of 9 got it: Ravi, Priya, Me."
+   - Anything it couldn't check waits in Needs you.
+7. **Listing and selling.**
+   - Sold at ₹… (listing price suggested).
+   - The profit, their share by their rule, and what comes back.
+8. **Settle.**
+   - Money coming back is read from SMS and confirmed in one tap.
+   - Or it stays with them for the next IPO (it's still mine, on their row).
+9. **Month end.** The Book shows every IPO, person, allotment, sale and profit, and where the profit went.
+
+## 3. Money with people, in Money (ADR-0026)
+
+- **One ledger, owned by Money.** It is the Owe feature postponed in 0034, built now and general (not only IPO).
+  - An entry has: person, amount ±, date, tag (`ipo` + round, or none), note, paid by, Money transaction link.
+  - A balance is the sum of its entries; it is never typed.
+  - IPO writes entries through Money's service. `ipo_ledger` moves into it (migration keeps every row).
+- **Paid by** is a note: "Bhai sent it from his account". The money is still mine, so My money does not change.
+- **On behalf of** (the indirect case):
+  - Neha gives me ₹15,000 to apply for her: Neha −15,000 (I hold hers).
+  - I send it to Ravi: Ravi +15,000.
+  - The application is marked **for Neha**: her profit and her money come back to her.
+  - ORVYN shows the chain ("Neha's ₹15,000 is with Ravi") and offers **Settle directly**: Ravi pays Neha, one tap
+    closes both.
+- **In Money:**
+  - **With people** is a line under My money: what people hold of mine.
+  - **I hold for others** is a line under what I owe.
+  - A person can be marked **not sure** (a Quiet partner, say); their part then moves to "After what's coming".
+
+  ```
+  In hand = My money + With people (sure) + Stable debt − On cards − I hold for others
+  ```
+
+- **Quick amounts:** ₹15,000 is the default and is learnt per person. Send and Received are one tap each.
+
+## 4. SMS and UPI matching (automation)
+
+- Money already reads bank SMS. A UPI sent or received now also matches a person, by:
+  - UPI ID, then phone, then name (AI for short or garbled names, like "RAVI K", "R KUMAR").
+- A match is asked, never filed silently:
+  - "Received ₹15,000 from RAVI K: Ravi returned IPO money?" **Yes** · **Someone else** · **Not IPO**.
+  - **Always for Ravi** makes it my rule: later matches file with an Undo toast.
+- An outgoing match asks which round it's for, or **keep with them**.
+
+## 5. Allotment checks (ADR-0027)
+
+- **Adapters per registrar:**
+  - KFin, MUFG Intime (Link Intime), Bigshare, Cameo, Skyline, Purva and Maashitla, plus BSE's status page.
+  - Each takes a PAN or an application number.
+  - The registrar comes from the IPO's details.
+- **When:**
+  - From the allotment date at 18:00, then every 2 hours until all are known.
+  - Requests are spaced out (about 1 a second, slower where a registrar asks).
+- **Captcha:** never solved by machine.
+  - It goes to **Needs you**, all captchas in one sheet: type, next, done.
+  - My own demat's CDSL/NSDL credit SMS confirms mine too.
+- **No PAN and no application number:** the row says so. **Ask them** sends the Allotment template.
+- **PAN storage:**
+  - PANs are kept encrypted at rest (ADR-0011's envelope keys) and shown masked (ABCDE····F).
+  - They never reach logs or the AI.
+  - A person can be set **keep PAN in Vault only**: no automatic checks for them.
+
+## 6. My application and blocked money
+
+- Bank SMS for an ASBA block or UPI mandate ("₹14,964 blocked for IPO") becomes **My application** in that round,
+  and **Blocked for IPO** on that account in Money.
+  - Blocked money is still My money, but not free; Money shows it.
+- An unblock SMS releases it (Not allotted). A debit plus the demat credit means Allotted.
+- Without an SMS, **I applied** on the IPO card does the same by hand.
+
+## 7. Cash from a card for IPOs
+
+- **Cash from card** (0034 §5) gains a purpose: **For IPOs**.
+- **The cost** (charge + GST) is a cost of that month's IPOs.
+  - It is split over the rounds by the money sent while it was out.
+  - It shows in each round's profit and in the Book.
+- **The cash itself** is card debt, like any other, and counts in On cards until paid.
+- **Idle IPO cash:** money taken for IPOs and not sent within 3 days → "₹30,000 is idle. Pay it back and save
+  ₹600?"
+
+## 8. Decide: estimate, research, plan
+
+- **Sources (ADR-0028).** Each figure keeps its source and time.
+  - **Calendar and GMP:** IPO Guru (free plan: 300 calls a day now) and a second GMP source. The median is shown, and
+    sources that disagree by more than 5% are flagged. GMP is kept after it stops updating (it's history, not a hole).
+  - **Live subscription:** the exchanges' own bid pages, every 15 minutes while bidding, by category, with
+    applications. A paid feed is the fallback.
+  - **Documents:** the RHP from SEBI's public issues page; the anchor list and basis of offer price from the
+    exchanges.
+  - **News:** web search through the `ai` module.
+- **Research (AI, through the `ai` module), once per IPO, refreshed on the day it closes.** It reads the RHP and the
+  news and writes one card:
+  - what the company does;
+  - 3 years of revenue and profit;
+  - price to earnings against the peers the RHP lists;
+  - fresh issue vs offer for sale;
+  - anchors;
+  - the top 3 risks.
+    Every line links its page or article. It is advice to read, never an action (rule 4).
+- **Estimated listing gain** = GMP now, adjusted by subscription (QIB and retail) and the market's last 5 days,
+  fitted to ORVYN's own past IPOs. It shows a range and how close past estimates were ("last 20: within ±6%").
+- **Worth it?** For N accounts:
+  - expected allotments (0010 model) × lot × estimated gain;
+  - minus the card cash cost, partners' shares and sale costs;
+  - gives expected profit. Verdict: Apply with all · Apply with Ready only · Skip.
+- **Plan the month.**
+  - Every IPO this month on one timeline. Money comes back after allotment, so it can be reused.
+  - ORVYN finds the **peak** money needed.
+  - Against what people already hold, it gives the card cash to take, when, and its cost.
+  - The month's expected profit is shown next to that cost.
+
+## 9. People
+
+- **Add:**
+  - From the phone's contacts: Android picker, several at once; name and phone filled.
+  - On the web: type, or import a .vcf.
+- **Order:** Ready, then Ask first, then Quiet. Archived is under a filter.
+- **ORVYN suggests Quiet** after 3 asks with no reply in a row. One tap to agree.
+- **A person's page:**
+  - balance and its entries;
+  - every application with its outcome and profit;
+  - reply record ("answered 8 of 10, applied 7");
+  - PAN, application numbers, UPI, their share rule;
+  - buttons: Send, Received, Message, Quiet, Archive.
+
+## 10. The Book
+
+- **One table:** IPO · person · applied · allotted lots · sold at · gain · their share · my net · settled.
+  - Filter by year, person, outcome.
+  - Totals at the top: applied, allotted %, gross, costs, shares, net.
+- **Import my Excel sheet:**
+  - The AI maps the columns.
+  - A preview shows rows matched to IPOs and people.
+  - I confirm. Nothing is saved before that.
+- **Export** to Excel the same way.
+
+## 11. The partner's link
+
+- One page on their phone:
+  - What to apply for: lots, amount, by when.
+  - **Yes / Can't / Applying myself**, then **Applied**.
+  - What they hold of mine.
+  - Their result and share once allotted.
+- No sign-in. Revocable, it expires (0010).
+
+## Data (new or changed)
+
+| Table                    | What                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                          |
+| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                          |
+| `money_people_rules`     | "always this person" SMS rules                                                              |
+| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_vault_only, share rule, reply stats, person |
+| `ipo_applications`       | + for_person, application_no, registrar_result, checked_at                                  |
+| `ipo_checks`             | IPO, person, by (pan, application), state, captcha, result, at                              |
+| `ipo_issues`             | + registrar, rhp_url, research (jsonb), estimate (jsonb), gmp_sources (jsonb)               |
+| `money_groups`           | + purpose (`ipo`)                                                                           |
+| `ipo_book_imports`       | an Excel import: file, mapping, rows, state                                                 |
+
+`ipo_ledger` and `ipo_sources` move into `money_people_entries` (sources become a note or a card cash group).
+
+## API (summary)
+
+- `/money/people` (list, balances, entries, Settle directly), `/money/people/matches` (SMS asks, rules).
+- `/ipo/people` (profiles, way, PAN set or clear, contacts import).
+- `/ipo/rounds/:id/plan`, `/ipo/rounds/:id/ask`, `/ipo/rounds/:id/checks` (run, list, captcha answer).
+- `/ipo/issues/:id/research`, `/ipo/issues/:id/estimate`, `/ipo/month`, `/ipo/book` (list, export, import preview and
+  confirm).
+- The public `/p/:token` gains Can't, Applying myself and Applied.
+
+## Build order (each step shipped)
+
+1. Money with people (§3, §4), and IPO's ledger moved into it.
+2. People and ways of working, contacts, Quiet and Archive (§9); Plan it and Ask (§2).
+3. My application and blocked money (§6); card cash for IPOs (§7).
+4. Allotment checks (§5).
+5. Sources, live subscription, research, estimate, Plan the month (§8).
+6. The Book, Excel import and export (§10); the partner link (§11).
+
+## Acceptance criteria
+
+- [ ] AC1 Every balance with a person equals the sum of its entries. IPO and Money show the same figure. On-behalf
+      chains settle directly to zero (tests).
+- [ ] AC2 An SMS UPI to or from a known person is asked, never filed silently, unless I set "always" for them.
+      Undo works (tests).
+- [ ] AC3 Plan it puts Ready partners at Will apply and Ask-first at To ask, leaves Quiet out, and works out what to
+      send from what each holds.
+- [ ] AC4 Allotment checks fill results for every person with a PAN or application number. A captcha always goes to me
+      and is never solved by machine. PANs never appear in logs or AI calls (tests with fake registrars).
+- [ ] AC5 An ASBA block SMS makes My application and Blocked for IPO; unblock releases it.
+- [ ] AC6 Card cash for IPOs: its cost is split over the month's rounds, and its principal is counted as card debt.
+- [ ] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.
+- [ ] AC8 Excel import changes nothing until confirmed. Export round-trips.
+- [ ] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).
+
+## Open questions
+
+1. Count what people hold of mine in **My money** (proposed: yes, as "With people"), or only in "After what's
+   coming"?
+2. Default share rule for new partners: nothing, a fixed ₹ per allotment, or a % of profit?
+3. Live subscription from the exchanges' pages (free, may break) or the IPO Guru Standard plan (₹299 a month)?
+4. Keep PANs on the server, encrypted (needed for automatic checks), or in the Vault only (checks need you, one by
+   one)?
