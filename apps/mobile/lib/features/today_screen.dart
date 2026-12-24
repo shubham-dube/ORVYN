@@ -141,15 +141,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         builder: (context) {
           final l = context.orv;
           return PopScope(
-            canPop: !_selecting && !_history && isToday,
+            // never out of the app: on today's list, Back goes Home (spec 0025 Navigation)
+            canPop: false,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
               if (_selecting) {
                 _setSelecting(false);
               } else if (_history) {
                 setState(() => _history = false);
-              } else {
+              } else if (!isToday) {
                 ref.read(pickedDayProvider.notifier).pick(null);
+              } else {
+                context.go('/');
               }
             },
             child: Stack(

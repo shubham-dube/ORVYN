@@ -46,6 +46,8 @@ danger*`); the aliases (`glass edge muted faint field hairline track`) still res
   light (ink) and `raised` + `lineStrong` border in dark, 16 from the sides and bottom: Home · Today · **Capture**
   (a 52 px `accentFill` square, radius 17: tap opens the capture sheet, hold speaks) · Money · Spaces (a sheet with
   every other place: search + grid). The orb is retired; its jobs move to Capture.
+- **Back on the phone never leaves the app from a place other than Home:** it first closes what is open on top
+  (a sheet, a pushed page, a selection, another day in Today), then goes Home. Only Home lets Back leave.
 - **Web ≥ 1024 px:** a 280 px sidebar on `bg` with a hairline right edge: the ORVYN mark, notifications, a
   "Search or ask ⌘K" field and a **Capture** button (`C`), then places with a coloured 26 px icon tile and counts,
   grouped Daily (Home, Today, Drop, Mail, Chat) · Money (Money, Split, IPO desk, Brief) · Keep (Library, Vault) ·

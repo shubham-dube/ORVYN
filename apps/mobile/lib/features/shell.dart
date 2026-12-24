@@ -217,6 +217,21 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 }
 
+/// A section other than Home (spec 0025 Navigation): Back first closes what is open on top of it, then goes Home,
+/// never out of the app. Sections are reached with go(), which leaves nothing under them to go back to.
+class BackToHome extends StatelessWidget {
+  const BackToHome({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) context.go('/');
+    },
+    child: child,
+  );
+}
+
 /// The Spaces slot shows the place you are in, so you always know where you are.
 IconData _spacesIcon(String location) {
   for (final m in launcherModules) {

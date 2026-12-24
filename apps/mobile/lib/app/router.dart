@@ -112,45 +112,51 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/drop',
-            pageBuilder: (_, _) => const NoTransitionPage(child: DropScreen()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: DropScreen())),
           ),
           GoRoute(
             path: '/money',
             // ?ask=: a card link's ask, from its push (spec 0034 §4)
-            pageBuilder: (_, s) => NoTransitionPage(child: MoneyScreen(ask: s.uri.queryParameters['ask'])),
+            pageBuilder: (_, s) => NoTransitionPage(
+              child: BackToHome(child: MoneyScreen(ask: s.uri.queryParameters['ask'])),
+            ),
           ),
           GoRoute(
             path: '/library',
-            pageBuilder: (_, _) => const NoTransitionPage(child: LibraryScreen()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: LibraryScreen())),
           ),
           GoRoute(
             path: '/vault',
             // ?do=find / ?do=add: the app icon's shortcuts (spec 0015 A3)
-            pageBuilder: (_, s) => NoTransitionPage(child: VaultScreen(quick: s.uri.queryParameters['do'])),
+            pageBuilder: (_, s) => NoTransitionPage(
+              child: BackToHome(child: VaultScreen(quick: s.uri.queryParameters['do'])),
+            ),
           ),
           GoRoute(
             path: '/settings',
-            pageBuilder: (_, _) => const NoTransitionPage(child: SettingsScreen()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: SettingsScreen())),
           ),
           GoRoute(
             path: '/chat',
-            pageBuilder: (_, _) => const NoTransitionPage(child: ChatListScreen()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: ChatListScreen())),
           ),
           GoRoute(
             path: '/split',
-            pageBuilder: (_, _) => const NoTransitionPage(child: SplitListScreen()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: SplitListScreen())),
           ),
           GoRoute(
             path: '/ipo',
-            pageBuilder: (_, s) => NoTransitionPage(child: IpoScreen(pool: s.uri.queryParameters['tab'] == 'pool')),
+            pageBuilder: (_, s) => NoTransitionPage(
+              child: BackToHome(child: IpoScreen(pool: s.uri.queryParameters['tab'] == 'pool')),
+            ),
           ),
           GoRoute(
             path: '/brief',
-            pageBuilder: (_, _) => const NoTransitionPage(child: BriefScreen()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: BriefScreen())),
           ),
           GoRoute(
             path: '/assistant',
-            pageBuilder: (_, s) => NoTransitionPage(child: assistantRoute(s)),
+            pageBuilder: (_, s) => NoTransitionPage(child: BackToHome(child: assistantRoute(s))),
           ),
         ],
       ),
