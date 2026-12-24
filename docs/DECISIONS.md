@@ -2,6 +2,16 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-24 (spec 0036, Apply)
+
+| #        | Topic          | Decision                                                                                                      |
+| -------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| D-0036-1 | Where it lives | In ORVYN, with JobOS's form engine ported (changes D3; left to Claude). JobOS keeps finding and scoring jobs. |
+| D-0036-2 | Vault          | One Start per batch allows filling logins for that batch (ADR-0031).                                          |
+| D-0036-3 | LinkedIn       | ORVYN presses Apply too, at a person's pace, with a daily limit. The risk to the account is accepted.         |
+| D-0036-4 | New accounts   | Made without asking, listed in the batch.                                                                     |
+| D-0036-5 | Submit         | Always pressed by the founder.                                                                                |
+
 ## Decided — 2026-12-22 (spec 0034, Money v3, by the founder: "it's final")
 
 | #        | Topic              | Decision                                                                                                                    |

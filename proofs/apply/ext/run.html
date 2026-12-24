@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>ORVYN Apply (proof)</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    font: 14px/1.5 system-ui;
+  }
+  body {
+    max-width: 860px;
+    margin: 32px auto;
+    padding: 0 20px;
+  }
+  h1 {
+    font-size: 20px;
+  }
+  h2 {
+    font-size: 15px;
+    margin-top: 28px;
+  }
+  textarea,
+  input,
+  select {
+    font: inherit;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 9px;
+    border: 1px solid #8886;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+  }
+  button {
+    font: inherit;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid #8886;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  button.main {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #fff;
+  }
+  .job {
+    border: 1px solid #8884;
+    border-radius: 12px;
+    padding: 14px;
+    margin: 12px 0;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .url {
+    overflow-wrap: anywhere;
+    opacity: 0.7;
+    font-size: 12px;
+  }
+  .state {
+    font-weight: 600;
+  }
+  label {
+    display: block;
+    margin: 10px 0;
+  }
+  small {
+    opacity: 0.7;
+  }
+  pre {
+    white-space: pre-wrap;
+    font-size: 12px;
+    opacity: 0.85;
+  }
+  option {
+    color: #000;
+  }
+</style>
+<h1>ORVYN Apply <small>(proof)</small></h1>
+<p>It fills, you submit. There is no code in here that can press Submit.</p>
+<h2>1. My details</h2>
+<div class="row">
+  <label>details.json <input type="file" id="details" accept=".json" /></label
+  ><label>Resume (PDF) <input type="file" id="resume" accept=".pdf" /></label>
+</div>
+<div id="me"></div>
+<h2>2. Job links</h2>
+<textarea id="links" rows="4" placeholder="Paste links or any text with links in it"></textarea>
+<p><button class="main" id="start">Start</button></p>
+<h2>3. Applications</h2>
+<div id="jobs"></div>
+<script type="module" src="run.js"></script>
