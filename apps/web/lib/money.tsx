@@ -15,6 +15,10 @@ import {
   MONEY_CATEGORY,
   MONEY_DAY,
   MONEY_GROUP,
+  MONEY_PERSON,
+  MONEY_PERSON_ENTRY,
+  type Person,
+  type PersonEntry,
   MONEY_IMPORT,
   MONEY_IOU,
   MONEY_EXPECTED,
@@ -59,6 +63,14 @@ interface MoneyCtx {
   days: MoneyDay[];
   /** spec 0034 step 5: cash taken from a card (written by the server) */
   groups: MoneyGroup[];
+  /** spec 0035 §3: people money is with, and every movement with them */
+  people: Person[];
+  personEntries: PersonEntry[];
+  savePerson(id: string | null, f: Partial<Person>): Promise<string>;
+  addPersonEntry(
+    f: Omit<Partial<PersonEntry>, 'id'> & Pick<PersonEntry, 'personId' | 'amountMinor'>,
+  ): Promise<string>;
+  removePersonEntry(id: string): Promise<void>;
   /** statements brought in (dates and counts only), newest first */
   imports: MoneyImport[];
   /** write one of the step 2 lists */
@@ -101,12 +113,14 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [expected, setExpected] = useState<Expected[]>([]);
   const [days, setDays] = useState<MoneyDay[]>([]);
   const [groups, setGroups] = useState<MoneyGroup[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [personEntries, setPersonEntries] = useState<PersonEntry[]>([]);
   const [imports, setImports] = useState<MoneyImport[]>([]);
   const [ready, setReady] = useState(false);
   const setupAsked = useRef(false);
 
   const reload = useCallback(async () => {
-    const [a, c, t, b, d, po, pt, st, ex, dy, gr, im] = await Promise.all([
+    const [a, c, t, b, d, po, pt, st, ex, dy, gr, im, pe, pen] = await Promise.all([
       client.list<Account>(MONEY_ACCOUNT),
       client.list<Category>(MONEY_CATEGORY),
       client.list<Transaction>(MONEY_TRANSACTION),
@@ -119,7 +133,13 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       client.list<MoneyDay>(MONEY_DAY),
       client.list<MoneyGroup>(MONEY_GROUP),
       client.list<MoneyImport>(MONEY_IMPORT),
+      client.list<Person>(MONEY_PERSON),
+      client.list<PersonEntry>(MONEY_PERSON_ENTRY),
     ]);
+    setPeople(
+      pe.map((x) => ({ ...x, aliases: x.aliases ?? [], sure: x.sure ?? true, archived: !!x.archived })),
+    );
+    setPersonEntries([...pen].sort((x, y) => y.on.localeCompare(x.on)));
     setImports([...im].sort((x, y) => (y.to ?? '').localeCompare(x.to ?? '')));
     setGroups(gr.map((g) => ({ ...g, arrivalIds: g.arrivalIds ?? [], state: g.state ?? 'on_the_way' })));
     setDays([...dy].sort((x, y) => x.day.localeCompare(y.day)));
@@ -168,6 +188,8 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       expected,
       days,
       groups,
+      people,
+      personEntries,
       imports,
       put: (entity, id, f) =>
         write(async (c) => (id ? (await c.upsert(entity, f, id), id) : c.upsert(entity, f))),
@@ -175,6 +197,17 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       saveIou: (id, f) =>
         write(async (c) => (id ? (await c.upsert(MONEY_IOU, f, id), id) : c.upsert(MONEY_IOU, f))),
       removeIou: (id) => write((c) => c.remove(MONEY_IOU, id)),
+      savePerson: (id, f) =>
+        write(async (c) => (id ? (await c.upsert(MONEY_PERSON, f, id), id) : c.upsert(MONEY_PERSON, f))),
+      addPersonEntry: (f) =>
+        write((c) =>
+          c.upsert(MONEY_PERSON_ENTRY, {
+            on: new Date().toISOString(),
+            kind: f.amountMinor > 0 ? 'sent' : 'received',
+            ...f,
+          }),
+        ),
+      removePersonEntry: (id) => write((c) => c.remove(MONEY_PERSON_ENTRY, id)),
       categoryBySlug: bySlug,
       addTransaction: (f) => write((c) => c.upsert(MONEY_TRANSACTION, { source: 'manual', ...f })),
       updateTransaction: (id, f) => write(async (c) => void (await c.upsert(MONEY_TRANSACTION, f, id))),
@@ -264,6 +297,8 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     expected,
     days,
     groups,
+    people,
+    personEntries,
     imports,
     write,
   ]);

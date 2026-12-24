@@ -18,6 +18,7 @@ import 'money_cards.dart' show cardsViewProvider, J;
 import 'money_history_page.dart' show Fig, figsProvider;
 import 'money_kit.dart';
 import 'money_now.dart' show NowSheet;
+import 'money_people.dart' show WithPeople;
 import 'money_spending.dart' show CaptureCard;
 
 /// Now (the Money redesign, "PNow"): In hand with its two bars, what needs me, where my money is, why In hand changed
@@ -84,6 +85,7 @@ class NowPage extends ConsumerWidget {
       const CaptureCard(compact: true),
       const _NeedsYou(),
       _WhereMyMoneyIs(onAccounts: () => onView('accounts')),
+      const WithPeople(),
       const _WhyItChanged(),
       const _Stable(),
       const _Dues(),
@@ -268,8 +270,8 @@ class _InHand extends ConsumerWidget {
     final y = DateTime(now.year, now.month, now.day).subtract(const Duration(seconds: 1));
     final before = s.anyKnown ? ref.watch(standingDataProvider).at(y).inHandMinor : null;
     final short = s.short;
-    final cover = s.stableDebtMinor + s.myMoneyMinor;
-    final scale = [cover, s.onCardsMinor, 1].reduce((a, b) => a > b ? a : b).toDouble();
+    final cover = s.stableDebtMinor + s.myMoneyMinor + s.withPeopleMinor;
+    final scale = [cover, s.onCardsMinor + s.holdForOthersMinor, 1].reduce((a, b) => a > b ? a : b).toDouble();
     final words = short
         ? 'You owe ${money(s.onCardsMinor)} on cards. Your money ${money(s.myMoneyMinor)} plus stable debt '
               '${money(s.stableDebtMinor)} leaves you ${money(-s.inHandMinor)} short.'
@@ -321,7 +323,7 @@ class _InHand extends ConsumerWidget {
                     const SizedBox(height: 8),
                     Container(
                       height: 22,
-                      width: part(s.onCardsMinor),
+                      width: part(s.onCardsMinor + s.holdForOthersMinor),
                       decoration: BoxDecoration(color: ink.cards, borderRadius: BorderRadius.circular(7)),
                     ),
                     const SizedBox(height: 6),
@@ -331,7 +333,7 @@ class _InHand extends ConsumerWidget {
                         // stable debt and the part of my money that covers the cards, then what is left: In hand;
                         // or, short, the gap to the cards' line drawn as an outline
                         final hand = s.inHandMinor > 0 ? s.inHandMinor : 0;
-                        final mineShown = (s.myMoneyMinor - hand).clamp(0, 1 << 50);
+                        final mineShown = (s.myMoneyMinor + s.withPeopleMinor - hand).clamp(0, 1 << 50);
                         final gap = short ? -s.inHandMinor : 0;
                         final rest = (scale - s.stableDebtMinor - mineShown - hand - gap).clamp(0, 1 << 50).toInt();
                         int f(int m) => (m / scale * 1000).round();
@@ -385,6 +387,15 @@ class _InHand extends ConsumerWidget {
                       children: [
                         KeyDot(colour: ink.hatchB, label: 'Stable debt', value: money(s.stableDebtMinor)),
                         KeyDot(colour: ink.mine, label: 'My money', value: money(s.myMoneyMinor)),
+                        if (s.withPeopleMinor != 0)
+                          KeyDot(colour: ink.mine, label: 'With people', value: money(s.withPeopleMinor)),
+                        if (s.holdForOthersMinor != 0)
+                          KeyDot(
+                            colour: ink.cards,
+                            hatched: true,
+                            label: 'I hold for others',
+                            value: money(s.holdForOthersMinor),
+                          ),
                         KeyDot(
                           colour: short ? ink.bad : ink.hand,
                           label: short ? 'Short' : 'In hand',

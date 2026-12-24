@@ -143,6 +143,8 @@ export const ipoPartners = pgTable(
     share: jsonb('share').$type<ShareRule>().notNull(),
     active: boolean('active').notNull().default(true),
     notes: text('notes').notNull().default(''),
+    /** the same person in Money (spec 0035 §3); their balance lives there */
+    personId: uuid('person_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

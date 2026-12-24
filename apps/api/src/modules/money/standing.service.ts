@@ -21,6 +21,8 @@ import {
   moneyPools,
   moneyStable,
   moneyTransactions,
+  moneyPeople,
+  moneyPeopleEntries,
 } from './money.schema';
 
 /**
@@ -79,7 +81,7 @@ export class StandingService {
   ): Promise<Omit<StandingInput, 'asOf'> & { txs: (DayTx & { id: string })[] }> {
     const live = <T extends { ownerId: unknown; deletedAt: unknown }>(t: T) =>
       and(eq(t.ownerId as never, ownerId), isNull(t.deletedAt as never));
-    const [accounts, pools, pointRows, stable, expected, groups] = await Promise.all([
+    const [accounts, pools, pointRows, stable, expected, groups, people, entries] = await Promise.all([
       this.db.select().from(moneyAccounts).where(live(moneyAccounts)),
       this.db.select().from(moneyPools).where(live(moneyPools)),
       this.db.select().from(moneyPoints).where(live(moneyPoints)),
@@ -89,7 +91,14 @@ export class StandingService {
         .from(moneyExpected)
         .where(and(live(moneyExpected), isNull(moneyExpected.doneAt))),
       this.db.select().from(moneyGroups).where(live(moneyGroups)),
+      this.db.select().from(moneyPeople).where(live(moneyPeople)),
+      this.db
+        .select({ personId: moneyPeopleEntries.personId, amountMinor: moneyPeopleEntries.amountMinor })
+        .from(moneyPeopleEntries)
+        .where(live(moneyPeopleEntries)),
     ]);
+    const owed = new Map<string, number>();
+    for (const e of entries) owed.set(e.personId, (owed.get(e.personId) ?? 0) + e.amountMinor);
     const points: BalancePoint[] = pointRows.map((p) => ({
       accountId: p.accountId,
       poolId: p.poolId,
@@ -158,6 +167,7 @@ export class StandingService {
       txs: txs.map((t) => ({ ...t, occurredAt: t.occurredAt.toISOString() })),
       stable: stable.map((s) => ({ key: s.key, name: s.name, amountMinor: s.amountMinor, from: s.from })),
       expected: expected.map((e) => ({ id: e.id, name: e.name, amountMinor: e.amountMinor, by: e.by })),
+      people: people.map((p) => ({ balanceMinor: owed.get(p.id) ?? 0, sure: p.sure, archived: p.archived })),
       cash: groups.map((g) => ({
         id: g.id,
         chargeIds: g.chargeIds,

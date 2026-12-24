@@ -20,3 +20,4 @@ export * from './statement';
 export * from './cards';
 export * from './card-share';
 export * from './spend-change';
+export * from './people';

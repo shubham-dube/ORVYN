@@ -619,6 +619,65 @@
         "inHandMinor": 4940000,
         "onTheWayMinor": 2940000
       }
+    },
+    {
+      "name": "money with people: sure ones count in In hand, not sure ones after what's coming, what I hold of others' counts against",
+      "input": {
+        "asOf": "2026-12-20T12:00:00.000Z",
+        "accounts": [
+          {
+            "id": "b1",
+            "name": "Federal Savings",
+            "kind": "bank"
+          }
+        ],
+        "points": [
+          {
+            "accountId": "b1",
+            "at": "2026-12-20T09:00:00.000Z",
+            "amountMinor": 5000000,
+            "source": "person",
+            "kind": "balance",
+            "poolId": null
+          }
+        ],
+        "txs": [],
+        "expected": [
+          {
+            "id": "e1",
+            "name": "Salary",
+            "amountMinor": 1000000,
+            "by": "2026-12-31"
+          }
+        ],
+        "people": [
+          {
+            "balanceMinor": 1500000,
+            "sure": true
+          },
+          {
+            "balanceMinor": 3000000,
+            "sure": false
+          },
+          {
+            "balanceMinor": -1500000,
+            "sure": true
+          },
+          {
+            "balanceMinor": 0,
+            "sure": true,
+            "archived": true
+          }
+        ]
+      },
+      "expect": {
+        "myMoneyMinor": 5000000,
+        "withPeopleMinor": 1500000,
+        "withPeopleMaybeMinor": 3000000,
+        "holdForOthersMinor": 1500000,
+        "inHandMinor": 5000000,
+        "afterExpectedMinor": 9000000
+      }
     }
   ],
   "stableOn": [

@@ -303,8 +303,17 @@ class Standing {
     required this.unknown,
     required this.anyKnown,
     this.onTheWay = const [],
+    this.withPeopleMinor = 0,
+    this.withPeopleMaybeMinor = 0,
+    this.holdForOthersMinor = 0,
   });
   final int myMoneyMinor;
+
+  /// money with people (spec 0035 §3): what sure people hold of mine (in In hand), what unsure ones hold (after
+  /// what's coming), and what I hold of others' (against In hand)
+  final int withPeopleMinor;
+  final int withPeopleMaybeMinor;
+  final int holdForOthersMinor;
 
   /// cash from a card not yet in the bank; part of My money
   final List<({String id, int amountMinor, String since})> onTheWay;
@@ -321,9 +330,9 @@ class Standing {
   final List<String> unknown;
   final bool anyKnown;
 
-  int get inHandMinor => myMoneyMinor + stableDebtMinor - onCardsMinor;
+  int get inHandMinor => myMoneyMinor + withPeopleMinor + stableDebtMinor - onCardsMinor - holdForOthersMinor;
   bool get short => inHandMinor < 0;
-  int get afterExpectedMinor => inHandMinor + expectedMinor;
+  int get afterExpectedMinor => inHandMinor + expectedMinor + withPeopleMaybeMinor;
   int get allClearedMinor => myMoneyMinor - onCardsMinor;
 }
 
@@ -449,6 +458,7 @@ Standing standing({
   List<StablePart> stable = const [],
   List<ExpectedMoney> expected = const [],
   List<CashGroup> cash = const [],
+  List<({int balanceMinor, bool sure, bool archived})> people = const [],
   required String asOf,
 
   /// the person's own day at that moment (YYYY-MM-DD), for stable debt; the UTC day when not given
@@ -556,7 +566,21 @@ Standing standing({
       if (e.doneAt == null) e,
   ];
   notExplained.sort((a, b) => b.at.compareTo(a.at));
+  var withPeople = 0, withPeopleMaybe = 0, holdForOthers = 0;
+  for (final p in people) {
+    if (p.archived && p.balanceMinor == 0) continue;
+    if (p.balanceMinor < 0) {
+      holdForOthers -= p.balanceMinor;
+    } else if (p.sure) {
+      withPeople += p.balanceMinor;
+    } else {
+      withPeopleMaybe += p.balanceMinor;
+    }
+  }
   return Standing(
+    withPeopleMinor: withPeople,
+    withPeopleMaybeMinor: withPeopleMaybe,
+    holdForOthersMinor: holdForOthers,
     myMoneyMinor: mine,
     onCardsMinor: onCards,
     stableDebtMinor: st.fold(0, (s, p) => s + p.amountMinor),

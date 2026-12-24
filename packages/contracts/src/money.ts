@@ -24,6 +24,9 @@ export const MONEY_DAY = 'money.day';
 export const MONEY_IMPORT = 'money.import';
 /** spec 0034 step 5: cash taken from a card (charge, arrival, cost), written by the server only */
 export const MONEY_GROUP = 'money.group';
+/** spec 0035 §3: people money is with, and every movement with them (ADR-0026) */
+export const MONEY_PERSON = 'money.person';
+export const MONEY_PERSON_ENTRY = 'money.person_entry';
 
 /** One line typed somewhere small ("spent 240 lunch"). Nothing is saved by reading it. */
 export const SpendRequest = z
@@ -689,3 +692,80 @@ export interface CardsView {
     loanMinor: number | null;
   }[];
 }
+
+// ------------------------------------------------------------------ money with people (spec 0035 §3, ADR-0026)
+
+/** Someone money is with: a friend who applies to IPOs for you, family, anyone you send money to and get back. */
+export const PersonFields = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().trim().max(20).default(''),
+  upi: z.string().trim().max(80).default(''),
+  relation: z.string().trim().max(40).default(''),
+  /** counted in "In hand"; when not sure, what they hold waits under "After what's coming" */
+  sure: z.boolean().default(true),
+  archived: z.boolean().default(false),
+  /** the amount usually sent, learnt from what was sent before (₹15,000 at first) */
+  quickMinor: z.number().int().positive().max(1_000_000_000_00).default(1_500_000),
+  /** how bank messages name them ("RAVI K"), learnt from answers */
+  aliases: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+});
+export type PersonFields = z.infer<typeof PersonFields>;
+export type Person = PersonFields & { id: string };
+
+/**
+ * One movement with a person. Plus: they hold more of mine (I sent it). Minus: they gave back, or I hold theirs.
+ * A balance is only ever the sum of these.
+ */
+export const PersonEntryFields = z.object({
+  personId: z.string().uuid(),
+  amountMinor: z
+    .number()
+    .int()
+    .min(-1_000_000_000_00)
+    .max(1_000_000_000_00)
+    .refine((n) => n !== 0, 'not zero'),
+  on: isoDateTime,
+  kind: z.enum(['sent', 'received', 'result', 'adjust', 'settle']).default('sent'),
+  /** what it was for: 'ipo' (with its round), or nothing */
+  tag: z.enum(['ipo']).nullable().default(null),
+  roundId: z.string().uuid().nullable().default(null),
+  /** done for someone else: Neha's money, sent to Ravi to apply for her */
+  forPersonId: z.string().uuid().nullable().default(null),
+  /** who actually paid, as a note ("Bhai, from his account"); the money is still mine */
+  paidBy: z.string().max(80).default(''),
+  note: z.string().max(500).default(''),
+  /** the bank payment it came from */
+  txId: z.string().uuid().nullable().default(null),
+  /** written by IPO for this journal entry; only the server writes these */
+  ipoEntryId: z.string().uuid().nullable().default(null),
+});
+export type PersonEntryFields = z.infer<typeof PersonEntryFields>;
+export type PersonEntry = PersonEntryFields & { id: string };
+
+/** The sum of a person's entries: what they hold of mine (+) or I hold of theirs (−). */
+export const personBalance = (personId: string, entries: Pick<PersonEntry, 'personId' | 'amountMinor'>[]) =>
+  entries.reduce((s, e) => (e.personId === personId ? s + e.amountMinor : s), 0);
+
+/** "Settle directly": the one who holds it pays the one it belongs to; both balances move by the amount. */
+export const SettleDirectRequest = z
+  .object({
+    fromId: z.string().uuid(),
+    toId: z.string().uuid(),
+    amountMinor: z.number().int().positive().max(1_000_000_000_00),
+    on: isoDateTime.optional(),
+  })
+  .strict();
+export type SettleDirectRequest = z.infer<typeof SettleDirectRequest>;
+
+/** An answer to "Received ₹15,000 from RAVI K: Ravi returned money?" */
+export const PersonMatchAnswer = z
+  .object({
+    txId: z.string().uuid(),
+    /** the person it was, or null: nobody (it's not money with a person) */
+    personId: z.string().uuid().nullable(),
+    roundId: z.string().uuid().nullable().optional(),
+    /** from now on, file this name as this person without asking (with an Undo) */
+    always: z.boolean().default(false),
+  })
+  .strict();
+export type PersonMatchAnswer = z.infer<typeof PersonMatchAnswer>;

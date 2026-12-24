@@ -177,6 +177,10 @@ export interface Standing {
   expectedMinor: number;
   afterExpectedMinor: number;
   allClearedMinor: number;
+  /** what people hold of mine (sure ones, counted in In hand), not sure ones, and what I hold of others' */
+  withPeopleMinor: number;
+  withPeopleMaybeMinor: number;
+  holdForOthersMinor: number;
   /** cash from a card not yet in the bank; part of My money */
   onTheWayMinor: number;
   onTheWay: { id: string; amountMinor: number; since: string }[];
@@ -298,6 +302,13 @@ export function stableOn(parts: StablePartIn[], day: string) {
     .sort((a, b) => b.amountMinor - a.amountMinor || a.name.localeCompare(b.name));
 }
 
+/** A person and their balance (the sum of their entries); not sure = waits under "after what's coming". */
+export interface PersonIn {
+  balanceMinor: number;
+  sure: boolean;
+  archived?: boolean;
+}
+
 export interface StandingInput {
   accounts: StandingAccountIn[];
   pools?: PoolIn[];
@@ -307,6 +318,8 @@ export interface StandingInput {
   expected?: ExpectedIn[];
   /** cash taken from cards (spec 0034 §5) */
   cash?: CashGroupIn[];
+  /** money with people (spec 0035 §3): each person's balance, + they hold mine, − I hold theirs */
+  people?: PersonIn[];
   /** the moment it's worked out for (ISO) */
   asOf: string;
   /** the person's own day at that moment (YYYY-MM-DD), for stable debt; the UTC day when not given */
@@ -397,7 +410,16 @@ export function standing(input: StandingInput): Standing {
   const stableDebt = stable.reduce((s, p) => s + p.amountMinor, 0);
   const expected = (input.expected ?? []).filter((e) => !e.doneAt);
   const expectedMinor = expected.reduce((s, e) => s + e.amountMinor, 0);
-  const inHand = mine + stableDebt - onCards;
+  let withPeople = 0;
+  let withPeopleMaybe = 0;
+  let holdForOthers = 0;
+  for (const p of input.people ?? []) {
+    if (p.archived && p.balanceMinor === 0) continue;
+    if (p.balanceMinor < 0) holdForOthers -= p.balanceMinor;
+    else if (p.sure) withPeople += p.balanceMinor;
+    else withPeopleMaybe += p.balanceMinor;
+  }
+  const inHand = mine + withPeople + stableDebt - onCards - holdForOthers;
   return {
     myMoneyMinor: mine,
     onCardsMinor: onCards,
@@ -405,7 +427,10 @@ export function standing(input: StandingInput): Standing {
     inHandMinor: inHand,
     short: inHand < 0,
     expectedMinor,
-    afterExpectedMinor: inHand + expectedMinor,
+    afterExpectedMinor: inHand + expectedMinor + withPeopleMaybe,
+    withPeopleMinor: withPeople,
+    withPeopleMaybeMinor: withPeopleMaybe,
+    holdForOthersMinor: holdForOthers,
     allClearedMinor: mine - onCards,
     onTheWayMinor,
     onTheWay,

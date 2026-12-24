@@ -110,7 +110,11 @@ class StandingData {
     this.stable,
     this.expected, [
     this.groups = const [],
+    this.people = const [],
   ]);
+
+  /// money with people (spec 0035 §3): each person's balance, and whether it's sure to come back
+  final List<({int balanceMinor, bool sure, bool archived})> people;
   final List<AccountItem> accounts;
   final List<TxItem> txs;
   final List<MoneyRow> pools;
@@ -173,6 +177,7 @@ class StandingData {
       for (final g in groups)
         if (g.data['chargedAt'] is String) CashGroup.fromJson(g.json),
     ],
+    people: people,
   );
 }
 
@@ -185,6 +190,14 @@ final standingDataProvider = Provider<StandingData>(
     ref.watch(stableProvider).value ?? const [],
     ref.watch(expectedProvider).value ?? const [],
     ref.watch(groupsProvider).value ?? const [],
+    [
+      for (final b in ref.watch(peopleBalancesProvider))
+        (
+          balanceMinor: b.balanceMinor,
+          sure: b.person.data['sure'] != false,
+          archived: b.person.data['archived'] == true,
+        ),
+    ],
   ),
 );
 

@@ -54,6 +54,7 @@ import {
 } from './money-kit';
 import { ExpectedEditor, howKnown, useStanding, useStandingInput } from './money-now';
 import { rupees } from './money-cards-page';
+import { WithPeople } from './money-people';
 
 const dayIn = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone() }).format(d);
 const addDays = (day: string, n: number) => {
@@ -94,6 +95,7 @@ export function NowPage() {
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4">
           <WhereMyMoneyIs />
+          <WithPeople />
           <NeedsYou suggestions={cards.data?.suggestions ?? []} reload={cards.load} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
@@ -270,8 +272,10 @@ function InHand() {
   const short = s.inHandMinor < 0;
   const [coming, setComing] = useState(false);
   // the two rows share one scale: what covers the cards, and what's owed on them
-  const cover = s.stableDebtMinor + s.myMoneyMinor;
-  const scale = Math.max(cover, s.onCardsMinor, 1);
+  const cover = s.stableDebtMinor + s.myMoneyMinor + s.withPeopleMinor;
+  const scale = Math.max(cover, s.onCardsMinor + s.holdForOthersMinor, 1);
+  // what people hold of mine counts with my money; what I hold of theirs is owed, like the cards
+  const ours = s.myMoneyMinor + s.withPeopleMinor;
   const label = short
     ? `You owe ${money(s.onCardsMinor)} on cards. Your money ${money(s.myMoneyMinor)} plus stable debt ${money(s.stableDebtMinor)} leaves you ${money(-s.inHandMinor)} short.`
     : `You owe ${money(s.onCardsMinor)} on cards. Your money ${money(s.myMoneyMinor)} plus stable debt ${money(s.stableDebtMinor)} covers it with ${money(s.inHandMinor)} left over.`;
@@ -341,12 +345,19 @@ function InHand() {
         <div className="flex">
           <Key colour="var(--orv-chart-cards)" label="On cards" value={money(s.onCardsMinor)} />
         </div>
-        <Bar parts={[{ share: s.onCardsMinor / scale, colour: 'var(--orv-chart-cards)' }]} />
+        <Bar
+          parts={[
+            { share: s.onCardsMinor / scale, colour: 'var(--orv-chart-cards)' },
+            ...(s.holdForOthersMinor
+              ? [{ share: s.holdForOthersMinor / scale, colour: 'var(--orv-chart-cards)', hatch: true }]
+              : []),
+          ]}
+        />
         <Bar
           parts={[
             { share: s.stableDebtMinor / scale, colour: '', hatch: true },
             {
-              share: (short ? s.myMoneyMinor : s.myMoneyMinor - s.inHandMinor) / scale,
+              share: (short ? ours : ours - s.inHandMinor) / scale,
               colour: 'var(--orv-chart-mine)',
             },
             short
@@ -357,6 +368,12 @@ function InHand() {
         <div className="flex flex-wrap gap-x-[22px] gap-y-1">
           <Key hatch label="Stable debt" value={money(s.stableDebtMinor)} />
           <Key colour="var(--orv-chart-mine)" label="My money" value={money(s.myMoneyMinor)} />
+          {s.withPeopleMinor ? (
+            <Key colour="var(--orv-chart-mine)" label="With people" value={money(s.withPeopleMinor)} />
+          ) : null}
+          {s.holdForOthersMinor ? (
+            <Key hatch label="I hold for others" value={money(s.holdForOthersMinor)} />
+          ) : null}
           {short ? (
             <Key colour="var(--orv-chart-bad)" label="Short" value={money(-s.inHandMinor)} />
           ) : (

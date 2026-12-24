@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ENV, type Env } from '../../config/env';
+import { MoneyModule } from '../money/money.module';
 import { SyncModule } from '../sync/sync.module';
 import { IpoFeed, IpoGuruFeed, NoFeed } from './feed';
 import { IpoController, PartnerLinkController } from './ipo.controller';
@@ -8,7 +9,7 @@ import { PoolService } from './pool.service';
 
 /** The IPO desk and the IPO Pool (spec 0010). Owns every ipo_* table. */
 @Module({
-  imports: [SyncModule],
+  imports: [SyncModule, MoneyModule],
   providers: [
     IpoService,
     PoolService,

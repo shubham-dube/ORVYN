@@ -27,6 +27,10 @@ import {
   ImportFields,
   MONEY_IMPORT,
   MONEY_GROUP,
+  MONEY_PERSON,
+  MONEY_PERSON_ENTRY,
+  PersonEntryFields,
+  PersonFields,
   GroupFields,
 } from '@orvyn/contracts';
 import { mergeSighting } from '@orvyn/money';
@@ -58,7 +62,10 @@ import {
   moneyDays,
   moneyImports,
   moneyGroups,
+  moneyPeople,
+  moneyPeopleEntries,
 } from './money.schema';
+import { PeopleService } from './people.service';
 import { StatementsService } from './statements.service';
 import { CardsService } from './cards.service';
 import { DaysService } from './days.service';
@@ -308,6 +315,40 @@ class MoneyEntities implements OnModuleInit {
         },
       }),
     );
+    // money with people (spec 0035 §3): anyone can write people; IPO's entries are the server's alone
+    this.registry.register(
+      tableEntity({ name: MONEY_PERSON, entitlement: 'money', table: moneyPeople, schema: PersonFields }),
+    );
+    const isIpo = async (tx: Tx, ownerId: string, id: string) => {
+      const [r] = await tx
+        .select({ tag: moneyPeopleEntries.tag })
+        .from(moneyPeopleEntries)
+        .where(and(eq(moneyPeopleEntries.id, id), eq(moneyPeopleEntries.ownerId, ownerId)));
+      return r?.tag === 'ipo';
+    };
+    const entries = tableEntity({
+      name: MONEY_PERSON_ENTRY,
+      entitlement: 'money',
+      table: moneyPeopleEntries,
+      schema: PersonEntryFields,
+      timestamps: ['on'],
+      validate: async (tx, ownerId, f, id, isNew) => {
+        await mine(tx, moneyPeople, ownerId, f.personId, 'person');
+        await mine(tx, moneyPeople, ownerId, f.forPersonId, 'person');
+        await mine(tx, moneyTransactions, ownerId, f.txId, 'payment');
+        if (serverOrigin.getStore()) return;
+        if (f.tag === 'ipo' || f.ipoEntryId || (!isNew && (await isIpo(tx, ownerId, id))))
+          throw new Rejected('IPO entries are written by IPO');
+      },
+    });
+    this.registry.register({
+      ...entries,
+      async remove(tx, ownerId, id) {
+        if (!serverOrigin.getStore() && (await isIpo(tx, ownerId, id)))
+          throw new Rejected('IPO entries are written by IPO');
+        return entries.remove(tx, ownerId, id);
+      },
+    });
   }
 }
 
@@ -321,9 +362,10 @@ class MoneyEntities implements OnModuleInit {
     MoneyEntities,
     AccountsService,
     ReviewService,
+    PeopleService,
     MailCaptureService,
   ],
   controllers: [MoneyController],
-  exports: [ReviewService, AccountsService, StandingService, DaysService],
+  exports: [ReviewService, AccountsService, StandingService, DaysService, PeopleService],
 })
 export class MoneyModule {}

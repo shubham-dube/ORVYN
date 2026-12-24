@@ -26,6 +26,8 @@ import {
   BringInRequest,
   CashArrivedRequest,
   CashGroupRequest,
+  PersonMatchAnswer,
+  SettleDirectRequest,
 } from '@orvyn/contracts';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { instantAt, wallIn } from '@orvyn/today-parse';
@@ -43,6 +45,7 @@ import { CardsService } from './cards.service';
 import { MailCaptureService } from './mail.service';
 import { todaySettings } from '../today/today.schema';
 import { ReviewService } from './review.service';
+import { PeopleService } from './people.service';
 import { badRequest, notFound } from '../../common/errors';
 
 const NS = '8f3b2c1d-4e5a-4b6c-9d7e-0f1a2b3c4d5e';
@@ -67,6 +70,7 @@ export class MoneyController {
     private readonly days: DaysService,
     private readonly statements: StatementsService,
     private readonly cardsSvc: CardsService,
+    private readonly peopleSvc: PeopleService,
   ) {}
 
   /** Cards (spec 0034 §4, §5): cash from a card, cost of debt, dues for 30 days with the cheapest cover. */
@@ -425,6 +429,38 @@ export class MoneyController {
     if (b.action === 'category' && !b.categoryId) throw badRequest('category_needed', 'Pick a category.');
     if (!(await this.review.remember(a.userId, b.merchant, b.action, b.categoryId ?? null, b.always)))
       throw notFound();
+  }
+
+  // ------------------------------------------------------------------ money with people (spec 0035 §3–§4)
+
+  /** Each person and what they hold of mine (+) or I hold of theirs (−): always the sum of their entries. */
+  @Get('people')
+  people(@Auth() a: AuthContext) {
+    return this.peopleSvc.balances(a.userId);
+  }
+
+  /** "Settle directly": one person pays another what I'd otherwise pass along. */
+  @Post('people/settle')
+  settleDirect(@Auth() a: AuthContext, @Body(new ZodPipe(SettleDirectRequest)) b: SettleDirectRequest) {
+    return this.peopleSvc.settleDirect(a.userId, b);
+  }
+
+  /** "Was this payment with Ravi?" answered in the app. */
+  @Post('people/answer')
+  @HttpCode(204)
+  async answerPerson(@Auth() a: AuthContext, @Body(new ZodPipe(PersonMatchAnswer)) b: PersonMatchAnswer) {
+    if (!(await this.peopleSvc.answer(a.userId, b))) throw notFound();
+  }
+
+  @Get('people/rules')
+  peopleRules(@Auth() a: AuthContext) {
+    return this.peopleSvc.rules(a.userId);
+  }
+
+  @Delete('people/rules/:id')
+  @HttpCode(204)
+  async removePeopleRule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    if (!(await this.peopleSvc.removeRule(a.userId, id))) throw notFound();
   }
 
   @Delete('rules/:id')

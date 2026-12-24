@@ -21,6 +21,7 @@ import type { StoredAction } from '../notify/notify.schema';
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, serverOrigin, type SyncApplied, SyncService } from '../sync/sync.service';
 import { moneyCategories, moneyIous, moneyMerchantRules, moneyTransactions } from './money.schema';
+import { PeopleService } from './people.service';
 
 /** Payments older than this when they arrive (a phone catching up) wait under "New" instead of pinging. */
 const ASK_WITHIN_MS = 3 * 86_400_000;
@@ -51,7 +52,11 @@ export class ReviewService {
     private readonly access: AccessService,
     private readonly notify: NotifyService,
     private readonly ai: AiService,
-  ) {}
+    private readonly people: PeopleService,
+  ) {
+    // not with a person after all: the usual question
+    this.people.declined = (ownerId, t) => this.ask(ownerId, t);
+  }
 
   // ------------------------------------------------------------------ a payment arrives (or changes)
 
@@ -84,6 +89,10 @@ export class ReviewService {
       await this.write(ownerId, t.id, { counted: false });
       t.counted = false;
     }
+
+    // money sent to or from one of the people (spec 0035 §4): asked first, since money back from a person is not a refund
+    const withPerson = await this.people.consider(ownerId, t);
+    if (withPerson !== 'none') return withPerson;
 
     // money back for an earlier payment: offer to link it (spec 0027 §D)
     if (t.direction === 'credit' && !t.refundOf) {

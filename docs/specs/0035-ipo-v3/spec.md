@@ -1,6 +1,6 @@
 # 0035 — IPO v3: people, money and allotments, without the chasing
 
-Status: **Draft, for review** · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Status: **Approved, building** (step 1 shipped; step 2 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
 Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
 
 ## Why
@@ -71,7 +71,11 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - **One ledger, owned by Money.** It is the Owe feature postponed in 0034, built now and general (not only IPO).
   - An entry has: person, amount ±, date, tag (`ipo` + round, or none), note, paid by, Money transaction link.
   - A balance is the sum of its entries; it is never typed.
-  - IPO writes entries through Money's service. `ipo_ledger` moves into it (migration keeps every row).
+  - IPO writes entries through Money's service. IPO keeps its own journal (`ipo_ledger`: sources, card fees, kinds),
+    and every movement in it with a person is mirrored as a Money entry (`ipoEntryId` points back), as is each sold
+    application's gain or loss. The mirror is rebuilt from the journal after every change, so the two never drift;
+    devices can't write or remove an IPO entry. Each IPO partner is a Money person (`ipo_partners.person_id`).
+  - Entries and people are synced to the devices like the rest of Money (`money.person`, `money.person_entry`).
 - **Paid by** is a note: "Bhai sent it from his account". The money is still mine, so My money does not change.
 - **On behalf of** (the indirect case):
   - Neha gives me ₹15,000 to apply for her: Neha −15,000 (I hold hers).
@@ -227,7 +231,9 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 ## Build order (each step shipped)
 
-1. Money with people (§3, §4), and IPO's ledger moved into it.
+1. Money with people (§3, §4), and IPO's ledger moved into it. **Shipped in v0.2.18**: IPO's ledger is mirrored
+   into Money (not moved; ADR-0026), the With people panel is on Now on both apps, and In hand counts it. The AI
+   fallback for garbled payee names (§4) is not built yet; matching is by UPI ID, phone, alias and name.
 2. People and ways of working, contacts, Quiet and Archive (§9); Plan it and Ask (§2).
 3. My application and blocked money (§6); card cash for IPOs (§7).
 4. Allotment checks (§5).
@@ -250,11 +256,10 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - [ ] AC8 Excel import changes nothing until confirmed. Export round-trips.
 - [ ] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).
 
-## Open questions
+## Answered by the founder (approved with the proposed defaults)
 
-1. Count what people hold of mine in **My money** (proposed: yes, as "With people"), or only in "After what's
-   coming"?
-2. Default share rule for new partners: nothing, a fixed ₹ per allotment, or a % of profit?
-3. Live subscription from the exchanges' pages (free, may break) or the IPO Guru Standard plan (₹299 a month)?
-4. Keep PANs on the server, encrypted (needed for automatic checks), or in the Vault only (checks need you, one by
-   one)?
+1. What people hold of mine counts in **My money** as "With people" (a person marked not sure moves to "After what's
+   coming").
+2. A new partner's share rule is **nothing** until set.
+3. Live subscription comes from the **exchanges' own pages** (free); a paid feed only if they break.
+4. PANs are kept **on the server, encrypted**, so checks run by themselves; "Vault only" is per person.

@@ -36,12 +36,14 @@ describe('where my money stands (spec 0034 §1)', () => {
       }
     });
 
-  it('the sum always adds up: In hand = My money + Stable debt − On cards', () => {
+  it('the sum always adds up: In hand = My money + With people + Stable debt − On cards − I hold for others', () => {
     for (const c of F.cases) {
       const s = standing(c.input);
-      expect(s.inHandMinor).toBe(s.myMoneyMinor + s.stableDebtMinor - s.onCardsMinor);
+      expect(s.inHandMinor).toBe(
+        s.myMoneyMinor + s.withPeopleMinor + s.stableDebtMinor - s.onCardsMinor - s.holdForOthersMinor,
+      );
       expect(s.allClearedMinor).toBe(s.myMoneyMinor - s.onCardsMinor);
-      expect(s.afterExpectedMinor).toBe(s.inHandMinor + s.expectedMinor);
+      expect(s.afterExpectedMinor).toBe(s.inHandMinor + s.expectedMinor + s.withPeopleMaybeMinor);
     }
   });
 

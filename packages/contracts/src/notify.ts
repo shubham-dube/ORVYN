@@ -174,6 +174,13 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     ways: ['push'],
   },
   {
+    key: 'money.person',
+    module: 'money',
+    label: 'Money with someone',
+    when: 'A bank payment to or from one of your people: was it with them? Filed only after you say',
+    ways: ['push'],
+  },
+  {
     key: 'money.filed',
     module: 'money',
     label: 'Filed for you',

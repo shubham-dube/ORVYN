@@ -470,3 +470,65 @@ export const moneyGroups = pgTable(
   },
   (t) => [index('money_groups_owner_idx').on(t.ownerId)],
 );
+
+/** Someone money is with (spec 0035 §3, ADR-0026). Synced. */
+export const moneyPeople = pgTable(
+  'money_people',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    name: text('name').notNull(),
+    phone: text('phone').notNull().default(''),
+    upi: text('upi').notNull().default(''),
+    relation: text('relation').notNull().default(''),
+    sure: boolean('sure').notNull().default(true),
+    archived: boolean('archived').notNull().default(false),
+    quickMinor: bigint('quick_minor', { mode: 'number' }).notNull().default(1_500_000),
+    aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index('money_people_owner_idx').on(t.ownerId)],
+);
+
+/** One movement with a person; a balance is the sum of these. Synced; IPO's are server-written. */
+export const moneyPeopleEntries = pgTable(
+  'money_people_entries',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    personId: uuid('person_id').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    on: ts('on').notNull(),
+    kind: text('kind').notNull().default('sent'),
+    tag: text('tag'),
+    roundId: uuid('round_id'),
+    forPersonId: uuid('for_person_id'),
+    paidBy: text('paid_by').notNull().default(''),
+    note: text('note').notNull().default(''),
+    txId: uuid('tx_id'),
+    ipoEntryId: uuid('ipo_entry_id'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [
+    index('money_people_entries_owner_idx').on(t.ownerId, t.personId),
+    uniqueIndex('money_people_entries_ipo_uq').on(t.ownerId, t.ipoEntryId),
+  ],
+);
+
+/** "Always for Ravi": a name bank messages use, filed as this person without asking (with an Undo). */
+export const moneyPeopleRules = pgTable(
+  'money_people_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    /** the payee as bank messages write it, normalised */
+    key: text('key').notNull(),
+    personId: uuid('person_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('money_people_rules_uq').on(t.ownerId, t.key)],
+);

@@ -18,6 +18,14 @@ void main() {
     stable: [for (final s in list(i['stable'])) StablePart.fromJson(s)],
     expected: [for (final e in list(i['expected'])) ExpectedMoney.fromJson(e)],
     cash: [for (final g in list(i['cash'])) CashGroup.fromJson(g)],
+    people: [
+      for (final p in list(i['people']))
+        (
+          balanceMinor: p['balanceMinor'] as int,
+          sure: p['sure'] as bool? ?? true,
+          archived: p['archived'] as bool? ?? false,
+        ),
+    ],
   );
 
   group('where my money stands', () {
@@ -36,6 +44,9 @@ void main() {
           'allClearedMinor': s.allClearedMinor,
           'loansMinor': s.loansMinor,
           'onTheWayMinor': s.onTheWayMinor,
+          'withPeopleMinor': s.withPeopleMinor,
+          'withPeopleMaybeMinor': s.withPeopleMaybeMinor,
+          'holdForOthersMinor': s.holdForOthersMinor,
           'unknown': s.unknown,
           'anyKnown': s.anyKnown,
           'stable': [

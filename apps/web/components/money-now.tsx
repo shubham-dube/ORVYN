@@ -43,8 +43,14 @@ function useNow() {
 
 /** What In hand is worked out from, at this moment: the same input for now and for any past day. */
 export function useStandingInput(extra?: BalancePoint[]): StandingInput & { txs: Transaction[] } {
-  const { accounts, pools, points, transactions, stable, expected, groups } = useMoney();
+  const { accounts, pools, points, transactions, stable, expected, groups, people, personEntries } =
+    useMoney();
   const now = useNow();
+  const owed = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of personEntries) m.set(e.personId, (m.get(e.personId) ?? 0) + e.amountMinor);
+    return people.map((p) => ({ balanceMinor: m.get(p.id) ?? 0, sure: p.sure, archived: p.archived }));
+  }, [people, personEntries]);
   return useMemo(
     () => ({
       // the moment it is worked out: a figure just saved is never in the future (now only ticks the clock)
@@ -60,6 +66,7 @@ export function useStandingInput(extra?: BalancePoint[]): StandingInput & { txs:
       txs: transactions,
       stable,
       expected,
+      people: owed,
       cash: groups.map((g) => ({
         id: g.id,
         chargeIds: g.chargeIds,
@@ -69,7 +76,7 @@ export function useStandingInput(extra?: BalancePoint[]): StandingInput & { txs:
         state: g.state,
       })),
     }),
-    [accounts, pools, points, transactions, stable, expected, groups, now, extra],
+    [accounts, pools, points, transactions, stable, expected, groups, owed, now, extra],
   );
 }
 

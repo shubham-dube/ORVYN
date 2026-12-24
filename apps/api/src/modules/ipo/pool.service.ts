@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import {
   type ApplicationStatus,
   type ApplicationUpdate,
@@ -26,6 +26,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB, type Db } from '../../db/db.module';
 import { users } from '../auth/auth.schema';
 import { NotifyService } from '../notify/notify.service';
+import { type MirroredEntry, PeopleService } from '../money/people.service';
 import {
   ipoApplications,
   ipoIssues,
@@ -118,14 +119,120 @@ function outcome(a: App, issue: Pick<Issue, 'priceMax' | 'lotSize'>, partner: Pi
  * applications per IPO, and what each step earned or cost. Balances are always sums of the ledger (D-0010-2).
  */
 @Injectable()
-export class PoolService {
+export class PoolService implements OnApplicationBootstrap {
   now: () => number = Date.now;
+  private readonly log = new Logger('ipo.pool');
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
     private readonly notify: NotifyService,
-  ) {}
+    private readonly people: PeopleService,
+  ) {
+    // every change to who holds what is mirrored into Money (spec 0035 §3, ADR-0026)
+    const mirrored = ['record', 'unrecord', 'savePartner', 'removeFromRound', 'undo', 'updateApplication', 'settle'] as const;
+    for (const m of mirrored) {
+      const f = (this[m] as (...a: unknown[]) => Promise<unknown>).bind(this);
+      (this as unknown as Record<string, unknown>)[m] = async (ownerId: string, ...rest: unknown[]) => {
+        const r = await f(ownerId, ...rest);
+        await this.mirror(ownerId);
+        return r;
+      };
+    }
+  }
+
+  // ------------------------------------------------------------------ Money with people
+
+  /**
+   * What IPO knows about money with each partner, written into Money: each partner is a Money person; every journal
+   * movement with them, and each sale's gain or loss, is an entry. Rebuilt whole, so it can never drift. Never
+   * fails an IPO change: Money may be off for this person, and IPO's own figures don't depend on it.
+   */
+  async mirror(ownerId: string): Promise<void> {
+    // one at a time per owner: two at once would both write the same missing entries
+    const prev = this.mirroring.get(ownerId) ?? Promise.resolve();
+    const next = prev.then(() => this.mirrorNow(ownerId));
+    this.mirroring.set(ownerId, next);
+    try {
+      await next;
+    } finally {
+      if (this.mirroring.get(ownerId) === next) this.mirroring.delete(ownerId);
+    }
+  }
+  private readonly mirroring = new Map<string, Promise<void>>();
+
+  private async mirrorNow(ownerId: string): Promise<void> {
+    try {
+      const d = await this.everything(ownerId);
+      const personOf = new Map<string, string>();
+      const known = new Map((await this.people.people(ownerId)).map((x) => [x.id, x]));
+      for (const p of d.partners) {
+        let pid = p.personId;
+        // renamed, or a new phone or UPI ID, in IPO: the same in Money
+        const was = pid ? known.get(pid) : undefined;
+        if (pid && was && (was.name !== p.name || was.phone !== p.phone || was.upi !== p.upi))
+          await this.people.ensurePerson(ownerId, pid, { name: p.name, phone: p.phone, upi: p.upi });
+        if (!pid) {
+          pid = await this.people.ensurePerson(ownerId, null, {
+            name: p.name,
+            phone: p.phone,
+            upi: p.upi,
+            relation: p.relation,
+          });
+          if (!pid) return; // no Money for this person: nothing to mirror into
+          await this.db.update(ipoPartners).set({ personId: pid }).where(eq(ipoPartners.id, p.id));
+        }
+        personOf.set(p.id, pid);
+      }
+      const sourceName = new Map(d.sources.map((s) => [s.id, s]));
+      const want: MirroredEntry[] = [];
+      for (const e of d.entries) {
+        const personId = e.partnerId ? personOf.get(e.partnerId) : undefined;
+        if (!personId) continue;
+        const src = e.sourceId ? sourceName.get(e.sourceId) : undefined;
+        const base = { ipoEntryId: e.id, personId, on: e.at, roundId: e.roundId, note: e.note };
+        if (e.kind === 'fund')
+          want.push({ ...base, amountMinor: e.amountMinor, kind: 'sent', paidBy: src && src.kind !== 'self' ? src.name : '' });
+        else if (e.kind === 'return') want.push({ ...base, amountMinor: -e.amountMinor, kind: 'received' });
+        else if (e.kind === 'share') want.push({ ...base, amountMinor: -e.amountMinor, kind: 'settle', note: e.note || 'Their share' });
+        else if (e.kind === 'adjust' && !e.sourceId)
+          want.push({ ...base, amountMinor: e.direction === 'in' ? e.amountMinor : -e.amountMinor, kind: 'adjust' });
+      }
+      const issueOf = new Map(d.rounds.map((r) => [r.id, d.issues.find((i) => i.id === r.issueId)]));
+      for (const a of d.apps) {
+        if (a.status !== 'sold' && a.status !== 'settled') continue;
+        const partner = d.partners.find((p) => p.id === a.partnerId);
+        const issue = issueOf.get(a.roundId);
+        const personId = partner && personOf.get(partner.id);
+        if (!partner || !issue || !personId) continue;
+        const o = outcome(a, issue, partner);
+        if (o.gain === null || o.gain === 0) continue;
+        want.push({
+          ipoEntryId: a.id,
+          personId,
+          amountMinor: o.gain,
+          on: a.soldAt ?? a.updatedAt,
+          kind: 'result',
+          roundId: a.roundId,
+          note: `${issue.name}: ${o.gain > 0 ? 'gain' : 'loss'}`,
+        });
+      }
+      await this.people.mirror(ownerId, want);
+    } catch (err) {
+      this.log.warn(`mirror into Money failed: ${(err as Error).message}`);
+    }
+  }
+
+  onApplicationBootstrap(): void {
+    if (this.env.PROCESS_ROLE === 'worker') return;
+    void this.mirrorAll().catch((err: Error) => this.log.warn(`mirror at start failed: ${err.message}`));
+  }
+
+  /** Once at start: Money gets what IPO already knew (rows from before people existed). */
+  async mirrorAll(): Promise<void> {
+    const owners = await this.db.selectDistinct({ ownerId: ipoPartners.ownerId }).from(ipoPartners);
+    for (const o of owners) await this.mirror(o.ownerId);
+  }
 
   // ------------------------------------------------------------------ partners and sources
 
@@ -300,7 +407,8 @@ export class PoolService {
     const issues = issueIds.length
       ? await this.db.select().from(ipoIssues).where(inArray(ipoIssues.id, issueIds))
       : [];
-    return { partners, sources, entries, apps, rounds, issues };
+    const moneyEntries = await this.people.entries(ownerId).catch(() => []);
+    return { partners, sources, entries, apps, rounds, issues, moneyEntries };
   }
 
   /**
@@ -311,6 +419,8 @@ export class PoolService {
     const issueOf = new Map(d.rounds.map((r) => [r.id, d.issues.find((i) => i.id === r.issueId)!]));
     return d.partners.map((p) => {
       let ledger = 0;
+      // money with them that Money knows and IPO didn't write (a bank SMS answered "yes, Ravi")
+      for (const e of d.moneyEntries) if (p.personId && e.personId === p.personId && e.tag !== 'ipo') ledger += e.amountMinor;
       for (const e of d.entries) {
         if (e.partnerId !== p.id) continue;
         if (e.kind === 'fund') ledger += e.amountMinor;

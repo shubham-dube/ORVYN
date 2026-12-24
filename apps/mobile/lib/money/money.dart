@@ -30,6 +30,10 @@ const moneyGroup = 'money.group';
 /// spec 0034 §7: a statement read and maybe brought in, written by the server only (counts and dates, never a row)
 const moneyImport = 'money.import';
 
+/// spec 0035 §3: people money is with, and every movement with them (+ they hold mine, − I hold theirs)
+const moneyPerson = 'money.person';
+const moneyPersonEntry = 'money.person_entry';
+
 class TxItem {
   TxItem(this.id, this.data);
   final String id;
@@ -215,6 +219,26 @@ final expectedProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, mon
 final daysRowsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyDay, MoneyRow.new));
 final groupsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyGroup, MoneyRow.new));
 final importsProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyImport, MoneyRow.new));
+final peopleProvider = StreamProvider<List<MoneyRow>>((ref) => _watch(ref, moneyPerson, MoneyRow.new));
+final personEntriesProvider = StreamProvider<List<MoneyRow>>(
+  (ref) => _watch(
+    ref,
+    moneyPersonEntry,
+    MoneyRow.new,
+  ).map((l) => l..sort((a, b) => '${b.data['on']}'.compareTo('${a.data['on']}'))),
+);
+
+/// Each person and their balance: the sum of their entries. Biggest first.
+final peopleBalancesProvider = Provider<List<({MoneyRow person, int balanceMinor})>>((ref) {
+  final people = ref.watch(peopleProvider).value ?? const <MoneyRow>[];
+  final sum = <String, int>{};
+  for (final e in ref.watch(personEntriesProvider).value ?? const <MoneyRow>[]) {
+    final pid = e.data['personId'] as String?;
+    if (pid != null) sum[pid] = (sum[pid] ?? 0) + ((e.data['amountMinor'] as num?)?.toInt() ?? 0);
+  }
+  return [for (final p in people) (person: p, balanceMinor: sum[p.id] ?? 0)]
+    ..sort((a, b) => b.balanceMinor.abs().compareTo(a.balanceMinor.abs()));
+});
 
 final iousProvider = StreamProvider<List<IouItem>>(
   (ref) => _watch(ref, moneyIou, IouItem.new).map((l) => l..sort((a, b) => b.startedAt.compareTo(a.startedAt))),
@@ -437,6 +461,17 @@ class MoneyActions {
       _then(sync.upsert(moneyCategory, fields, id: id));
   Future<String> saveIou(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyIou, fields, id: id));
   Future<void> removeIou(String id) => _then(sync.remove(moneyIou, id));
+
+  /// spec 0035 §3: a person, and a movement with them
+  Future<String> savePerson(String? id, Map<String, dynamic> fields) => _then(sync.upsert(moneyPerson, fields, id: id));
+  Future<String> addPersonEntry(Map<String, dynamic> fields) => _then(
+    sync.upsert(moneyPersonEntry, {
+      'on': DateTime.now().toUtc().toIso8601String(),
+      'kind': ((fields['amountMinor'] as int?) ?? 0) > 0 ? 'sent' : 'received',
+      ...fields,
+    }),
+  );
+  Future<void> removePersonEntry(String id) => _then(sync.remove(moneyPersonEntry, id));
 
   Future<T> _then<T>(Future<T> f) async {
     final r = await f;
