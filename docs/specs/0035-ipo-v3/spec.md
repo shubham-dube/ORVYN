@@ -98,6 +98,10 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 - Money already reads bank SMS. A UPI sent or received now also matches a person, by:
   - UPI ID, then phone, then name (AI for short or garbled names, like "RAVI K", "R KUMAR").
+  - The AI is asked only when nothing else matched, the payee reads like a person's name (no shop or company
+    word), no category rule covers it, and some people are loosely close. It sees only the printed payee and
+    those people's names and nicknames: no UPI IDs, phones or amounts. Only a sure pick counts, and it is
+    still asked ("… A guess from the name."). A Yes teaches the name, so the next one needs no AI.
 - A match is asked, never filed silently:
   - "Received ₹15,000 from RAVI K: Ravi returned IPO money?" **Yes** · **Someone else** · **Not IPO**.
   - **Always for Ravi** makes it my rule: later matches file with an Undo toast.
@@ -253,7 +257,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 1. Money with people (§3, §4), and IPO's ledger moved into it. **Shipped in v0.2.18**: IPO's ledger is mirrored
    into Money (not moved; ADR-0026), the With people panel is on Now on both apps, and In hand counts it. The AI
-   fallback for garbled payee names (§4) is not built yet; matching is by UPI ID, phone, alias and name.
+   fallback for garbled payee names (§4) shipped in v0.2.25.
 2. People and ways of working, contacts, Quiet and Archive (§9); Plan it and Ask (§2). **Shipped in v0.2.19**:
    - `ipo_partners.way` (ready, ask, quiet, archived; `active` kept in step for older apps) and `quiet_asked_at`
      ("not now", asked again only after another no reply).
