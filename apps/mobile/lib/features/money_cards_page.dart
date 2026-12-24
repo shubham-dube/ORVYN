@@ -140,7 +140,7 @@ class CardsPage extends ConsumerWidget {
       children: [
         Panel(
           label: 'Owed on cards ${money(s.onCardsMinor)}, limit left ${money(limitLeft)}',
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             children: [
               Row(
@@ -161,7 +161,7 @@ class CardsPage extends ConsumerWidget {
                       'Cash from card',
                       tone: 'primary',
                       icon: LucideIcons.banknote,
-                      height: 56,
+                      height: 48,
                       onTap: groups.isEmpty ? null : () => openCash(context),
                     ),
                   ),
@@ -250,7 +250,7 @@ class CardsPage extends ConsumerWidget {
                                 TextSpan(text: ' of ${money(g.limitMinor!)}'),
                               ],
                             ),
-                            style: OrvText.small(l).copyWith(fontSize: 15.5),
+                            style: OrvText.small(l).copyWith(fontSize: 14.5),
                           ),
                         ),
                         if (g.freeMinor != null)
@@ -264,7 +264,7 @@ class CardsPage extends ConsumerWidget {
                                 const TextSpan(text: ' free'),
                               ],
                             ),
-                            style: OrvText.small(l).copyWith(fontSize: 15.5),
+                            style: OrvText.small(l).copyWith(fontSize: 14.5),
                           ),
                       ],
                     ),
@@ -278,7 +278,7 @@ class CardsPage extends ConsumerWidget {
               final due = dueOf([a.id]);
               return Panel(
                 label: a.name,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Row(
                   children: [
                     _Card(account: a, all: accounts, width: 124, plain: true),
@@ -291,11 +291,11 @@ class CardsPage extends ConsumerWidget {
                             accountLabel(a),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                            style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                           Text(
                             due != null ? 'Due ${_dueWords(due)}' : 'Nothing due',
-                            style: OrvText.small(l).copyWith(fontSize: 15.5),
+                            style: OrvText.small(l).copyWith(fontSize: 14.5),
                           ),
                           const SizedBox(height: 10),
                           if (g.limitMinor != null && g.limitMinor! > 0)
@@ -336,7 +336,7 @@ class CardsPage extends ConsumerWidget {
                 for (final (i, a) in borrowed.indexed)
                   MRow(
                     first: i == 0,
-                    tile: Tile(colour: _face(a, accounts), letter: initialOf(a.name, a.institution), size: 48),
+                    tile: Tile(colour: _face(a, accounts), letter: initialOf(a.name, a.institution), size: 32),
                     title: a.name,
                     sub: 'Only what I used',
                     value: money(s.accounts.where((x) => x.id == a.id).firstOrNull?.nowMinor ?? 0),
@@ -374,7 +374,7 @@ class _Square extends StatelessWidget {
         onTap: onTap,
         child: Container(
           width: 56,
-          height: 56,
+          height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: l.c.surface,
@@ -423,8 +423,10 @@ class _Card extends StatelessWidget {
 
 // ------------------------------------------------------------------ choose cards to share
 
-Future<void> openSelect(BuildContext context, {String? first}) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SelectCardsScreen(first: first)));
+Future<void> openSelect(BuildContext context, {String? first}) => Navigator.of(
+  context,
+  rootNavigator: true,
+).push(MaterialPageRoute<void>(builder: (_) => SelectCardsScreen(first: first)));
 
 class SelectCardsScreen extends ConsumerStatefulWidget {
   const SelectCardsScreen({super.key, this.first});
@@ -501,7 +503,7 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
                             children: [
                               Container(
                                 width: 86,
-                                height: 54,
+                                height: 48,
                                 decoration: BoxDecoration(
                                   color: _face(a, accounts),
                                   borderRadius: BorderRadius.circular(9),
@@ -517,14 +519,14 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
                                   children: [
                                     Text(
                                       a.name,
-                                      style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                                      style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                                     ),
                                     Text(
                                       [
                                         if (a.last4 != null) '··${a.last4}',
                                         if (a.holder != null) 'borrowed',
                                       ].join(', '),
-                                      style: OrvText.small(l).copyWith(fontSize: 15.5),
+                                      style: OrvText.small(l).copyWith(fontSize: 14.5),
                                     ),
                                   ],
                                 ),
@@ -561,7 +563,7 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
               n == 0 ? 'Choose a card' : 'Share $n card${n == 1 ? '' : 's'}',
               tone: 'primary',
               icon: LucideIcons.share2,
-              height: 56,
+              height: 48,
               onTap: n == 0
                   ? null
                   : () => openShare(context, [
@@ -580,7 +582,7 @@ class _SelectCardsScreenState extends ConsumerState<SelectCardsScreen> {
 
 Future<void> openCard(BuildContext context, String id) {
   unawaited(HapticFeedback.selectionClick());
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CardScreen(id: id)));
+  return Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => CardScreen(id: id)));
 }
 
 class CardScreen extends ConsumerWidget {
@@ -633,11 +635,11 @@ class CardScreen extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          SizedBox(width: 110, child: Text(label, style: OrvText.small(l).copyWith(fontSize: 15.5))),
+          SizedBox(width: 110, child: Text(label, style: OrvText.small(l).copyWith(fontSize: 14.5))),
           Expanded(
             child: Text(
               value,
-              style: OrvText.body(l).copyWith(fontSize: 16.5, fontFeatures: const [FontFeature.tabularFigures()]),
+              style: OrvText.body(l).copyWith(fontSize: 15, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ),
         ],
@@ -685,7 +687,7 @@ class CardScreen extends ConsumerWidget {
                       child: MButton(
                         'Share details',
                         icon: LucideIcons.share2,
-                        height: 54,
+                        height: 48,
                         onTap: () => openShare(context, [a.id]),
                       ),
                     ),
@@ -694,7 +696,7 @@ class CardScreen extends ConsumerWidget {
                       child: MButton(
                         'Shared links',
                         icon: LucideIcons.link,
-                        height: 54,
+                        height: 48,
                         onTap: () => openSharedLinks(context),
                       ),
                     ),
@@ -733,7 +735,7 @@ class CardScreen extends ConsumerWidget {
                   ),
                 ),
                 Panel(
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     children: [
                       Row(
@@ -759,7 +761,7 @@ class CardScreen extends ConsumerWidget {
                               child: MButton(
                                 'Cash from it',
                                 icon: LucideIcons.banknote,
-                                height: 54,
+                                height: 48,
                                 onTap: () => openCash(context, card: a.id),
                               ),
                             ),
@@ -769,7 +771,7 @@ class CardScreen extends ConsumerWidget {
                             child: MButton(
                               'Bill paid',
                               icon: LucideIcons.check,
-                              height: 54,
+                              height: 48,
                               onTap: () => showGlassSheet<void>(
                                 context,
                                 (_) => _PaidSheet(card: a, suggested: due != null ? _n(due['leftMinor']) : (used ?? 0)),
@@ -904,7 +906,7 @@ class _PaidSheetState extends ConsumerState<_PaidSheet> {
 // ------------------------------------------------------------------ cash from a card
 
 Future<void> openCash(BuildContext context, {String? card}) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CashScreen(card: card)));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => CashScreen(card: card)));
 
 class CashScreen extends ConsumerStatefulWidget {
   const CashScreen({super.key, this.card});
@@ -1012,7 +1014,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
     Widget field(TextEditingController c, String label, {bool big = false}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: OrvText.small(l).copyWith(fontSize: 15.5)),
+        Text(label, style: OrvText.small(l).copyWith(fontSize: 14.5)),
         const SizedBox(height: 8),
         TextField(
           controller: c,
@@ -1034,11 +1036,11 @@ class _CashScreenState extends ConsumerState<CashScreen> {
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
               children: [
                 Panel(
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('From', style: OrvText.small(l).copyWith(fontSize: 15.5)),
+                      Text('From', style: OrvText.small(l).copyWith(fontSize: 14.5)),
                       const SizedBox(height: 10),
                       for (final c in cards)
                         Padding(
@@ -1067,7 +1069,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                                     Tile(
                                       colour: _face(c, accounts),
                                       letter: initialOf(c.name, c.institution),
-                                      size: 44,
+                                      size: 32,
                                     ),
                                     const SizedBox(width: 14),
                                     Expanded(
@@ -1076,7 +1078,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                                         children: [
                                           Text(
                                             c.name,
-                                            style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+                                            style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
                                           ),
                                           Text(
                                             _freeOf(s, c) == null ? 'Limit not known' : '${money(_freeOf(s, c)!)} free',
@@ -1111,7 +1113,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                       ],
                       const SizedBox(height: 18),
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                         decoration: BoxDecoration(
                           color: l.c.sunken.withValues(alpha: 0.6),
                           borderRadius: BorderRadius.circular(18),
@@ -1201,7 +1203,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
             child: MButton(
               'Record it',
               tone: 'primary',
-              height: 56,
+              height: 48,
               busy: _busy,
               onTap: acc == null || taken <= 0 || !okBp ? null : record,
             ),

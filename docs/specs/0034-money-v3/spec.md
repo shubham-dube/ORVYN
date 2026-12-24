@@ -220,6 +220,17 @@ Payments, categories, budgets, rules and splits stay. Small fixes:
   bill or cost of debt.
 - A refund lowers its category in the month it arrives.
 - What changed in how I spend: six months, in sentences with figures. Charges that come every month are only noted here.
+- **What was it?** A payment out with no category (not a move, not left out, not a refund) is asked about on Spending,
+  newest first: its likely categories are one tap each (how this shop was filed before, then what its name says, then
+  the most used), "…" opens every category, "Later" hides it until next time, and "Always file X this way" files the
+  same shop's earlier unfiled payments too. Filing saves on the device first, with Undo, then `POST /money/rules`
+  tells the server so it learns the shop: twice the same answer, or "always", and the next one from that shop is filed
+  without asking (the existing review rules). Nothing shows when every payment is filed; "All filed" then sits by the
+  total. The web lists up to four new payments at once.
+- **Type a payment** where you read them: on the phone a line above the dock on Spending, like Today's; on the web on
+  top of the payments. "240 lunch at Swiggy yesterday" shows what was understood as chips while typing; a category is
+  set only when the shop's past or the words point to one, otherwise it is asked about later.
+- A category over its budget turns its bar amber, and one line under "Where it went" says by how much.
 
 ## 10. What is removed
 
@@ -279,6 +290,11 @@ Tabs: **Now · Spending · Accounts · Cards · History**. Two actions everywher
 | Sharing       | Choose cards and details, WhatsApp or secure link, approve each view, Shared links                                                     |
 | Their page    | Public: password, ask, see only what was allowed, for minutes                                                                          |
 | Check, Import | Sections 3 and 7                                                                                                                       |
+
+On the phone Money is compact, like Today: the title (24) and the five tabs scroll away with the page, and a slim bar
+of tabs stays on top once they are gone. Rows are 44 high with 32 tiles; totals are 32. Pages opened from Money (an
+account, a card, a day, Check, Import, Sharing, Settings) fill the screen with a 52-high back header and no dock; the
+bell and avatar are on Home only.
 
 Phone notifications ask at most one question each, answered from the notification: "Which account?", "Was this cash from
 the card?". Offline works for everything except reading a statement.

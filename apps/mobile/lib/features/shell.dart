@@ -121,22 +121,24 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 child: widget.child,
               ),
             ),
-            // the top band: paper behind the bell and the avatar, so scrolled content passes under it cleanly
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: _topBand,
-              child: IgnorePointer(
-                child: AnimatedContainer(
-                  duration: context.reduceMotion ? Duration.zero : OrvTokens.durationFast,
-                  decoration: BoxDecoration(
-                    color: context.orv.c.bg,
-                    border: Border(bottom: BorderSide(color: _scrolled ? context.orv.c.line : Colors.transparent)),
+            // the top band: paper behind the bell and the avatar, so scrolled content passes under it cleanly.
+            // Money draws its own header that scrolls away, so it has none.
+            if (!loc.startsWith('/money'))
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _topBand,
+                child: IgnorePointer(
+                  child: AnimatedContainer(
+                    duration: context.reduceMotion ? Duration.zero : OrvTokens.durationFast,
+                    decoration: BoxDecoration(
+                      color: context.orv.c.bg,
+                      border: Border(bottom: BorderSide(color: _scrolled ? context.orv.c.line : Colors.transparent)),
+                    ),
                   ),
                 ),
               ),
-            ),
             if (loc.startsWith('/today'))
               const Positioned(
                 top: 0,
@@ -145,42 +147,43 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 height: _topBand,
                 child: Align(alignment: Alignment.centerLeft, child: TodayTitle()),
               ),
-            Positioned(
-              top: (_topBand - OrvTokens.sizeTouch) / 2,
-              right: 10,
-              child: Row(
-                children: [
-                  OrvIconButton(
-                    icon: LucideIcons.bell,
-                    label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
-                    badge: unread,
-                    bare: loc.startsWith('/today'),
-                    onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet()),
-                  ),
-                  Semantics(
-                    container: true,
-                    button: true,
-                    label: 'Settings',
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => context.go('/settings'),
-                      child: SizedBox.square(
-                        dimension: OrvTokens.sizeTouch,
-                        child: Center(
-                          child: OrvAvatar(
-                            name: session is SignedIn
-                                ? (session.me.name.isEmpty ? session.me.email : session.me.name)
-                                : '?',
-                            size: 36,
+            // the bell and the avatar are Home's alone (spec 0025 Navigation)
+            if (loc == '/')
+              Positioned(
+                top: (_topBand - OrvTokens.sizeTouch) / 2,
+                right: 10,
+                child: Row(
+                  children: [
+                    OrvIconButton(
+                      icon: LucideIcons.bell,
+                      label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+                      badge: unread,
+                      onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet()),
+                    ),
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: 'Settings',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => context.go('/settings'),
+                        child: SizedBox.square(
+                          dimension: OrvTokens.sizeTouch,
+                          child: Center(
+                            child: OrvAvatar(
+                              name: session is SignedIn
+                                  ? (session.me.name.isEmpty ? session.me.email : session.me.name)
+                                  : '?',
+                              size: 36,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

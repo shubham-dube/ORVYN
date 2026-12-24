@@ -296,7 +296,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     valueSub: change == null ? null : signed(change),
                     onTap: () {
                       unawaited(HapticFeedback.selectionClick());
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DayScreen(day: f.day)));
+                      Navigator.of(
+                        context,
+                        rootNavigator: true,
+                      ).push(MaterialPageRoute<void>(builder: (_) => DayScreen(day: f.day)));
                     },
                   );
                 }(),
@@ -544,17 +547,17 @@ class DayScreen extends ConsumerWidget {
               children: [
                 Panel(
                   label: 'In hand',
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(f.inHand < 0 ? 'Short' : 'In hand', style: OrvText.small(l).copyWith(fontSize: 15.5)),
+                      Text(f.inHand < 0 ? 'Short' : 'In hand', style: OrvText.small(l).copyWith(fontSize: 14.5)),
                       Text(
                         money(f.inHand),
                         style: OrvText.display(l).copyWith(
-                          fontSize: 46,
+                          fontSize: 32,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: -1.6,
+                          letterSpacing: -0.9,
                           color: f.inHand < 0 ? l.c.danger : null,
                         ),
                       ),

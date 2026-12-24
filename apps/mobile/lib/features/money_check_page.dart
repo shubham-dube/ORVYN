@@ -18,8 +18,10 @@ import 'money_now.dart' show signedMoney;
 
 /// Check balances (spec 0034 §3, board PCheck): every account and card filled in with what ORVYN thinks; change only
 /// what's wrong and watch In hand move while typing. All right: one tap, and each figure is "You checked, now".
-Future<void> openCheckBalances(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CheckBalancesScreen()));
+Future<void> openCheckBalances(BuildContext context) => Navigator.of(
+  context,
+  rootNavigator: true,
+).push(MaterialPageRoute<void>(builder: (_) => const CheckBalancesScreen()));
 
 const _week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -183,7 +185,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
         ),
         child: Row(
           children: [
-            Tile(colour: x.colour, letter: x.letter, size: 48),
+            Tile(colour: x.colour, letter: x.letter, size: 32),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -193,7 +195,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
                     x.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+                    style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 2),
                   AnimatedSwitcher(
@@ -220,7 +222,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
                   textInputAction: TextInputAction.next,
                   onChanged: (_) => setState(() {}),
                   style: OrvText.body(l).copyWith(
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: isChanged ? l.c.accentInk : l.c.text,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -249,13 +251,13 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
         ),
         child: Row(
           children: [
-            Tile(colour: l.accent, icon: LucideIcons.arrowRight, size: 48),
+            Tile(colour: l.accent, icon: LucideIcons.arrowRight, size: 32),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('On the way', style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500)),
+                  Text('On the way', style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 2),
                   Text('From your payments', style: OrvText.small(l).copyWith(fontSize: 14.5, color: l.c.text3)),
                 ],
@@ -274,7 +276,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
                 _rupees(way),
                 textAlign: TextAlign.right,
                 style: OrvText.body(l).copyWith(
-                  fontSize: 17,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: l.c.text2,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -316,7 +318,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
           Expanded(
             child: _lines.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                     child: Text('Add your bank accounts and cards first.', style: OrvText.small(l)),
                   )
                 : ListView(
@@ -349,7 +351,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
                           builder: (_, v, _) => Text(
                             money(v.round()),
                             style: OrvText.display(l).copyWith(
-                              fontSize: 28,
+                              fontSize: 22,
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.6,
                               color: live.short ? ink.bad : l.c.text,
@@ -369,7 +371,7 @@ class _CheckBalancesScreenState extends ConsumerState<CheckBalancesScreen> {
                         : 'Save ${changed.length} change${changed.length == 1 ? '' : 's'}',
                     key: const Key('check-save'),
                     tone: 'primary',
-                    height: 52,
+                    height: 48,
                     busy: _busy,
                     onTap: _lines.isEmpty ? null : _save,
                   ),

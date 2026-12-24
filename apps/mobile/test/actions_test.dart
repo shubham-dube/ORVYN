@@ -196,6 +196,9 @@ void main() {
       h.sockets.push({'type': 'notify.new', 'notification': chat('Quiet now', silent: true)});
       await settle(tester);
       expect(find.text('Quiet now'), findsNothing); // in the inbox only
+      // the bell lives on Home
+      await tester.tap(find.bySemanticsLabel('Home').last);
+      await settle(tester);
       await tester.tap(find.bySemanticsLabel(RegExp('Notifications, 1 unread')));
       await settle(tester);
       expect(find.text('Quiet now'), findsOneWidget);

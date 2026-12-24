@@ -111,40 +111,43 @@ class SubTop extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     return Padding(
-      // under the shell's bell and avatar, like the Money header
-      padding: EdgeInsets.fromLTRB(6, (MediaQuery.paddingOf(context).top + 8).clamp(44, 120).toDouble(), 14, 10),
-      child: Row(
-        children: [
-          Semantics(
-            button: true,
-            label: 'Back',
-            excludeSemantics: true,
-            child: Press(
-              onTap: () => Navigator.of(context).maybePop(),
-              child: SizedBox(width: 44, height: 44, child: Icon(LucideIcons.chevronLeft, size: 26, color: l.c.text)),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: OrvText.title(l).copyWith(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.5),
+      // a full-screen page (no dock, no bell): a compact back header, 52 high (board PAccount)
+      padding: EdgeInsets.fromLTRB(4, MediaQuery.paddingOf(context).top, 8, 0),
+      child: SizedBox(
+        height: 52,
+        child: Row(
+          children: [
+            Semantics(
+              button: true,
+              label: 'Back',
+              excludeSemantics: true,
+              child: Press(
+                onTap: () => Navigator.of(context).maybePop(),
+                child: SizedBox(width: 44, height: 44, child: Icon(LucideIcons.chevronLeft, size: 24, color: l.c.text)),
               ),
             ),
-          ),
-          ?aside,
-        ],
+            const SizedBox(width: 2),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: OrvText.title(l).copyWith(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                ),
+              ),
+            ),
+            ?aside,
+          ],
+        ),
       ),
     );
   }
 }
 
 Future<void> openImport(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ImportScreen()));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const ImportScreen()));
 
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key});
@@ -275,7 +278,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                             const SizedBox(height: 12),
                             Text(
                               'Pick statements',
-                              style: OrvText.body(l).copyWith(fontSize: 19, fontWeight: FontWeight.w600),
+                              style: OrvText.body(l).copyWith(fontSize: 16, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -297,7 +300,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     onOpen: (pw, keep) => _open(it, pw, keep),
                     onRemove: () => setState(() => _store.remove(it)),
                     onReview: () async {
-                      final done = await Navigator.of(context).push<bool>(
+                      final done = await Navigator.of(context, rootNavigator: true).push<bool>(
                         MaterialPageRoute(
                           builder: (_) => ImportReview(file: it.file, read: it.read!),
                         ),
@@ -362,7 +365,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
       explicitChildNodes: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
           color: l.c.surface,
           borderRadius: BorderRadius.circular(24),
@@ -384,7 +387,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
                         widget.it.file.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: OrvText.body(l).copyWith(fontSize: 16.5, fontWeight: FontWeight.w600),
+                        style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                       Text(sub, style: OrvText.small(l).copyWith(fontSize: 15)),
                     ],
@@ -471,7 +474,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                MButton('Open', tone: 'primary', height: 50, onTap: _pw.text.isEmpty ? null : open),
+                MButton('Open', tone: 'primary', height: 48, onTap: _pw.text.isEmpty ? null : open),
               ],
             ),
             const SizedBox(height: 12),
@@ -533,7 +536,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
         d != null ? 'Brought in before, ${d.day} ${_monthsLong[d.month - 1]}' : 'Brought in before',
         Text(
           'The same file, so there’s nothing new in it.${rows.isNotEmpty ? ' All ${rows.length} payments are here.' : ''}',
-          style: OrvText.body(l).copyWith(fontSize: 16, color: l.c.text2, height: 1.5),
+          style: OrvText.body(l).copyWith(fontSize: 14.5, color: l.c.text2, height: 1.5),
         ),
       );
     }
@@ -580,7 +583,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: OrvText.body(l).copyWith(fontSize: 16),
+              style: OrvText.body(l).copyWith(fontSize: 14.5),
             ),
           ),
           const SizedBox(width: 8),
@@ -627,7 +630,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
             '${counts['here']} already here',
           ),
           const SizedBox(height: 16),
-          MButton('Look and bring in', tone: 'primary', height: 56, onTap: widget.onReview),
+          MButton('Look and bring in', tone: 'primary', height: 48, onTap: widget.onReview),
         ],
       ),
     );
@@ -812,13 +815,13 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
               children: [
                 Panel(
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Row(
                     children: [
                       Tile(
                         colour: bankColour(inst ?? acc?.institution, kind: _read['kind'] == 'card' ? 'card' : 'bank'),
                         letter: initialOf(acc?.name ?? inst ?? '?', inst ?? acc?.institution),
-                        size: 48,
+                        size: 32,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -827,7 +830,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                           children: [
                             Text(
                               from != null && to != null ? _span(from, to) : '${_read['name']}',
-                              style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                              style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                             ),
                             Text(
                               '${rows.length} lines${last != null ? ', ends at ${money(_n(last['balanceMinor']))}' : ''}',
@@ -879,7 +882,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                     ),
                   ),
                 SizedBox(
-                  height: 56,
+                  height: 48,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -915,7 +918,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                                   child: Text(
                                     '${t.$2} ${t.$1 == 'needs' ? open : groups[t.$1]!.length}',
                                     style: OrvText.body(l).copyWith(
-                                      fontSize: 16,
+                                      fontSize: 14.5,
                                       fontWeight: FontWeight.w500,
                                       color: (_tab ?? firstTab) == t.$1 ? l.c.onInverse : l.c.text2,
                                     ),
@@ -958,7 +961,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                             children: [
                               Text(
                                 '${r['payee']}, ${money(_n(r['amountMinor']))} ${r['direction'] == 'credit' ? 'in' : 'out'}',
-                                style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+                                style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -975,7 +978,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                                         selected: c.$3,
                                         child: MButton(
                                           c.$1,
-                                          height: 50,
+                                          height: 48,
                                           icon: c.$3 ? LucideIcons.check : null,
                                           tone: c.$3 ? 'primary' : (i == 0 && a == null ? 'soft' : 'outline'),
                                           onTap: () => _set(n, c.$3 ? null : c.$2),
@@ -1035,7 +1038,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                 MButton(
                   'Bring in $coming payment${coming == 1 ? '' : 's'}',
                   tone: 'primary',
-                  height: 56,
+                  height: 48,
                   busy: _busy,
                   onTap: _read['same'] == true || (_accountId == null && _newName.text.trim().isEmpty)
                       ? null

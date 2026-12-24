@@ -252,7 +252,7 @@ class _BoxField extends StatelessWidget {
         enableSuggestions: false,
         onChanged: onChanged,
         inputFormatters: formatters,
-        style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+        style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
         decoration: mField(l, hint: hint, error: error),
       ),
     );
@@ -389,7 +389,7 @@ class _VaultCheckState extends ConsumerState<VaultCheck> {
           Text(
             '${v.fingerprint ? 'Touch the sensor. ' : ''}${widget.why}',
             textAlign: TextAlign.center,
-            style: OrvText.small(l).copyWith(fontSize: 15.5, height: 1.45),
+            style: OrvText.small(l).copyWith(fontSize: 14.5, height: 1.45),
           ),
           if (v.fingerprint) ...[
             const SizedBox(height: 22),
@@ -417,7 +417,7 @@ class _VaultCheckState extends ConsumerState<VaultCheck> {
             },
             trailing: SizedBox(
               width: 96,
-              child: MButton('Open', tone: 'primary', height: 56, busy: _busy, onTap: _password),
+              child: MButton('Open', tone: 'primary', height: 48, busy: _busy, onTap: _password),
             ),
           ),
           const SizedBox(height: 14),
@@ -504,7 +504,7 @@ class _CardDetailsSheetState extends ConsumerState<CardDetailsSheet> {
                   hidden ? '•' * (v.length < 12 ? v.length : 12) : (key == 'number' ? groupNumber(v) : v),
                   key: ValueKey(hidden),
                   style: OrvText.body(l).copyWith(
-                    fontSize: 16,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -648,7 +648,7 @@ class _CardDetailsSheetState extends ConsumerState<CardDetailsSheet> {
             MButton(
               'Change details',
               icon: LucideIcons.pencil,
-              height: 50,
+              height: 48,
               onTap: () {
                 _tick?.cancel();
                 setState(() => _editing = true);
@@ -816,7 +816,7 @@ class _CardDetailsFormState extends ConsumerState<CardDetailsForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('The card', style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600)),
+          Text('The card', style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
           _BoxField(
             label: 'Card number',
             fieldKey: const Key('card-number'),
@@ -858,7 +858,7 @@ class _CardDetailsFormState extends ConsumerState<CardDetailsForm> {
             'Save card',
             key: const Key('card-save'),
             tone: 'primary',
-            height: 56,
+            height: 48,
             busy: _busy,
             onTap: () async {
               setState(() => _busy = true);
@@ -896,7 +896,7 @@ class _CardDetailsFormState extends ConsumerState<CardDetailsForm> {
 
 /// Share one card or several: pick what goes, then a secure link or a WhatsApp message.
 Future<void> openShare(BuildContext context, List<String> ids) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShareScreen(ids: ids)));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => ShareScreen(ids: ids)));
 
 const _shareIcon = {
   'name': LucideIcons.user,
@@ -1006,7 +1006,7 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
                         children: [
                           Text(
                             link ? 'Secure link' : 'WhatsApp message',
-                            style: OrvText.body(l).copyWith(fontSize: 16.5, fontWeight: FontWeight.w600),
+                            style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                           if (link) ...[const SizedBox(width: 8), const MPill('Safer', tone: 'success')],
                         ],
@@ -1101,13 +1101,13 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
                                 ),
                                 child: Row(
                                   children: [
-                                    Tile(soft: 'neutral', icon: _shareIcon[k], size: 38),
+                                    Tile(soft: 'neutral', icon: _shareIcon[k], size: 32),
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(_shareShort[k]!, style: OrvText.body(l).copyWith(fontSize: 16.5)),
+                                          Text(_shareShort[k]!, style: OrvText.body(l).copyWith(fontSize: 15)),
                                           if (_shareSub[k] case final sub?)
                                             Text(sub, style: OrvText.small(l).copyWith(fontSize: 13.5)),
                                         ],
@@ -1130,7 +1130,7 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  const Tile(soft: 'neutral', icon: LucideIcons.lock, size: 38),
+                                  const Tile(soft: 'neutral', icon: LucideIcons.lock, size: 32),
                                   const SizedBox(width: 14),
                                   Expanded(
                                     child: Text(
@@ -1194,10 +1194,10 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
                 key: const Key('share-next'),
                 icon: _link ? LucideIcons.link : LucideIcons.messageCircle,
                 tone: 'primary',
-                height: 56,
+                height: 48,
                 onTap: cards.every((c) => c.$2 == null) || on == 0
                     ? null
-                    : () => Navigator.of(context).push(
+                    : () => Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute<void>(
                           builder: (_) => _link
                               ? SecureLinkScreen(cards: cards, pick: Map.of(_pick))
@@ -1305,7 +1305,7 @@ class _WhatsAppScreenState extends ConsumerState<WhatsAppScreen> {
     Widget where(String key, IconData icon, String title, String sub, VoidCallback onTap, {bool first = false}) => MRow(
       key: Key(key),
       first: first,
-      tile: Tile(soft: key == 'share-whatsapp-row' ? 'success' : 'neutral', icon: icon, size: 38),
+      tile: Tile(soft: key == 'share-whatsapp-row' ? 'success' : 'neutral', icon: icon, size: 32),
       title: title,
       sub: sub,
       trailing: Icon(LucideIcons.chevronRight, size: 18, color: l.c.text3),
@@ -1319,7 +1319,7 @@ class _WhatsAppScreenState extends ConsumerState<WhatsAppScreen> {
             'WhatsApp message',
             aside: TextButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              child: Text('Edit', style: OrvText.body(l).copyWith(color: l.c.text2, fontSize: 16)),
+              child: Text('Edit', style: OrvText.body(l).copyWith(color: l.c.text2, fontSize: 14.5)),
             ),
           ),
           Expanded(
@@ -1373,7 +1373,7 @@ class _WhatsAppScreenState extends ConsumerState<WhatsAppScreen> {
                             text,
                             key: const Key('share-text'),
                             style: OrvText.body(l)
-                                .copyWith(fontSize: 15.5, height: 1.4, color: const Color(0xFF17171A)),
+                                .copyWith(fontSize: 14.5, height: 1.4, color: const Color(0xFF17171A)),
                           ),
                           Align(
                             alignment: Alignment.centerRight,
@@ -1454,7 +1454,7 @@ class _WhatsAppScreenState extends ConsumerState<WhatsAppScreen> {
                   key: const Key('share-whatsapp'),
                   icon: LucideIcons.send,
                   tone: 'primary',
-                  height: 56,
+                  height: 48,
                   onTap: () => _send(_whatsApp),
                 ),
                 const SizedBox(height: 8),
@@ -1634,7 +1634,7 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                               },
                               child: Container(
                                 width: 58,
-                                height: 58,
+                                height: 48,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(color: l.c.lineStrong),
@@ -1653,7 +1653,7 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Tile(soft: 'accent', icon: LucideIcons.smartphone, size: 46),
+                        const Tile(soft: 'accent', icon: LucideIcons.smartphone, size: 32),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -1661,7 +1661,7 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                             children: [
                               Text(
                                 'You approve every view',
-                                style: OrvText.body(l).copyWith(fontSize: 16.5, fontWeight: FontWeight.w600),
+                                style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 3),
                               Text(
@@ -1680,7 +1680,7 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                     key: const Key('link-make'),
                     icon: LucideIcons.link,
                     tone: 'primary',
-                    height: 58,
+                    height: 48,
                     busy: _busy,
                     onTap: _make,
                   ),
@@ -1722,7 +1722,7 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                           child: SelectableText(
                             made.password,
                             key: const Key('link-password'),
-                            style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                            style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -1736,14 +1736,14 @@ class _SecureLinkScreenState extends ConsumerState<SecureLinkScreen> {
                           'Share the link',
                           icon: LucideIcons.share2,
                           tone: 'primary',
-                          height: 54,
+                          height: 48,
                           onTap: () => ref.read(cardNativeProvider).share(text: made.url),
                         ),
                         const SizedBox(height: 10),
                         MButton(
                           'Copy the password',
                           icon: LucideIcons.copy,
-                          height: 50,
+                          height: 48,
                           onTap: () async {
                             await Clipboard.setData(ClipboardData(text: made.password));
                             Timer(const Duration(seconds: 60), () => Clipboard.setData(const ClipboardData(text: '')));
@@ -1784,7 +1784,7 @@ String _fields(Iterable<String> fs) {
   return '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
-Future<void> openSharedLinks(BuildContext context) => Navigator.of(context).push(
+Future<void> openSharedLinks(BuildContext context) => Navigator.of(context, rootNavigator: true).push(
   MaterialPageRoute<void>(
     builder: (ctx) => Scaffold(
       backgroundColor: ctx.orv.c.bg,
@@ -1890,7 +1890,7 @@ class _SharedLinksState extends ConsumerState<SharedLinks> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Tile(soft: tone, icon: icon, size: 40),
+              Tile(soft: tone, icon: icon, size: 32),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -1902,7 +1902,7 @@ class _SharedLinksState extends ConsumerState<SharedLinks> {
                         Expanded(
                           child: Text(
                             title,
-                            style: OrvText.body(l).copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: OrvText.body(l).copyWith(fontSize: 14.5, fontWeight: FontWeight.w600),
                           ),
                         ),
                         Text(at, style: OrvText.small(l).copyWith(fontSize: 14)),
@@ -1968,7 +1968,7 @@ class _SharedLinksState extends ConsumerState<SharedLinks> {
                           'End now',
                           key: Key('link-end-$id'),
                           icon: LucideIcons.circleStop,
-                          height: 50,
+                          height: 48,
                           busy: _busy.contains(id),
                           onTap: () => _do(id, 'end'),
                         ),
@@ -1978,7 +1978,7 @@ class _SharedLinksState extends ConsumerState<SharedLinks> {
                         child: MButton(
                           'An hour longer',
                           icon: LucideIcons.clockPlus,
-                          height: 50,
+                          height: 48,
                           onTap: () => _do(id, 'longer'),
                         ),
                       ),
@@ -2046,7 +2046,7 @@ class _SharedLinksState extends ConsumerState<SharedLinks> {
                 for (final (i, link) in ended.indexed)
                   MRow(
                     first: i == 0,
-                    tile: const Tile(soft: 'neutral', icon: LucideIcons.unlink, size: 40),
+                    tile: const Tile(soft: 'neutral', icon: LucideIcons.unlink, size: 32),
                     title: 'For ${forWho(link)}, ${(link['cardIds'] as List).map(nameOf).join(', ')}',
                     sub: [
                       link['endedBy'] == 'tries'
@@ -2087,8 +2087,10 @@ const _fieldLabel = {
 };
 
 /// Opened from the push (ref `vault.ask:<id>`) or from Shared links.
-Future<void> openAsk(BuildContext context, String askId) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AskReviewScreen(askId: askId)));
+Future<void> openAsk(BuildContext context, String askId) => Navigator.of(
+  context,
+  rootNavigator: true,
+).push(MaterialPageRoute<void>(builder: (_) => AskReviewScreen(askId: askId)));
 
 /// Someone with the link and the password asks to see: what they asked for, where they are, for how long; Allow
 /// asks for the fingerprint (or the Vault password) first.
@@ -2250,8 +2252,8 @@ class _AskReviewScreenState extends ConsumerState<AskReviewScreen> {
                       Row(
                         children: [
                           who == null
-                              ? const Tile(soft: 'neutral', icon: LucideIcons.user, size: 52)
-                              : Tile(colour: l.c.text2, letter: who.characters.first.toUpperCase(), size: 52),
+                              ? const Tile(soft: 'neutral', icon: LucideIcons.user, size: 32)
+                              : Tile(colour: l.c.text2, letter: who.characters.first.toUpperCase(), size: 32),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -2288,7 +2290,7 @@ class _AskReviewScreenState extends ConsumerState<AskReviewScreen> {
                                   children: [
                                     Text(
                                       nameOf(e.key),
-                                      style: OrvText.body(l).copyWith(fontSize: 16.5, fontWeight: FontWeight.w600),
+                                      style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                                     ),
                                     Text(
                                       '${acc(e.key)?.last4 != null ? '··${acc(e.key)!.last4}, ' : ''}'
@@ -2327,7 +2329,7 @@ class _AskReviewScreenState extends ConsumerState<AskReviewScreen> {
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Text(_fieldLabel[f] ?? f, style: OrvText.body(l).copyWith(fontSize: 16.5)),
+                                          Text(_fieldLabel[f] ?? f, style: OrvText.body(l).copyWith(fontSize: 15)),
                                           if (f == 'cvv' || f == 'back')
                                             Text(
                                               f == 'cvv' ? 'Lets anyone pay online' : 'Shows the CVV too',
@@ -2352,18 +2354,18 @@ class _AskReviewScreenState extends ConsumerState<AskReviewScreen> {
                     children: [
                       MRow(
                         first: true,
-                        tile: const Tile(soft: 'neutral', icon: LucideIcons.monitor, size: 40),
+                        tile: const Tile(soft: 'neutral', icon: LucideIcons.monitor, size: 32),
                         title: ask['browser'] as String? ?? 'A browser',
                         sub: 'Asked at ${_clock(context, ask['createdAt'] as String)}',
                       ),
                       if (ask['place'] != null)
                         MRow(
-                          tile: const Tile(soft: 'neutral', icon: LucideIcons.mapPin, size: 40),
+                          tile: const Tile(soft: 'neutral', icon: LucideIcons.mapPin, size: 32),
                           title: 'Near ${ask['place']}',
                           sub: 'From the internet address, so roughly',
                         ),
                       MRow(
-                        tile: const Tile(soft: 'success', icon: LucideIcons.keyRound, size: 40),
+                        tile: const Tile(soft: 'success', icon: LucideIcons.keyRound, size: 32),
                         title: 'Password right',
                         sub: (link['tries'] as num? ?? 0) == 0
                             ? 'First try'
@@ -2408,12 +2410,12 @@ class _AskReviewScreenState extends ConsumerState<AskReviewScreen> {
                   key: const Key('ask-yes'),
                   icon: LucideIcons.fingerprint,
                   tone: 'primary',
-                  height: 56,
+                  height: 48,
                   busy: _busy,
                   onTap: _allow.isEmpty ? null : () => _answer(true),
                 ),
                 const SizedBox(height: 10),
-                MButton('Don’t show', key: const Key('ask-no'), height: 52, onTap: _busy ? null : () => _answer(false)),
+                MButton('Don’t show', key: const Key('ask-no'), height: 48, onTap: _busy ? null : () => _answer(false)),
               ],
             ),
           ),

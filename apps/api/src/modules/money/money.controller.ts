@@ -47,6 +47,13 @@ import { badRequest, notFound } from '../../common/errors';
 
 const NS = '8f3b2c1d-4e5a-4b6c-9d7e-0f1a2b3c4d5e';
 const ClaimAccount = z.object({ accountId: z.string().uuid() });
+/** "What was it?" answered in Money (spec 0034 §11): remember how this merchant is filed. */
+const Remember = z.object({
+  merchant: z.string().trim().min(1).max(120),
+  action: z.enum(['category', 'transfer']),
+  categoryId: z.string().uuid().nullable().optional(),
+  always: z.boolean().default(false),
+});
 
 @Controller('money')
 @RequireEntitlement('money')
@@ -410,6 +417,14 @@ export class MoneyController {
   @Get('rules')
   rules(@Auth() a: AuthContext) {
     return this.review.rules(a.userId);
+  }
+
+  @Post('rules')
+  @HttpCode(204)
+  async remember(@Auth() a: AuthContext, @Body(new ZodPipe(Remember)) b: z.infer<typeof Remember>) {
+    if (b.action === 'category' && !b.categoryId) throw badRequest('category_needed', 'Pick a category.');
+    if (!(await this.review.remember(a.userId, b.merchant, b.action, b.categoryId ?? null, b.always)))
+      throw notFound();
   }
 
   @Delete('rules/:id')

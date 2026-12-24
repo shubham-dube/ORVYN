@@ -95,7 +95,7 @@ class Panel extends StatelessWidget {
     this.sub,
     this.total,
     this.aside,
-    this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 18),
+    this.padding = const EdgeInsets.fromLTRB(14, 12, 14, 10),
     this.label,
     this.border,
     required this.child,
@@ -115,9 +115,9 @@ class Panel extends StatelessWidget {
     final head = title == null && aside == null && total == null
         ? null
         : Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
@@ -128,7 +128,7 @@ class Panel extends StatelessWidget {
                           header: true,
                           child: Text(
                             title!,
-                            style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                            style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.6),
                           ),
                         ),
                       if (sub != null) ...[const SizedBox(height: 2), Text(sub!, style: OrvText.small(l))],
@@ -138,7 +138,7 @@ class Panel extends StatelessWidget {
                 if (total != null)
                   Text(
                     total!,
-                    style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600, fontFeatures: _tab),
+                    style: OrvText.body(l).copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, fontFeatures: _tab),
                   ),
                 ?aside,
               ],
@@ -149,11 +149,11 @@ class Panel extends StatelessWidget {
       label: label ?? title,
       explicitChildNodes: true,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: padding,
         decoration: BoxDecoration(
           color: l.c.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: border ?? l.c.line, width: border == null ? 1 : 1.5),
         ),
         child: Column(
@@ -168,7 +168,7 @@ class Panel extends StatelessWidget {
 
 /// A 34 px square tile: a bank's colour with a letter, or a soft tint with an icon.
 class Tile extends StatelessWidget {
-  const Tile({super.key, this.colour, this.letter, this.icon, this.soft, this.size = 34});
+  const Tile({super.key, this.colour, this.letter, this.icon, this.soft, this.size = 32});
   final Color? colour;
   final String? letter;
   final IconData? icon;
@@ -239,13 +239,14 @@ class MRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: l.c.line)),
       ),
       child: Row(
         children: [
-          if (tile != null) ...[tile!, const SizedBox(width: 12)],
+          if (tile != null) ...[tile!, const SizedBox(width: 10)],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,14 +255,14 @@ class MRow extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: OrvText.body(l).copyWith(fontSize: 15.5, fontWeight: titleWeight),
+                  style: OrvText.body(l).copyWith(fontSize: 14.5, fontWeight: titleWeight, height: 1.3),
                 ),
                 if (sub != null)
                   Text(
                     sub!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: OrvText.small(l).copyWith(fontSize: 13.5, color: subColour),
+                    style: OrvText.small(l).copyWith(fontSize: 12.5, color: subColour, height: 1.3),
                   ),
               ],
             ),
@@ -274,12 +275,12 @@ class MRow extends StatelessWidget {
                 Text(
                   value!,
                   style: OrvText.body(l)
-                      .copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, color: valueColour, fontFeatures: _tab),
+                      .copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, color: valueColour, fontFeatures: _tab),
                 ),
                 if (valueSub != null)
                   Text(
                     valueSub!,
-                    style: OrvText.small(l).copyWith(fontSize: 12.5, color: valueSubColour, fontFeatures: _tab),
+                    style: OrvText.small(l).copyWith(fontSize: 12, color: valueSubColour, fontFeatures: _tab),
                   ),
               ],
             ),
@@ -348,7 +349,7 @@ class MPill extends StatelessWidget {
       _ => (l.c.sunken, l.c.text2),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -366,7 +367,7 @@ class MPill extends StatelessWidget {
 
 /// A label over a figure, with a quiet line under it.
 class Figure extends StatelessWidget {
-  const Figure({super.key, required this.label, required this.value, this.sub, this.colour, this.size = 22});
+  const Figure({super.key, required this.label, required this.value, this.sub, this.colour, this.size = 17});
   final String label;
   final String value;
   final String? sub;
@@ -379,8 +380,8 @@ class Figure extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: OrvText.small(l).copyWith(fontSize: 14)),
-        const SizedBox(height: 2),
+        Text(label, style: OrvText.small(l).copyWith(fontSize: 12.5)),
+        const SizedBox(height: 1),
         Text(
           value,
           style: OrvText.body(l).copyWith(
@@ -416,12 +417,12 @@ class KeyDot extends StatelessWidget {
           decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(2.5)),
         ),
         const SizedBox(width: 6),
-        Text(label, style: OrvText.small(l).copyWith(fontSize: 13.5)),
+        Text(label, style: OrvText.small(l).copyWith(fontSize: 12.5)),
         if (value != null) ...[
           const SizedBox(width: 6),
           Text(
             value!,
-            style: OrvText.body(l).copyWith(fontSize: 13.5, fontWeight: FontWeight.w600, fontFeatures: _tab),
+            style: OrvText.body(l).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: _tab),
           ),
         ],
       ],
@@ -626,7 +627,7 @@ class MButton extends StatelessWidget {
     required this.onTap,
     this.tone = 'outline',
     this.icon,
-    this.height = 48,
+    this.height = 44,
     this.busy = false,
   });
   final String text;
@@ -657,11 +658,11 @@ class MButton extends StatelessWidget {
           onTap: off ? () {} : onTap!,
           child: Container(
             height: height,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: height < 40 ? 12 : 16),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(height * 0.3),
+              borderRadius: BorderRadius.circular(height * 0.28),
               border: Border.all(color: line),
             ),
             child: Row(
@@ -670,14 +671,15 @@ class MButton extends StatelessWidget {
                 if (busy)
                   SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
                 else if (icon != null)
-                  Icon(icon, size: 18, color: fg),
+                  Icon(icon, size: 17, color: fg),
                 if (icon != null || busy) const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: OrvText.body(l).copyWith(color: fg, fontWeight: FontWeight.w500, fontSize: 15.5),
+                    style: OrvText.body(l)
+                        .copyWith(color: fg, fontWeight: FontWeight.w500, fontSize: height < 40 ? 13.5 : 14.5),
                   ),
                 ),
               ],
@@ -692,7 +694,7 @@ class MButton extends StatelessWidget {
 /// A boxed field, as the boards draw them: a soft fill, a line, the accent when focused.
 InputDecoration mField(OrvLook l, {String? hint, String? prefix, String? error}) {
   OutlineInputBorder line(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(12),
     borderSide: BorderSide(color: c, width: w),
   );
   return InputDecoration(
@@ -701,7 +703,7 @@ InputDecoration mField(OrvLook l, {String? hint, String? prefix, String? error})
     errorText: error,
     filled: true,
     fillColor: l.c.sunken.withValues(alpha: 0.45),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     border: line(l.c.lineStrong),
     enabledBorder: line(l.c.lineStrong),
     focusedBorder: line(l.c.accentFill, 1.6),
@@ -712,8 +714,8 @@ InputDecoration mField(OrvLook l, {String? hint, String? prefix, String? error})
 
 /// The label over a boxed field (15 px, second ink), as the boards draw it.
 Widget mLabel(OrvLook l, String text) => Padding(
-  padding: const EdgeInsets.only(bottom: 8, top: 14),
-  child: Text(text, style: OrvText.small(l).copyWith(fontSize: 15)),
+  padding: const EdgeInsets.only(bottom: 6, top: 10),
+  child: Text(text, style: OrvText.small(l).copyWith(fontSize: 13.5)),
 );
 
 /// A segmented choice (boards PLink, PApprove): a sunken track, the chosen part a raised white pill.
@@ -726,9 +728,9 @@ class MSegment<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     return Container(
-      height: 54,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: l.c.sunken, borderRadius: BorderRadius.circular(14)),
+      height: 44,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: l.c.sunken, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           for (final (v, text) in options)
@@ -751,7 +753,7 @@ class MSegment<T> extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: v == value ? l.c.surface : Colors.transparent,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(9),
                       boxShadow: v == value
                           ? const [BoxShadow(color: Color(0x1417171A), blurRadius: 6, offset: Offset(0, 1))]
                           : null,
@@ -759,8 +761,8 @@ class MSegment<T> extends StatelessWidget {
                     child: Text(
                       text,
                       style: OrvText.body(l).copyWith(
-                        fontSize: 16,
-                        fontWeight: v == value ? FontWeight.w500 : FontWeight.w400,
+                        fontSize: 14,
+                        fontWeight: v == value ? FontWeight.w600 : FontWeight.w500,
                         color: v == value ? l.c.text : l.c.text2,
                       ),
                     ),

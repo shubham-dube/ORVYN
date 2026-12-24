@@ -98,7 +98,7 @@ void main() {
     h.server.on('GET /money/insights', (_) => const Reply(404));
     final b = await openMoney(tester, h);
     await openAdd(tester);
-    await tapIt(tester, find.byTooltip('Add with details'));
+    await tapIt(tester, find.byKey(const Key('money-open-add')));
     await tester.enterText(find.byKey(const Key('money-merchant')), 'blu');
     await settle(tester);
     expect(find.byKey(const Key('smart-blue tokai')), findsOneWidget);

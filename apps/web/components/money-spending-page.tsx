@@ -36,6 +36,7 @@ import { sourceMarks } from '@/lib/money-view';
 import { CATEGORY_ICONS, dayIn, txName, zone } from './money-bits';
 import { useCards } from './money-cards';
 import { accountLabel } from './money-accounts';
+import { FileAsk, QuickSpend } from './money-file-ask';
 import { bankColour, Btn, Figure, Panel, Pill, Tile } from './money-kit';
 import { initial } from './money-now-page';
 import { useCounting } from './money-overview';
@@ -154,6 +155,7 @@ export function SpendingPage({ onOpen, search = 0 }: { onOpen(t: Transaction): v
             <Figure label="Cost of debt, kept apart" value={formatMoney(cost)} />
           </div>
         </Panel>
+        {month === thisMonth ? <FileAsk /> : null}
         <WhereItWent
           s={s}
           budgets={budgets}
@@ -167,6 +169,7 @@ export function SpendingPage({ onOpen, search = 0 }: { onOpen(t: Transaction): v
         <PaidFrom txs={counting} month={month} tz={tz} cardIds={cardIds} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
+        <QuickSpend />
         <Payments
           month={month}
           cat={cat}

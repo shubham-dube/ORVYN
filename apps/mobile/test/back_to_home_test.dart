@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -32,9 +32,9 @@ void main() {
                 child: BackToHome(
                   child: Builder(
                     builder: (context) => TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('INNER'))),
-                      ),
+                      onPressed: () =>
+                          Navigator.of(context)
+                              .push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('INNER')))),
                       child: const Text('SETTINGS'),
                     ),
                   ),

@@ -150,6 +150,33 @@ describe('smart review of captured payments (spec 0007 C1)', () => {
     expect(await ask(again)).toBeDefined();
   });
 
+  it('“What was it?” in Money: filing on the device and “Always” teaches the merchant (spec 0034 §9)', async () => {
+    const first = await captured('Bharat Stores', 48000);
+    // the phone files it locally and syncs; then tells the server to remember the shop, always
+    await push('money.transaction', first, { categoryId: cats.groceries, reviewed: true });
+    expect(
+      (
+        await call(h, 'POST', '/money/rules', {
+          token: me.accessToken,
+          body: { merchant: 'Bharat Stores', action: 'category', categoryId: cats.groceries, always: true },
+        })
+      ).status,
+    ).toBe(204);
+    const next = await captured('BHARAT STORES', 32000);
+    expect(await ask(next)).toBeUndefined();
+    expect((await row(next)).data).toMatchObject({ categoryId: cats.groceries, reviewed: true });
+    // a category that is not the person's own is refused; a category is needed to file under one
+    const inv = await call<any>(h, 'POST', '/admin/invites', {
+      token: me.accessToken,
+      body: { email: 'someone-else@example.test', entitlements: ['money'] },
+    });
+    const other = (await signIn(h, 'someone-else@example.test', { invite: inv.body.link.split('/join/')[1] }))
+      .body;
+    const rules = (b: unknown) => call(h, 'POST', '/money/rules', { token: other.accessToken, body: b });
+    expect((await rules({ merchant: 'X', action: 'category', categoryId: cats.groceries })).status).toBe(404);
+    expect((await rules({ merchant: 'X', action: 'category' })).status).toBe(400);
+  });
+
   it('a reply the rules can’t read goes to the cheapest AI, limited to my categories; nonsense asks again', async () => {
     const id = await captured('Zorba', 64000);
     // the model sees only the reply as data; the numbered list is in its instructions (Entertainment is 9th)

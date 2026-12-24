@@ -12,6 +12,7 @@ import '../money/search.dart';
 import 'money_activity.dart' show accountShort, activityRows, capturedSources, sourceName;
 import 'money_cards.dart' show cardsViewProvider, J;
 import 'money_filters.dart' show BudgetSheet;
+import 'money_file_ask.dart' show FileAsk, unfiledPayments;
 import 'money_kit.dart';
 import 'money_ui.dart' show CategoryLook, pickMonth;
 import 'payment_sheet.dart' show openPayment;
@@ -116,6 +117,11 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
     final top = s.byCategory.take(6).toList();
     final rest = s.byCategory.skip(6).fold(0, (a, c) => a + c.$2);
     final most = s.byCategory.isEmpty ? 1 : s.byCategory.first.$2;
+    final overs = [
+      for (final c in top)
+        if (live[c.$1] case final b? when c.$2 > b.amountMinor)
+          '${cats.where((x) => x.id == c.$1).firstOrNull?.name ?? 'No category'} ${rupees(c.$2 - b.amountMinor)} over',
+    ];
 
     void budget({String? categoryId, bool overall = false}) => showGlassSheet<void>(
       context,
@@ -133,6 +139,7 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
       t.credit ? inn += t.amountMinor : out += t.amountMinor;
     }
     final toCheck = txs.where((t) => monthKey(t.occurredAt) == month && !t.reviewed).length;
+    final unfiled = unfiledPayments(txs).length;
     final shown = list.take(_shown).toList();
     final today = DateTime(now.year, now.month, now.day);
     String dayTitle(DateTime d) {
@@ -154,78 +161,100 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
       children: [
         Panel(
           label: 'Spent in ${_monthName(month)}',
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                button: true,
-                label: 'Spent in ${_monthName(month)}. Pick a month',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    unawaited(HapticFeedback.selectionClick());
-                    final m = await pickMonth(context, month: month, thisMonth: thisMonth);
-                    if (m != null) widget.onMonth(m);
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(
-                        'Spent in ${_monthName(month)}${month.substring(0, 4) != thisMonth.substring(0, 4) ? ' ${month.substring(0, 4)}' : ''}',
-                        style: OrvText.small(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(LucideIcons.chevronDown, size: 15, color: l.c.text2),
-                      if (month != thisMonth) ...[
-                        const SizedBox(width: 10),
-                        GestureDetector(
-                          onTap: () => widget.onMonth(thisMonth),
-                          child: Text(
-                            'Back to now',
-                            style: OrvText.small(l).copyWith(color: l.c.accentInk, fontWeight: FontWeight.w600),
+                      Semantics(
+                        button: true,
+                        label: 'Spent in ${_monthName(month)}. Pick a month',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () async {
+                            unawaited(HapticFeedback.selectionClick());
+                            final m = await pickMonth(context, month: month, thisMonth: thisMonth);
+                            if (m != null) widget.onMonth(m);
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Spent in ${_monthName(month)}${month.substring(0, 4) != thisMonth.substring(0, 4) ? ' ${month.substring(0, 4)}' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: OrvText.small(l).copyWith(fontSize: 12.5),
+                                ),
+                              ),
+                              const SizedBox(width: 3),
+                              Icon(LucideIcons.chevronDown, size: 13, color: l.c.text2),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
+                      Semantics(
+                        label:
+                            '${month == thisMonth ? 'Spent this month' : 'Spent in ${_monthName(month)}'}: ${money(s.spent)}',
+                        excludeSemantics: true,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            money(s.spent),
+                            style: OrvText.display(l)
+                                .copyWith(fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: -0.9),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (change != null)
+                            MPill(
+                              '${change.abs()}% against ${_monthName(prev).substring(0, 3)}',
+                              tone: change <= 0 ? 'success' : 'warning',
+                              icon: change <= 0 ? LucideIcons.arrowDown : LucideIcons.arrowUp,
+                            ),
+                          if (unfiled == 0 && month == thisMonth) const MPill('All filed', icon: LucideIcons.check),
+                          if (month != thisMonth)
+                            GestureDetector(
+                              onTap: () => widget.onMonth(thisMonth),
+                              child: const MPill('Back to now', tone: 'accent'),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Semantics(
-                label:
-                    '${month == thisMonth ? 'Spent this month' : 'Spent in ${_monthName(month)}'}: ${money(s.spent)}',
-                excludeSemantics: true,
-                child: Text(
-                  money(s.spent),
-                  style: OrvText.display(l).copyWith(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: -1.6),
-                ),
-              ),
-              if (change != null) ...[
-                const SizedBox(height: 10),
-                MPill(
-                  '${change.abs()}% against ${_monthName(prev)}',
-                  tone: change <= 0 ? 'success' : 'warning',
-                  icon: change <= 0 ? LucideIcons.arrowDown : LucideIcons.arrowUp,
+                Container(
+                  margin: const EdgeInsets.only(left: 12),
+                  padding: const EdgeInsets.only(left: 12),
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: l.c.line)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Figure(label: 'Came in', value: money(s.earned), size: 15),
+                      const SizedBox(height: 8),
+                      Figure(label: 'Cost of debt', value: money(cost), size: 15),
+                    ],
+                  ),
                 ),
               ],
-              const SizedBox(height: 18),
-              Divider(height: 1, color: l.c.line),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Figure(label: 'Came in', value: money(s.earned)),
-                  ),
-                  Expanded(
-                    child: Figure(label: 'Cost of debt, apart', value: money(cost)),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
+        if (month == thisMonth) const FileAsk(),
         Panel(
           title: 'Where it went',
           aside: MButton('Budgets', height: 40, onTap: () => budget(overall: !live.containsKey(null))),
@@ -267,6 +296,19 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                   share: (rest / most).clamp(0, 1).toDouble(),
                   value: money(rest),
                 ),
+              // the bars only turn amber; the words say by how much (board PSpending)
+              if (overs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(LucideIcons.triangleAlert, size: 15, color: l.c.warning),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(overs.join(' · '), style: OrvText.small(l).copyWith(fontSize: 12.5))),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -284,17 +326,17 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                   child: Press(
                     onTap: () => setState(() => _toCheck = !_toCheck),
                     child: Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      height: 32,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: _toCheck ? l.c.accentFill : l.c.accentSoft,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         _toCheck ? 'All payments' : '$toCheck to check',
                         style: OrvText.body(l).copyWith(
-                          fontSize: 15.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: _toCheck ? l.c.onAccent : l.c.accentInk,
                         ),
@@ -312,14 +354,14 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                   key: const Key('money-open-quick'),
                   onTap: widget.onAdd,
                   child: Container(
-                    width: 44,
-                    height: 44,
+                    width: 32,
+                    height: 32,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: l.c.lineStrong),
                     ),
-                    child: Icon(LucideIcons.plus, size: 20, color: l.c.text),
+                    child: Icon(LucideIcons.plus, size: 17, color: l.c.text),
                   ),
                 ),
               ),
@@ -383,8 +425,8 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                 ),
               for (final e in days.entries) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 2),
-                  child: Text(e.key, style: OrvText.small(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500)),
+                  padding: const EdgeInsets.only(top: 8, bottom: 0),
+                  child: Text(e.key, style: OrvText.small(l).copyWith(fontSize: 12.5, fontWeight: FontWeight.w500)),
                 ),
                 for (final (i, t) in e.value.indexed)
                   () {
@@ -406,7 +448,7 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                             : t.refundOf != null
                             ? LucideIcons.undo2
                             : (cat?.iconData ?? LucideIcons.circleDot),
-                        size: 48,
+                        size: 32,
                       ),
                       title: t.label.isNotEmpty ? t.label : what,
                       sub: [what, if (acct != null) accountShort(acct)].join(', '),
@@ -455,58 +497,35 @@ class _CatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.orv;
     final ink = MoneyInk.of(l);
+    // one line a category, as Today's rows: icon, name, its bar, the amount (board PSpending)
     final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      height: 36,
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: l.c.line)),
       ),
       child: Row(
         children: [
-          Tile(soft: 'neutral', icon: icon, size: 48),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      flex: 3,
-                      fit: FlexFit.tight,
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: OrvText.body(l).copyWith(fontSize: 16.5, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                    if (note != null)
-                      Flexible(
-                        flex: 2,
-                        child: Text(
-                          note!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: OrvText.small(l).copyWith(fontSize: 14, color: noteColour),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Track(height: 7, parts: [(share, ink.mine)]),
-              ],
+          Icon(icon, size: 17, color: l.c.text2),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 112,
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: OrvText.body(l).copyWith(fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),
-          const SizedBox(width: 14),
+          Expanded(child: Track(height: 6, parts: [(share, noteColour != null ? l.c.warning : ink.mine)])),
+          const SizedBox(width: 10),
           SizedBox(
-            width: 84,
+            width: 70,
             child: Text(
               value,
               textAlign: TextAlign.right,
               style: OrvText.body(
                 l,
-              ).copyWith(fontSize: 17, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+              ).copyWith(fontSize: 14, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ),
         ],

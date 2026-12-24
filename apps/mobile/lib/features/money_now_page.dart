@@ -134,7 +134,7 @@ class _HowItHappened extends ConsumerWidget {
     final rows = <({Widget tile, String title, String? sub, String value, Color? colour})>[
       if (spent > 0)
         (
-          tile: const Tile(soft: 'neutral', icon: LucideIcons.utensils, size: 44),
+          tile: const Tile(soft: 'neutral', icon: LucideIcons.utensils, size: 32),
           title: 'Spent',
           sub: '${paid.length} payment${paid.length == 1 ? '' : 's'}',
           value: '−${money(spent)}',
@@ -142,7 +142,7 @@ class _HowItHappened extends ConsumerWidget {
         ),
       if (cost > 0)
         (
-          tile: const Tile(soft: 'warning', icon: LucideIcons.coins, size: 44),
+          tile: const Tile(soft: 'warning', icon: LucideIcons.coins, size: 32),
           title: 'Cost of cash',
           sub: costDays == 1 ? 'Once' : '$costDays times',
           value: '−${money(cost)}',
@@ -150,7 +150,7 @@ class _HowItHappened extends ConsumerWidget {
         ),
       if (notExplained != 0)
         (
-          tile: const Tile(soft: 'danger', icon: LucideIcons.circleQuestionMark, size: 44),
+          tile: const Tile(soft: 'danger', icon: LucideIcons.circleQuestionMark, size: 32),
           title: 'Not explained',
           sub: biggest == null ? null : shortDay(biggest.day),
           value: signed(notExplained),
@@ -200,7 +200,7 @@ class _BackTo extends ConsumerWidget {
       label: 'Back above zero',
       child: Row(
         children: [
-          const Tile(soft: 'success', icon: LucideIcons.calendarCheck, size: 44),
+          const Tile(soft: 'success', icon: LucideIcons.calendarCheck, size: 32),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -208,7 +208,7 @@ class _BackTo extends ConsumerWidget {
               children: [
                 Text(
                   'Back to ${money(hand)} on $day',
-                  style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w600),
+                  style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 Text(ifWhat, style: OrvText.small(l).copyWith(fontSize: 15)),
               ],
@@ -291,9 +291,9 @@ class _InHand extends ConsumerWidget {
             child: Text(
               money(s.inHandMinor),
               style: OrvText.display(l).copyWith(
-                fontSize: 46,
+                fontSize: 32,
                 fontWeight: FontWeight.w600,
-                letterSpacing: -1.6,
+                letterSpacing: -0.9,
                 height: 1.15,
                 color: short ? l.c.danger : l.c.text,
               ),
@@ -754,7 +754,7 @@ class _WhichSheetState extends State<_WhichSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500)),
+                        Text(title, style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500)),
                         Text(sub, style: OrvText.small(l).copyWith(fontSize: 15)),
                       ],
                     ),
@@ -776,14 +776,14 @@ class _WhichSheetState extends State<_WhichSheet> {
         children: [
           Text(
             'Which account is $digits?',
-            style: OrvText.title(l).copyWith(fontSize: 26, fontWeight: FontWeight.w600),
+            style: OrvText.title(l).copyWith(fontSize: 22, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           Text(
             g.ids.length == 1
                 ? '${money(g.minor)} at ${g.payee}.'
                 : '${g.ids.length} payments, ${money(g.minor)}. Latest ${g.payee}.',
-            style: OrvText.small(l).copyWith(fontSize: 15.5, height: 1.45),
+            style: OrvText.small(l).copyWith(fontSize: 14.5, height: 1.45),
           ),
           const SizedBox(height: 16),
           Flexible(
@@ -795,7 +795,7 @@ class _WhichSheetState extends State<_WhichSheet> {
                       tile: Tile(
                         colour: bankColour(a.institution, kind: a.kind),
                         letter: initialOf(a.name, a.institution),
-                        size: 48,
+                        size: 32,
                       ),
                       title: accountLabel(a),
                       sub: widget.likely.contains(a.id) ? 'Same bank' : (a.kind == 'card' ? 'Card' : 'Account'),
@@ -812,7 +812,7 @@ class _WhichSheetState extends State<_WhichSheet> {
                           : null,
                     ),
                   option(
-                    tile: Tile(soft: 'neutral', icon: LucideIcons.plus, size: 48),
+                    tile: Tile(soft: 'neutral', icon: LucideIcons.plus, size: 32),
                     title: '$made, not added yet',
                     sub: 'Adds it with these digits filled in',
                     id: '',
@@ -825,7 +825,7 @@ class _WhichSheetState extends State<_WhichSheet> {
           MButton(
             _pick == null ? 'Pick one' : (chosen != null ? 'It’s my ${chosen.name}' : 'Add $made'),
             tone: 'primary',
-            height: 56,
+            height: 48,
             onTap: _pick == null ? null : () => Navigator.of(context).pop(_pick),
           ),
           const SizedBox(height: 10),
@@ -865,7 +865,7 @@ class _Need extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: OrvText.body(l).copyWith(fontSize: 16, fontWeight: FontWeight.w500)),
+                    Text(title, style: OrvText.body(l).copyWith(fontSize: 14.5, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 2),
                     Text(sub, style: OrvText.small(l).copyWith(fontSize: 14, height: 1.45)),
                   ],

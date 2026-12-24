@@ -532,6 +532,23 @@ export class ReviewService {
       });
   }
 
+  /**
+   * Money's "What was it?" (spec 0034 §11): the payments were filed on the device; this learns the merchant. With
+   * [always] the next payment there is filed at once; without it, the second same answer makes it a rule.
+   */
+  async remember(
+    ownerId: string,
+    merchant: string,
+    action: 'category' | 'transfer',
+    categoryId: string | null,
+    always: boolean,
+  ): Promise<boolean> {
+    if (action === 'category' && !(await this.categories(ownerId)).some((c) => c.id === categoryId))
+      return false;
+    await this.learn(ownerId, merchant, action, action === 'category' ? categoryId : null, always);
+    return true;
+  }
+
   async rules(ownerId: string) {
     const rows = await this.db
       .select()

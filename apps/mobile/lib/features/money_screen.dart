@@ -111,21 +111,23 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
       child: Builder(
         builder: (context) {
           final l = context.orv;
-          return Column(
+          final header = _Header(
+            view: _view,
+            onView: _setView,
+            onCheck: () => openCheckBalances(context),
+            onImport: () => openImport(context),
+            onSearch: () => _activity(chip: _chip, focus: true),
+          );
+          return Stack(
             children: [
-              _Header(
-                view: _view,
-                scrolled: _scrolled,
-                onView: _setView,
-                onCheck: () => openCheckBalances(context),
-                onImport: () => openImport(context),
-                onSearch: () => _activity(chip: _chip, focus: true),
-              ),
-              Expanded(
+              Positioned.fill(
                 child: NotificationListener<ScrollNotification>(
                   onNotification: (n) {
-                    final s = n.metrics.pixels > 4;
-                    if (n.depth == 0 && s != _scrolled) setState(() => _scrolled = s);
+                    // the title and tabs scroll away with the page; past them, a slim bar of tabs stays on top
+                    final s = n.metrics.pixels > 96;
+                    if (n.depth == 0 && n.metrics.axis == Axis.vertical && s != _scrolled) {
+                      setState(() => _scrolled = s);
+                    }
                     return false;
                   },
                   child: RefreshIndicator(
@@ -137,8 +139,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     child: ListView(
                       controller: _scroll,
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(14, 4, 14, bottom + 120),
+                      padding: EdgeInsets.fromLTRB(14, 0, 14, bottom + (_view == 'spending' ? 84 : 24)),
                       children: [
+                        header,
                         switch (_view) {
                           'spending' => SpendingPage(
                             month: _month,
@@ -161,6 +164,42 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                   ),
                 ),
               ),
+              // Spending: type a payment just above the dock, like Today's quick add (board PSpending). The band
+              // behind it is paper down to the edge, so the list ends cleanly above it.
+              if (_view == 'spending')
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    color: l.c.bg,
+                    padding: EdgeInsets.fromLTRB(14, 6, 14, bottom + 8),
+                    child: const _QuickEntry(autofocus: false),
+                  ),
+                ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  ignoring: !_scrolled,
+                  child: AnimatedOpacity(
+                    opacity: _scrolled ? 1 : 0,
+                    duration: context.reduceMotion ? Duration.zero : OrvTokens.durationFast,
+                    child: ExcludeSemantics(
+                      excluding: !_scrolled,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                        decoration: BoxDecoration(
+                          color: l.c.bg,
+                          border: Border(bottom: BorderSide(color: l.c.line)),
+                        ),
+                        child: _Tabs(view: _view, onView: _setView),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -169,35 +208,47 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   }
 }
 
-/// The sticky header (board PNow): Money, then Check balances, Import and Search; the five views as pills under it.
+const _viewNames = {
+  'now': 'Now',
+  'spending': 'Spending',
+  'accounts': 'Accounts',
+  'cards': 'Cards',
+  'history': 'History',
+};
+
+/// The five views as Today's segmented control (board PNow).
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.view, required this.onView});
+  final String view;
+  final ValueChanged<String> onView;
+  @override
+  Widget build(BuildContext context) => Segmented<String>(
+    value: view,
+    expand: true,
+    options: [for (final v in moneyViews) (v, _viewNames[v]!, null)],
+    onChanged: onView,
+  );
+}
+
+/// The header that scrolls with the page (board PNow): Money, then Check balances, Import and Search; the views
+/// under it. No bell or avatar here: those live on Home.
 class _Header extends StatelessWidget {
   const _Header({
     required this.view,
-    required this.scrolled,
     required this.onView,
     required this.onCheck,
     required this.onImport,
     required this.onSearch,
   });
   final String view;
-  final bool scrolled;
   final ValueChanged<String> onView;
   final VoidCallback onCheck;
   final VoidCallback onImport;
   final VoidCallback onSearch;
 
-  static const _names = {
-    'now': 'Now',
-    'spending': 'Spending',
-    'accounts': 'Accounts',
-    'cards': 'Cards',
-    'history': 'History',
-  };
-
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final top = MediaQuery.paddingOf(context).top;
     Widget icon(IconData i, String label, VoidCallback onTap, {Key? key}) => Semantics(
       button: true,
       label: label,
@@ -205,30 +256,26 @@ class _Header extends StatelessWidget {
       child: Press(
         key: key,
         onTap: onTap,
-        child: SizedBox(width: 44, height: 44, child: Icon(i, size: 24, color: l.c.text)),
+        child: SizedBox(width: 44, height: 44, child: Icon(i, size: 21, color: l.c.text)),
       ),
     );
-    return AnimatedContainer(
-      duration: OrvTokens.durationBase,
-      padding: EdgeInsets.fromLTRB(0, (top + 8).clamp(44, 120).toDouble(), 0, 10),
-      decoration: BoxDecoration(
-        color: l.c.bg,
-        border: Border(bottom: BorderSide(color: scrolled ? l.c.line : l.c.bg)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 10, 0),
+          SizedBox(
+            height: 48,
             child: Row(
               children: [
+                const SizedBox(width: 4),
                 Expanded(
                   child: Semantics(
                     header: true,
                     child: Text(
                       'Money',
                       style: OrvText.display(l)
-                          .copyWith(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.8),
+                          .copyWith(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5),
                     ),
                   ),
                 ),
@@ -238,46 +285,8 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                for (final v in moneyViews)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Semantics(
-                      button: true,
-                      selected: v == view,
-                      label: _names[v],
-                      excludeSemantics: true,
-                      child: Press(
-                        onTap: () => onView(v),
-                        child: AnimatedContainer(
-                          duration: OrvTokens.durationFast,
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: v == view ? l.c.inverse : l.c.sunken,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Text(
-                            _names[v]!,
-                            style: OrvText.body(l).copyWith(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
-                              color: v == view ? l.c.onInverse : l.c.text2,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          const SizedBox(height: 6),
+          _Tabs(view: view, onView: onView),
         ],
       ),
     );
@@ -344,7 +353,10 @@ CategoryItem? _categoryFor(
 }
 
 class _QuickEntry extends ConsumerStatefulWidget {
-  const _QuickEntry({this.onAdded});
+  const _QuickEntry({this.onAdded, this.autofocus = true});
+
+  /// in the add sheet it is ready to type; above the dock it waits to be tapped
+  final bool autofocus;
 
   /// after a typed entry is saved (the add sheet closes)
   final VoidCallback? onAdded;
@@ -459,10 +471,10 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
-                        key: const Key('money-add'),
+                        key: Key(widget.autofocus ? 'money-add' : 'money-quick'),
                         controller: _c,
                         focusNode: _focus,
-                        autofocus: true,
+                        autofocus: widget.autofocus,
                         onChanged: (_) => setState(() {}),
                         onSubmitted: (_) => _add(),
                         textInputAction: TextInputAction.done,
@@ -475,7 +487,7 @@ class _QuickEntryState extends ConsumerState<_QuickEntry> {
                       ),
                     ),
                     IconButton(
-                      key: const Key('money-open-add'),
+                      key: Key(widget.autofocus ? 'money-open-add' : 'money-quick-open'),
                       tooltip: 'Add with details',
                       visualDensity: VisualDensity.compact,
                       icon: Icon(LucideIcons.maximize2, size: 18, color: empty ? l.c.text3 : l.c.text2),

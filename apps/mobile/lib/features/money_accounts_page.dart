@@ -119,7 +119,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               for (final (i, (st, acc)) in mine.indexed)
                 MRow(
                   first: i == 0,
-                  tile: Tile(colour: _tileColour(acc), letter: _tileLetter(acc), size: 48),
+                  tile: Tile(colour: _tileColour(acc), letter: _tileLetter(acc), size: 32),
                   title: accountLabel(acc),
                   sub: st.nowMinor == null ? 'Not known yet' : knownWords(st.known, now),
                   value: st.nowMinor == null ? '—' : money(st.nowMinor!),
@@ -130,7 +130,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               if (s.onTheWayMinor > 0)
                 MRow(
                   first: mine.isEmpty,
-                  tile: Tile(colour: l.c.accentFill, icon: LucideIcons.arrowRight, size: 48),
+                  tile: Tile(colour: l.c.accentFill, icon: LucideIcons.arrowRight, size: 32),
                   title: 'On the way',
                   sub: '${s.onTheWay.length} transfer${s.onTheWay.length == 1 ? '' : 's'} not arrived yet',
                   value: money(s.onTheWayMinor),
@@ -155,7 +155,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Tile(soft: 'accent', icon: LucideIcons.merge, size: 48),
+                    const Tile(soft: 'accent', icon: LucideIcons.merge, size: 32),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
@@ -163,7 +163,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                         children: [
                           Text(
                             '${j.bank} is here ${1 + j.others.length + j.maybe.length} times',
-                            style: OrvText.body(l).copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+                            style: OrvText.body(l).copyWith(fontSize: 15, fontWeight: FontWeight.w500),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -198,21 +198,23 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               child: MButton(
                 'Add account',
                 icon: LucideIcons.plus,
-                height: 56,
+                height: 48,
                 onTap: () => showGlassSheet<void>(context, (_) => const AccountSheet()),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: MButton('Import', icon: LucideIcons.fileDown, height: 56, onTap: () => openImport(context)),
+              child: MButton('Import', icon: LucideIcons.fileDown, height: 48, onTap: () => openImport(context)),
             ),
           ],
         ),
         const SizedBox(height: 18),
         Center(
           child: TextButton.icon(
-            onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MoneySettingsScreen())),
+            onPressed: () => Navigator.of(
+              context,
+              rootNavigator: true,
+            ).push(MaterialPageRoute<void>(builder: (_) => const MoneySettingsScreen())),
             icon: Icon(LucideIcons.settings2, size: 17, color: l.c.text2),
             label: Text('Money settings', style: OrvText.small(l).copyWith(fontSize: 15)),
           ),
@@ -265,7 +267,10 @@ class MoneySettingsScreen extends ConsumerWidget {
 
 Future<void> openAccount(BuildContext context, String id) {
   unawaited(HapticFeedback.selectionClick());
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AccountScreen(id: id)));
+  return Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push(MaterialPageRoute<void>(builder: (_) => AccountScreen(id: id)));
 }
 
 /// What one payment did to an account's money: + in, − out; 0 when it doesn't touch it.
@@ -329,13 +334,13 @@ class AccountScreen extends ConsumerWidget {
               children: [
                 Container(
                   width: 58,
-                  height: 58,
+                  height: 48,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: l.c.accentSoft, borderRadius: BorderRadius.circular(16)),
                   child: Icon(icon, size: 24, color: l.c.accentInk),
                 ),
                 const SizedBox(height: 8),
-                Text(label, style: OrvText.body(l).copyWith(fontSize: 15.5)),
+                Text(label, style: OrvText.body(l).copyWith(fontSize: 14.5)),
               ],
             ),
           ),
@@ -364,7 +369,7 @@ class AccountScreen extends ConsumerWidget {
               children: [
                 Panel(
                   label: acc.name,
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -382,7 +387,7 @@ class AccountScreen extends ConsumerWidget {
                                 ),
                                 Text(
                                   [_kindWord[acc.kind] ?? 'Account', if (acc.last4 != null) '··${acc.last4}'].join(' '),
-                                  style: OrvText.small(l).copyWith(fontSize: 16),
+                                  style: OrvText.small(l).copyWith(fontSize: 14.5),
                                 ),
                               ],
                             ),
@@ -396,11 +401,11 @@ class AccountScreen extends ConsumerWidget {
                         child: Text(
                           nowMinor == null ? '—' : money(nowMinor),
                           style: OrvText.display(l)
-                              .copyWith(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: -1.6),
+                              .copyWith(fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: -0.9),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(knownText, style: OrvText.body(l).copyWith(fontSize: 16, color: knownColour)),
+                      Text(knownText, style: OrvText.body(l).copyWith(fontSize: 14.5, color: knownColour)),
                       const SizedBox(height: 16),
                       Divider(height: 1, color: l.c.line),
                       const SizedBox(height: 16),
