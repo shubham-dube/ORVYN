@@ -1,8 +1,16 @@
 'use client';
 
-import { formatMoney, type LedgerEntryInput, type PartnerFields, type SourceFields } from '@orvyn/contracts';
+import {
+  formatMoney,
+  type LedgerEntryInput,
+  PARTNER_WAYS,
+  type PartnerFields,
+  type PartnerWay,
+  type SourceFields,
+} from '@orvyn/contracts';
 import {
   ArrowRight,
+  Contact,
   Check,
   Copy,
   Link2,
@@ -25,6 +33,40 @@ import { cn } from '@/lib/cn';
 
 export interface Partner extends PartnerFields {
   id: string;
+  way: PartnerWay;
+  /** reply record from past rounds (spec 0035 §9) */
+  record?: { asked: number; answered: number; applied: number; of: number; noReplyRun: number };
+  /** ORVYN suggests Quiet: 3 asks with no reply in a row */
+  suggestQuiet?: boolean;
+}
+
+export const WAY_WORD: Record<PartnerWay, string> = {
+  ready: 'Ready',
+  ask: 'Ask first',
+  quiet: 'Quiet',
+  archived: 'Archived',
+};
+const WAY_HINT: Record<PartnerWay, string> = {
+  ready: 'Just tell them: Plan it puts them at Will apply.',
+  ask: 'Plan it puts them at To ask.',
+  quiet: 'Rarely replies: kept at the bottom, never asked automatically.',
+  archived: 'Hidden from rounds and the list.',
+};
+
+/** Names and phones from a .vcf file (one or many cards). Nothing leaves the browser until Import is pressed. */
+export function parseVcf(text: string): { name: string; phone: string }[] {
+  const out: { name: string; phone: string }[] = [];
+  for (const card of text
+    .replace(/\r\n[ \t]/g, '')
+    .split(/BEGIN:VCARD/i)
+    .slice(1)) {
+    const line = (k: string) => new RegExp(`^${k}(?:;[^:\\n]*)?:(.*)$`, 'im').exec(card)?.[1]?.trim() ?? '';
+    let name = line('FN');
+    if (!name) name = line('N').split(';').filter(Boolean).reverse().join(' ').trim();
+    const phone = line('TEL').replace(/[^\d+]/g, '');
+    if (name) out.push({ name: name.slice(0, 80), phone: phone.slice(0, 20) });
+  }
+  return out;
 }
 export interface Source extends SourceFields {
   id: string;
@@ -173,7 +215,29 @@ export function PoolOverview() {
   const [partner, setPartner] = useState<Partner | 'new' | null>(null);
   const [source, setSource] = useState<Source | 'new' | null>(null);
   const [money, setMoney] = useState<Partial<LedgerEntryInput> | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   if (!s) return <SkeletonRows rows={5} label="Loading your Pool" />;
+  const archived = partners.filter((p) => p.way === 'archived');
+  const shown = showArchived ? partners : partners.filter((p) => p.way !== 'archived');
+  const quiet = async (p: Partner, agree: boolean) => {
+    await api(`/ipo/pool/partners/${p.id}/quiet`, { method: 'POST', body: { agree } });
+    toast({ title: agree ? `${p.name} is Quiet now` : 'Okay, not now', tone: agree ? 'success' : 'neutral' });
+    await reload();
+  };
+  const importVcf = async (file: File) => {
+    const people = parseVcf(await file.text());
+    if (!people.length) return toast({ title: 'No contacts found in that file', tone: 'danger' });
+    const r = await api<{ added: number; skipped: number }>('/ipo/pool/partners/import', {
+      method: 'POST',
+      body: { people },
+    });
+    toast({
+      title: `Added ${r.added} ${r.added === 1 ? 'person' : 'people'}`,
+      body: r.skipped ? `${r.skipped} already there.` : 'They start at Ask first.',
+      tone: 'success',
+    });
+    await reload();
+  };
   const name = (id: string | null) =>
     partners.find((p) => p.id === id)?.name ?? sources.find((x) => x.id === id)?.name ?? '';
   return (
@@ -203,17 +267,51 @@ export function PoolOverview() {
           <Button size="sm" variant="ghost" onClick={() => setMoney({ kind: 'fund' })}>
             <Send size={14} /> Record money
           </Button>
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] text-orv-text2 hover:bg-orv-fill">
+            <Contact size={14} /> Import .vcf
+            <input
+              type="file"
+              accept=".vcf,text/vcard,text/x-vcard"
+              className="sr-only"
+              aria-label="Import contacts from a .vcf file"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void importVcf(f);
+              }}
+            />
+          </label>
           <Button size="sm" variant="ghost" onClick={() => setPartner('new')}>
             <UserPlus size={14} /> Add
           </Button>
         </div>
+        {partners
+          .filter((p) => p.suggestQuiet)
+          .map((p) => (
+            <div
+              key={`q-${p.id}`}
+              role="status"
+              className="flex flex-wrap items-center gap-2 rounded-orv-md bg-orv-fill p-3 text-[13px]"
+            >
+              <span className="min-w-0 flex-1">
+                <strong>{p.name}</strong> hasn’t replied to the last {p.record?.noReplyRun ?? 3} asks. Move
+                them to Quiet?
+              </span>
+              <Button size="sm" variant="primary" onClick={() => void quiet(p, true)}>
+                Move to Quiet
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => void quiet(p, false)}>
+                Not now
+              </Button>
+            </div>
+          ))}
         {!partners.length ? (
           <p className="text-small text-orv-text2">
             Add the people whose accounts apply — with what they get when they get an allotment.
           </p>
         ) : (
           <ul className="flex flex-col">
-            {partners.map((p) => {
+            {shown.map((p) => {
               const pos = s.partners.find((x) => x.partnerId === p.id);
               return (
                 <li
@@ -222,7 +320,10 @@ export function PoolOverview() {
                 >
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setPartner(p)}>
                     <p className="text-[14px] font-semibold">
-                      {p.name} {!p.active ? <Badge>paused</Badge> : null}
+                      {p.name}{' '}
+                      {p.way !== 'ask' ? (
+                        <Badge tone={p.way === 'ready' ? 'success' : undefined}>{WAY_WORD[p.way]}</Badge>
+                      ) : null}
                     </p>
                     <p className="text-[12.5px] text-orv-text2">
                       {p.share.kind === 'none'
@@ -231,6 +332,7 @@ export function PoolOverview() {
                           ? `₹${p.share.value} per allotment`
                           : `${p.share.value}% of the gain`}
                       {p.relation ? ` · ${p.relation}` : ''}
+                      {p.record?.asked ? ` · answered ${p.record.answered} of ${p.record.asked}` : ''}
                     </p>
                   </button>
                   <div className="text-right text-[13px] tabular-nums">
@@ -252,6 +354,15 @@ export function PoolOverview() {
             })}
           </ul>
         )}
+        {archived.length ? (
+          <button
+            type="button"
+            className="self-start text-[12.5px] text-orv-text2 hover:text-orv-text"
+            onClick={() => setShowArchived(!showArchived)}
+          >
+            {showArchived ? 'Hide archived' : `Show archived (${archived.length})`}
+          </button>
+        ) : null}
       </Glass>
 
       <Glass level="pane" as="section" aria-label="Sources" className="flex flex-col gap-2 p-5">
@@ -467,9 +578,11 @@ export function PartnerSheet({
       categories: ['retail'],
       share: { kind: 'none', value: 0 },
       active: true,
+      way: 'ask',
       notes: '',
     },
   );
+  const way = f.way ?? (f.active ? 'ask' : 'archived');
   const [link, setLink] = useState<string | null>(null);
   const save = async () => {
     try {
@@ -561,10 +674,23 @@ export function PartnerSheet({
             onChange={(v) => setF({ ...f, categories: v ? ['retail', 'snii'] : ['retail'] })}
           />
         </div>
-        <div className="flex items-center gap-3">
-          <span className="flex-1 text-[14px]">Active</span>
-          <Switch label="Active" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />
+        <div>
+          <Label className="mb-2 block">How they work</Label>
+          <Chips
+            label="How they work"
+            value={way}
+            onChange={(w) => setF({ ...f, way: w, active: w !== 'archived' })}
+            options={PARTNER_WAYS.map((w) => [w, WAY_WORD[w]] as [PartnerWay, string])}
+          />
+          <p className="mt-1.5 text-[12.5px] text-orv-text2">{WAY_HINT[way]}</p>
         </div>
+        {partner?.record?.of || partner?.record?.asked ? (
+          <p className="text-[13px] text-orv-text2">
+            {partner.record.asked ? `Answered ${partner.record.answered} of ${partner.record.asked}` : ''}
+            {partner.record.asked && partner.record.of ? ' · ' : ''}
+            {partner.record.of ? `applied ${partner.record.applied} of ${partner.record.of}` : ''}
+          </p>
+        ) : null}
         {partner ? (
           <div className="rounded-orv-md border border-orv-line p-3">
             <p className="text-[13px] font-semibold">Their private link</p>
@@ -865,42 +991,58 @@ export function StartRoundSheet({
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState<'retail' | 'snii'>('retail');
   const [start, setStart] = useState<'to_ask' | 'planned'>('to_ask');
+  const [byHand, setByHand] = useState(false);
   useEffect(() => {
     void api<Partner[]>('/ipo/pool/partners').then((p) => {
-      const active = p.filter((x) => x.active);
+      const active = p.filter((x) => x.way !== 'archived');
       setPartners(active);
-      setChosen(new Set(active.map((x) => x.id)));
+      setChosen(new Set(active.filter((x) => x.way !== 'quiet').map((x) => x.id)));
     });
   }, []);
   const eligible = (partners ?? []).filter((p) => p.categories.includes(category));
+  const count = (w: PartnerWay) => eligible.filter((p) => p.way === w).length;
+  const plan = async () => {
+    try {
+      const r = await api<{ id: string }>('/ipo/pool/plan', { method: 'POST', body: { issueId, category } });
+      onStarted(r.id);
+    } catch (e) {
+      toast({ title: e instanceof ApiError ? e.message : 'Couldn’t plan it', tone: 'danger' });
+    }
+  };
   return (
     <Sheet
       open
       onClose={onClose}
       title={`Plan ${issueName} with your partners`}
-      subtitle="Everyone is on the round’s board. Pick who’s in now — or nobody, and add people as you ask them."
+      subtitle="Plan it fills the round from how each person works. Or pick by hand."
       footer={
-        <Button
-          variant="primary"
-          onClick={async () => {
-            try {
-              const r = await api<{ id: string }>('/ipo/pool/rounds', {
-                method: 'POST',
-                body: {
-                  issueId,
-                  category,
-                  status: start,
-                  partnerIds: [...chosen].filter((id) => eligible.some((p) => p.id === id)),
-                },
-              });
-              onStarted(r.id);
-            } catch (e) {
-              toast({ title: e instanceof ApiError ? e.message : 'Couldn’t start it', tone: 'danger' });
-            }
-          }}
-        >
-          {[...chosen].some((id) => eligible.some((p) => p.id === id)) ? 'Open the round' : 'Open it empty'}
-        </Button>
+        !byHand ? (
+          <Button variant="primary" disabled={!eligible.length} onClick={() => void plan()}>
+            Plan it
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            onClick={async () => {
+              try {
+                const r = await api<{ id: string }>('/ipo/pool/rounds', {
+                  method: 'POST',
+                  body: {
+                    issueId,
+                    category,
+                    status: start,
+                    partnerIds: [...chosen].filter((id) => eligible.some((p) => p.id === id)),
+                  },
+                });
+                onStarted(r.id);
+              } catch (e) {
+                toast({ title: e instanceof ApiError ? e.message : 'Couldn’t start it', tone: 'danger' });
+              }
+            }}
+          >
+            {[...chosen].some((id) => eligible.some((p) => p.id === id)) ? 'Open the round' : 'Open it empty'}
+          </Button>
+        )
       }
     >
       {partners === null ? (
@@ -924,42 +1066,66 @@ export function StartRoundSheet({
               ['snii', 'Small HNI'],
             ]}
           />
-          <Chips
-            label="They start at"
-            value={start}
-            onChange={(v) => setStart(v as 'to_ask' | 'planned')}
-            options={[
-              ['to_ask', 'To ask'],
-              ['planned', 'Already said yes'],
-            ]}
-          />
-          <div className="flex gap-3 text-[12.5px]">
-            <button
-              type="button"
-              className="text-orv-accent"
-              onClick={() => setChosen(new Set(eligible.map((p) => p.id)))}
-            >
-              Everyone
-            </button>
-            <button type="button" className="text-orv-text2" onClick={() => setChosen(new Set())}>
-              Nobody yet
-            </button>
-          </div>
-          {eligible.map((p) => (
-            <label key={p.id} className="flex items-center gap-3 text-[14px]">
-              <input
-                type="checkbox"
-                checked={chosen.has(p.id)}
-                onChange={(e) => {
-                  const next = new Set(chosen);
-                  if (e.target.checked) next.add(p.id);
-                  else next.delete(p.id);
-                  setChosen(next);
-                }}
+          <ul
+            className="flex flex-col gap-1 rounded-orv-md bg-orv-fill p-3 text-[13px]"
+            aria-label="What Plan it does"
+          >
+            <li>
+              <strong>{count('ready')}</strong> Ready → Will apply
+            </li>
+            <li>
+              <strong>{count('ask')}</strong> Ask first → To ask
+            </li>
+            <li className="text-orv-text2">{count('quiet')} Quiet left out (add them by hand)</li>
+          </ul>
+          <button
+            type="button"
+            className="self-start text-[12.5px] text-orv-accent"
+            onClick={() => setByHand(!byHand)}
+          >
+            {byHand ? 'Use Plan it' : 'Pick by hand instead'}
+          </button>
+          {byHand ? (
+            <>
+              <Chips
+                label="They start at"
+                value={start}
+                onChange={(v) => setStart(v as 'to_ask' | 'planned')}
+                options={[
+                  ['to_ask', 'To ask'],
+                  ['planned', 'Already said yes'],
+                ]}
               />
-              {p.name}
-            </label>
-          ))}
+              <div className="flex gap-3 text-[12.5px]">
+                <button
+                  type="button"
+                  className="text-orv-accent"
+                  onClick={() => setChosen(new Set(eligible.map((p) => p.id)))}
+                >
+                  Everyone
+                </button>
+                <button type="button" className="text-orv-text2" onClick={() => setChosen(new Set())}>
+                  Nobody yet
+                </button>
+              </div>
+              {eligible.map((p) => (
+                <label key={p.id} className="flex items-center gap-3 text-[14px]">
+                  <input
+                    type="checkbox"
+                    checked={chosen.has(p.id)}
+                    onChange={(e) => {
+                      const next = new Set(chosen);
+                      if (e.target.checked) next.add(p.id);
+                      else next.delete(p.id);
+                      setChosen(next);
+                    }}
+                  />
+                  {p.name}
+                  {p.way === 'quiet' ? <span className="text-[12px] text-orv-text2">Quiet</span> : null}
+                </label>
+              ))}
+            </>
+          ) : null}
         </div>
       )}
     </Sheet>

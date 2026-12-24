@@ -1,6 +1,6 @@
 # 0035 — IPO v3: people, money and allotments, without the chasing
 
-Status: **Approved, building** (step 1 shipped; step 2 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Status: **Approved, building** (steps 1–2 shipped; step 3 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
 Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
 
 ## Why
@@ -234,7 +234,17 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 1. Money with people (§3, §4), and IPO's ledger moved into it. **Shipped in v0.2.18**: IPO's ledger is mirrored
    into Money (not moved; ADR-0026), the With people panel is on Now on both apps, and In hand counts it. The AI
    fallback for garbled payee names (§4) is not built yet; matching is by UPI ID, phone, alias and name.
-2. People and ways of working, contacts, Quiet and Archive (§9); Plan it and Ask (§2).
+2. People and ways of working, contacts, Quiet and Archive (§9); Plan it and Ask (§2). **Shipped in v0.2.19**:
+   - `ipo_partners.way` (ready, ask, quiet, archived; `active` kept in step for older apps) and `quiet_asked_at`
+     ("not now", asked again only after another no reply).
+   - Reply record per partner: answered N of M asks, applied N of M rounds, and the run of no replies.
+   - The Quiet suggestion is a push after a round closes (actions Move to Quiet / Not now) and a card on People.
+   - Contacts: the Android picker reads names and numbers only when "Add from contacts" is tapped (READ_CONTACTS
+     asked then); the web reads a .vcf in the browser. Both post `/ipo/pool/partners/import`; the same phone (last
+     10 digits) or, with no phone, the same name is skipped.
+   - `POST /ipo/pool/plan` (Plan it) and `POST /ipo/pool/rounds/:id/ask` (Ask and tell: Apply now for Will apply,
+     Ask with the link for To ask; asking moves them to Asked). Pick by hand stays.
+   - Not yet: Can't / Applying myself on the partner's link (step 6), Send ₹ opening the UPI app (step 3).
 3. My application and blocked money (§6); card cash for IPOs (§7).
 4. Allotment checks (§5).
 5. Sources, live subscription, research, estimate, Plan the month (§8).
@@ -242,11 +252,11 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 ## Acceptance criteria
 
-- [ ] AC1 Every balance with a person equals the sum of its entries. IPO and Money show the same figure. On-behalf
+- [x] AC1 Every balance with a person equals the sum of its entries. IPO and Money show the same figure. On-behalf
       chains settle directly to zero (tests).
-- [ ] AC2 An SMS UPI to or from a known person is asked, never filed silently, unless I set "always" for them.
+- [x] AC2 An SMS UPI to or from a known person is asked, never filed silently, unless I set "always" for them.
       Undo works (tests).
-- [ ] AC3 Plan it puts Ready partners at Will apply and Ask-first at To ask, leaves Quiet out, and works out what to
+- [x] AC3 Plan it puts Ready partners at Will apply and Ask-first at To ask, leaves Quiet out, and works out what to
       send from what each holds.
 - [ ] AC4 Allotment checks fill results for every person with a PAN or application number. A captcha always goes to me
       and is never solved by machine. PANs never appear in logs or AI calls (tests with fake registrars).

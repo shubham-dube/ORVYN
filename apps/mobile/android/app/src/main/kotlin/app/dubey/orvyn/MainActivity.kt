@@ -43,6 +43,8 @@ class MainActivity : FlutterFragmentActivity() {
         UsageWatch.bind(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         // card details: no screenshots while shown, and sharing with photos (spec 0034 §4)
         CardShare.bind(flutterEngine.dartExecutor.binaryMessenger, this)
+        // IPO partners from the phone's contacts (spec 0035 §9)
+        Contacts.bind(flutterEngine.dartExecutor.binaryMessenger, this)
         // Drop: the share sheet
         share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orvyn/share").also {
             it.setMethodCallHandler { call, result ->
@@ -107,6 +109,14 @@ class MainActivity : FlutterFragmentActivity() {
         pending = mapOf("text" to text, "path" to path, "mime" to mime, "name" to name)
         intent.action = null // handled once
         return true
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Contacts.onPermission(
+            requestCode,
+            grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
     }
 
     override fun onDestroy() {

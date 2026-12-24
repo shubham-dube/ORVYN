@@ -1,4 +1,4 @@
-import type { IpoDecision, IpoDetails, IpoSettings, IpoSubscription, ShareRule } from '@orvyn/contracts';
+import type { IpoDecision, IpoDetails, IpoSettings, IpoSubscription, PartnerWay, ShareRule } from '@orvyn/contracts';
 import {
   bigint,
   boolean,
@@ -142,6 +142,10 @@ export const ipoPartners = pgTable(
     categories: jsonb('categories').$type<string[]>().notNull().default(['retail']),
     share: jsonb('share').$type<ShareRule>().notNull(),
     active: boolean('active').notNull().default(true),
+    /** how they work (spec 0035 §9): ready, ask, quiet, archived; archived keeps `active` false */
+    way: text('way').$type<PartnerWay>().notNull().default('ask'),
+    /** when ORVYN last suggested Quiet, so it isn't suggested again for the same run of no replies */
+    quietAskedAt: ts('quiet_asked_at'),
     notes: text('notes').notNull().default(''),
     /** the same person in Money (spec 0035 §3); their balance lives there */
     personId: uuid('person_id'),

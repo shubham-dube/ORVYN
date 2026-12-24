@@ -17,6 +17,7 @@ import '../design/toast.dart';
 import '../money/money.dart' show formatMoney;
 import 'common.dart';
 import 'money_ui.dart' show Segment, SheetCard, SheetRule;
+import 'ipo_contacts.dart' show ContactsSheet;
 import 'sheets.dart';
 
 // ------------------------------------------------------------------ data (spec 0010)
@@ -1836,6 +1837,11 @@ class _PoolBody extends ConsumerWidget {
                   Expanded(child: Text('PARTNERS', style: OrvText.label(l))),
                   TextButton(onPressed: () => money(), child: const Text('Record money')),
                   IconButton(
+                    tooltip: 'Add from contacts',
+                    icon: Icon(LucideIcons.contact, size: 18, color: l.accent),
+                    onPressed: () => showGlassSheet<void>(context, (_) => const ContactsSheet()),
+                  ),
+                  IconButton(
                     tooltip: 'Add a partner',
                     icon: Icon(LucideIcons.userPlus, size: 18, color: l.accent),
                     onPressed: () => showGlassSheet<void>(context, (_) => const PartnerSheet()),
@@ -1847,7 +1853,38 @@ class _PoolBody extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text('Add the people whose accounts apply.', style: OrvText.muted(l)),
                 ),
-              for (final p in partners)
+              for (final p in partners.where((p) => p['suggestQuiet'] == true))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6, right: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
+                  decoration: BoxDecoration(color: l.c.sunken, borderRadius: BorderRadius.circular(OrvTokens.radiusMd)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${p['name']} hasn’t replied to the last ${(p['record'] as J?)?['noReplyRun'] ?? 3} asks. '
+                        'Move them to Quiet?',
+                        style: OrvText.body(l).copyWith(fontSize: 13.5),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          for (final (agree, label) in const [(false, 'Not now'), (true, 'Move to Quiet')])
+                            TextButton(
+                              onPressed: () async {
+                                await ref.read(apiProvider).post<dynamic>('/ipo/pool/partners/${p['id']}/quiet', {
+                                  'agree': agree,
+                                });
+                                ref.invalidate(poolPartnersProvider);
+                              },
+                              child: Text(label),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              for (final p in partners.where((p) => ref.watch(showArchivedProvider) || p['way'] != 'archived'))
                 InkWell(
                   onTap: () => showGlassSheet<void>(context, (_) => PartnerSheet(partner: p)),
                   child: Padding(
@@ -1858,12 +1895,35 @@ class _PoolBody extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(p['name'] as String, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600)),
-                              Text(switch ((p['share'] as J)['kind']) {
-                                'fixed' => '₹${(p['share'] as J)['value']} per allotment',
-                                'percent' => '${(p['share'] as J)['value']}% of the gain',
-                                _ => 'No share',
-                              }, style: OrvText.muted(l).copyWith(fontSize: 12)),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      p['name'] as String,
+                                      style: OrvText.body(l).copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  if (p['way'] != null && p['way'] != 'ask') ...[
+                                    const SizedBox(width: 6),
+                                    OrvBadge(
+                                      {for (final (k, w) in wayWords) k: w}[p['way']] ?? '',
+                                      tone: p['way'] == 'ready' ? l.c.success : l.c.text2,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              Text(
+                                [
+                                  switch ((p['share'] as J)['kind']) {
+                                    'fixed' => '₹${(p['share'] as J)['value']} per allotment',
+                                    'percent' => '${(p['share'] as J)['value']}% of the gain',
+                                    _ => 'No share',
+                                  },
+                                  if (((p['record'] as J?)?['asked'] as num? ?? 0) > 0)
+                                    'answered ${(p['record'] as J)['answered']} of ${(p['record'] as J)['asked']}',
+                                ].join(' · '),
+                                style: OrvText.muted(l).copyWith(fontSize: 12),
+                              ),
                             ],
                           ),
                         ),
@@ -1887,6 +1947,18 @@ class _PoolBody extends ConsumerWidget {
                           child: const Text('Send'),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+              if (partners.any((p) => p['way'] == 'archived'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => ref.read(showArchivedProvider.notifier).flip(),
+                    child: Text(
+                      ref.watch(showArchivedProvider)
+                          ? 'Hide archived'
+                          : 'Show archived (${partners.where((p) => p['way'] == 'archived').length})',
                     ),
                   ),
                 ),
@@ -2006,6 +2078,33 @@ class _PoolBody extends ConsumerWidget {
   }
 }
 
+/// How a partner works (spec 0035 §9).
+const wayWords = [('ready', 'Ready'), ('ask', 'Ask first'), ('quiet', 'Quiet'), ('archived', 'Archived')];
+const _wayHint = {
+  'ready': 'Just tell them: Plan it puts them at Will apply.',
+  'ask': 'Plan it puts them at To ask.',
+  'quiet': 'Rarely replies: kept at the bottom, never asked automatically.',
+  'archived': 'Hidden from rounds and the list.',
+};
+
+/// "Answered 8 of 10 · applied 7 of 9"
+String replyRecord(J rec) {
+  final asked = (rec['asked'] as num? ?? 0).toInt(), of = (rec['of'] as num? ?? 0).toInt();
+  return [
+    if (asked > 0) 'Answered ${rec['answered']} of $asked',
+    if (of > 0) 'applied ${rec['applied']} of $of',
+  ].join(' · ');
+}
+
+/// Archived partners are under a filter (spec 0035 §9).
+class ShowArchived extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void flip() => state = !state;
+}
+
+final showArchivedProvider = NotifierProvider<ShowArchived, bool>(ShowArchived.new);
+
 class PartnerSheet extends ConsumerStatefulWidget {
   const PartnerSheet({super.key, this.partner});
   final J? partner;
@@ -2019,6 +2118,9 @@ class _PartnerSheetState extends ConsumerState<PartnerSheet> {
   late final _upi = TextEditingController(text: widget.partner?['upi'] as String? ?? '');
   late final _value = TextEditingController(text: '${(widget.partner?['share'] as J?)?['value'] ?? 25}');
   late String _kind = (widget.partner?['share'] as J?)?['kind'] as String? ?? 'none';
+  late String _way =
+      widget.partner?['way'] as String? ??
+      (widget.partner == null || widget.partner!['active'] == true ? 'ask' : 'archived');
 
   @override
   void dispose() {
@@ -2062,6 +2164,8 @@ class _PartnerSheetState extends ConsumerState<PartnerSheet> {
                 'phone': _phone.text.trim(),
                 'upi': _upi.text.trim(),
                 'share': {'kind': _kind, 'value': _kind == 'none' ? 0 : num.tryParse(_value.text) ?? 0},
+                'way': _way,
+                'active': _way != 'archived',
               };
               if (p == null) {
                 await ref.read(apiProvider).post<dynamic>('/ipo/pool/partners', body);
@@ -2099,6 +2203,19 @@ class _PartnerSheetState extends ConsumerState<PartnerSheet> {
             controller: _value,
             keyboardType: TextInputType.number,
           ),
+        ],
+        const SizedBox(height: 12),
+        Text('HOW THEY WORK', style: OrvText.label(l)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: [for (final (k, w) in wayWords) _chip(context, w, _way == k, () => setState(() => _way = k))],
+        ),
+        const SizedBox(height: 4),
+        Text(_wayHint[_way] ?? '', style: OrvText.muted(l).copyWith(fontSize: 12)),
+        if (p?['record'] case final J rec when (rec['asked'] as num? ?? 0) > 0 || (rec['of'] as num? ?? 0) > 0) ...[
+          const SizedBox(height: 8),
+          Text(replyRecord(rec), style: OrvText.muted(l)),
         ],
       ],
     );
@@ -2325,12 +2442,63 @@ class StartRoundSheet extends ConsumerStatefulWidget {
 class _StartRoundSheetState extends ConsumerState<StartRoundSheet> {
   Set<String>? _chosen;
   String _start = 'to_ask';
+  bool _byHand = false;
+
+  Future<void> _open(J r) async {
+    ref.invalidate(ipoIssueProvider(widget.issueId));
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    await context.push('/ipo/pool/rounds/${r['id']}');
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
-    final partners = (ref.watch(poolPartnersProvider).value ?? const []).where((p) => p['active'] == true).toList();
-    _chosen ??= partners.isEmpty ? null : {for (final p in partners) p['id'] as String};
+    final partners = (ref.watch(poolPartnersProvider).value ?? const [])
+        .where((p) => p['way'] != 'archived' && p['active'] != false)
+        .toList();
+    _chosen ??= partners.isEmpty
+        ? null
+        : {
+            for (final p in partners)
+              if (p['way'] != 'quiet') p['id'] as String,
+          };
+    int count(String w) => partners
+        .where((p) => (p['way'] ?? 'ask') == w && (p['categories'] as List? ?? const ['retail']).contains('retail'))
+        .length;
+    if (!_byHand) {
+      return StickySheet(
+        title: 'Plan ${widget.issueName}',
+        footer: Align(
+          alignment: Alignment.centerRight,
+          child: OrvButton(
+            key: const Key('plan-it'),
+            label: 'Plan it',
+            variant: ButtonVariant.primary,
+            onPressed: partners.isEmpty
+                ? null
+                : () async => _open(await ref.read(apiProvider).post<J>('/ipo/pool/plan', {'issueId': widget.issueId})),
+          ),
+        ),
+        children: [
+          Text('Plan it fills the round from how each person works.', style: OrvText.muted(l)),
+          const SizedBox(height: 10),
+          if (partners.isEmpty) Text('Add partners first in My Pool.', style: OrvText.muted(l)),
+          if (partners.isNotEmpty) ...[
+            Text('${count('ready')} Ready → Will apply', style: OrvText.body(l)),
+            Text('${count('ask')} Ask first → To ask', style: OrvText.body(l)),
+            Text('${count('quiet')} Quiet left out (add them by hand)', style: OrvText.muted(l)),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _byHand = true),
+              child: const Text('Pick by hand instead'),
+            ),
+          ),
+        ],
+      );
+    }
     return StickySheet(
       title: 'Plan ${widget.issueName}',
       footer: Align(
@@ -2339,15 +2507,13 @@ class _StartRoundSheetState extends ConsumerState<StartRoundSheet> {
           label: (_chosen ?? const {}).isEmpty ? 'Open it empty' : 'Open the round',
           variant: ButtonVariant.primary,
           onPressed: () async {
-            final r = await ref.read(apiProvider).post<J>('/ipo/pool/rounds', {
-              'issueId': widget.issueId,
-              'status': _start,
-              'partnerIds': (_chosen ?? const <String>{}).toList(),
-            });
-            ref.invalidate(ipoIssueProvider(widget.issueId));
-            if (!context.mounted) return;
-            Navigator.of(context).pop();
-            await context.push('/ipo/pool/rounds/${r['id']}');
+            await _open(
+              await ref.read(apiProvider).post<J>('/ipo/pool/rounds', {
+                'issueId': widget.issueId,
+                'status': _start,
+                'partnerIds': (_chosen ?? const <String>{}).toList(),
+              }),
+            );
           },
         ),
       ),
@@ -2624,6 +2790,20 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                                 : 'closes ${_day(issue['closeDate'] as String?)}',
                           ),
                         ),
+                        if (!closed &&
+                            apps.values.any((a) => const ['to_ask', 'planned', 'funded'].contains(a['status'])))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: IconButton(
+                              key: const Key('ask-and-tell'),
+                              tooltip: 'Ask and tell',
+                              icon: Icon(LucideIcons.send, color: l.accent, size: 19),
+                              onPressed: () => showGlassSheet<void>(
+                                context,
+                                (_) => _QueueSheet(roundId: id, ids: const [], tell: true),
+                              ).then((_) => ref.invalidate(poolRoundProvider(id))),
+                            ),
+                          ),
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: IconButton(
@@ -3188,9 +3368,12 @@ class _CloseCard extends StatelessWidget {
 
 /// One tap per chat, in turn.
 class _QueueSheet extends ConsumerStatefulWidget {
-  const _QueueSheet({required this.roundId, required this.ids});
+  const _QueueSheet({required this.roundId, required this.ids, this.tell = false});
   final String roundId;
   final List<String> ids;
+
+  /// Ask and tell (spec 0035 §2): Apply now for whoever will apply, Ask for the rest
+  final bool tell;
   @override
   ConsumerState<_QueueSheet> createState() => _QueueSheetState();
 }
@@ -3211,10 +3394,12 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
       _msgs = null;
       _sent.clear();
     });
-    final r = await ref.read(apiProvider).post<List<dynamic>>('/ipo/pool/rounds/${widget.roundId}/messages', {
-      'partnerIds': widget.ids,
-      'kind': _kind,
-    });
+    final r = widget.tell
+        ? await ref.read(apiProvider).post<List<dynamic>>('/ipo/pool/rounds/${widget.roundId}/ask')
+        : await ref.read(apiProvider).post<List<dynamic>>('/ipo/pool/rounds/${widget.roundId}/messages', {
+            'partnerIds': widget.ids,
+            'kind': _kind,
+          });
     if (mounted) setState(() => _msgs = [for (final x in r) Map<String, dynamic>.from(x as Map)]);
   }
 
@@ -3223,28 +3408,31 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
     final l = context.orv;
     final next = _msgs?.where((m) => !_sent.contains(m['partnerId'])).firstOrNull;
     return StickySheet(
-      title: 'WhatsApp ${widget.ids.length} ${widget.ids.length == 1 ? 'person' : 'people'}',
+      title: widget.tell
+          ? 'Ask and tell'
+          : 'WhatsApp ${widget.ids.length} ${widget.ids.length == 1 ? 'person' : 'people'}',
       footer: Align(
         alignment: Alignment.centerRight,
         child: OrvButton(label: 'Done', variant: ButtonVariant.primary, onPressed: () => Navigator.of(context).pop()),
       ),
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final e in _messageWord.entries)
-              ChoiceChip(
-                label: Text(e.value),
-                selected: _kind == e.key,
-                showCheckmark: false,
-                onSelected: (_) {
-                  _kind = e.key;
-                  _load();
-                },
-              ),
-          ],
-        ),
+        if (!widget.tell)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final e in _messageWord.entries)
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: _kind == e.key,
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    _kind = e.key;
+                    _load();
+                  },
+                ),
+            ],
+          ),
         const SizedBox(height: 10),
         if (_msgs == null) const LinearProgressIndicator(minHeight: 2),
         for (final m in _msgs ?? const <J>[])
@@ -3261,7 +3449,19 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(m['name'] as String, style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700)),
+                      child: Text.rich(
+                        TextSpan(
+                          text: m['name'] as String,
+                          children: [
+                            if (m['kind'] != null)
+                              TextSpan(
+                                text: '  ${m['kind'] == 'apply' ? 'Apply now' : 'Ask'}',
+                                style: OrvText.muted(l).copyWith(fontSize: 12),
+                              ),
+                          ],
+                        ),
+                        style: OrvText.body(l).copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                     if (_sent.contains(m['partnerId']))
                       OrvBadge('opened', tone: l.c.success)

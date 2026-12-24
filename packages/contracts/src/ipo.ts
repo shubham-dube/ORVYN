@@ -189,6 +189,13 @@ export const ShareRule = z.object({
 });
 export type ShareRule = z.infer<typeof ShareRule>;
 
+/**
+ * How a partner works (spec 0035 §9): Ready (just tell them), Ask first, Quiet (rarely replies: kept at the bottom,
+ * never asked automatically), Archived (hidden).
+ */
+export const PARTNER_WAYS = ['ready', 'ask', 'quiet', 'archived'] as const;
+export type PartnerWay = (typeof PARTNER_WAYS)[number];
+
 export const PartnerFields = z.object({
   name: z.string().trim().min(1).max(80),
   phone: z.string().trim().max(20).default(''),
@@ -196,10 +203,30 @@ export const PartnerFields = z.object({
   relation: z.string().trim().max(40).default(''),
   categories: z.array(z.enum(IPO_CATEGORIES)).min(1).default(['retail']),
   share: ShareRule.default({}),
+  /** kept for older apps: false is Archived */
   active: z.boolean().default(true),
+  way: z.enum(PARTNER_WAYS).optional(),
   notes: z.string().max(1000).default(''),
 });
 export type PartnerFields = z.infer<typeof PartnerFields>;
+
+/** People picked from the phone's contacts or a .vcf file (spec 0035 §9). Someone already there (same phone) is skipped. */
+export const PartnersImport = z.object({
+  people: z
+    .array(z.object({ name: z.string().trim().min(1).max(80), phone: z.string().trim().max(20).default('') }))
+    .min(1)
+    .max(500),
+  way: z.enum(PARTNER_WAYS).default('ask'),
+});
+export type PartnersImport = z.infer<typeof PartnersImport>;
+
+/** Plan it (spec 0035 §2): the round fills itself from each partner's way of working. */
+export const PlanRound = z.object({
+  issueId: z.string().uuid(),
+  category: z.enum(IPO_CATEGORIES).default('retail'),
+  lots: z.number().int().min(1).max(1000).optional(),
+});
+export type PlanRound = z.infer<typeof PlanRound>;
 
 export const SOURCE_KINDS = ['self', 'family', 'card', 'other'] as const;
 export const SourceFields = z.object({

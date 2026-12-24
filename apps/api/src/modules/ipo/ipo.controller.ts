@@ -21,6 +21,8 @@ import {
   NewRound,
   PartnerAction,
   PartnerFields,
+  PartnersImport,
+  PlanRound,
   PoolMessageRequest,
   PoolTemplates,
   RosterSet,
@@ -120,7 +122,25 @@ export class IpoController {
 
   @Get('pool/partners')
   partners(@Auth() a: AuthContext) {
-    return this.pool.partners(a.userId);
+    return this.pool.partnersView(a.userId);
+  }
+
+  /** Several people at once, from contacts or a .vcf (spec 0035 §9). */
+  @Post('pool/partners/import')
+  @HttpCode(200)
+  importPartners(@Auth() a: AuthContext, @Body(new ZodPipe(PartnersImport)) b: PartnersImport) {
+    return this.pool.importPartners(a.userId, b);
+  }
+
+  /** ORVYN suggested Quiet: agree, or not now. */
+  @Post('pool/partners/:id/quiet')
+  @HttpCode(200)
+  quiet(
+    @Auth() a: AuthContext,
+    @Param('id', id) pid: string,
+    @Body(new ZodPipe(z.object({ agree: z.boolean() }))) b: { agree: boolean },
+  ) {
+    return this.pool.answerQuiet(a.userId, pid, b.agree);
   }
 
   @Post('pool/partners')
@@ -202,6 +222,20 @@ export class IpoController {
   @Post('pool/rounds')
   createRound(@Auth() a: AuthContext, @Body(new ZodPipe(NewRound)) b: NewRound) {
     return this.pool.createRound(a.userId, b);
+  }
+
+  /** Plan it (spec 0035 §2): the round fills itself from each partner's way of working. */
+  @Post('pool/plan')
+  @HttpCode(200)
+  plan(@Auth() a: AuthContext, @Body(new ZodPipe(PlanRound)) b: PlanRound) {
+    return this.pool.planRound(a.userId, b);
+  }
+
+  /** Ask and tell: one queue, Apply now for whoever will apply, Ask for the rest. */
+  @Post('pool/rounds/:id/ask')
+  @HttpCode(200)
+  ask(@Auth() a: AuthContext, @Param('id', id) rid: string) {
+    return this.pool.askRound(a.userId, rid);
   }
 
   @Get('pool/rounds/:id')

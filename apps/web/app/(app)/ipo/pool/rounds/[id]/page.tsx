@@ -102,6 +102,8 @@ interface Message {
   phone: string;
   text: string;
   url: string;
+  /** Ask and tell: which message this is */
+  kind?: MessageKind;
 }
 const m = (x: number) => formatMoney(x);
 const STAGE_TONE: Record<Stage, string> = {
@@ -139,7 +141,7 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
   const [sale, setSale] = useState<App | null>(null);
   const [settle, setSettle] = useState<App | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [queue, setQueue] = useState<{ kind: MessageKind; ids: string[] } | null>(null);
+  const [queue, setQueue] = useState<{ kind: MessageKind | 'tell'; ids: string[] } | null>(null);
   const [templates, setTemplates] = useState(false);
   const [showOut, setShowOut] = useState(false);
   const load = useCallback(async () => {
@@ -227,6 +229,11 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
             {r.issue.gmp !== null ? ` · GMP ₹${r.issue.gmp}` : ''}
           </p>
         </div>
+        {!r.closed && r.applications.some((a) => ['to_ask', 'planned', 'funded'].includes(a.status)) ? (
+          <Button size="sm" variant="primary" onClick={() => setQueue({ kind: 'tell', ids: [] })}>
+            <MessageCircle size={14} /> Ask and tell
+          </Button>
+        ) : null}
         <Button size="sm" variant="ghost" onClick={() => setTemplates(true)}>
           <PencilLine size={14} /> Messages
         </Button>
@@ -697,7 +704,8 @@ function QueueSheet({
   onClose,
 }: {
   roundId: string;
-  kind: MessageKind;
+  /** 'tell': Ask and tell (spec 0035 §2), Apply now for whoever will apply and Ask for the rest */
+  kind: MessageKind | 'tell';
   ids: string[];
   onKind(k: MessageKind): void;
   onClose(): void;
@@ -707,17 +715,23 @@ function QueueSheet({
   useEffect(() => {
     setMsgs(null);
     setSent(new Set());
-    void api<Message[]>(`/ipo/pool/rounds/${roundId}/messages`, {
-      method: 'POST',
-      body: { partnerIds: ids, kind },
-    }).then(setMsgs, () => setMsgs([]));
+    void (
+      kind === 'tell'
+        ? api<Message[]>(`/ipo/pool/rounds/${roundId}/ask`, { method: 'POST' })
+        : api<Message[]>(`/ipo/pool/rounds/${roundId}/messages`, {
+            method: 'POST',
+            body: { partnerIds: ids, kind },
+          })
+    ).then(setMsgs, () => setMsgs([]));
   }, [roundId, ids, kind]);
   const next = msgs?.find((x) => !sent.has(x.partnerId));
   return (
     <Sheet
       open
       onClose={onClose}
-      title={`WhatsApp ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`}
+      title={
+        kind === 'tell' ? 'Ask and tell' : `WhatsApp ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`
+      }
       subtitle="Each one opens their chat with the message ready. Send it, come back, tap the next."
       footer={
         <Button variant="primary" onClick={onClose}>
@@ -726,23 +740,25 @@ function QueueSheet({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(MESSAGE_WORD) as MessageKind[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => onKind(k)}
-              className={cn(
-                'h-8 rounded-full border px-3 text-[12.5px]',
-                k === kind
-                  ? 'border-orv-accent font-medium text-orv-accent'
-                  : 'border-orv-line text-orv-text2',
-              )}
-            >
-              {MESSAGE_WORD[k]}
-            </button>
-          ))}
-        </div>
+        {kind === 'tell' ? null : (
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(MESSAGE_WORD) as MessageKind[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => onKind(k)}
+                className={cn(
+                  'h-8 rounded-full border px-3 text-[12.5px]',
+                  k === kind
+                    ? 'border-orv-accent font-medium text-orv-accent'
+                    : 'border-orv-line text-orv-text2',
+                )}
+              >
+                {MESSAGE_WORD[k]}
+              </button>
+            ))}
+          </div>
+        )}
         {msgs === null ? (
           <p className="text-small text-orv-text2">Writing the messages…</p>
         ) : (
@@ -755,7 +771,14 @@ function QueueSheet({
               )}
             >
               <div className="flex items-center gap-2">
-                <span className="flex-1 text-[14px] font-semibold">{x.name}</span>
+                <span className="flex-1 text-[14px] font-semibold">
+                  {x.name}
+                  {x.kind ? (
+                    <span className="ml-2 text-[12px] font-normal text-orv-text2">
+                      {x.kind === 'apply' ? 'Apply now' : 'Ask'}
+                    </span>
+                  ) : null}
+                </span>
                 {sent.has(x.partnerId) ? (
                   <Badge tone="success">
                     <Check size={11} /> opened

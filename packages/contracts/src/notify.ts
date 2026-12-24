@@ -308,6 +308,13 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     when: 'The round’s summary at 5 pm on the close day',
     ways: ['push'],
   },
+  {
+    key: 'ipo.quiet',
+    module: 'ipo',
+    label: 'Someone stopped replying',
+    when: 'A partner hasn’t replied to the last 3 asks: move them to Quiet?',
+    ways: ['push'],
+  },
 ];
 export const NOTIFY_TYPE = new Map(NOTIFY_CATALOG.map((t) => [t.key, t]));
 export const NOTIFY_MODULES: Record<string, string> = {

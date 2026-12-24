@@ -43,18 +43,25 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   const pa = page.getByRole('dialog', { name: 'Add a partner' });
   await pa.getByLabel('Name').fill('Ravi');
   await pa.getByRole('radio', { name: '% of the gain' }).click();
+  await pa.getByRole('radio', { name: 'Ready' }).click();
   await pa.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('region', { name: 'Partners' }).getByText('25% of the gain')).toBeVisible();
 
-  // plan with my partners (spec 0018) → Ravi already said yes; the plan says he needs the whole amount
+  // Plan it (spec 0035 §2) → Ravi is Ready, so he will apply; the plan says he needs the whole amount
   await page.goto('/ipo');
   await page.getByRole('link', { name: 'Mega Power' }).click();
   await page.getByRole('button', { name: 'Plan with my partners' }).click();
   const plan = page.getByRole('dialog', { name: 'Plan Mega Power with your partners' });
-  await plan.getByRole('radio', { name: 'Already said yes' }).click();
-  await plan.getByRole('button', { name: 'Open the round' }).click();
+  await expect(plan.getByRole('list', { name: 'What Plan it does' })).toContainText('1 Ready → Will apply');
+  await plan.getByRole('button', { name: 'Plan it' }).click();
   const ravi = page.getByRole('group', { name: 'Ravi' });
   await expect(ravi.getByText('needs')).toBeVisible();
+
+  // Ask and tell: one queue; Ravi is told to apply
+  await page.getByRole('button', { name: 'Ask and tell' }).click();
+  const tell = page.getByRole('dialog', { name: 'Ask and tell' });
+  await expect(tell.getByText('Apply now')).toBeVisible();
+  await tell.getByRole('button', { name: 'Done' }).click();
   await ravi.getByRole('button', { name: 'Record transfer' }).click();
   const money = page.getByRole('dialog', { name: 'Record money' });
   await money.getByLabel('From').selectOption({ label: 'HDFC card cash' });

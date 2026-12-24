@@ -668,3 +668,160 @@ describe('the Pool as a roster: ask, track, close (spec 0018)', () => {
     expect(ask[0].text).toContain('Last time Tiny Foods Ltd slipped by');
   });
 });
+
+describe('people and ways of working; Plan it and Ask (spec 0035 §2, §9)', () => {
+  const ids: Record<string, string> = {};
+  const issue = async (name: string, closeDate = day(4)) =>
+    (
+      await api(me, 'POST', '/ipo/issues', {
+        name,
+        openDate: TODAY,
+        closeDate,
+        priceMax: 100,
+        lotSize: 150,
+        issueSizeCr: 500,
+      })
+    ).body;
+
+  it('each partner has a way; the list goes Ready, Ask first, Quiet, Archived; old apps archive with active', async () => {
+    for (const [name, way] of [
+      ['Wren Ready', 'ready'],
+      ['Wade Ask', 'ask'],
+      ['Wes Quiet', 'quiet'],
+      ['Wynn Gone', 'archived'],
+    ] as const) {
+      const r = await api(me, 'POST', '/ipo/pool/partners', {
+        name,
+        way,
+        upi: `${name.split(' ')[0]!.toLowerCase()}@upi`,
+      });
+      expect(r.body).toMatchObject({ way, active: way !== 'archived' });
+      ids[name] = r.body.id;
+    }
+    const list = (await api(me, 'GET', '/ipo/pool/partners')).body as any[];
+    const ways = list.map((p) => p.way);
+    expect(ways).toEqual(
+      [...ways].sort(
+        (a, b) =>
+          ['ready', 'ask', 'quiet', 'archived'].indexOf(a) - ['ready', 'ask', 'quiet', 'archived'].indexOf(b),
+      ),
+    );
+    expect(list.find((p) => p.name === 'Wren Ready').record).toMatchObject({
+      asked: 0,
+      answered: 0,
+      noReplyRun: 0,
+    });
+
+    // an older app only knows `active`: false archives, true brings them back to Ask first
+    await api(me, 'PUT', `/ipo/pool/partners/${ids['Wade Ask']}`, { name: 'Wade Ask', active: false });
+    expect(
+      (await api(me, 'GET', '/ipo/pool/partners')).body.find((p: any) => p.name === 'Wade Ask').way,
+    ).toBe('archived');
+    const back = await api(me, 'PUT', `/ipo/pool/partners/${ids['Wade Ask']}`, {
+      name: 'Wade Ask',
+      active: true,
+    });
+    expect(back.body.way).toBe('ask');
+    // and an edit without `way` keeps Ready
+    const kept = await api(me, 'PUT', `/ipo/pool/partners/${ids['Wren Ready']}`, {
+      name: 'Wren Ready',
+      upi: 'wren@upi',
+    });
+    expect(kept.body.way).toBe('ready');
+  });
+
+  it('Plan it: Ready at Will apply, Ask first at To ask, Quiet and Archived left out; what to send (AC3)', async () => {
+    const lumen = await issue('Lumen Glass');
+    // Wren already holds ₹5,000 of mine
+    await api(me, 'POST', '/ipo/pool/ledger', { kind: 'adjust', amount: 5000, partnerId: ids['Wren Ready'] });
+    const v = (await api(me, 'POST', '/ipo/pool/plan', { issueId: lumen.id })).body;
+    const row = (n: string) => v.applications.find((a: any) => a.partner.name === n);
+    expect(row('Wren Ready')).toMatchObject({
+      status: 'planned',
+      amountMinor: 1_500_000,
+      holdsMinor: 500_000,
+      needMinor: 1_000_000,
+    });
+    expect(row('Wade Ask').status).toBe('to_ask');
+    expect(row('Wes Quiet')).toBeUndefined();
+    expect(row('Wynn Gone')).toBeUndefined();
+    expect(v.roster.find((r: any) => r.partner.name === 'Wren Ready').partner.way).toBe('ready');
+
+    // planning again leaves whoever moved where they are
+    await api(me, 'PUT', `/ipo/pool/rounds/${v.id}/partners`, {
+      partnerIds: [ids['Wade Ask']],
+      status: 'planned',
+    });
+    const again = (await api(me, 'POST', '/ipo/pool/plan', { issueId: lumen.id })).body;
+    expect(again.id).toBe(v.id);
+    expect(again.applications.find((a: any) => a.partner.name === 'Wade Ask').status).toBe('planned');
+  });
+
+  it('Ask and tell: one queue, Apply now for whoever will apply, Ask for the rest; asking moves them to Asked', async () => {
+    const nova = await issue('Nova Rails');
+    const v = (await api(me, 'POST', '/ipo/pool/plan', { issueId: nova.id })).body;
+    const q = (await api(me, 'POST', `/ipo/pool/rounds/${v.id}/ask`)).body as any[];
+    const of = (n: string) => q.find((m) => m.name === n);
+    expect(of('Wren Ready').kind).toBe('apply');
+    expect(of('Wade Ask').kind).toBe('ask');
+    expect(of('Wes Quiet')).toBeUndefined();
+    expect(of('Wade Ask').url).toMatch(/^https:\/\/wa\.me\//);
+    const after = (await api(me, 'GET', `/ipo/pool/rounds/${v.id}`)).body;
+    expect(after.applications.find((a: any) => a.partner.name === 'Wade Ask').status).toBe('asked');
+    expect(after.applications.find((a: any) => a.partner.name === 'Wren Ready').status).toBe('planned');
+  });
+
+  it('three asks with no reply in a row: ORVYN suggests Quiet once; one tap agrees', async () => {
+    const pid = (await api(me, 'POST', '/ipo/pool/partners', { name: 'Ziggy Silent', way: 'ask' })).body.id;
+    for (const n of ['Hush One', 'Hush Two', 'Hush Three']) {
+      const i = await issue(n, TODAY);
+      const r = (
+        await api(me, 'POST', '/ipo/pool/rounds', { issueId: i.id, partnerIds: [pid], status: 'asked' })
+      ).body;
+      expect(r.id).toBeTruthy();
+      await pool.closeDue(TODAY, '17:05');
+    }
+    const z = (await api(me, 'GET', '/ipo/pool/partners')).body.find((p: any) => p.id === pid);
+    expect(z.record).toMatchObject({ asked: 3, answered: 0, noReplyRun: 3 });
+    expect(z.suggestQuiet).toBe(true);
+    const sent = (await notes('pool')).filter(
+      (x) => x.title === "Ziggy Silent hasn't replied to the last 3 asks",
+    );
+    expect(sent).toHaveLength(1);
+
+    // the friend can't touch my partner
+    expect((await api(friend, 'POST', `/ipo/pool/partners/${pid}/quiet`, { agree: true })).status).toBe(404);
+    const q = await api(me, 'POST', `/ipo/pool/partners/${pid}/quiet`, { agree: true });
+    expect(q.body).toMatchObject({ way: 'quiet', suggestQuiet: false });
+  });
+
+  it('“not now” is remembered until another no reply', async () => {
+    const pid = (await api(me, 'POST', '/ipo/pool/partners', { name: 'Yara Busy', way: 'ready' })).body.id;
+    for (const n of ['Busy One', 'Busy Two', 'Busy Three']) {
+      const i = await issue(n, TODAY);
+      await api(me, 'POST', '/ipo/pool/rounds', { issueId: i.id, partnerIds: [pid], status: 'asked' });
+      await pool.closeDue(TODAY, '17:05');
+    }
+    const no = await api(me, 'POST', `/ipo/pool/partners/${pid}/quiet`, { agree: false });
+    expect(no.body).toMatchObject({ way: 'ready', suggestQuiet: false });
+  });
+
+  it('contacts import: several at once, someone already there is skipped; only mine', async () => {
+    const r = await api(me, 'POST', '/ipo/pool/partners/import', {
+      people: [
+        { name: 'Kiran Contact', phone: '+91 90000 11111' },
+        { name: 'Kiran Again', phone: '90000-11111' },
+        { name: 'Lata Contact', phone: '' },
+      ],
+    });
+    expect(r.body).toEqual({ added: 2, skipped: 1 });
+    const mine = (await api(me, 'GET', '/ipo/pool/partners')).body.map((p: any) => p.name);
+    expect(mine).toEqual(expect.arrayContaining(['Kiran Contact', 'Lata Contact']));
+    expect(mine).not.toContain('Kiran Again');
+    const theirs = (await api(friend, 'GET', '/ipo/pool/partners')).body.map((p: any) => p.name);
+    expect(theirs).not.toContain('Kiran Contact');
+    // each one is a Money person too (spec 0035 §3)
+    const people = (await api(me, 'GET', '/money/people')).body;
+    expect(JSON.stringify(people)).toContain('Kiran Contact');
+  });
+});

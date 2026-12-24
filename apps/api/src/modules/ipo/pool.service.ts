@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import {
   type ApplicationStatus,
   type ApplicationUpdate,
@@ -9,6 +10,9 @@ import {
   type NewRound,
   type PartnerAction,
   type PartnerFields,
+  type PartnersImport,
+  type PartnerWay,
+  type PlanRound,
   POOL_MESSAGE_KINDS,
   POOL_PLACEHOLDERS,
   type PoolMessageKind,
@@ -25,7 +29,7 @@ import { badRequest, notFound } from '../../common/errors';
 import { ENV, type Env } from '../../config/env';
 import { DB, type Db } from '../../db/db.module';
 import { users } from '../auth/auth.schema';
-import { NotifyService } from '../notify/notify.service';
+import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { type MirroredEntry, PeopleService } from '../money/people.service';
 import {
   ipoApplications,
@@ -104,6 +108,9 @@ export function render(template: string, v: Record<string, string>) {
     .trim();
 }
 
+const WAY_ORDER: Record<PartnerWay, number> = { ready: 0, ask: 1, quiet: 2, archived: 3 };
+const QUIET_REF = 'ipo.quiet:';
+
 /** What one application is worth once it is sold (paise). */
 function outcome(a: App, issue: Pick<Issue, 'priceMax' | 'lotSize'>, partner: Pick<Partner, 'share'>) {
   const price = issue.priceMax ?? 0;
@@ -130,7 +137,15 @@ export class PoolService implements OnApplicationBootstrap {
     private readonly people: PeopleService,
   ) {
     // every change to who holds what is mirrored into Money (spec 0035 §3, ADR-0026)
-    const mirrored = ['record', 'unrecord', 'savePartner', 'removeFromRound', 'undo', 'updateApplication', 'settle'] as const;
+    const mirrored = [
+      'record',
+      'unrecord',
+      'savePartner',
+      'removeFromRound',
+      'undo',
+      'updateApplication',
+      'settle',
+    ] as const;
     for (const m of mirrored) {
       const f = (this[m] as (...a: unknown[]) => Promise<unknown>).bind(this);
       (this as unknown as Record<string, unknown>)[m] = async (ownerId: string, ...rest: unknown[]) => {
@@ -192,11 +207,21 @@ export class PoolService implements OnApplicationBootstrap {
         const src = e.sourceId ? sourceName.get(e.sourceId) : undefined;
         const base = { ipoEntryId: e.id, personId, on: e.at, roundId: e.roundId, note: e.note };
         if (e.kind === 'fund')
-          want.push({ ...base, amountMinor: e.amountMinor, kind: 'sent', paidBy: src && src.kind !== 'self' ? src.name : '' });
+          want.push({
+            ...base,
+            amountMinor: e.amountMinor,
+            kind: 'sent',
+            paidBy: src && src.kind !== 'self' ? src.name : '',
+          });
         else if (e.kind === 'return') want.push({ ...base, amountMinor: -e.amountMinor, kind: 'received' });
-        else if (e.kind === 'share') want.push({ ...base, amountMinor: -e.amountMinor, kind: 'settle', note: e.note || 'Their share' });
+        else if (e.kind === 'share')
+          want.push({ ...base, amountMinor: -e.amountMinor, kind: 'settle', note: e.note || 'Their share' });
         else if (e.kind === 'adjust' && !e.sourceId)
-          want.push({ ...base, amountMinor: e.direction === 'in' ? e.amountMinor : -e.amountMinor, kind: 'adjust' });
+          want.push({
+            ...base,
+            amountMinor: e.direction === 'in' ? e.amountMinor : -e.amountMinor,
+            kind: 'adjust',
+          });
       }
       const issueOf = new Map(d.rounds.map((r) => [r.id, d.issues.find((i) => i.id === r.issueId)]));
       for (const a of d.apps) {
@@ -244,6 +269,108 @@ export class PoolService implements OnApplicationBootstrap {
       .orderBy(ipoPartners.name);
   }
 
+  /**
+   * Partners as the People list shows them (spec 0035 §9): Ready, then Ask first, then Quiet, then Archived; each
+   * with their reply record, and whether ORVYN suggests Quiet (3 asks with no reply in a row).
+   */
+  async partnersView(ownerId: string) {
+    const d = await this.everything(ownerId);
+    const recs = this.records(d);
+    return [...d.partners]
+      .sort((a, b) => WAY_ORDER[a.way] - WAY_ORDER[b.way] || a.name.localeCompare(b.name))
+      .map((p) => {
+        const record = recs.get(p.id)!;
+        return { ...p, record, suggestQuiet: this.quietDue(p, record) };
+      });
+  }
+
+  /** Quiet is suggested after 3 asks in a row with no reply, unless I said "not now" since the last of them. */
+  private quietDue(p: Partner, r: { noReplyRun: number; lastNoReplyAt: string | null }) {
+    if (p.way !== 'ready' && p.way !== 'ask') return false;
+    if (r.noReplyRun < 3) return false;
+    return !p.quietAskedAt || (!!r.lastNoReplyAt && p.quietAskedAt.toISOString() < r.lastNoReplyAt);
+  }
+
+  /** One tap to agree (Quiet) or "not now" (asked again only after another no-reply). */
+  async answerQuiet(ownerId: string, id: string, agree: boolean) {
+    const p = await this.partner(ownerId, id);
+    if (!p) throw notFound();
+    await this.db
+      .update(ipoPartners)
+      .set(
+        agree
+          ? { way: 'quiet', active: true, quietAskedAt: new Date(this.now()) }
+          : { quietAskedAt: new Date(this.now()) },
+      )
+      .where(and(eq(ipoPartners.id, id), eq(ipoPartners.ownerId, ownerId)));
+    return (await this.partnersView(ownerId)).find((x) => x.id === id)!;
+  }
+
+  /** After a close: anyone who has now not replied 3 times in a row gets one suggestion to move to Quiet. */
+  async suggestQuiet(ownerId: string) {
+    for (const p of await this.partnersView(ownerId)) {
+      if (!p.suggestQuiet) continue;
+      await this.notify.send({
+        userId: ownerId,
+        module: 'ipo',
+        kind: 'pool',
+        type: 'ipo.quiet',
+        title: `${p.name} hasn't replied to the last ${p.record.noReplyRun} asks`,
+        body: 'Move them to Quiet? They stay at the bottom and aren’t asked automatically.',
+        url: '/ipo?tab=people',
+        ref: `${QUIET_REF}${p.id}`,
+        dedupeKey: `ipo:quiet:${p.id}:${p.record.lastNoReplyAt ?? ''}`,
+        actions: [
+          { id: 'quiet', label: 'Move to Quiet' },
+          { id: 'not_now', label: 'Not now' },
+        ],
+      });
+    }
+  }
+
+  @OnEvent('notify.action', { async: true, promisify: true })
+  async onQuietAction(e: NotifyAction): Promise<void> {
+    const ref = e.notification.ref;
+    if (e.notification.module !== 'ipo' || !ref?.startsWith(QUIET_REF)) return;
+    if (e.actionId !== 'quiet' && e.actionId !== 'not_now') return;
+    try {
+      await this.answerQuiet(e.ownerId, ref.slice(QUIET_REF.length), e.actionId === 'quiet');
+    } catch (err) {
+      this.log.warn(`quiet answer failed: ${(err as Error).message}`);
+    }
+  }
+
+  /** Several people at once, from the phone's contacts or a .vcf (spec 0035 §9). Same phone (last 10 digits) or, with
+   * no phone, the same name: already there, skipped. */
+  async importPartners(ownerId: string, b: PartnersImport) {
+    const have = await this.partners(ownerId);
+    const digits = (x: string) => x.replace(/\D/g, '').slice(-10);
+    const phones = new Set(have.map((p) => digits(p.phone)).filter(Boolean));
+    const names = new Set(have.map((p) => p.name.trim().toLowerCase()));
+    const add: (typeof ipoPartners.$inferInsert)[] = [];
+    let skipped = 0;
+    for (const x of b.people) {
+      const ph = digits(x.phone);
+      if (ph ? phones.has(ph) : names.has(x.name.toLowerCase())) {
+        skipped++;
+        continue;
+      }
+      if (ph) phones.add(ph);
+      names.add(x.name.toLowerCase());
+      add.push({
+        ownerId,
+        name: x.name,
+        phone: x.phone,
+        way: b.way,
+        active: b.way !== 'archived',
+        share: { kind: 'none', value: 0 },
+      });
+    }
+    if (add.length) await this.db.insert(ipoPartners).values(add);
+    await this.mirror(ownerId);
+    return { added: add.length, skipped };
+  }
+
   private async partner(ownerId: string, id: string) {
     const [p] = await this.db
       .select()
@@ -252,7 +379,13 @@ export class PoolService implements OnApplicationBootstrap {
     return p ?? null;
   }
 
-  async savePartner(ownerId: string, id: string | null, f: PartnerFields) {
+  async savePartner(ownerId: string, id: string | null, input: PartnerFields) {
+    const before = id ? await this.partner(ownerId, id) : null;
+    if (id && !before) throw notFound();
+    // way wins; an older app only sends `active`, which archives or brings back
+    const way: PartnerWay =
+      input.way ?? (!input.active ? 'archived' : before && before.way !== 'archived' ? before.way : 'ask');
+    const f = { ...input, way, active: way !== 'archived' };
     if (id) {
       const [r] = await this.db
         .update(ipoPartners)
@@ -420,7 +553,8 @@ export class PoolService implements OnApplicationBootstrap {
     return d.partners.map((p) => {
       let ledger = 0;
       // money with them that Money knows and IPO didn't write (a bank SMS answered "yes, Ravi")
-      for (const e of d.moneyEntries) if (p.personId && e.personId === p.personId && e.tag !== 'ipo') ledger += e.amountMinor;
+      for (const e of d.moneyEntries)
+        if (p.personId && e.personId === p.personId && e.tag !== 'ipo') ledger += e.amountMinor;
       for (const e of d.entries) {
         if (e.partnerId !== p.id) continue;
         if (e.kind === 'fund') ledger += e.amountMinor;
@@ -533,6 +667,48 @@ export class PoolService implements OnApplicationBootstrap {
     return this.roundView(ownerId, round.id);
   }
 
+  /**
+   * Plan it (spec 0035 §2): Ready partners go straight to Will apply, Ask-first ones to To ask, Quiet and Archived are
+   * left out (they can be added by hand). Someone already in the round stays where they are.
+   */
+  async planRound(ownerId: string, b: PlanRound) {
+    const all = (await this.partners(ownerId)).filter((p) => p.categories.includes(b.category));
+    const of = (w: PartnerWay) => all.filter((p) => p.way === w).map((p) => p.id);
+    const base = { issueId: b.issueId, category: b.category, lots: b.lots, note: '' };
+    let view = await this.createRound(ownerId, { ...base, partnerIds: of('ready'), status: 'planned' });
+    if (of('ask').length)
+      view = await this.createRound(ownerId, { ...base, partnerIds: of('ask'), status: 'to_ask' });
+    return view;
+  }
+
+  /**
+   * Ask and tell (spec 0035 §2): one queue. Whoever will apply gets "Apply now"; whoever is still to ask gets "Ask"
+   * with their link. Asking moves them to Asked.
+   */
+  async askRound(ownerId: string, roundId: string) {
+    const view = await this.roundView(ownerId, roundId);
+    const apply = view.applications
+      .filter((a) => a.status === 'planned' || a.status === 'funded')
+      .map((a) => a.partner.id);
+    const ask = view.applications.filter((a) => a.status === 'to_ask').map((a) => a.partner.id);
+    const out: (Awaited<ReturnType<PoolService['messages']>>[number] & { kind: PoolMessageKind })[] = [];
+    if (apply.length)
+      out.push(
+        ...(await this.messages(ownerId, roundId, { partnerIds: apply, kind: 'apply' })).map((m) => ({
+          ...m,
+          kind: 'apply' as const,
+        })),
+      );
+    if (ask.length)
+      out.push(
+        ...(await this.messages(ownerId, roundId, { partnerIds: ask, kind: 'ask' })).map((m) => ({
+          ...m,
+          kind: 'ask' as const,
+        })),
+      );
+    return out;
+  }
+
   async rounds(ownerId: string) {
     const d = await this.everything(ownerId);
     return d.rounds
@@ -636,7 +812,8 @@ export class PoolService implements OnApplicationBootstrap {
       });
     const records = this.records(d, id);
     const inRound = new Map(apps.map((a) => [a.partner.id, a]));
-    const roster = d.partners
+    const roster = [...d.partners]
+      .sort((a, b) => WAY_ORDER[a.way] - WAY_ORDER[b.way] || a.name.localeCompare(b.name))
       .filter((p) => p.active || inRound.has(p.id))
       .map((p) => {
         const a = inRound.get(p.id);
@@ -648,6 +825,7 @@ export class PoolService implements OnApplicationBootstrap {
             upi: p.upi,
             relation: p.relation,
             categories: p.categories,
+            way: p.way,
           },
           applicationId: a?.id ?? null,
           status: a?.status ?? null,
@@ -719,6 +897,15 @@ export class PoolService implements OnApplicationBootstrap {
         const missedApps = mine.filter((a) => a.status === 'missed' || a.status === 'no_reply');
         const last = mine.at(-1);
         const lastMissed = missedApps.at(-1);
+        // replies: every past round where they were asked; no_reply is the only "didn't answer"
+        const asked = past.filter((a) => a.partnerId === p.id && a.history.some((h) => h.status === 'asked'));
+        const answered = asked.filter((a) => a.status !== 'no_reply').length;
+        let noReplyRun = 0;
+        for (let i = asked.length - 1; i >= 0 && asked[i]!.status === 'no_reply'; i--) noReplyRun++;
+        const lastNo = [...asked].reverse().find((a) => a.status === 'no_reply');
+        const lastNoReplyAt = lastNo
+          ? (d.rounds.find((r) => r.id === lastNo.roundId)?.closedAt?.toISOString() ?? null)
+          : null;
         return [
           p.id,
           {
@@ -728,6 +915,12 @@ export class PoolService implements OnApplicationBootstrap {
             lastMissed: lastMissed ? (closeOf(lastMissed.roundId)?.name ?? null) : null,
             /** the most recent round they were in, they missed */
             missedLast: !!last && (last.status === 'missed' || last.status === 'no_reply'),
+            /** "answered 8 of 10" (spec 0035 §9) */
+            asked: asked.length,
+            answered,
+            /** asks in a row, newest first, with no reply */
+            noReplyRun,
+            lastNoReplyAt,
           },
         ] as const;
       }),
@@ -981,6 +1174,7 @@ export class PoolService implements OnApplicationBootstrap {
         url: `/ipo/pool/rounds/${round.id}`,
         dedupeKey: `ipo:pool:closed:${round.id}`,
       });
+      await this.suggestQuiet(round.ownerId);
       n++;
     }
     return n;

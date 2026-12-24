@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:orvyn/features/ipo_contacts.dart' show contactsReaderProvider;
+
 import 'calendar_screen_test.dart' show tapIt;
 import 'support/harness.dart';
 
@@ -237,6 +239,29 @@ void main() {
       'partnerIds': ['p3'],
       'status': 'to_ask',
     });
+    // Ask and tell (spec 0035 §2): one queue, Apply now for whoever will apply
+    h.server.on(
+      'POST /ipo/pool/rounds/r1/ask',
+      (_) => [
+        {
+          'partnerId': 'p1',
+          'name': 'Ravi',
+          'phone': '',
+          'text': 'Hi Ravi, please apply to Mega Power Ltd',
+          'url': 'https://wa.me/?text=hi',
+          'kind': 'apply',
+        },
+      ],
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('ask-and-tell')),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tapIt(tester, find.byKey(const Key('ask-and-tell')));
+    expect(find.text('Ask and tell'), findsWidgets);
+    expect(find.textContaining('Apply now', findRichText: true), findsOneWidget);
+    expect(h.server.count('POST /ipo/pool/rounds/r1/ask'), 1);
     await finish(tester);
   });
 
@@ -323,6 +348,110 @@ void main() {
     expect(find.text('₹500 per allotment'), findsOneWidget);
     expect(find.text('₹14,948'), findsOneWidget); // Priya's float
     expect(find.text('you owe ₹5,000'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('people: ways of working, a Quiet suggestion, archived under a filter, and adding from contacts', (
+    tester,
+  ) async {
+    final h = AppHarness()..signedInAs(userJson(ent: ['ipo']));
+    Map<String, dynamic> partner(String id, String name, String way, {bool quiet = false}) => {
+      'id': id,
+      'name': name,
+      'phone': '',
+      'upi': '',
+      'relation': '',
+      'categories': ['retail'],
+      'share': {'kind': 'none', 'value': 0},
+      'active': way != 'archived',
+      'way': way,
+      'notes': '',
+      'record': {'asked': quiet ? 3 : 4, 'answered': quiet ? 0 : 4, 'applied': 2, 'of': 3, 'noReplyRun': quiet ? 3 : 0},
+      'suggestQuiet': quiet,
+    };
+    var partners = [
+      partner('p1', 'Rhea', 'ready'),
+      partner('p2', 'Omar', 'ask', quiet: true),
+      partner('p3', 'Gita', 'archived'),
+    ];
+    h.server.on(
+      'GET /ipo/issues',
+      (_) => {
+        'issues': <dynamic>[],
+        'feed': {'name': 'manual', 'ready': false, 'credit': null, 'subscription': false},
+      },
+    );
+    h.server.on('GET /ipo/pool/partners', (_) => partners);
+    h.server.on('GET /ipo/pool/sources', (_) => <dynamic>[]);
+    h.server.on(
+      'GET /ipo/pool/summary',
+      (_) => {
+        'gainMinor': 0,
+        'costsMinor': 0,
+        'sharesMinor': 0,
+        'netMinor': 0,
+        'withPartnersMinor': 0,
+        'inSharesMinor': 0,
+        'sharesDueMinor': 0,
+        'owedMinor': 0,
+        'fromMeMinor': 0,
+        'backHomeMinor': 0,
+        'rounds': <dynamic>[],
+        'partners': <dynamic>[],
+        'sources': <dynamic>[],
+      },
+    );
+    final quiet = <dynamic>[];
+    h.server.on('POST /ipo/pool/partners/p2/quiet', (r) {
+      quiet.add(r.body);
+      partners = [
+        partners[0],
+        {...partners[1], 'way': 'quiet', 'suggestQuiet': false},
+        partners[2],
+      ];
+      return partners[1];
+    });
+    final imported = <dynamic>[];
+    h.server.on('POST /ipo/pool/partners/import', (r) {
+      imported.add(r.body);
+      return {'added': 1, 'skipped': 0};
+    });
+    h.extraOverrides.add(
+      contactsReaderProvider.overrideWithValue(
+        () async => const [(name: 'Kavya Iyer', phone: '+91 90000 22222'), (name: 'Zubin Rao', phone: '')],
+      ),
+    );
+    await h.pump(tester);
+    tester.view.physicalSize = const Size(1170, 4000);
+    addTearDown(tester.view.reset);
+    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Open IPO'));
+    await settle(tester, 20);
+    await tester.tap(find.text('My Pool'));
+    await settle(tester, 20);
+
+    expect(find.text('Ready'), findsOneWidget);
+    expect(find.text('No share · answered 4 of 4'), findsOneWidget);
+    expect(find.text('Gita'), findsNothing); // archived: under a filter
+    await tapIt(tester, find.text('Show archived (1)'));
+    expect(find.text('Gita'), findsOneWidget);
+
+    expect(find.text('Omar hasn’t replied to the last 3 asks. Move them to Quiet?'), findsOneWidget);
+    await tapIt(tester, find.text('Move to Quiet'));
+    expect(quiet.single, {'agree': true});
+    expect(find.textContaining('Move them to Quiet?'), findsNothing);
+
+    await tapIt(tester, find.byTooltip('Add from contacts'));
+    expect(find.text('Kavya Iyer'), findsOneWidget);
+    await tapIt(tester, find.text('Kavya Iyer'));
+    await tapIt(tester, find.byKey(const Key('contacts-add')));
+    expect(imported.single, {
+      'people': [
+        {'name': 'Kavya Iyer', 'phone': '+91 90000 22222'},
+      ],
+    });
+    expect(find.text('Added 1 person'), findsOneWidget);
     await finish(tester);
   });
 }
