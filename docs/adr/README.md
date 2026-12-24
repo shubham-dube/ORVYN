@@ -29,3 +29,4 @@
 | [0029](0029-ipo-book-import-export.md)             | The IPO Book: computed from the Pool; Excel import is a preview that never overwrites        | Accepted |
 | [0030](0030-ai-providers.md)                       | More than one AI provider (Anthropic, Gemini, OpenRouter), tried in order; tasks name a tier | Accepted |
 | [0031](0031-apply-in-my-own-browser.md)            | Job applications filled in my own Chrome; sent by me or my rules                             | Accepted |
+| [0032](0032-application-mail.md)                   | Mail about my job applications is read, never acted on                                       | Accepted |

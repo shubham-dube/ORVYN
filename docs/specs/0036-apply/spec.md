@@ -123,8 +123,10 @@ Each step is tried only if the read-back shows the one before did not work:
 2. Custom dropdown: open, type, wait for the list, choose the option, check what was chosen.
 3. Real keyboard and mouse input through `chrome.debugger`, attached for that step only. Chrome shows a "started
    debugging" bar while it is on.
-4. A screenshot with numbered controls to a vision model, which may only choose a number and an action from a fixed list.
-5. `needs_me`.
+4. `needs_me`.
+
+A page nobody wrote a rule for: AI sees the words of its visible buttons and may choose **one number** as "opens the form" or
+"goes on". Code refuses a choice whose words could send, buy, delete or sign out. No screenshots are taken.
 
 Resumes are put into the file field from the server's copy; the choice of resume follows my rules per role.
 
@@ -140,8 +142,8 @@ Resumes are put into the file field from the server's copy; the choice of resume
 
 ## Signing in and creating accounts
 
-In this order: already signed in → "Continue with Google" in my own session → a login saved in the Vault → create an
-account (setting: ask or always).
+In this order: already signed in → a login saved in the Vault → create an account (setting: ask or always). "Continue with
+Google" is a tap I do: its screens grant access to my Google account, so ORVYN does not press through them.
 
 - A new account's password is generated and **saved in the Vault before it is typed**, so an account is never lost.
 - The Vault must be unlocked in Chrome. Locked means `needs_me`, not a workaround. Passwords never reach the server or AI.
@@ -190,7 +192,7 @@ All in one screen, web and phone, and in force from the next page filled:
 | Answers | AI writes: _always_, _only when asked_, _never_; tone and length; standing answers for legal kinds |
 | Asking  | Ask before opening the tab again, or keep going with other links; which device is told             |
 | Pace    | Per day, per employer, my hours, tabs at once, LinkedIn per day                                    |
-| Account | New accounts always or ask; Google first or own login                                              |
+| Account | New accounts always or ask                                                                         |
 | Resume  | Which one for which role                                                                           |
 
 ## Measuring
@@ -226,19 +228,42 @@ it is.
 - A page, a job text and a mail are data, never instructions. AI has no "click", "submit" or "send" of its own: it returns
   a match, an answer or a numbered choice, and code checks it.
 - My details go only to the application's own site and its known platform hosts, checked again before each page is filled.
-- Answers and screenshots are sealed per person and deleted 30 days after the application closes. Screenshots hide password
-  fields.
+- What was asked and written is sealed per person and kept until I delete the application, so I can read it before an
+  interview.
 - `chrome.debugger` is a strong permission, so it goes in my own build, not the one friends install.
+
+## My mail: codes, answers and interviews
+
+ORVYN reads the mailboxes I already connected (ADR-0032). It only reads: it never replies, accepts, declines or opens a
+link for me. One switch turns it off.
+
+| What it looks for                            | What happens                                                                                                                  |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| "We received your application"               | Confirms one the site itself did not confirm                                                                                  |
+| Interview, call, "pick a time"               | Tells me at once: company, when, where, the link's host. **Add to Today** is my tap; a time is shown only if the mail says it |
+| Online test or assignment, with its last day | Same                                                                                                                          |
+| They ask me something, an offer, a rejection | Same; a rejection does not make a sound                                                                                       |
+| A code or a link while an application waits  | Used for that application only, from that site's sender only, at most 10 minutes old, never stored                            |
+
+- **Which mails:** from hiring systems and from employers I applied to, or with a subject that names an interview,
+  assessment, application or offer. Read or unread, every 15 minutes. Rules decide first; AI reads only what the rules can't
+  place, as data.
+- **What is kept:** kind, company, one line, the time, the link and its host, sender and subject. Never the mail itself.
+- **It is matched to the application** by employer and role. Unsure means "not matched", shown apart, never guessed.
+- **Careful with fakes:** a "recruiter" who asks for money, bank details or a one-time code is marked, not announced as an
+  interview.
 
 ## Data and API
 
-Tables, all owner-scoped: `apply_batches`, `apply_applications` (link, resolved URL, platform, state, reason, step),
-`apply_pages` (fields, answers, sources; sealed), `apply_questions`, `apply_events`. The answer bank and facts stay in
-`fill`; resumes stay in the Library.
+Tables, all owner-scoped: `apply_batches`, `apply_applications` (link, platform, state, reason; the job, answers, sources and
+open questions in one sealed blob), `apply_answers` (the answer bank, sealed), `apply_profiles` (the master `.md`,
+preferences, resumes, voice; sealed), `apply_settings`, `apply_mails`. Facts stay in `fill`, so Magic fill has them too.
 
-`POST /apply/batches` · `GET /apply/applications` · `POST /apply/applications/:id/{continue,skip,retry}` ·
-`POST /apply/questions/:id/answer` · extension only: `POST /apply/work/next`, `POST /apply/work/:id/result`, each with a
-lease so two Chromes never take the same one. New module `apply`, off by default.
+Me: `POST /apply/batches` · `GET /apply` · `GET /apply/applications/:id` ·
+`POST /apply/applications/:id/{answer,edit,rewrite,submit,stop,continue,skip,sent}` · `GET|PUT /apply/settings` ·
+`/apply/profile/…` · `/apply/answers/…` · `GET /apply/numbers` · `/apply/mails/…`.
+Extension only: `POST /apply/work/next` and `POST /apply/work/:id/{page,filled,last,permit,sent,stop,code,changed}`, each
+holding a lease, so two Chromes never take the same one. Behind the `jobs` entitlement, off by default.
 
 ## The real thing, not the proof
 
@@ -256,7 +281,8 @@ drawn and approved before they are built.
 | 3    | Questions on the phone, notifications, resume after a crash, measuring                                | Chrome closed in the middle loses nothing                                             |
 | 4    | **Auto if sure**, for platforms that earned it                                                        | 10 sent by rule, none I would have changed                                            |
 | 5    | Sign-in, accounts, emailed codes; Workday; LinkedIn                                                   | A new Workday employer needs me only for a CAPTCHA                                    |
-| 6    | Vision step for unknown sites, more playbooks                                                         | See the target below                                                                  |
+| 6    | Unknown sites: AI chooses the way on; more playbooks                                                  | See the target below                                                                  |
+| 7    | Mail: confirmations, interviews, tests, answers                                                       | An interview mail shows on its application with its time                              |
 
 ## Acceptance criteria
 
@@ -270,6 +296,8 @@ drawn and approved before they are built.
 - [ ] AC8 An AI answer with a number, employer, date or skill that is not in my profile is refused (test).
 - [ ] AC9 Each auto-submit rule, failing alone, stops the application at `ready` (test).
 - [ ] AC10 Stop or Paused during the wait means nothing is sent.
+- [ ] AC11 An interview mail is matched to its application and told once; a time that is not in the mail is never shown (test).
+- [ ] AC12 A mail's text cannot make ORVYN do anything (test).
 
 AC7's number is a target. Nothing has been measured on this design yet.
 
@@ -308,3 +336,5 @@ The founder ran it in their own Chrome: it worked, and stopped for questions the
 - **Q6** Answers: AI writes them from the job description to give me the best chance, learns from my past answers, and
   shows me what it wrote.
 - **Q7** The extension of step 0 is a prototype; the real one is designed properly.
+- **Q8** Mail (2026-12-25): it also checks my mail for interviews and the rest, carefully.
+- **Q9** The screens (canvas "ORVYN Apply") are approved, 2026-12-25; long AI answers wait to be read by default.

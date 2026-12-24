@@ -329,7 +329,11 @@ export class GoogleCalendarClient {
    * full (decoded text). Ids in `skip` are not fetched again. Read-only.
    */
   async bankMail(at: string, q: BankMailQuery): Promise<BankMail[]> {
-    if (!q.from.length) return [];
+    if (!q.from.length && !q.subject?.length) return [];
+    const who = [
+      ...(q.from.length ? [`from:(${q.from.join(' OR ')})`] : []),
+      ...(q.subject?.length ? [`subject:(${q.subject.map((s) => `"${s}"`).join(' OR ')})`] : []),
+    ];
     const base = this.env.GOOGLE_GMAIL_API;
     const max = q.max ?? 100;
     const ids: string[] = [];
@@ -341,7 +345,7 @@ export class GoogleCalendarClient {
         `${base}/users/me/messages`,
         {
           query: {
-            q: `newer_than:${q.days}d from:(${q.from.join(' OR ')})`,
+            q: `newer_than:${q.days}d ${who.length > 1 ? `{${who.join(' ')}}` : who[0]}`,
             maxResults: String(Math.min(max, 100)),
             pageToken,
           },

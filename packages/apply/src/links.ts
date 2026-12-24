@@ -1,0 +1,79 @@
+import type { ApplyPlatform } from '@orvyn/contracts';
+
+const HOSTS: [RegExp, ApplyPlatform][] = [
+  [/(^|\.)greenhouse\.io$|(^|\.)grnh\.se$/, 'greenhouse'],
+  [/(^|\.)lever\.co$/, 'lever'],
+  [/(^|\.)ashbyhq\.com$/, 'ashby'],
+  [/(^|\.)workable\.com$/, 'workable'],
+  [/^(docs\.google\.com|forms\.gle)$/, 'gforms'],
+  [/(^|\.)(myworkdayjobs|myworkdaysite|workday)\.com$/, 'workday'],
+  [/(^|\.)smartrecruiters\.com$/, 'smartrecruiters'],
+  [/(^|\.)oraclecloud\.com$|(^|\.)taleo\.net$/, 'oracle'],
+  [/(^|\.)eightfold\.ai$/, 'eightfold'],
+  [/(^|\.)(successfactors\.(com|eu)|jobs2web\.com)$/, 'successfactors'],
+  [/(^|\.)icims\.com$/, 'icims'],
+  [/(^|\.)(linkedin\.com|lnkd\.in)$/, 'linkedin'],
+];
+export function platformOf(url: string): ApplyPlatform {
+  try {
+    const u = new URL(url);
+    const hit = HOSTS.find(([re]) => re.test(u.hostname.toLowerCase()));
+    if (hit) return hit[1];
+    // an employer's own page with Greenhouse's or Ashby's form inside says so in its address
+    if (u.searchParams.has('gh_jid') || u.searchParams.has('gh_src')) return 'greenhouse';
+    if (u.searchParams.has('ashby_jid')) return 'ashby';
+  } catch {
+    // not an address
+  }
+  return 'own';
+}
+
+const TRACK =
+  /^(utm_\w+|gh_src|ref|refid|referrer|source|src|trk\w*|trackingid|lipi|li_\w+|fbclid|gclid|mc_\w+|lever-source|lever-origin|position|pagenum|originalsubdomain|jobboard)$/i;
+
+/** The same job pasted twice, with other tracking words behind it, is one job. */
+export function jobKey(url: string): string {
+  const u = new URL(url);
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  const li = /linkedin\.com$/.test(host)
+    ? (/\/jobs\/view\/(?:[^/]*?-)?(\d{6,})/.exec(u.pathname)?.[1] ?? u.searchParams.get('currentJobId'))
+    : null;
+  if (li) return `linkedin.com/jobs/view/${li}`;
+  let path = u.pathname.replace(/\/+$/, '');
+  if (platformOf(url) === 'lever' || platformOf(url) === 'ashby')
+    path = path.replace(/\/(apply|application)$/, '');
+  if (platformOf(url) === 'gforms') path = path.replace(/\/(viewform|formresponse|prefill)$/i, '');
+  if (platformOf(url) === 'workday')
+    path = path.replace(/^\/[a-z]{2}-[a-z]{2}(?=\/)/i, '').replace(/\/apply(\/.*)?$/, '');
+  const q = [...u.searchParams].filter(([k]) => !TRACK.test(k)).sort(([a], [b]) => a.localeCompare(b));
+  return `${host}${path}${q.length ? `?${q.map(([k, v]) => `${k}=${v}`).join('&')}` : ''}`;
+}
+
+/** LinkedIn's many ways of showing one job, opened as the job's own page. */
+export function openUrl(url: string): string {
+  const k = jobKey(url);
+  return k.startsWith('linkedin.com/jobs/view/') ? `https://www.${k}/` : url;
+}
+
+const PRIVATE =
+  /^(localhost|.*\.(local|internal|lan|home)|\[.*\]|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|0\.0\.0\.0)$/i;
+
+/** Every distinct job link in some pasted text, in order. */
+export function extractLinks(text: string, allowLocal = false): string[] {
+  const out = new Map<string, string>();
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"'`\]]+/gi)) {
+    let raw = m[0].replace(/[.,;:!?*_|]+$/, '');
+    // "(https://…)": the bracket belongs to the sentence unless the address opened one itself
+    while (raw.endsWith(')') && raw.split('(').length < raw.split(')').length) raw = raw.slice(0, -1);
+    try {
+      const u = new URL(raw);
+      if (u.username || u.password) continue;
+      if (!allowLocal && PRIVATE.test(u.hostname)) continue;
+      const k = jobKey(u.href);
+      if (!out.has(k)) out.set(k, u.href);
+    } catch {
+      // not an address after all
+    }
+  }
+  return [...out.values()];
+}

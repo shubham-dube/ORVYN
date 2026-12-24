@@ -40,6 +40,8 @@ export interface BankMailQuery {
   days: number;
   /** sender domains or exact addresses (mailQueryDomains()) */
   from: string[];
+  /** or a subject with one of these words */
+  subject?: string[];
   /** message ids already read: not downloaded again */
   skip?: (id: string) => boolean;
   max?: number;
@@ -166,13 +168,16 @@ export class ImapMailbox extends Mailbox {
   }
 
   override async bankMail(cfg: MailboxConfig, q: BankMailQuery): Promise<BankMail[]> {
-    if (!q.from.length) return [];
+    if (!q.from.length && !q.subject?.length) return [];
     const c = this.client(cfg);
     await c.connect();
     const lock = await c.getMailboxLock('INBOX', { readOnly: true });
     try {
       const since = new Date(Date.now() - q.days * 86_400_000);
-      const senders = q.from.map((f) => ({ from: f }));
+      const senders = [
+        ...q.from.map((f) => ({ from: f })),
+        ...(q.subject ?? []).map((s) => ({ subject: s })),
+      ];
       const uids = ((await c.search(
         senders.length === 1 ? { since, ...senders[0] } : { since, or: senders },
         { uid: true },

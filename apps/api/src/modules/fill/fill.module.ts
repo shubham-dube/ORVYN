@@ -62,5 +62,9 @@ export class PageController {
 }
 
 /** Owns fill_profiles. Also reads a page for the extension's page brain (nothing is stored). */
-@Module({ providers: [FillService, Seal], controllers: [FillController, PageController] })
+@Module({
+  providers: [FillService, Seal],
+  controllers: [FillController, PageController],
+  exports: [FillService],
+})
 export class FillModule {}

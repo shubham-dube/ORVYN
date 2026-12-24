@@ -25,6 +25,7 @@
     "@nestjs/platform-ws": "^11.2.10",
     "@nestjs/websockets": "^11.2.10",
     "@orvyn/activity": "workspace:*",
+    "@orvyn/apply": "workspace:*",
     "@orvyn/contracts": "workspace:*",
     "@orvyn/money": "workspace:*",
     "@orvyn/today-parse": "workspace:*",

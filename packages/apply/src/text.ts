@@ -1,0 +1,71 @@
+export const norm = (s: unknown): string =>
+  String(s ?? '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+#]+/gu, ' ')
+    .trim();
+
+/** The option that means `want`, or null. Whole words only, so "No" is never "Not sure". */
+export function bestOption(want: string, options: string[]): string | null {
+  const w = norm(want);
+  if (!w) return null;
+  const n = options.map(norm);
+  const i = n.indexOf(w);
+  if (i >= 0) return options[i]!;
+  const only = (test: (o: string) => boolean) => {
+    const hits = n.flatMap((o, k) => (o && test(o) ? [k] : []));
+    return hits.length === 1 ? options[hits[0]!]! : null;
+  };
+  return (
+    only((o) => o.startsWith(`${w} `)) ??
+    only((o) => w.startsWith(`${o} `)) ??
+    only((o) => ` ${o} `.includes(` ${w} `))
+  );
+}
+
+const DECLINE =
+  /(decline|prefer not|(don.?t|do not) (wish|want) to|not to (say|answer|disclose|specify)|rather not|not declared|choose not)/i;
+export const declineIn = (options: string[]): string | null => options.find((o) => DECLINE.test(o)) ?? null;
+
+export const COUNTRIES: Record<string, string> = {
+  IN: 'India',
+  US: 'United States',
+  GB: 'United Kingdom',
+  CA: 'Canada',
+  AU: 'Australia',
+  NZ: 'New Zealand',
+  DE: 'Germany',
+  IE: 'Ireland',
+  NL: 'Netherlands',
+  SG: 'Singapore',
+  AE: 'United Arab Emirates',
+  FR: 'France',
+  ES: 'Spain',
+  SE: 'Sweden',
+  CH: 'Switzerland',
+  JP: 'Japan',
+  PL: 'Poland',
+  PT: 'Portugal',
+};
+
+const digits = (s: string) => s.replace(/\D/g, '');
+/** Does the page show what was meant? Phones by their last digits, lists loosely, the rest word for word. */
+export function sameValue(f: { type: string; label: string }, got: string, want: string): boolean {
+  if (!got) return false;
+  if (f.type === 'file' || f.type === 'checkbox') return true;
+  if (/phone|mobile|whatsapp|contact number/i.test(f.label) && digits(want).length > 6)
+    return digits(got).slice(-8) === digits(want).slice(-8);
+  const g = norm(got);
+  const w = norm(want);
+  return g === w || (f.type === 'select' && !!w && (g.includes(w) || w.includes(g)));
+}
+/** A city or a school often has several near matches; the state or the country settles it. */
+export function choose(want: string, options: string[], hint = ''): string | null {
+  const hit = bestOption(want, options);
+  if (hit) return hit;
+  const near = options.filter((o) => norm(o).startsWith(norm(want)));
+  for (const h of hint.split('|').map(norm).filter(Boolean)) {
+    const o = near.find((x) => norm(x).includes(h));
+    if (o) return o;
+  }
+  return null;
+}

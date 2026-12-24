@@ -336,6 +336,41 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     when: 'Cash taken from a card for IPOs hasn’t been sent in 3 days',
     ways: ['push'],
   },
+  {
+    key: 'apply.needs',
+    module: 'apply',
+    label: 'An application needs you',
+    when: 'A question, a CAPTCHA, a sign-in or a legal agreement stops an application',
+    ways: ['push'],
+  },
+  {
+    key: 'apply.ready',
+    module: 'apply',
+    label: 'Applications ready to submit',
+    when: 'Everything is filled and waits for your Submit',
+    ways: ['push'],
+  },
+  {
+    key: 'apply.sending',
+    module: 'apply',
+    label: 'About to send an application',
+    when: 'Your rules passed; it is sent after the wait unless you press Stop',
+    ways: ['push'],
+  },
+  {
+    key: 'apply.mail',
+    module: 'apply',
+    label: 'An employer answered',
+    when: 'Mail about an interview, a test, an offer or a question for you',
+    ways: ['push'],
+  },
+  {
+    key: 'apply.day',
+    module: 'apply',
+    label: 'What was sent today',
+    when: 'In the evening, if your rules sent any application that day',
+    ways: [],
+  },
 ];
 export const NOTIFY_TYPE = new Map(NOTIFY_CATALOG.map((t) => [t.key, t]));
 export const NOTIFY_MODULES: Record<string, string> = {
@@ -349,6 +384,7 @@ export const NOTIFY_MODULES: Record<string, string> = {
   chat: 'Chat',
   split: 'Split',
   ipo: 'IPO',
+  apply: 'Apply',
   vault: 'Vault',
 };
 
@@ -429,6 +465,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('chat.typing'), conversationId: z.string(), userId: z.string() }),
   z.object({ type: z.literal('chat.read'), conversationId: z.string(), userId: z.string(), at: z.string() }),
   z.object({ type: z.literal('split.changed'), groupId: z.string() }),
+  /** an application moved, or the settings did (spec 0036): the screens read again, the extension looks for work */
+  z.object({ type: z.literal('apply.changed'), id: z.string().nullable() }),
   /** from another device of mine, to or from the PC (spec 0021); only they can read `d` */
   z.object({ type: z.literal('pc'), from: z.string(), s: z.string(), d: z.string() }),
 ]);

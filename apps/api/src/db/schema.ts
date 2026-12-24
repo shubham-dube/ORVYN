@@ -21,3 +21,4 @@ export * from '../modules/split/split.schema';
 export * from '../modules/inbox/inbox.schema';
 export * from '../modules/activity/activity.schema';
 export * from '../modules/fill/fill.schema';
+export * from '../modules/apply/apply.schema';
