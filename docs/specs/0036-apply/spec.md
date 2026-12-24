@@ -229,8 +229,9 @@ Chromium with the extension loaded, a made-up person, nothing sent.
 Learned for step 2: read a button's words at the moment of the click; a list from the last question can still be open; a
 form can take a file and remove its upload box; the page as it is afterwards decides what is still missing.
 
-Still open for step 0: Workday past the wall and a tab hidden for more than five minutes (Chrome slows it further), both in
-my own Chrome.
+A tab hidden for five and a half minutes still went on to Submit (local copy, headless Chromium).
+
+Still open for step 0: Workday past the wall, in my own Chrome.
 
 ## Decisions (the founder, 2026-12-24)
 
