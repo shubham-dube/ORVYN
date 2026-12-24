@@ -24,6 +24,7 @@ export const STATUS_WORD: Record<string, string> = {
   settled: 'Settled',
   declined: 'Can’t this time',
   no_reply: 'No reply',
+  on_own: 'Applying for themselves',
   missed: 'Missed',
 };
 
@@ -40,6 +41,7 @@ export const MENU_STATUSES = [
   'declined',
   'no_reply',
   'missed',
+  'on_own',
 ] as const;
 
 export type MessageKind = 'ask' | 'apply' | 'mandate' | 'allotment' | 'settle';
@@ -95,6 +97,7 @@ export function nextActions(status: string | null, hasPhone: boolean): Action[] 
     case 'sold':
       return wa('settle', 'Ask to send back');
     case 'declined':
+    case 'on_own':
     case 'no_reply':
     case 'missed':
       return [{ label: 'Will apply after all', status: 'planned' }];

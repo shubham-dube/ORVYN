@@ -14,7 +14,7 @@ import {
 } from '@orvyn/contracts';
 import { instantAt, wallIn } from '@orvyn/today-parse';
 import { Queue, Worker } from 'bullmq';
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
 import { REDIS } from '../../common/redis.module';
 import { notFound } from '../../common/errors';
@@ -268,6 +268,15 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     return row;
   }
 
+  /** Not found unless everyone's, or brought in by this person (ADR-0029). */
+  async visible(ownerId: string, id: string) {
+    const [i] = await this.db
+      .select({ p: ipoIssues.privateOwnerId })
+      .from(ipoIssues)
+      .where(eq(ipoIssues.id, id));
+    if (!i || (i.p && i.p !== ownerId)) throw notFound();
+  }
+
   async setFigures(id: string, m: ManualFigures) {
     const [i] = await this.db.select().from(ipoIssues).where(eq(ipoIssues.id, id));
     if (!i) throw notFound();
@@ -474,7 +483,12 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       .select()
       .from(ipoIssues)
       .where(
-        and(inArray(ipoIssues.status, [...status]), ...(show === 'all' ? [] : [eq(ipoIssues.type, show)])),
+        and(
+          inArray(ipoIssues.status, [...status]),
+          ...(show === 'all' ? [] : [eq(ipoIssues.type, show)]),
+          // an IPO brought in from someone's sheet is theirs alone (ADR-0029)
+          or(isNull(ipoIssues.privateOwnerId), eq(ipoIssues.privateOwnerId, ownerId)),
+        ),
       )
       .orderBy(when === 'listed' ? desc(ipoIssues.listingDate) : ipoIssues.closeDate)
       .limit(80);
@@ -498,7 +512,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
 
   async detail(ownerId: string, id: string) {
     const [i] = await this.db.select().from(ipoIssues).where(eq(ipoIssues.id, id));
-    if (!i) throw notFound();
+    if (!i || (i.privateOwnerId && i.privateOwnerId !== ownerId)) throw notFound();
     const starred = await this.stars(ownerId);
     const history = await this.db
       .select()

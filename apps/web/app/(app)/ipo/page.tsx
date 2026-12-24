@@ -134,6 +134,9 @@ function Inner() {
           <Link href="/ipo/month" className="text-[13px] text-orv-accent hover:underline">
             This month
           </Link>
+          <Link href="/ipo/book" className="text-[13px] text-orv-accent hover:underline">
+            The Book
+          </Link>
           <Segmented
             label="Desk or Pool"
             value={tab}

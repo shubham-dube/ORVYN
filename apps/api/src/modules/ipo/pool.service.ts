@@ -73,9 +73,12 @@ const BEFORE_RESULT: ApplicationStatus[] = [
   'declined',
   'no_reply',
   'missed',
+  'on_own',
 ];
 /** a partner's private page shows only what is theirs to act on */
-const HIDDEN_FROM_PARTNER: ApplicationStatus[] = ['to_ask', 'declined', 'no_reply', 'missed', 'settled'];
+const HIDDEN_FROM_PARTNER: ApplicationStatus[] = ['to_ask', 'no_reply', 'missed', 'settled'];
+/** while bidding, before they've applied, a partner can answer Yes / Can't / Applying myself, and change it */
+const ANSWERABLE: ApplicationStatus[] = ['asked', 'planned', 'funded', 'declined', 'on_own'];
 type By = 'owner' | 'partner' | 'auto';
 type Step = { status: string; at: string; by: By };
 
@@ -116,11 +119,15 @@ const WAY_ORDER: Record<PartnerWay, number> = { ready: 0, ask: 1, quiet: 2, arch
 const QUIET_REF = 'ipo.quiet:';
 
 /** What one application is worth once it is sold (paise). */
-function outcome(a: App, issue: Pick<Issue, 'priceMax' | 'lotSize'>, partner: Pick<Partner, 'share'>) {
+export function outcome(a: App, issue: Pick<Issue, 'priceMax' | 'lotSize'>, partner: Pick<Partner, 'share'>) {
   const price = issue.priceMax ?? 0;
   const shares = (a.allottedLots ?? 0) * (issue.lotSize ?? 0);
   const cost = P(shares * price);
-  const gain = a.soldPrice !== null ? P(shares * a.soldPrice) - cost - a.saleCostsMinor : null;
+  // a gain typed in an imported sheet counts only when there's no sale with a known price to work it out from
+  const gain =
+    a.soldPrice !== null && price && issue.lotSize
+      ? P(shares * a.soldPrice) - cost - a.saleCostsMinor
+      : (a.importedGainMinor ?? null);
   const share = gain === null ? null : (a.shareMinor ?? P(shareOf(partner.share, R(gain))));
   return { shares, cost, gain, share };
 }
@@ -631,7 +638,8 @@ export class PoolService implements OnApplicationBootstrap {
       let blocked = 0;
       let shareDue = 0;
       for (const a of d.apps) {
-        if (a.partnerId !== p.id) continue;
+        // history brought in from a sheet never moves who holds what (ADR-0029)
+        if (a.partnerId !== p.id || a.importId) continue;
         const issue = issueOf.get(a.roundId);
         if (!issue) continue;
         const o = outcome(a, issue, p);
@@ -697,7 +705,7 @@ export class PoolService implements OnApplicationBootstrap {
 
   async createRound(ownerId: string, b: NewRound) {
     const issue = await this.issue(b.issueId);
-    if (!issue) throw notFound();
+    if (!issue || (issue.privateOwnerId && issue.privateOwnerId !== ownerId)) throw notFound();
     if (!issue.priceMax || !issue.lotSize)
       throw badRequest('no_price', 'This IPO has no price or lot size yet.');
     const mine = (await this.partners(ownerId)).filter((p) => b.partnerIds.includes(p.id));
@@ -946,6 +954,7 @@ export class PoolService implements OnApplicationBootstrap {
       missed: names(['missed']),
       noReply: names(['no_reply']),
       declined: names(['declined']),
+      onOwn: names(['on_own']),
     };
   }
 
@@ -966,7 +975,7 @@ export class PoolService implements OnApplicationBootstrap {
     return new Map(
       d.partners.map((p) => {
         const mine = past.filter(
-          (a) => a.partnerId === p.id && a.status !== 'to_ask' && a.status !== 'declined',
+          (a) => a.partnerId === p.id && !['to_ask', 'declined', 'on_own'].includes(a.status),
         );
         const applied = mine.filter((a) => DID_APPLY.includes(a.status as ApplicationStatus)).length;
         const missedApps = mine.filter((a) => a.status === 'missed' || a.status === 'no_reply');
@@ -1474,9 +1483,18 @@ export class PoolService implements OnApplicationBootstrap {
     const d = await this.everything(link.ownerId);
     const [owner] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, link.ownerId));
     const pos = this.positions(d).find((p) => p.partnerId === partner.id)!;
+    const bidding = (a: App) => {
+      const r = d.rounds.find((x) => x.id === a.roundId)!;
+      const s = d.issues.find((i) => i.id === r.issueId)!.status;
+      return s === 'open' || s === 'upcoming';
+    };
     const items = d.apps
       .filter(
-        (a) => a.partnerId === partner.id && !HIDDEN_FROM_PARTNER.includes(a.status as ApplicationStatus),
+        (a) =>
+          a.partnerId === partner.id &&
+          !HIDDEN_FROM_PARTNER.includes(a.status as ApplicationStatus) &&
+          // their "can't" or "applying myself" shows only while they could still change it
+          (!['declined', 'on_own'].includes(a.status) || bidding(a)),
       )
       .map((a) => {
         const r = d.rounds.find((x) => x.id === a.roundId)!;
@@ -1494,6 +1512,8 @@ export class PoolService implements OnApplicationBootstrap {
           amount: R(a.amountMinor),
           category: a.category,
           status: a.status,
+          /** Yes / Can't / Applying myself can be tapped (spec 0035 §11) */
+          canAnswer: ANSWERABLE.includes(a.status as ApplicationStatus) && bidding(a),
           allottedLots: a.allottedLots,
           soldPrice: a.soldPrice,
           gain: o.gain === null ? null : R(o.gain),
@@ -1529,19 +1549,40 @@ export class PoolService implements OnApplicationBootstrap {
         ),
       );
     if (!a || a.status === 'settled') return null;
+    const answer = act.action === 'yes' || act.action === 'cant' || act.action === 'own';
+    if (answer) {
+      const r0 = await this.round(link.ownerId, a.roundId);
+      const i0 = r0 ? await this.issue(r0.issueId) : null;
+      if (
+        !ANSWERABLE.includes(a.status as ApplicationStatus) ||
+        !i0 ||
+        !['open', 'upcoming'].includes(i0.status)
+      )
+        throw badRequest('too_late', 'This can’t be changed now. Tell them directly.');
+    }
     const u: ApplicationUpdate =
-      act.action === 'allotted'
-        ? { status: 'allotted', allottedLots: act.lots ?? a.lots }
-        : act.action === 'not_allotted'
-          ? { status: 'not_allotted' }
-          : act.action === 'sold'
-            ? { soldPrice: act.price ?? null, ...(act.lots ? { allottedLots: act.lots } : {}) }
-            : { status: act.action };
+      act.action === 'yes'
+        ? // money already sent for this one stays sent
+          { status: a.history.some((h) => h.status === 'funded') ? 'funded' : 'planned' }
+        : act.action === 'cant'
+          ? { status: 'declined' }
+          : act.action === 'own'
+            ? { status: 'on_own' }
+            : act.action === 'allotted'
+              ? { status: 'allotted', allottedLots: act.lots ?? a.lots }
+              : act.action === 'not_allotted'
+                ? { status: 'not_allotted' }
+                : act.action === 'sold'
+                  ? { soldPrice: act.price ?? null, ...(act.lots ? { allottedLots: act.lots } : {}) }
+                  : { status: act.action as ApplicationStatus };
     if (act.action === 'sold' && !act.price) throw badRequest('price_needed', 'Enter the price you sold at.');
     await this.updateApplication(link.ownerId, a.id, u, 'partner');
     const r = await this.round(link.ownerId, a.roundId);
     const issue = r ? await this.issue(r.issueId) : null;
     const words = {
+      yes: 'will apply',
+      cant: 'can’t apply this time',
+      own: 'is applying for themselves this time',
       applied: 'applied',
       mandate: 'accepted the UPI mandate',
       allotted: 'got an allotment 🎉',

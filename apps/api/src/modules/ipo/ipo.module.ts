@@ -10,6 +10,7 @@ import { PoolService } from './pool.service';
 import { MineService } from './mine.service';
 import { ChecksService } from './checks.service';
 import { SourcesService } from './sources.service';
+import { BookService } from './book.service';
 import { MonthService } from './month.service';
 
 /** The IPO desk and the IPO Pool (spec 0010). Owns every ipo_* table. */
@@ -22,6 +23,7 @@ import { MonthService } from './month.service';
     ChecksService,
     SourcesService,
     MonthService,
+    BookService,
     {
       provide: IpoFeed,
       inject: [ENV],

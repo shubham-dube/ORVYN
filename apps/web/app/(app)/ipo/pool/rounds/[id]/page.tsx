@@ -122,6 +122,7 @@ interface Round {
     missed: string[];
     noReply: string[];
     declined: string[];
+    onOwn?: string[];
   };
   closed: boolean;
   closesAt: string | null;
@@ -854,6 +855,7 @@ function CloseSummary({ r }: { r: Round }) {
       {line('Missed', r.board.missed, 'danger')}
       {line('No reply', r.board.noReply, 'neutral')}
       {line('Couldn’t this time', r.board.declined, 'neutral')}
+      {line('Applied for themselves', r.board.onOwn ?? [], 'neutral')}
       {!r.board.missed.length && !r.board.noReply.length ? (
         <p className="text-[13.5px] text-orv-success">Everyone who said yes got their bid in. 🎉</p>
       ) : (

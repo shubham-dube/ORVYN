@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/chat_screen.dart';
 import '../features/split_screen.dart';
+import '../features/ipo_book.dart' show IpoBookScreen;
 import '../features/ipo_decide.dart' show IpoMonthScreen;
 import '../features/ipo_screen.dart';
 import '../features/brief_screen.dart';
@@ -92,6 +93,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => SplitGroupScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(path: '/ipo/month', builder: (_, _) => const IpoMonthScreen()),
+      GoRoute(path: '/ipo/book', builder: (_, _) => const IpoBookScreen()),
       GoRoute(
         path: '/ipo/pool/rounds/:id',
         builder: (_, s) => RoundScreen(id: s.pathParameters['id']!),

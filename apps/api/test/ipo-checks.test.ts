@@ -140,6 +140,8 @@ describe('allotment checks (spec 0035 §5, AC4)', () => {
   });
 
   it('before the allotment evening nothing is asked; from 18:00 everyone with a PAN is (AC4)', async () => {
+    // the clock follows the times asked for, so the run doesn't depend on the real time of day
+    checks.now = () => Date.parse(`${TODAY}T18:00:00+05:30`);
     expect(await checks.due(TODAY, '17:30')).toBe(0);
     expect(asked).toEqual([]);
 
@@ -197,7 +199,8 @@ describe('allotment checks (spec 0035 §5, AC4)', () => {
 
   it('known results aren’t asked again; an application number lets Neha be checked; by hand stays by hand', async () => {
     asked.length = 0;
-    const later = Date.now() + 3 * 3_600_000;
+    // 21:00 IST on allotment day, whatever the real time (now + 3 h crossed midnight late in the evening)
+    const later = Date.parse(`${TODAY}T21:00:00+05:30`);
     checks.now = () => later;
     // nobody left that ORVYN can ask
     expect(await checks.due(TODAY, '21:00')).toBe(0);
@@ -226,7 +229,10 @@ describe('allotment checks (spec 0035 §5, AC4)', () => {
 
   it('Check allotment on the round page asks now', async () => {
     asked.length = 0;
+    // past the 2-hour gap after the 21:00 check above, whatever the real time of day
+    checks.now = () => Date.parse(`${TODAY}T23:30:00+05:30`);
     const r = await api(me, 'POST', `/ipo/pool/rounds/${round.id}/checks`);
+    checks.now = Date.now;
     expect(r.status).toBe(200);
     expect(r.body.registrar).toBe('bigshare');
     expect(asked.map((a) => a.pan)).toEqual(['']);

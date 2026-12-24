@@ -370,6 +370,8 @@ export const APPLICATION_STATUSES = [
   'declined',
   'no_reply',
   'missed',
+  /** applying for themselves this time, not for me (spec 0035 §11): out, never "missed" */
+  'on_own',
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
@@ -390,6 +392,7 @@ export const STAGE_OF: Record<ApplicationStatus, PoolStage> = {
   declined: 'out',
   no_reply: 'out',
   missed: 'out',
+  on_own: 'out',
 };
 /** statuses the roster can set by hand (a sale and a settlement need their figures) */
 export const ROSTER_STATUSES = [
@@ -404,6 +407,7 @@ export const ROSTER_STATUSES = [
   'declined',
   'no_reply',
   'missed',
+  'on_own',
 ] as const;
 
 /** Add people to a round or move them (spec 0018 A): one or many at once. */
@@ -490,7 +494,8 @@ export const LedgerEntryInput = z.object({
 });
 export type LedgerEntryInput = z.infer<typeof LedgerEntryInput>;
 
-export const PARTNER_ACTIONS = ['applied', 'mandate', 'allotted', 'not_allotted', 'sold'] as const;
+/** what a partner can say on their link: yes / can't / applying myself while bidding (spec 0035 §11), then the rest */
+export const PARTNER_ACTIONS = ['yes', 'cant', 'own', 'applied', 'mandate', 'allotted', 'not_allotted', 'sold'] as const;
 export const PartnerAction = z.object({
   action: z.enum(PARTNER_ACTIONS),
   lots: z.number().int().min(1).max(1000).optional(),
@@ -601,4 +606,127 @@ export interface IpoRoundChecks {
   startsAt: string | null;
   lastRunAt: string | null;
   me: { pan: string | null; check: IpoCheckView | null };
+}
+
+// ------------------------------------------------------------------ the Book (spec 0035 §10, ADR-0029)
+
+export const BOOK_OUTCOMES = ['waiting', 'allotted', 'not_allotted', 'sold', 'settled'] as const;
+export type BookOutcome = (typeof BOOK_OUTCOMES)[number];
+
+export interface BookRow {
+  applicationId: string;
+  roundId: string;
+  issueId: string;
+  ipo: string;
+  /** the IPO's open date, else its listing date: what the year filter goes by */
+  date: string | null;
+  partnerId: string;
+  person: string;
+  lots: number;
+  appliedMinor: number;
+  allottedLots: number | null;
+  soldPrice: number | null;
+  price: number | null;
+  lotSize: number | null;
+  gainMinor: number | null;
+  shareMinor: number | null;
+  /** this row's even part of the round's fees and card cash */
+  costsMinor: number;
+  netMinor: number | null;
+  settled: boolean;
+  outcome: BookOutcome;
+}
+
+export interface BookTotals {
+  rows: number;
+  appliedMinor: number;
+  allotted: number;
+  /** allotted ÷ rows with a result, 0–100 */
+  allottedPct: number;
+  gainMinor: number;
+  costsMinor: number;
+  sharesMinor: number;
+  netMinor: number;
+}
+
+export interface BookView {
+  rows: BookRow[];
+  totals: BookTotals;
+  years: number[];
+  people: { id: string; name: string }[];
+}
+
+export const BookQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  person: z.string().uuid().optional(),
+  outcome: z.enum(BOOK_OUTCOMES).optional(),
+});
+export type BookQuery = z.infer<typeof BookQuery>;
+
+/** The fields a sheet's columns can be mapped to. */
+export const BOOK_FIELDS = [
+  'ipo',
+  'person',
+  'date',
+  'lots',
+  'applied',
+  'allotted',
+  'soldAt',
+  'price',
+  'lotSize',
+  'gain',
+  'share',
+  'settled',
+] as const;
+export type BookField = (typeof BOOK_FIELDS)[number];
+export const BOOK_FIELD_WORD: Record<BookField, string> = {
+  ipo: 'IPO',
+  person: 'Person',
+  date: 'Date',
+  lots: 'Lots',
+  applied: 'Applied (₹)',
+  allotted: 'Allotted lots',
+  soldAt: 'Sold at (₹)',
+  price: 'Price (₹)',
+  lotSize: 'Lot size',
+  gain: 'Gain (₹)',
+  share: 'Their share (₹)',
+  settled: 'Settled',
+};
+/** column → field (or null: not used) */
+export type BookMapping = Record<string, BookField | null>;
+
+export const BookMappingSet = z.object({
+  mapping: z.record(z.string().max(120), z.enum(BOOK_FIELDS).nullable()),
+});
+export type BookMappingSet = z.infer<typeof BookMappingSet>;
+
+export interface BookImportRow {
+  n: number;
+  ipo: string;
+  person: string;
+  issue: 'found' | 'new';
+  partner: 'found' | 'new';
+  lots: number | null;
+  appliedMinor: number | null;
+  allottedLots: number | null;
+  soldPrice: number | null;
+  gainMinor: number | null;
+  shareMinor: number | null;
+  settled: boolean;
+  /** what Confirm would do */
+  action: 'add' | 'same' | 'skip';
+  why: string | null;
+}
+
+export interface BookImportPreview {
+  id: string;
+  fileName: string;
+  columns: string[];
+  mapping: BookMapping;
+  /** how the columns were mapped: by their names, or with help from the AI */
+  mappedBy: 'headers' | 'ai';
+  rows: BookImportRow[];
+  counts: { add: number; same: number; skip: number; newPeople: number; newIpos: number };
+  state: 'preview' | 'confirmed' | 'discarded';
 }

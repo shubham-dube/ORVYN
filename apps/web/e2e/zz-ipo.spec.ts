@@ -85,6 +85,11 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   const theirs = await other.newPage();
   await theirs.goto(link.replace(/^https?:\/\/[^/]+/, ''));
   await expect(theirs.getByRole('heading', { name: 'Hi Ravi 👋' })).toBeVisible();
+  // while bidding he can say Can't, and change his mind (spec 0035 §11)
+  await theirs.getByRole('button', { name: 'Can’t after all' }).click();
+  await expect(theirs.getByText('Can’t this time')).toBeVisible();
+  await theirs.getByRole('button', { name: 'I’ll apply after all' }).click();
+  await expect(theirs.getByText('Money sent')).toBeVisible();
   await theirs.getByRole('button', { name: 'I applied' }).click();
   await expect(theirs.getByRole('button', { name: 'I accepted the UPI mandate' })).toBeVisible();
   await other.close();
@@ -111,4 +116,20 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   await page.goto('/ipo/month');
   await expect(page.getByRole('region', { name: 'IPOs this month' })).toContainText('Mega Power');
   await expect(page.getByRole('region', { name: 'Money out by day' })).toBeVisible();
+
+  // the Book (spec 0035 §10): the round's rows, and an old sheet brought in only after confirming
+  await page.goto('/ipo/book');
+  await expect(page.getByRole('region', { name: 'Book' })).toContainText('Mega Power');
+  await page.getByLabel('Excel file to import').setInputFiles({
+    name: 'old.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('IPO,Person,Gain,Settled\nOld Corp,Ravi,2000,Yes\n'),
+  });
+  const bring = page.getByRole('dialog', { name: 'Bring your sheet in' });
+  await expect(bring).toContainText('1 to add');
+  await expect(page.getByRole('region', { name: 'Book' })).not.toContainText('Old Corp');
+  await bring.getByRole('button', { name: 'Add 1 rows' }).click();
+  await expect(page.getByRole('region', { name: 'Book' })).toContainText('Old Corp');
+  await page.getByRole('button', { name: 'Take it back' }).click();
+  await expect(page.getByRole('region', { name: 'Book' })).not.toContainText('Old Corp');
 });

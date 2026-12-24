@@ -1,6 +1,6 @@
 # 0035 — IPO v3: people, money and allotments, without the chasing
 
-Status: **Approved, building** (steps 1–5 shipped; step 6 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Status: **Shipped** (steps 1–6, v0.2.18–v0.2.23) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
 Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
 
 ## Why
@@ -190,40 +190,46 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
   - PAN, application numbers, UPI, their share rule;
   - buttons: Send, Received, Message, Quiet, Archive.
 
-## 10. The Book
+## 10. The Book (ADR-0029)
 
 - **One table:** IPO · person · applied · allotted lots · sold at · gain · their share · my net · settled.
   - Filter by year, person, outcome.
   - Totals at the top: applied, allotted %, gross, costs, shares, net.
-- **Import my Excel sheet:**
-  - The AI maps the columns.
-  - A preview shows rows matched to IPOs and people.
-  - I confirm. Nothing is saved before that.
-- **Export** to Excel the same way.
+- **Import my Excel sheet** (.xlsx or .csv):
+  - Columns are matched by their names; when the IPO or person column isn't clear, the AI maps them from the headers
+    and each column's kind of values only, never the cells. I can change any column.
+  - A preview shows rows matched to IPOs and people, and what each will do: Add, Already in the Book, or Skip (and
+    why).
+  - I confirm. Nothing is saved before that, and nothing already there is overwritten. New people come in as Quiet;
+    IPOs ORVYN doesn't know come in as mine alone. Imported rows are history: balances with people don't move.
+  - A confirmed import can be taken back.
+- **Export** to Excel the same way (with price and lot size, so it comes back in unchanged).
+- My own application isn't a row yet: its sale isn't recorded.
 
 ## 11. The partner's link
 
 - One page on their phone:
   - What to apply for: lots, amount, by when.
-  - **Yes / Can't / Applying myself**, then **Applied**.
+  - **Yes / Can't / Applying myself** while bidding is open, changeable until they've applied (Applying myself is
+    `on_own`: out of this round, never counted as missed), then **Applied**. Each answer pings me.
   - What they hold of mine.
   - Their result and share once allotted.
 - No sign-in. Revocable, it expires (0010).
 
 ## Data (new or changed)
 
-| Table                    | What                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------ |
-| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                         |
-| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                         |
-| `money_people_rules`     | "always this person" SMS rules                                                             |
-| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_mask, pan_vault_only, share rule, person   |
-| `ipo_applications`       | + for_person, application_no, registrar_result, checked_at                                 |
-| `ipo_checks`             | IPO, application (null = mine), by, source, state, applied and allotted shares, at; no PAN |
-| `ipo_issues`             | + registrar, nse_symbol, rhp_url, abridged_url, research, estimate, gmp_sources (jsonb)    |
-| `money_groups`           | + purpose (`ipo`)                                                                          |
-| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)  |
-| `ipo_book_imports`       | an Excel import: file, mapping, rows, state                                                |
+| Table                    | What                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                                |
+| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                                |
+| `money_people_rules`     | "always this person" SMS rules                                                                    |
+| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_mask, pan_vault_only, share rule, person          |
+| `ipo_applications`       | + application_no, registrar_result, checked_at, imported_gain_minor, import_id; `on_own`          |
+| `ipo_checks`             | IPO, application (null = mine), by, source, state, applied and allotted shares, at; no PAN        |
+| `ipo_issues`             | + registrar, nse_symbol, rhp_url, abridged_url, research, estimate, gmp_sources, private_owner_id |
+| `money_groups`           | + purpose (`ipo`)                                                                                 |
+| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)         |
+| `ipo_book_imports`       | an Excel import: file name, columns, cells (until confirmed), mapping, state, result              |
 
 `ipo_ledger` and `ipo_sources` move into `money_people_entries` (sources become a note or a card cash group).
 
@@ -233,9 +239,10 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - `/ipo/people` (profiles, way, PAN set or clear, contacts import).
 - `/ipo/rounds/:id/plan`, `/ipo/rounds/:id/ask`, `/ipo/pool/rounds/:id/checks` (GET the registrar and my result,
   POST check now), `PUT /ipo/pool/partners/:id/pan`, `PUT /ipo/pool/me/pan`, `PUT /ipo/pool/applications/:id/number`.
-- `POST /ipo/issues/:id/research` (the estimate and Worth it come with the issue), `GET /ipo/month?month=`, `/ipo/book` (list, export, import preview and
-  confirm).
-- The public `/p/:token` gains Can't, Applying myself and Applied.
+- `POST /ipo/issues/:id/research` (the estimate and Worth it come with the issue), `GET /ipo/month?month=`, `GET /ipo/book` (filters),
+  `GET /ipo/book/export`, `POST /ipo/book/imports` (the sheet's bytes → a preview), `PUT …/:id/mapping`,
+  `POST …/:id/confirm`, `DELETE …/:id` (drop the preview or take the import back).
+- The partner's link (`/pool-links/:token`) gains the actions `yes`, `cant` and `own`.
 
 ## Build order (each step shipped)
 
@@ -252,7 +259,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
      10 digits) or, with no phone, the same name is skipped.
    - `POST /ipo/pool/plan` (Plan it) and `POST /ipo/pool/rounds/:id/ask` (Ask and tell: Apply now for Will apply,
      Ask with the link for To ask; asking moves them to Asked). Pick by hand stays.
-   - Not yet: Can't / Applying myself on the partner's link (step 6). Send ₹ opening the UPI app came in step 3.
+   - Can't / Applying myself on the partner's link came in step 6. Send ₹ opening the UPI app came in step 3.
 3. My application and blocked money (§6); card cash for IPOs (§7). **Shipped in v0.2.20**:
    - The phone reads ASBA blocks, UPI-mandate approvals, releases and the allotment debit (rules only, IPO or ASBA in
      the text; the same fixtures for the TypeScript and Dart readers). A block or a release is not a payment; the
@@ -292,7 +299,11 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
      GMP sources with the median.
    - This month (web `/ipo/month`, phone from the desk): each IPO with its verdict, money out by day, the peak, card
      cash and its cost, and the month's expected profit.
-6. The Book, Excel import and export (§10); the partner link (§11).
+6. The Book, Excel import and export (§10, ADR-0029); the partner link (§11). **Shipped in v0.2.23**:
+   - The Book on the web (`/ipo/book`) and the phone (from the desk): filters by year, person and outcome; totals;
+     every row computed from the rounds, a round's costs split evenly over its rows.
+   - Excel export; import as a preview with column mapping, then Confirm; Take it back.
+   - The partner's link: Yes / Can't / Applying myself, changeable until they apply; each answer pings me.
 
 ## Acceptance criteria
 
@@ -308,8 +319,8 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - [x] AC5 An ASBA block SMS makes My application and Blocked for IPO; unblock releases it.
 - [x] AC6 Card cash for IPOs: its cost is split over the month's rounds, and its principal is counted as card debt.
 - [x] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.
-- [ ] AC8 Excel import changes nothing until confirmed. Export round-trips.
-- [ ] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).
+- [x] AC8 Excel import changes nothing until confirmed. Export round-trips.
+- [x] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).
 
 ## Answered by the founder (approved with the proposed defaults)
 

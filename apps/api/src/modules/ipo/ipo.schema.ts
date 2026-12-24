@@ -1,4 +1,5 @@
 import type {
+  BookMapping,
   CheckState,
   IpoCheckView,
   IpoDecision,
@@ -74,6 +75,8 @@ export const ipoIssues = pgTable(
     gmpSources: jsonb('gmp_sources').$type<IpoGmpSources>(),
     research: jsonb('research').$type<IpoResearch>(),
     estimate: jsonb('estimate').$type<IpoEstimate>(),
+    /** an IPO brought in from one person's sheet (spec 0035 §10, ADR-0029): only they see it; null = everyone's */
+    privateOwnerId: uuid('private_owner_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -252,6 +255,10 @@ export const ipoApplications = pgTable(
     /** what the registrar said last (spec 0035 §5) */
     registrarResult: jsonb('registrar_result').$type<IpoCheckView>(),
     checkedAt: ts('checked_at'),
+    /** a gain typed in an imported sheet, paise: used only when there is no sold price to work it out from */
+    importedGainMinor: bigint('imported_gain_minor', { mode: 'number' }),
+    /** brought in from a sheet (ADR-0029): history only, never part of who holds what */
+    importId: uuid('import_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -323,4 +330,24 @@ export const ipoChecks = pgTable(
     index('ipo_checks_owner_idx').on(t.ownerId, t.issueId),
     index('ipo_checks_app_idx').on(t.applicationId),
   ],
+);
+
+/** An Excel sheet being brought into the Book (ADR-0029): only its parsed cells, until confirmed or discarded. */
+export const ipoBookImports = pgTable(
+  'ipo_book_imports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    fileName: text('file_name').notNull(),
+    columns: jsonb('columns').$type<string[]>().notNull(),
+    cells: jsonb('cells').$type<string[][]>().notNull(),
+    mapping: jsonb('mapping').$type<BookMapping>().notNull(),
+    mappedBy: text('mapped_by').$type<'headers' | 'ai'>().notNull().default('headers'),
+    state: text('state').$type<'preview' | 'confirmed' | 'discarded'>().notNull().default('preview'),
+    /** what Confirm did */
+    result: jsonb('result').$type<{ added: number; same: number; skipped: number }>(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('ipo_book_imports_owner_idx').on(t.ownerId)],
 );

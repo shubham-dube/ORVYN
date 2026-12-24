@@ -207,6 +207,15 @@ class _IpoScreenState extends ConsumerState<IpoScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     const Expanded(child: PageTitle('IPO desk', overline: 'GMP, demand, odds — and what you’ll do')),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: IconButton(
+                        key: const Key('ipo-book'),
+                        tooltip: 'The Book',
+                        icon: Icon(LucideIcons.bookOpen, color: l.c.text2),
+                        onPressed: () => context.push('/ipo/book'),
+                      ),
+                    ),
                     if (!_pool)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
@@ -2671,6 +2680,7 @@ const _word = {
   'sold': 'Sold',
   'settled': 'Settled',
   'declined': 'Can’t this time',
+  'on_own': 'Applying for themselves',
   'no_reply': 'No reply',
   'missed': 'Missed',
 };
@@ -2686,6 +2696,7 @@ const _menuStatuses = [
   'declined',
   'no_reply',
   'missed',
+  'on_own',
 ];
 const _stages = [
   ('not_asked', 'Not asked', 'not asked yet'),
@@ -2693,7 +2704,7 @@ const _stages = [
   ('will_apply', 'Will apply', 'said yes · money to sort'),
   ('applied', 'Applied', 'mandate to approve'),
   ('mandate', 'Mandate done', 'all set'),
-  ('out', 'Not applying', 'can’t, no reply, missed'),
+  ('out', 'Not applying', 'can’t, on their own, no reply, missed'),
 ];
 const _messageWord = {
   'ask': 'Will you apply?',
@@ -2723,7 +2734,7 @@ List<(String, String?, String?)> _next(String? status, bool phone) {
     'applied' => [('Mandate done', 'mandate', null), ...wa('mandate', 'Remind')],
     'mandate' => [('Allotted', 'allotted', null), ('Not allotted', 'not_allotted', null)],
     'sold' => wa('settle', 'Ask to send back'),
-    'declined' || 'no_reply' || 'missed' => [('Will apply after all', 'planned', null)],
+    'declined' || 'on_own' || 'no_reply' || 'missed' => [('Will apply after all', 'planned', null)],
     _ => const [],
   };
 }

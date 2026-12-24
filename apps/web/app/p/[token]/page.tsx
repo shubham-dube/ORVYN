@@ -18,6 +18,8 @@ interface Item {
   shares: number;
   amount: number;
   status: string;
+  /** Yes / Can't / Applying myself can be tapped (spec 0035 §11) */
+  canAnswer?: boolean;
   allottedLots: number | null;
   soldPrice: number | null;
   gain: number | null;
@@ -34,6 +36,20 @@ interface Page {
   items: Item[];
   expiresAt: string;
 }
+
+/** what they see for each status, in their words */
+const WORD: Record<string, string> = {
+  asked: 'Will you apply?',
+  planned: 'You said yes',
+  funded: 'Money sent',
+  applied: 'Applied',
+  mandate: 'Mandate done',
+  allotted: 'Allotted',
+  not_allotted: 'Not allotted',
+  sold: 'Sold',
+  declined: 'Can’t this time',
+  on_own: 'Applying for yourself',
+};
 
 const r = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const day = (d: string | null) =>
@@ -130,8 +146,74 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
                     {i.lots} lot{i.lots > 1 ? 's' : ''} ({i.shares} shares at ₹{i.price}) · {r(i.amount)}
                   </p>
                 </div>
-                <Badge tone="accent">{i.status.replace('_', ' ')}</Badge>
+                <Badge tone="accent">{WORD[i.status] ?? i.status.replace('_', ' ')}</Badge>
               </div>
+              {i.canAnswer && i.status === 'asked' ? (
+                <>
+                  <p className="text-[13.5px]">
+                    Will you apply for {p.owner}? Bidding closes <strong>{day(i.closeDate)}, 5 pm</strong>.
+                  </p>
+                  <div className="grid grid-cols-3 gap-2" role="group" aria-label="Your answer">
+                    <Button
+                      variant="primary"
+                      loading={busy === `${i.id}:yes`}
+                      onClick={() => void act(i.id, 'yes')}
+                    >
+                      Yes
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      loading={busy === `${i.id}:cant`}
+                      onClick={() => void act(i.id, 'cant')}
+                    >
+                      Can’t
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      loading={busy === `${i.id}:own`}
+                      onClick={() => void act(i.id, 'own')}
+                    >
+                      Applying myself
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+              {i.canAnswer && (i.status === 'declined' || i.status === 'on_own') ? (
+                <>
+                  <p className="text-[13.5px] text-orv-text2">
+                    {i.status === 'declined'
+                      ? `Thanks for saying. ${p.owner} won’t count on you for this one.`
+                      : `You’re applying for yourself this time, so ${p.owner} won’t count on you for this one.`}{' '}
+                    You can change it until {day(i.closeDate)}.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2" role="group" aria-label="Change your answer">
+                    <Button
+                      variant="ghost"
+                      loading={busy === `${i.id}:yes`}
+                      onClick={() => void act(i.id, 'yes')}
+                    >
+                      I’ll apply after all
+                    </Button>
+                    {i.status === 'declined' ? (
+                      <Button
+                        variant="ghost"
+                        loading={busy === `${i.id}:own`}
+                        onClick={() => void act(i.id, 'own')}
+                      >
+                        Applying myself
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        loading={busy === `${i.id}:cant`}
+                        onClick={() => void act(i.id, 'cant')}
+                      >
+                        Can’t
+                      </Button>
+                    )}
+                  </div>
+                </>
+              ) : null}
               {['planned', 'funded'].includes(i.status) ? (
                 <>
                   <p className="text-[13.5px]">
@@ -145,6 +227,24 @@ export default function PartnerPage({ params }: { params: Promise<{ token: strin
                   >
                     I applied
                   </Button>
+                  {i.canAnswer ? (
+                    <div className="flex gap-3 text-[12.5px]">
+                      <button
+                        type="button"
+                        className="text-orv-text2 underline"
+                        onClick={() => void act(i.id, 'cant')}
+                      >
+                        Can’t after all
+                      </button>
+                      <button
+                        type="button"
+                        className="text-orv-text2 underline"
+                        onClick={() => void act(i.id, 'own')}
+                      >
+                        Applying for myself instead
+                      </button>
+                    </div>
+                  ) : null}
                 </>
               ) : null}
               {i.status === 'applied' ? (

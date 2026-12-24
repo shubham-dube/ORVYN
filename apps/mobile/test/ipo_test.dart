@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:orvyn/core/files.dart' show externalOpenerProvider;
+import 'package:orvyn/features/ipo_book.dart' show bookPickerProvider, importLine;
 import 'package:orvyn/features/ipo_contacts.dart' show contactsReaderProvider;
 import 'package:orvyn/features/ipo_decide.dart' show cashLine, outBars, shiftMonth;
 import 'package:orvyn/features/ipo_screen.dart' show checkWords, upiPayUri;
@@ -541,6 +545,157 @@ void main() {
     expect(find.text('Apply with Ready only'), findsOneWidget);
     expect(find.text('You have enough: ₹14,948 out at the peak, ₹20,000 at hand.'), findsOneWidget);
     expect(find.text('MONEY OUT BY DAY'), findsOneWidget);
+    await finish(tester);
+  });
+
+  test('the import line matches the web (spec 0035 §10)', () {
+    expect(
+      importLine({
+        'counts': {'add': 2, 'same': 1, 'skip': 2, 'newPeople': 1, 'newIpos': 1},
+      }),
+      '2 to add · 1 already in the Book · 2 skipped. New: 1 new person (added as Quiet), 1 IPO only you will see.',
+    );
+  });
+
+  testWidgets('the Book: totals, filters, export, and a sheet brought in only on confirm (spec 0035 §10)', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    final h = AppHarness()
+      ..signedInAs(userJson(ent: ['ipo']))
+      ..extraOverrides.addAll([
+        bookPickerProvider.overrideWithValue(() async => (bytes: Uint8List.fromList([1, 2, 3]), name: 'old.xlsx')),
+        externalOpenerProvider.overrideWithValue((bytes, name, mime) async {
+          opened.add(name);
+          return true;
+        }),
+      ]);
+    final queries = <Map<String, String>>[];
+    var imported = false;
+    Map<String, dynamic> row(String id, String ipo, String person, String outcome, int? net) => {
+      'applicationId': id,
+      'roundId': 'r1',
+      'issueId': 'i1',
+      'ipo': ipo,
+      'date': '2026-11-19',
+      'partnerId': 'p-$person',
+      'person': person,
+      'lots': 1,
+      'appliedMinor': 1494800,
+      'allottedLots': outcome == 'not_allotted' ? 0 : 1,
+      'soldPrice': outcome == 'sold' ? 130 : null,
+      'price': 100,
+      'lotSize': 150,
+      'gainMinor': net,
+      'shareMinor': null,
+      'costsMinor': 0,
+      'netMinor': net,
+      'settled': outcome == 'settled',
+      'outcome': outcome,
+    };
+    h.server.on(
+      'GET /ipo/issues',
+      (_) => {
+        'issues': <dynamic>[],
+        'feed': {'name': 'x', 'ready': false, 'credit': null, 'subscription': false},
+      },
+    );
+    h.server.on('GET /ipo/book', (r) {
+      queries.add(r.query.map((k, v) => MapEntry(k, '$v')));
+      final rows = [
+        row('a1', 'Mega Power Ltd', 'Ravi', 'sold', 450000),
+        row('a2', 'Mega Power Ltd', 'Priya', 'not_allotted', null),
+        if (imported) row('a3', 'Old Corp Ltd', 'Ravi', 'settled', 200000),
+      ];
+      return {
+        'rows': rows,
+        'totals': {
+          'rows': rows.length,
+          'appliedMinor': 1494800 * rows.length,
+          'allotted': 1,
+          'allottedPct': 50,
+          'gainMinor': 450000,
+          'costsMinor': 0,
+          'sharesMinor': 112500,
+          'netMinor': 337500,
+        },
+        'years': [2026],
+        'people': [
+          {'id': 'p-Priya', 'name': 'Priya'},
+          {'id': 'p-Ravi', 'name': 'Ravi'},
+        ],
+      };
+    });
+    h.server.on('GET /ipo/book/export', (_) => 'xlsx-bytes');
+    final preview = {
+      'id': 'b1',
+      'fileName': 'old.xlsx',
+      'columns': ['Company', 'Applicant', 'Profit'],
+      'mapping': {'Company': 'ipo', 'Applicant': 'person', 'Profit': 'gain'},
+      'mappedBy': 'headers',
+      'rows': [
+        {
+          'n': 1,
+          'ipo': 'Old Corp Ltd',
+          'person': 'Ravi',
+          'issue': 'new',
+          'partner': 'found',
+          'action': 'add',
+          'why': null,
+        },
+        {
+          'n': 2,
+          'ipo': 'Mega Power Ltd',
+          'person': 'Ravi',
+          'issue': 'found',
+          'partner': 'found',
+          'action': 'same',
+          'why': 'Already in the Book: left as it is',
+        },
+      ],
+      'counts': {'add': 1, 'same': 1, 'skip': 0, 'newPeople': 0, 'newIpos': 1},
+      'state': 'preview',
+    };
+    h.server.on('POST /ipo/book/imports', (_) => preview);
+    h.server.on('POST /ipo/book/imports/b1/confirm', (_) {
+      imported = true;
+      return {'added': 1, 'same': 1, 'skipped': 0};
+    });
+    h.server.on('DELETE /ipo/book/imports/b1', (_) {
+      imported = false;
+      return {'ok': true};
+    });
+    await h.pump(tester);
+    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Open IPO'));
+    await settle(tester, 20);
+    await tapIt(tester, find.byKey(const Key('ipo-book')));
+    await settle(tester, 20);
+    expect(find.text('The Book'), findsOneWidget);
+    expect(find.text('Mega Power Ltd · Ravi'), findsOneWidget);
+    expect(find.text('50% · 1'), findsOneWidget);
+    expect(find.text('₹3,375'), findsOneWidget);
+    // filters go to the server
+    await tapIt(tester, find.byKey(const Key('book-person-p-Ravi')));
+    await tapIt(tester, find.byKey(const Key('book-outcome-sold')));
+    expect(queries.last, {'person': 'p-Ravi', 'outcome': 'sold'});
+    // export hands the file to the phone
+    await tapIt(tester, find.byKey(const Key('book-export')));
+    expect(opened, ['orvyn-ipo-book.xlsx']);
+    // import: the preview first; nothing added until Add
+    await tapIt(tester, find.byKey(const Key('book-import')));
+    await settle(tester, 20);
+    expect(find.textContaining('1 to add · 1 already in the Book. New: 1 IPO only you will see.'), findsOneWidget);
+    expect(h.server.count('POST /ipo/book/imports/b1/confirm'), 0);
+    await tapIt(tester, find.byKey(const Key('book-confirm')));
+    await settle(tester, 20);
+    expect(h.server.count('POST /ipo/book/imports/b1/confirm'), 1);
+    expect(find.text('Old Corp Ltd · Ravi'), findsOneWidget);
+    await tapIt(tester, find.byKey(const Key('book-take-back')));
+    await settle(tester, 20);
+    expect(h.server.count('DELETE /ipo/book/imports/b1'), 1);
+    expect(find.text('Old Corp Ltd · Ravi'), findsNothing);
     await finish(tester);
   });
 

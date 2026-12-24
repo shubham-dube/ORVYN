@@ -3,15 +3,21 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   ApplicationNoSet,
+  BookMappingSet,
+  BookQuery,
   ApplicationUpdate,
   IpoSettings,
   LedgerEntryInput,
@@ -31,7 +37,7 @@ import {
   SourceFields,
 } from '@orvyn/contracts';
 import { z } from 'zod';
-import { notFound, tooMany } from '../../common/errors';
+import { badRequest, notFound, tooMany } from '../../common/errors';
 import { RateLimiter } from '../../common/redis.module';
 import { Client, type ClientInfo } from '../../common/request';
 import { ZodPipe } from '../../common/zod.pipe';
@@ -40,6 +46,7 @@ import { IpoService } from './ipo.service';
 import { PoolService } from './pool.service';
 import { MineService } from './mine.service';
 import { ChecksService } from './checks.service';
+import { BookService } from './book.service';
 import { MonthService } from './month.service';
 import { SourcesService } from './sources.service';
 
@@ -57,7 +64,81 @@ export class IpoController {
     private readonly limiter: RateLimiter,
     private readonly months: MonthService,
     private readonly researcher: SourcesService,
+    private readonly books: BookService,
   ) {}
+
+  // ---------------------------------------------------------------- the Book (spec 0035 §10, ADR-0029)
+
+  @Get('book')
+  book(@Auth() a: AuthContext, @Query(new ZodPipe(BookQuery)) q: BookQuery) {
+    return this.books.book(a.userId, q);
+  }
+
+  /** The Book as an Excel file, with the same filters. */
+  @Get('book/export')
+  async exportBook(
+    @Auth() a: AuthContext,
+    @Query(new ZodPipe(BookQuery)) q: BookQuery,
+    @Res() res: FastifyReply,
+  ) {
+    const bytes = await this.books.exportXlsx(a.userId, q);
+    return res
+      .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header(
+        'content-disposition',
+        `attachment; filename="orvyn-ipo-book${q.year ? `-${q.year}` : ''}.xlsx"`,
+      )
+      .header('cache-control', 'no-store')
+      .send(bytes);
+  }
+
+  /** A sheet's bytes as the body, its name in `x-file-name`: read in memory; the answer is a preview. */
+  @Post('book/imports')
+  @HttpCode(200)
+  async importBook(
+    @Auth() a: AuthContext,
+    @Req() req: FastifyRequest,
+    @Headers('x-file-name') name: string | undefined,
+  ) {
+    if (!(await this.limiter.hit(`ipo:book:${a.userId}`, 20, 3600)))
+      throw tooMany('Many sheets this hour. Try again later.');
+    const body = req.body;
+    if (!(body instanceof Buffer) || !body.length)
+      throw badRequest('file_expected', 'Send the sheet’s bytes as the request body.');
+    let decoded = 'sheet.xlsx';
+    try {
+      decoded = decodeURIComponent(name ?? decoded);
+    } catch {
+      /* keep the default */
+    }
+    return this.books.read(a.userId, new Uint8Array(body), decoded);
+  }
+
+  @Get('book/imports/:id')
+  importPreview(@Auth() a: AuthContext, @Param('id', id) importId: string) {
+    return this.books.preview(a.userId, importId);
+  }
+
+  @Put('book/imports/:id/mapping')
+  importMapping(
+    @Auth() a: AuthContext,
+    @Param('id', id) importId: string,
+    @Body(new ZodPipe(BookMappingSet)) b: BookMappingSet,
+  ) {
+    return this.books.setMapping(a.userId, importId, b.mapping);
+  }
+
+  @Post('book/imports/:id/confirm')
+  @HttpCode(200)
+  confirmImport(@Auth() a: AuthContext, @Param('id', id) importId: string) {
+    return this.books.confirm(a.userId, importId);
+  }
+
+  /** Drop a preview, or take back a confirmed import. */
+  @Delete('book/imports/:id')
+  discardImport(@Auth() a: AuthContext, @Param('id', id) importId: string) {
+    return this.books.discard(a.userId, importId);
+  }
 
   // ---------------------------------------------------------------- decide (spec 0035 §8)
 
@@ -93,11 +174,12 @@ export class IpoController {
 
   /** I'll apply · Skip · Applied · Allotted · Not allotted (spec 0016 A5); null takes it back. */
   @Put('issues/:id/decision')
-  decide(
+  async decide(
     @Auth() a: AuthContext,
     @Param('id', id) issueId: string,
     @Body(new ZodPipe(IpoDecisionBody)) b: { decision: IpoDecision | null },
   ) {
+    await this.ipo.visible(a.userId, issueId);
     return this.ipo.decide(a.userId, issueId, b.decision);
   }
 
@@ -112,12 +194,18 @@ export class IpoController {
   }
 
   @Put('issues/:id/figures')
-  figures(@Param('id', id) issueId: string, @Body(new ZodPipe(ManualFigures)) b: ManualFigures) {
+  async figures(
+    @Auth() a: AuthContext,
+    @Param('id', id) issueId: string,
+    @Body(new ZodPipe(ManualFigures)) b: ManualFigures,
+  ) {
+    await this.ipo.visible(a.userId, issueId);
     return this.ipo.setFigures(issueId, b);
   }
 
   @Delete('issues/:id/figures')
-  async clear(@Param('id', id) issueId: string) {
+  async clear(@Auth() a: AuthContext, @Param('id', id) issueId: string) {
+    await this.ipo.visible(a.userId, issueId);
     await this.ipo.clearFigures(issueId);
     return { ok: true };
   }
@@ -128,6 +216,7 @@ export class IpoController {
     @Param('id', id) issueId: string,
     @Body(new ZodPipe(z.object({ on: z.boolean() }))) b: { on: boolean },
   ) {
+    await this.ipo.visible(a.userId, issueId);
     await this.ipo.star(a.userId, issueId, b.on);
     return { ok: true };
   }

@@ -351,6 +351,13 @@
       "when": 1798124101871,
       "tag": "0049_ipo_sources_research",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798128047828,
+      "tag": "0050_ipo_book",
+      "breakpoints": true
     }
   ]
 }
