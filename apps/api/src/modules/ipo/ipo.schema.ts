@@ -1,4 +1,13 @@
-import type { IpoDecision, IpoDetails, IpoSettings, IpoSubscription, PartnerWay, ShareRule } from '@orvyn/contracts';
+import type {
+  CheckState,
+  IpoCheckView,
+  IpoDecision,
+  IpoDetails,
+  IpoSettings,
+  IpoSubscription,
+  PartnerWay,
+  ShareRule,
+} from '@orvyn/contracts';
 import {
   bigint,
   boolean,
@@ -53,6 +62,8 @@ export const ipoIssues = pgTable(
     /** fields typed in by hand, which the feed must not overwrite */
     manual: jsonb('manual').$type<string[]>().notNull().default([]),
     detailAt: ts('detail_at'),
+    /** who runs the allotment (spec 0035 §5), from the details' registrar name */
+    registrar: text('registrar'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -91,6 +102,10 @@ export const ipoSettings = pgTable('ipo_settings', {
 export const ipoPoolSettings = pgTable('ipo_pool_settings', {
   ownerId: uuid('owner_id').primaryKey(),
   templates: jsonb('templates').$type<Record<string, string>>().notNull().default({}),
+  /** my own PAN, sealed (spec 0035 §5); never logged, never sent to the AI */
+  panEnc: text('pan_enc'),
+  panMask: text('pan_mask'),
+  panVaultOnly: boolean('pan_vault_only').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -149,6 +164,12 @@ export const ipoPartners = pgTable(
     notes: text('notes').notNull().default(''),
     /** the same person in Money (spec 0035 §3); their balance lives there */
     personId: uuid('person_id'),
+    /** their PAN, sealed (spec 0035 §5); shown masked, never logged, never sent to the AI */
+    panEnc: text('pan_enc'),
+    /** ABCDE····F, what is ever shown */
+    panMask: text('pan_mask'),
+    /** "keep PAN in Vault only": no PAN here and no automatic checks */
+    panVaultOnly: boolean('pan_vault_only').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -216,6 +237,11 @@ export const ipoApplications = pgTable(
     appliedAt: ts('applied_at'),
     soldAt: ts('sold_at'),
     settledAt: ts('settled_at'),
+    /** the bid's application number, when known: the registrar can be asked by it instead of the PAN */
+    applicationNo: text('application_no'),
+    /** what the registrar said last (spec 0035 §5) */
+    registrarResult: jsonb('registrar_result').$type<IpoCheckView>(),
+    checkedAt: ts('checked_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -265,4 +291,26 @@ export const ipoLinks = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('ipo_links_hash_uq').on(t.tokenHash), index('ipo_links_partner_idx').on(t.partnerId)],
+);
+
+/** Every time ORVYN asked a registrar about one application (spec 0035 §5). Never holds the PAN. */
+export const ipoChecks = pgTable(
+  'ipo_checks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    issueId: uuid('issue_id').notNull(),
+    /** null: my own application */
+    applicationId: uuid('application_id'),
+    by: text('by').$type<'pan' | 'application'>(),
+    source: text('source'),
+    state: text('state').$type<CheckState>().notNull(),
+    appliedShares: integer('applied_shares'),
+    allottedShares: integer('allotted_shares'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('ipo_checks_owner_idx').on(t.ownerId, t.issueId),
+    index('ipo_checks_app_idx').on(t.applicationId),
+  ],
 );

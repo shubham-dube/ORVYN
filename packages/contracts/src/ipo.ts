@@ -397,3 +397,108 @@ export const PartnerAction = z.object({
   price: z.number().min(0).max(1_000_000).optional(),
 });
 export type PartnerAction = z.infer<typeof PartnerAction>;
+
+// ------------------------------------------------------------------ allotment checks (spec 0035 §5, ADR-0027)
+
+export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
+/** Registrars ORVYN asks for allotment results on their own status pages, plus BSE's for any of them. */
+export const REGISTRARS = ['kfin', 'mufg', 'bigshare', 'skyline', 'purva', 'maashitla', 'cameo'] as const;
+export type Registrar = (typeof REGISTRARS)[number];
+export type CheckSource = Registrar | 'bse';
+export const REGISTRAR_NAMES: Record<CheckSource, string> = {
+  kfin: 'KFin Technologies',
+  mufg: 'MUFG Intime',
+  bigshare: 'Bigshare',
+  skyline: 'Skyline',
+  purva: 'Purva',
+  maashitla: 'Maashitla',
+  cameo: 'Cameo',
+  bse: 'BSE',
+};
+export const REGISTRAR_PAGES: Record<CheckSource, string> = {
+  kfin: 'https://ipostatus.kfintech.com/',
+  mufg: 'https://in.mpms.mufg.com/Initial_Offer/public-issues.html',
+  bigshare: 'https://ipo.bigshareonline.com/IPO_Status.html',
+  skyline: 'https://www.skylinerta.com/ipo.php',
+  purva: 'https://www.purvashare.com/investor-service/ipo-query',
+  maashitla: 'https://maashitla.com/allotment-status/public-issues',
+  cameo: 'https://ipostatus1.cameoindia.com/',
+  bse: 'https://www.bseindia.com/investors/appli_check.aspx',
+};
+
+/** The registrar named in an IPO's details ("Link Intime" is MUFG Intime's old name, "Karvy" KFin's). */
+export function registrarOf(name: string | null | undefined): Registrar | null {
+  const n = (name ?? '').toLowerCase();
+  if (/kfin|karvy/.test(n)) return 'kfin';
+  if (/mufg|intime/.test(n)) return 'mufg';
+  if (/bigshare/.test(n)) return 'bigshare';
+  if (/skyline/.test(n)) return 'skyline';
+  if (/purva/.test(n)) return 'purva';
+  if (/maashitla/.test(n)) return 'maashitla';
+  if (/cameo/.test(n)) return 'cameo';
+  return null;
+}
+
+/** ABCDE····F: how a PAN is ever shown back. */
+export function maskPan(pan: string): string {
+  return `${pan.slice(0, 5)}····${pan.slice(-1)}`;
+}
+
+const Pan = z
+  .string()
+  .trim()
+  .transform((s) => s.toUpperCase())
+  .refine((s) => PAN_RE.test(s), 'That isn’t a PAN (5 letters, 4 digits, 1 letter).');
+
+/** Set or clear a PAN (a partner's, or mine), and "keep PAN in Vault only" (no automatic checks). */
+export const PanSet = z.object({
+  pan: Pan.nullable().optional(),
+  vaultOnly: z.boolean().optional(),
+});
+export type PanSet = z.infer<typeof PanSet>;
+
+export const ApplicationNoSet = z.object({
+  applicationNo: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9]{4,30}$/, 'Letters and digits only')
+    .nullable(),
+});
+export type ApplicationNoSet = z.infer<typeof ApplicationNoSet>;
+
+/**
+ * Where one person's check is: found (the registrar answered), not_found (no application with this PAN there),
+ * waiting (before the allotment evening, or the registrar hasn't published), failed (couldn't ask; tried again),
+ * needs_you (no way to ask by machine: open the registrar's page), no_id (no PAN or application number), vault_only.
+ */
+export const CHECK_STATES = [
+  'waiting',
+  'found',
+  'not_found',
+  'failed',
+  'needs_you',
+  'no_id',
+  'vault_only',
+] as const;
+export type CheckState = (typeof CHECK_STATES)[number];
+
+export interface IpoCheckView {
+  state: CheckState;
+  by: 'pan' | 'application' | null;
+  source: CheckSource | null;
+  appliedShares: number | null;
+  allottedShares: number | null;
+  at: string | null;
+}
+
+/** A round's checks, on its page. */
+export interface IpoRoundChecks {
+  registrar: Registrar | null;
+  registrarName: string | null;
+  statusPage: string | null;
+  /** when automatic checks start: the allotment day at 18:00 IST */
+  startsAt: string | null;
+  lastRunAt: string | null;
+  me: { pan: string | null; check: IpoCheckView | null };
+}

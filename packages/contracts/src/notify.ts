@@ -323,6 +323,13 @@ export const NOTIFY_CATALOG: NotifyTypeInfo[] = [
     ways: ['push'],
   },
   {
+    key: 'ipo.allotment',
+    module: 'ipo',
+    label: 'Allotment results',
+    when: 'The registrar has published who got shares in a round',
+    ways: ['push'],
+  },
+  {
     key: 'ipo.idle',
     module: 'ipo',
     label: 'Idle IPO cash',

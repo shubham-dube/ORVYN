@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApplicationNoSet,
   ApplicationUpdate,
   IpoSettings,
   LedgerEntryInput,
@@ -22,6 +23,7 @@ import {
   PartnerAction,
   PartnerFields,
   PartnersImport,
+  PanSet,
   PlanRound,
   PoolMessageRequest,
   PoolTemplates,
@@ -37,6 +39,7 @@ import { Auth, type AuthContext, Public, RequireEntitlement } from '../auth/auth
 import { IpoService } from './ipo.service';
 import { PoolService } from './pool.service';
 import { MineService } from './mine.service';
+import { ChecksService } from './checks.service';
 
 const id = new ParseUUIDPipe();
 
@@ -48,6 +51,8 @@ export class IpoController {
     private readonly ipo: IpoService,
     private readonly pool: PoolService,
     private readonly mine: MineService,
+    private readonly checks: ChecksService,
+    private readonly limiter: RateLimiter,
   ) {}
 
   @Get('issues')
@@ -245,6 +250,47 @@ export class IpoController {
   @HttpCode(200)
   ask(@Auth() a: AuthContext, @Param('id', id) rid: string) {
     return this.pool.askRound(a.userId, rid);
+  }
+
+  // ---------------------------------------------------------------- allotment checks (spec 0035 §5)
+
+  /** A partner's PAN (kept sealed, shown masked) or Vault only. */
+  @Put('pool/partners/:id/pan')
+  partnerPan(@Auth() a: AuthContext, @Param('id', id) pid: string, @Body(new ZodPipe(PanSet)) b: PanSet) {
+    return this.checks.setPartnerPan(a.userId, pid, b);
+  }
+
+  @Get('pool/me/pan')
+  myPan(@Auth() a: AuthContext) {
+    return this.checks.myPan(a.userId);
+  }
+
+  @Put('pool/me/pan')
+  setMyPan(@Auth() a: AuthContext, @Body(new ZodPipe(PanSet)) b: PanSet) {
+    return this.checks.setMyPan(a.userId, b);
+  }
+
+  @Put('pool/applications/:id/number')
+  applicationNo(
+    @Auth() a: AuthContext,
+    @Param('id', id) appId: string,
+    @Body(new ZodPipe(ApplicationNoSet)) b: ApplicationNoSet,
+  ) {
+    return this.checks.setApplicationNo(a.userId, appId, b);
+  }
+
+  @Get('pool/rounds/:id/checks')
+  roundChecks(@Auth() a: AuthContext, @Param('id', id) rid: string) {
+    return this.checks.roundChecks(a.userId, rid);
+  }
+
+  /** Check allotment now: asks the registrar for everyone in the round still without a result. */
+  @Post('pool/rounds/:id/checks')
+  @HttpCode(200)
+  async runChecks(@Auth() a: AuthContext, @Param('id', id) rid: string) {
+    if (!(await this.limiter.hit(`ipo:checks:${a.userId}`, 6, 3600)))
+      throw tooMany('Checked a lot this hour. ORVYN keeps checking every 2 hours by itself.');
+    return this.checks.runRound(a.userId, rid);
   }
 
   @Get('pool/rounds/:id')

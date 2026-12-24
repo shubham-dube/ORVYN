@@ -38,6 +38,9 @@ export interface Partner extends PartnerFields {
   record?: { asked: number; answered: number; applied: number; of: number; noReplyRun: number };
   /** ORVYN suggests Quiet: 3 asks with no reply in a row */
   suggestQuiet?: boolean;
+  /** spec 0035 §5: ABCDE····F, or null; the PAN itself never comes back */
+  panMask?: string | null;
+  panVaultOnly?: boolean;
 }
 
 export const WAY_WORD: Record<PartnerWay, string> = {
@@ -584,12 +587,23 @@ export function PartnerSheet({
   );
   const way = f.way ?? (f.active ? 'ask' : 'archived');
   const [link, setLink] = useState<string | null>(null);
+  const [pan, setPan] = useState('');
+  const [vaultOnly, setVaultOnly] = useState(partner?.panVaultOnly ?? false);
   const save = async () => {
     try {
-      await api(partner ? `/ipo/pool/partners/${partner.id}` : '/ipo/pool/partners', {
-        method: partner ? 'PUT' : 'POST',
-        body: f,
-      });
+      const saved = await api<{ id: string }>(
+        partner ? `/ipo/pool/partners/${partner.id}` : '/ipo/pool/partners',
+        {
+          method: partner ? 'PUT' : 'POST',
+          body: f,
+        },
+      );
+      // the PAN goes on its own, sealed on the server (spec 0035 §5)
+      if (pan.trim() || vaultOnly !== (partner?.panVaultOnly ?? false))
+        await api(`/ipo/pool/partners/${partner?.id ?? saved.id}/pan`, {
+          method: 'PUT',
+          body: vaultOnly ? { vaultOnly: true } : { pan: pan.trim(), vaultOnly: false },
+        });
       onSaved();
       onClose();
     } catch (e) {
@@ -673,6 +687,31 @@ export function PartnerSheet({
             checked={f.categories.includes('snii')}
             onChange={(v) => setF({ ...f, categories: v ? ['retail', 'snii'] : ['retail'] })}
           />
+        </div>
+        <div className="flex flex-col gap-2 rounded-orv-md border border-orv-line p-3">
+          {!vaultOnly ? (
+            <Field label={partner?.panMask ? `PAN (now ${partner.panMask})` : 'PAN, for allotment checks'}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={pan}
+                  maxLength={10}
+                  autoComplete="off"
+                  placeholder="ABCDE1234F"
+                  onChange={(e) => setPan(e.target.value.toUpperCase())}
+                />
+              )}
+            </Field>
+          ) : null}
+          <div className="flex items-center gap-3">
+            <span className="flex-1 text-[13px] text-orv-text2">
+              Keep PAN in the Vault only (ORVYN won’t check for them by itself)
+            </span>
+            <Switch label="Vault only" checked={vaultOnly} onChange={setVaultOnly} />
+          </div>
+          <p className="text-[12px] text-orv-text2">
+            Kept encrypted, shown masked, used only to ask the registrar.
+          </p>
         </div>
         <div>
           <Label className="mb-2 block">How they work</Label>

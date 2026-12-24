@@ -50,6 +50,55 @@ final poolRoundProvider = FutureProvider.autoDispose.family<J, String>(
   (ref, id) => ref.read(apiProvider).get<J>('/ipo/pool/rounds/$id'),
 );
 
+/// The round's allotment checks (spec 0035 §5); null from an older server.
+final poolChecksProvider = FutureProvider.autoDispose.family<J?, String>((ref, id) async {
+  try {
+    return await ref.read(apiProvider).get<J>('/ipo/pool/rounds/$id/checks');
+  } on ApiError {
+    return null;
+  }
+});
+
+const _sourceName = {
+  'kfin': 'KFin',
+  'mufg': 'MUFG Intime',
+  'bigshare': 'Bigshare',
+  'skyline': 'Skyline',
+  'purva': 'Purva',
+  'maashitla': 'Maashitla',
+  'cameo': 'Cameo',
+  'bse': 'BSE',
+};
+
+/// What a person's allotment check says, in a line (spec 0035 §5); the web's checkWords twin. Tone: good, plain, warn.
+(String, String)? checkWords(Map<String, dynamic>? c) {
+  if (c == null) return null;
+  final src = c['source'] as String?;
+  final from = src == null ? 'The registrar' : (_sourceName[src] ?? src);
+  final what = c['by'] == 'application' ? 'this application number' : 'this PAN';
+  final got = (c['allottedShares'] as num?) ?? 0;
+  final applied = c['appliedShares'] as num?;
+  switch (c['state']) {
+    case 'found':
+      return got > 0
+          ? ('$from: $got${applied != null ? ' of $applied' : ''} shares allotted', 'good')
+          : ('$from: not allotted${applied != null ? ' (applied $applied)' : ''}', 'plain');
+    case 'not_found':
+      return ('$from has no application for $what', 'warn');
+    case 'waiting':
+      return ('Results not out yet: ORVYN checks again every 2 hours', 'plain');
+    case 'failed':
+      return ('Couldn’t reach $from: trying again in 2 hours', 'plain');
+    case 'needs_you':
+      return ('$from’s page needs you: open it to check', 'warn');
+    case 'no_id':
+      return ('No PAN or application number: add one to check', 'warn');
+    case 'vault_only':
+      return ('PAN kept in the Vault only: check by hand', 'plain');
+  }
+  return null;
+}
+
 String _rs(num? n) => n == null ? '—' : '₹${_group(n.round())}';
 String _group(int n) {
   final s = n.abs().toString();
@@ -2941,6 +2990,7 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
                       ),
                     ),
                     _MeCard(r: r, onChanged: () => ref.invalidate(poolRoundProvider(id))),
+                    _AllotmentCard(r: r, roundId: id),
                     if (closed) _CloseCard(board: board),
                     for (final (k, label, hint) in _stages)
                       if (inRound.any((x) => x['stage'] == k)) ...[
@@ -3203,6 +3253,30 @@ class _PersonTile extends ConsumerWidget {
                             ),
                           ),
                           child: const Text('Record transfer'),
+                        ),
+                    ],
+                  ),
+                ),
+              if (checkWords(a?['check'] as J?) case (final text, final tone))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          text,
+                          key: Key('check-${p['id']}'),
+                          style: OrvText.body(l).copyWith(
+                            fontSize: 12.5,
+                            color: tone == 'good' ? l.c.success : (tone == 'warn' ? l.c.warning : l.c.text2),
+                          ),
+                        ),
+                      ),
+                      if (['no_id', 'not_found'].contains((a!['check'] as J)['state']))
+                        TextButton(
+                          key: Key('pan-${p['id']}'),
+                          onPressed: () => showGlassSheet<void>(context, (_) => PanSheet(app: a, roundId: roundId)),
+                          child: Text((a['check'] as J)['state'] == 'no_id' ? 'Add PAN' : 'Fix PAN'),
                         ),
                     ],
                   ),
@@ -3804,6 +3878,213 @@ class _MeCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+const _checkable = ['applied', 'mandate', 'allotted', 'not_allotted'];
+
+String _when(String iso) {
+  final t = DateTime.parse(iso).toLocal();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  return '${t.day} ${months[t.month - 1]}, $h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'am' : 'pm'}';
+}
+
+/// Allotment (spec 0035 §5): from the allotment day at 6 pm ORVYN asks the registrar for everyone with a PAN or an
+/// application number, every 2 hours until all are known. Check now asks at once.
+class _AllotmentCard extends ConsumerStatefulWidget {
+  const _AllotmentCard({required this.r, required this.roundId});
+  final J r;
+  final String roundId;
+  @override
+  ConsumerState<_AllotmentCard> createState() => _AllotmentCardState();
+}
+
+class _AllotmentCardState extends ConsumerState<_AllotmentCard> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    final c = ref.watch(poolChecksProvider(widget.roundId)).value;
+    final apps = [
+      for (final a in (widget.r['applications'] as List).cast<J>())
+        if (_checkable.contains(a['status'])) a,
+    ];
+    final me = (c?['me'] as J?) ?? const {};
+    final decision = ((widget.r['me'] as J?) ?? const {})['decision'];
+    if (c == null || (apps.isEmpty && me['check'] == null && decision != 'applied')) return const SizedBox.shrink();
+    final known = apps.where((a) => (a['check'] as J?)?['state'] == 'found').length;
+    final missing = [
+      for (final a in apps)
+        if ((a['check'] as J?)?['state'] == 'no_id') (a['partner'] as J)['name'] as String,
+    ];
+    final startsAt = c['startsAt'] as String?;
+    final last = c['lastRunAt'] as String?;
+    final when = startsAt != null && DateTime.parse(startsAt).isAfter(DateTime.now())
+        ? 'ORVYN starts checking ${_when(startsAt)}, then every 2 hours.'
+        : last != null
+        ? 'Last checked ${_when(last)}; again every 2 hours until all are known.'
+        : 'ORVYN checks every 2 hours from the allotment evening.';
+    final mine = checkWords(me['check'] as J?);
+    final page = c['statusPage'] as String?;
+    return Semantics(
+      container: true,
+      label: 'Allotment',
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Glass(
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Allotment${c['registrarName'] != null ? ' · ${c['registrarName']}' : ''}',
+                      style: OrvText.body(l).copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (page != null)
+                    TextButton(
+                      onPressed: () => ref.read(urlOpenerProvider)(Uri.parse(page)),
+                      child: const Text('Their page'),
+                    ),
+                  TextButton(
+                    key: const Key('checks-run'),
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            final toaster = Toaster.of(context);
+                            setState(() => _busy = true);
+                            try {
+                              await ref.read(apiProvider).post<dynamic>('/ipo/pool/rounds/${widget.roundId}/checks');
+                              toaster.show('Checked with the registrar', tone: ToastTone.success);
+                            } on ApiError catch (e) {
+                              toaster.show(e.message, tone: ToastTone.danger);
+                            } finally {
+                              if (mounted) setState(() => _busy = false);
+                              ref.invalidate(poolChecksProvider(widget.roundId));
+                              ref.invalidate(poolRoundProvider(widget.roundId));
+                            }
+                          },
+                    child: Text(_busy ? 'Checking…' : 'Check now'),
+                  ),
+                ],
+              ),
+              Text(
+                '${apps.isNotEmpty ? '$known of ${apps.length} known. ' : ''}$when'
+                '${missing.isNotEmpty ? ' No PAN for ${missing.join(', ')}.' : ''}',
+                style: OrvText.muted(l).copyWith(fontSize: 12),
+              ),
+              Row(
+                children: [
+                  Text('My PAN  ', style: OrvText.muted(l).copyWith(fontSize: 12)),
+                  Text('${me['pan'] ?? 'not set'}', style: OrvText.body(l).copyWith(fontSize: 12.5)),
+                  TextButton(
+                    key: const Key('my-pan'),
+                    onPressed: () => showGlassSheet<void>(context, (_) => PanSheet(app: null, roundId: widget.roundId)),
+                    child: Text(me['pan'] != null ? 'Change' : 'Add'),
+                  ),
+                ],
+              ),
+              if (mine != null)
+                Text(
+                  mine.$1,
+                  style: OrvText.body(l).copyWith(fontSize: 12.5, color: mine.$2 == 'good' ? l.c.success : l.c.text2),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A PAN (a partner's, or mine when [app] is null) and this round's application number. Kept sealed on the server
+/// and shown back only as ABCDE····F; Vault only keeps none of it there, and ORVYN doesn't check them by itself.
+class PanSheet extends ConsumerStatefulWidget {
+  const PanSheet({super.key, required this.app, required this.roundId});
+  final J? app;
+  final String roundId;
+  @override
+  ConsumerState<PanSheet> createState() => _PanSheetState();
+}
+
+class _PanSheetState extends ConsumerState<PanSheet> {
+  final _pan = TextEditingController();
+  late final _appNo = TextEditingController(text: widget.app?['applicationNo'] as String? ?? '');
+  bool _vaultOnly = false;
+
+  @override
+  void dispose() {
+    _pan.dispose();
+    _appNo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.app;
+    final name = a == null ? null : (a['partner'] as J)['name'] as String;
+    return StickySheet(
+      title: name == null ? 'My PAN' : '$name: allotment check',
+      footer: Align(
+        alignment: Alignment.centerRight,
+        child: OrvButton(
+          key: const Key('pan-save'),
+          label: 'Save',
+          variant: ButtonVariant.primary,
+          onPressed: () async {
+            final api = ref.read(apiProvider);
+            final toaster = Toaster.of(context);
+            final nav = Navigator.of(context);
+            final pan = _pan.text.trim().toUpperCase();
+            try {
+              final path = a == null ? '/ipo/pool/me/pan' : '/ipo/pool/partners/${(a['partner'] as J)['id']}/pan';
+              if (_vaultOnly || pan.isNotEmpty) {
+                await api.put<dynamic>(path, _vaultOnly ? {'vaultOnly': true} : {'pan': pan, 'vaultOnly': false});
+              }
+              final no = _appNo.text.trim();
+              if (a != null && no != (a['applicationNo'] as String? ?? '')) {
+                await api.put<dynamic>('/ipo/pool/applications/${a['id']}/number', {
+                  'applicationNo': no.isEmpty ? null : no,
+                });
+              }
+              ref.invalidate(poolChecksProvider(widget.roundId));
+              ref.invalidate(poolRoundProvider(widget.roundId));
+              ref.invalidate(poolPartnersProvider);
+              nav.pop();
+            } on ApiError catch (e) {
+              toaster.show(e.message, tone: ToastTone.danger);
+            }
+          },
+        ),
+      ),
+      children: [
+        Text(
+          'Used only to ask the registrar. Kept encrypted, shown masked, never sent to the AI.',
+          style: OrvText.muted(context.orv).copyWith(fontSize: 12.5),
+        ),
+        const SizedBox(height: 10),
+        if (!_vaultOnly)
+          OrvField(key: const Key('pan-field'), label: 'PAN', controller: _pan, hint: 'ABCDE1234F', autofocus: true),
+        if (a != null) ...[
+          SheetCard(
+            children: [
+              OrvSwitchRow(
+                label: 'Keep PAN in the Vault only',
+                value: _vaultOnly,
+                onChanged: (v) => setState(() => _vaultOnly = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          OrvField(key: const Key('appno-field'), label: 'Application number (optional)', controller: _appNo),
+        ],
+      ],
     );
   }
 }

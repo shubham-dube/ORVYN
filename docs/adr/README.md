@@ -24,3 +24,4 @@
 | [0024](0024-reading-statements.md)                 | Statements are read on the server, in memory, by rules                   | Accepted |
 | [0025](0025-sharing-card-details.md)               | Sharing card details by message or by a link the owner approves          | Accepted |
 | [0026](0026-money-with-people.md)                  | Money with people is one ledger, owned by Money                          | Accepted |
+| [0027](0027-allotment-checks.md)                   | Allotment checks ask the registrars' own endpoints; PANs sealed          | Accepted |

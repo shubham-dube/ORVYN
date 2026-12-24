@@ -1,6 +1,6 @@
 # 0035 — IPO v3: people, money and allotments, without the chasing
 
-Status: **Approved, building** (steps 1–3 shipped; step 4 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Status: **Approved, building** (steps 1–4 shipped; step 5 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
 Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
 
 ## Why
@@ -106,16 +106,21 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 ## 5. Allotment checks (ADR-0027)
 
 - **Adapters per registrar:**
-  - KFin, MUFG Intime (Link Intime), Bigshare, Cameo, Skyline, Purva and Maashitla, plus BSE's status page.
-  - Each takes a PAN or an application number.
-  - The registrar comes from the IPO's details.
+  - KFin, MUFG Intime (Link Intime), Bigshare, Skyline, Purva and Maashitla, plus BSE's status API for any issue
+    listed there (Cameo goes to BSE).
+  - Each speaks to the endpoint the registrar's own status page calls, and takes a PAN or an application number.
+  - The registrar comes from the IPO's details; it is asked first, then BSE.
 - **When:**
-  - From the allotment date at 18:00, then every 2 hours until all are known.
-  - Requests are spaced out (about 1 a second, slower where a registrar asks).
-- **Captcha:** never solved by machine.
-  - It goes to **Needs you**, all captchas in one sheet: type, next, done.
+  - From the allotment date at 18:00, then every 2 hours until all are known (7 days at most). **Check now** on the
+    round asks at once.
+  - Requests are spaced out (about 1 a second).
+- **Captcha:** may be solved automatically (the founder, 2026-12-24; this replaced "never solved by machine").
+  - Today none of these registrars checks a captcha on its server, so there is nothing to solve.
+  - A page ORVYN can't read (a new captcha, a new layout) shows **needs you** on that person, with the registrar's page.
   - My own demat's CDSL/NSDL credit SMS confirms mine too.
-- **No PAN and no application number:** the row says so. **Ask them** sends the Allotment template.
+- **Results:** found → Allotted (lots = shares ÷ lot size) or Not allotted, marked as ORVYN's; "no record for this
+  PAN" changes nothing and says so. One push per round: "2 of 5 allotted".
+- **No PAN and no application number:** the row says so, with **Add PAN**. **Ask them** sends the Allotment template.
 - **PAN storage:**
   - PANs are kept encrypted at rest (ADR-0011's envelope keys) and shown masked (ABCDE····F).
   - They never reach logs or the AI.
@@ -206,18 +211,18 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 ## Data (new or changed)
 
-| Table                    | What                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                          |
-| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                          |
-| `money_people_rules`     | "always this person" SMS rules                                                              |
-| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_vault_only, share rule, reply stats, person |
-| `ipo_applications`       | + for_person, application_no, registrar_result, checked_at                                  |
-| `ipo_checks`             | IPO, person, by (pan, application), state, captcha, result, at                              |
-| `ipo_issues`             | + registrar, rhp_url, research (jsonb), estimate (jsonb), gmp_sources (jsonb)               |
-| `money_groups`           | + purpose (`ipo`)                                                                           |
-| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)   |
-| `ipo_book_imports`       | an Excel import: file, mapping, rows, state                                                 |
+| Table                    | What                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                         |
+| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                         |
+| `money_people_rules`     | "always this person" SMS rules                                                             |
+| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_mask, pan_vault_only, share rule, person   |
+| `ipo_applications`       | + for_person, application_no, registrar_result, checked_at                                 |
+| `ipo_checks`             | IPO, application (null = mine), by, source, state, applied and allotted shares, at; no PAN |
+| `ipo_issues`             | + registrar, rhp_url, research (jsonb), estimate (jsonb), gmp_sources (jsonb)              |
+| `money_groups`           | + purpose (`ipo`)                                                                          |
+| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)  |
+| `ipo_book_imports`       | an Excel import: file, mapping, rows, state                                                |
 
 `ipo_ledger` and `ipo_sources` move into `money_people_entries` (sources become a note or a card cash group).
 
@@ -225,7 +230,8 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 - `/money/people` (list, balances, entries, Settle directly), `/money/people/matches` (SMS asks, rules).
 - `/ipo/people` (profiles, way, PAN set or clear, contacts import).
-- `/ipo/rounds/:id/plan`, `/ipo/rounds/:id/ask`, `/ipo/rounds/:id/checks` (run, list, captcha answer).
+- `/ipo/rounds/:id/plan`, `/ipo/rounds/:id/ask`, `/ipo/pool/rounds/:id/checks` (GET the registrar and my result,
+  POST check now), `PUT /ipo/pool/partners/:id/pan`, `PUT /ipo/pool/me/pan`, `PUT /ipo/pool/applications/:id/number`.
 - `/ipo/issues/:id/research`, `/ipo/issues/:id/estimate`, `/ipo/month`, `/ipo/book` (list, export, import preview and
   confirm).
 - The public `/p/:token` gains Can't, Applying myself and Applied.
@@ -267,7 +273,15 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
      Pay it back and save ₹408?" (about 2 % a month of card cash interest), once per cash-out.
    - **Send ₹15,000** opens the UPI app (`upi://pay`) with their UPI ID, the amount and "IPO"; without a UPI ID only
      Record transfer shows.
-4. Allotment checks (§5).
+4. Allotment checks (§5, ADR-0027). **Shipped in v0.2.21**:
+   - Adapters for MUFG Intime, KFin, Bigshare, Maashitla, Skyline and Purva, and BSE as the fallback, each the request
+     the registrar's own page makes; tried live against each (Cameo's site didn't answer, so BSE covers it).
+   - PANs: set on a partner (People or the round) and for me, sealed with libsodium under `IPO_PAN_KEY`, shown as
+     ABCDE····F, never logged or sent to the AI; Vault only keeps nothing and is never checked.
+   - Each round has an Allotment card (registrar, when checks start or last ran, Check now, my PAN) and each person a
+     line ("Bigshare: 150 of 300 shares allotted", "No PAN or application number", "needs you"). The application
+     number can be added per person.
+   - Not yet: solving a captcha (none is needed today); the CDSL/NSDL credit SMS.
 5. Sources, live subscription, research, estimate, Plan the month (§8).
 6. The Book, Excel import and export (§10); the partner link (§11).
 
@@ -279,8 +293,9 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
       Undo works (tests).
 - [x] AC3 Plan it puts Ready partners at Will apply and Ask-first at To ask, leaves Quiet out, and works out what to
       send from what each holds.
-- [ ] AC4 Allotment checks fill results for every person with a PAN or application number. A captcha always goes to me
-      and is never solved by machine. PANs never appear in logs or AI calls (tests with fake registrars).
+- [x] AC4 Allotment checks fill results for every person with a PAN or application number. A page ORVYN can't read
+      goes to me (captchas may be solved automatically; none needs it today). PANs never appear in logs, stored checks
+      or AI calls (tests with fake registrars).
 - [x] AC5 An ASBA block SMS makes My application and Blocked for IPO; unblock releases it.
 - [x] AC6 Card cash for IPOs: its cost is split over the month's rounds, and its principal is counted as card debt.
 - [ ] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.

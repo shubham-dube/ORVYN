@@ -92,4 +92,14 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   await page.goto('/ipo?tab=pool');
   await page.getByRole('link', { name: /Mega Power/ }).click();
   await expect(page.getByRole('group', { name: 'Ravi' }).getByText('said so themselves')).toBeVisible();
+
+  // Allotment checks (spec 0035 §5): when ORVYN checks; my PAN is kept and shown masked only
+  const allot = page.getByRole('region', { name: 'Allotment' });
+  await expect(allot).toContainText('every 2 hours');
+  await allot.getByRole('button', { name: 'Add' }).click();
+  const mine = page.getByRole('dialog', { name: 'My PAN' });
+  await mine.getByLabel('PAN').fill('abcde1234f');
+  await mine.getByRole('button', { name: 'Save' }).click();
+  await expect(allot).toContainText('ABCDE····F');
+  await expect(page.getByText('ABCDE1234F')).toHaveCount(0);
 });

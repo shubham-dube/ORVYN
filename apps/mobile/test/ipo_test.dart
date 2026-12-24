@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:orvyn/features/ipo_contacts.dart' show contactsReaderProvider;
-import 'package:orvyn/features/ipo_screen.dart' show upiPayUri;
+import 'package:orvyn/features/ipo_screen.dart' show checkWords, upiPayUri;
 
 import 'calendar_screen_test.dart' show tapIt;
 import 'support/harness.dart';
@@ -70,6 +70,29 @@ Map<String, dynamic> _issue({bool starred = false}) => {
 };
 
 void main() {
+  test('allotment check words match the web (spec 0035 §5)', () {
+    Map<String, dynamic> c(Map<String, dynamic> x) => {
+      'state': 'found',
+      'by': 'pan',
+      'source': 'bigshare',
+      'appliedShares': null,
+      'allottedShares': null,
+      'at': null,
+      ...x,
+    };
+    expect(checkWords(c({'allottedShares': 150, 'appliedShares': 300})), (
+      'Bigshare: 150 of 300 shares allotted',
+      'good',
+    ));
+    expect(checkWords(c({'allottedShares': 0, 'appliedShares': 150}))!.$1, 'Bigshare: not allotted (applied 150)');
+    expect(
+      checkWords(c({'state': 'not_found', 'by': 'application', 'source': 'mufg'}))!.$1,
+      'MUFG Intime has no application for this application number',
+    );
+    expect(checkWords(c({'state': 'vault_only', 'source': null}))!.$1, 'PAN kept in the Vault only: check by hand');
+    expect(checkWords(null), isNull);
+  });
+
   testWidgets('IPO desk: GMP, odds and what my accounts can expect; the round says who needs money (spec 0010)', (
     tester,
   ) async {
@@ -173,6 +196,15 @@ void main() {
             'gainMinor': null,
             'shareMinor': null,
             'backMinor': null,
+            'applicationNo': null,
+            'check': {
+              'state': 'no_id',
+              'by': null,
+              'source': null,
+              'appliedShares': null,
+              'allottedShares': null,
+              'at': null,
+            },
           },
           {
             'id': 'a2',
@@ -191,10 +223,37 @@ void main() {
             'gainMinor': null,
             'shareMinor': null,
             'backMinor': null,
+            'applicationNo': null,
+            'check': {
+              'state': 'found',
+              'by': 'pan',
+              'source': 'bigshare',
+              'appliedShares': 101,
+              'allottedShares': 101,
+              'at': '2026-11-24T13:00:00Z',
+            },
           },
         ],
       },
     );
+    // allotment checks (spec 0035 §5)
+    h.server.on(
+      'GET /ipo/pool/rounds/r1/checks',
+      (_) => {
+        'registrar': 'bigshare',
+        'registrarName': 'Bigshare',
+        'statusPage': 'https://ipo.bigshareonline.com/IPO_Status.html',
+        'startsAt': '2026-11-24T12:30:00Z',
+        'lastRunAt': '2026-11-24T13:00:00Z',
+        'me': {'pan': 'ZYXWV····U', 'check': null},
+      },
+    );
+    final pans = <dynamic>[];
+    h.server.on('PUT /ipo/pool/partners/p1/pan', (r) {
+      pans.add(r.body);
+      return {'id': 'p1', 'pan': 'ABCDE····F', 'panVaultOnly': false};
+    });
+    h.server.on('POST /ipo/pool/rounds/r1/checks', (_) => {'registrar': 'bigshare'});
     final decided = <dynamic>[];
     h.server.on('PUT /ipo/issues/i1/decision', (r) {
       decided.add(r.body);
@@ -249,6 +308,23 @@ void main() {
     expect(find.text('CARD CASH'), findsOneWidget);
     await tapIt(tester, find.byKey(const Key('me-not-this')));
     expect(h.server.count('POST /ipo/mine/holds/h1/not-this'), 1);
+    // allotment checks (spec 0035 §5): the registrar, my PAN masked, each person's result in a line
+    expect(find.text('Allotment · Bigshare'), findsOneWidget);
+    expect(find.text('ZYXWV····U'), findsOneWidget);
+    expect(find.textContaining('No PAN for'), findsNothing); // only applied ones count
+    expect(find.text('Bigshare: 101 of 101 shares allotted'), findsOneWidget);
+    expect(find.text('No PAN or application number: add one to check'), findsOneWidget);
+    await tapIt(tester, find.byKey(const Key('pan-p1')));
+    expect(find.text('Ravi: allotment check'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(of: find.byKey(const Key('pan-field')), matching: find.byType(TextField)),
+      'abcde1234f',
+    );
+    await tapIt(tester, find.byKey(const Key('pan-save')));
+    expect(pans.single, {'pan': 'ABCDE1234F', 'vaultOnly': false});
+    await tapIt(tester, find.byKey(const Key('checks-run')));
+    expect(h.server.count('POST /ipo/pool/rounds/r1/checks'), 1);
+    expect(find.text('Checked with the registrar'), findsOneWidget);
     // the board: who missed last time, who isn't in yet (spec 0018)
     expect(find.text('0 of 2 applied · 0 mandates'), findsOneWidget);
     expect(find.text('missed Tiny Foods last time'), findsOneWidget);

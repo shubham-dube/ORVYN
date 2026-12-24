@@ -4,6 +4,9 @@ import { formatMoney, type LedgerEntryInput } from '@orvyn/contracts';
 import {
   ArrowLeft,
   Check,
+  ExternalLink,
+  IdCard,
+  RefreshCw,
   ChevronDown,
   MessageCircle,
   PencilLine,
@@ -15,12 +18,14 @@ import {
 import Link from 'next/link';
 import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { MoneySheet, type Partner, type Source, Stat } from '@/components/pool';
-import { Badge, Glass, Sheet, SkeletonCards, useToast } from '@/components/ui/bits';
+import { Badge, Glass, Sheet, SkeletonCards, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import {
+  type CheckView,
+  checkWords,
   MENU_STATUSES,
   MESSAGE_WORD,
   type MessageKind,
@@ -52,6 +57,18 @@ interface App {
   gainMinor: number | null;
   shareMinor: number | null;
   backMinor: number | null;
+  /** spec 0035 §5 */
+  applicationNo: string | null;
+  check: CheckView | null;
+}
+/** The round's allotment checks (spec 0035 §5). */
+interface Checks {
+  registrar: string | null;
+  registrarName: string | null;
+  statusPage: string | null;
+  startsAt: string | null;
+  lastRunAt: string | null;
+  me: { pan: string | null; check: CheckView | null };
 }
 interface RosterRow {
   partner: { id: string; name: string; phone: string; upi: string; relation: string };
@@ -159,15 +176,19 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
   const [queue, setQueue] = useState<{ kind: MessageKind | 'tell'; ids: string[] } | null>(null);
   const [templates, setTemplates] = useState(false);
   const [showOut, setShowOut] = useState(false);
+  const [checks, setChecks] = useState<Checks | null>(null);
+  const [ids, setIds] = useState<{ a: App | null } | null>(null);
   const load = useCallback(async () => {
-    const [round, p, s] = await Promise.all([
+    const [round, p, s, c] = await Promise.all([
       api<Round>(`/ipo/pool/rounds/${id}`),
       api<Partner[]>('/ipo/pool/partners'),
       api<Source[]>('/ipo/pool/sources'),
+      api<Checks>(`/ipo/pool/rounds/${id}/checks`).catch(() => null),
     ]);
     setR(round);
     setPartners(p);
     setSources(s);
+    setChecks(c);
   }, [id]);
   useEffect(() => void load().catch(() => undefined), [load]);
   const appOf = useMemo(() => new Map((r?.applications ?? []).map((a) => [a.partner.id, a])), [r]);
@@ -322,6 +343,21 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
 
       <MeRow r={r} onChange={() => void load()} />
 
+      {checks &&
+      (r.applications.some((a) => CHECKABLE.includes(a.status)) ||
+        checks.me.check ||
+        r.me.decision === 'applied') ? (
+        <AllotmentCard
+          r={r}
+          c={checks}
+          onRan={(c) => {
+            setChecks(c);
+            void load();
+          }}
+          onMyPan={() => setIds({ a: null })}
+        />
+      ) : null}
+
       {r.closed ? <CloseSummary r={r} /> : null}
 
       {STAGES.map((s) => {
@@ -373,6 +409,8 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
                     onSale={setSale}
                     onSettle={setSettle}
                     onAllotted={(a) => void update(a, { allottedLots: a.lots })}
+                    statusPage={checks?.statusPage ?? null}
+                    onIds={(a) => setIds({ a })}
                   />
                 ))}
               </Glass>
@@ -486,6 +524,15 @@ export default function RoundPage({ params }: { params: Promise<{ id: string }> 
           onClose={() => setTemplates(false)}
         />
       ) : null}
+      {ids ? (
+        <IdsSheet
+          a={ids.a}
+          partner={ids.a ? (partners.find((p) => p.id === ids.a!.partner.id) ?? null) : null}
+          mine={checks?.me.pan ?? null}
+          onClose={() => setIds(null)}
+          onSaved={() => void load()}
+        />
+      ) : null}
       {money ? (
         <MoneySheet
           initial={money}
@@ -548,6 +595,8 @@ function PersonRow({
   onSale,
   onSettle,
   onAllotted,
+  statusPage,
+  onIds,
 }: {
   x: RosterRow;
   a: App | undefined;
@@ -561,8 +610,11 @@ function PersonRow({
   onSale(a: App): void;
   onSettle(a: App): void;
   onAllotted(a: App): void;
+  statusPage: string | null;
+  onIds(a: App): void;
 }) {
   const actions = nextActions(x.status, !!x.partner.phone);
+  const said = checkWords(a?.check);
   return (
     <div role="group" aria-label={x.partner.name} className="flex flex-col gap-2 px-2.5 py-2.5">
       <div className="flex flex-wrap items-center gap-3">
@@ -689,6 +741,30 @@ function PersonRow({
           <Stat k="Their share" v={m(a.shareMinor ?? 0)} />
           <Stat k="They send back" v={a.backMinor === null ? '—' : m(a.backMinor)} />
         </div>
+      ) : null}
+      {said && a ? (
+        <p
+          className={cn(
+            'flex flex-wrap items-center gap-x-2 pl-7 text-[12.5px]',
+            said.tone === 'good'
+              ? 'text-orv-success'
+              : said.tone === 'warn'
+                ? 'text-orv-warning'
+                : 'text-orv-text2',
+          )}
+        >
+          <span>{said.text}</span>
+          {a.check?.state === 'needs_you' && statusPage ? (
+            <a href={statusPage} target="_blank" rel="noreferrer" className="text-orv-accent hover:underline">
+              Open <ExternalLink size={11} className="inline" />
+            </a>
+          ) : null}
+          {a.check?.state === 'no_id' || a.check?.state === 'not_found' ? (
+            <button type="button" onClick={() => onIds(a)} className="text-orv-accent hover:underline">
+              {a.check.state === 'no_id' ? 'Add PAN' : 'Fix PAN'}
+            </button>
+          ) : null}
+        </p>
       ) : null}
       {a?.status === 'not_allotted' ? (
         <p className="pl-7 text-[12.5px] text-orv-text2">
@@ -1121,6 +1197,191 @@ function SettleSheet({ app, onClose, onDone }: { app: App; onClose(): void; onDo
             <Input id={id} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           )}
         </Field>
+      </div>
+    </Sheet>
+  );
+}
+
+const CHECKABLE = ['applied', 'mandate', 'allotted', 'not_allotted'];
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+/**
+ * Allotment (spec 0035 §5): from the allotment day at 6 pm ORVYN asks the registrar for everyone with a PAN or an
+ * application number, every 2 hours until all are known. "Check now" asks at once.
+ */
+function AllotmentCard({
+  r,
+  c,
+  onRan,
+  onMyPan,
+}: {
+  r: Round;
+  c: Checks;
+  onRan(c: Checks): void;
+  onMyPan(): void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const apps = r.applications.filter((a) => CHECKABLE.includes(a.status));
+  const known = apps.filter((a) => a.check?.state === 'found').length;
+  const missing = apps.filter((a) => a.check?.state === 'no_id').map((a) => a.partner.name);
+  const mine = checkWords(c.me.check);
+  const run = async () => {
+    setBusy(true);
+    try {
+      onRan(await api<Checks>(`/ipo/pool/rounds/${r.id}/checks`, { method: 'POST' }));
+      toast({ title: 'Checked with the registrar', tone: 'success' });
+    } catch (e) {
+      toast({ title: e instanceof ApiError ? e.message : 'Couldn’t check now', tone: 'danger' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const starts = c.startsAt && Date.parse(c.startsAt) > Date.now();
+  return (
+    <Glass level="pane" as="section" aria-label="Allotment" className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-[14px] font-semibold">
+          Allotment
+          {c.registrarName ? <span className="font-normal text-orv-text2"> · {c.registrarName}</span> : null}
+        </p>
+        {c.statusPage ? (
+          <a
+            href={c.statusPage}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-[13px] text-orv-accent hover:underline"
+          >
+            Their page <ExternalLink size={12} />
+          </a>
+        ) : null}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run()}>
+          <RefreshCw size={13} className={cn(busy && 'animate-spin')} /> Check now
+        </Button>
+      </div>
+      <p className="text-[12.5px] text-orv-text2">
+        {apps.length ? `${known} of ${apps.length} known. ` : ''}
+        {starts
+          ? `ORVYN starts checking ${when(c.startsAt!)}, then every 2 hours.`
+          : c.lastRunAt
+            ? `Last checked ${when(c.lastRunAt)}; again every 2 hours until all are known.`
+            : 'ORVYN checks every 2 hours from the allotment evening.'}
+        {missing.length ? ` No PAN for ${missing.join(', ')}.` : ''}
+      </p>
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+        <IdCard size={13} className="text-orv-text2" />
+        <span className="text-orv-text2">My PAN</span>
+        <span className="tabular-nums">{c.me.pan ?? 'not set'}</span>
+        <button type="button" onClick={onMyPan} className="text-orv-accent hover:underline">
+          {c.me.pan ? 'Change' : 'Add'}
+        </button>
+        {mine ? (
+          <span className={cn(mine.tone === 'good' ? 'text-orv-success' : 'text-orv-text2')}>
+            · {mine.text}
+          </span>
+        ) : null}
+      </div>
+    </Glass>
+  );
+}
+
+/**
+ * A PAN (a partner's or mine) and this round's application number. The PAN is kept sealed on the server and shown
+ * back only as ABCDE····F; "Vault only" keeps none of it here, and ORVYN doesn't check them by itself.
+ */
+function IdsSheet({
+  a,
+  partner,
+  mine,
+  onClose,
+  onSaved,
+}: {
+  a: App | null;
+  partner: Partner | null;
+  mine: string | null;
+  onClose(): void;
+  onSaved(): void;
+}) {
+  const toast = useToast();
+  const [pan, setPan] = useState('');
+  const [vaultOnly, setVaultOnly] = useState(partner?.panVaultOnly ?? false);
+  const [appNo, setAppNo] = useState(a?.applicationNo ?? '');
+  const shown = a ? (partner?.panMask ?? null) : mine;
+  const save = async () => {
+    try {
+      const path = a ? `/ipo/pool/partners/${a.partner.id}/pan` : '/ipo/pool/me/pan';
+      if (vaultOnly !== (partner?.panVaultOnly ?? false) || pan.trim())
+        await api(path, {
+          method: 'PUT',
+          body: vaultOnly ? { vaultOnly: true } : { pan: pan.trim(), vaultOnly: false },
+        });
+      if (a && appNo.trim() !== (a.applicationNo ?? ''))
+        await api(`/ipo/pool/applications/${a.id}/number`, {
+          method: 'PUT',
+          body: { applicationNo: appNo.trim() || null },
+        });
+      onSaved();
+      onClose();
+    } catch (e) {
+      toast({ title: e instanceof ApiError ? e.message : 'Couldn’t save', tone: 'danger' });
+    }
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={a ? `${a.partner.name}: allotment check` : 'My PAN'}
+      subtitle="Used only to ask the registrar. Kept encrypted, shown masked, never sent to the AI."
+      footer={
+        <Button variant="primary" onClick={() => void save()}>
+          Save
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {!vaultOnly ? (
+          <Field label={shown ? `PAN (now ${shown})` : 'PAN'}>
+            {(id) => (
+              <Input
+                id={id}
+                value={pan}
+                maxLength={10}
+                autoComplete="off"
+                placeholder="ABCDE1234F"
+                onChange={(e) => setPan(e.target.value.toUpperCase())}
+              />
+            )}
+          </Field>
+        ) : null}
+        {a ? (
+          <>
+            <div className="flex items-center gap-3">
+              <span className="flex-1 text-[14px]">
+                Keep PAN in the Vault only
+                <span className="block text-[12.5px] text-orv-text2">
+                  ORVYN won’t keep it or check by itself.
+                </span>
+              </span>
+              <Switch label="Vault only" checked={vaultOnly} onChange={setVaultOnly} />
+            </div>
+            <Field label="Application number for this IPO (optional)">
+              {(id) => (
+                <Input
+                  id={id}
+                  value={appNo}
+                  maxLength={30}
+                  onChange={(e) => setAppNo(e.target.value.trim())}
+                />
+              )}
+            </Field>
+          </>
+        ) : null}
       </div>
     </Sheet>
   );

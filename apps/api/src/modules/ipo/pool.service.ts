@@ -24,7 +24,7 @@ import {
   type SourceFields,
   STAGE_OF,
 } from '@orvyn/contracts';
-import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { badRequest, notFound } from '../../common/errors';
 import { ENV, type Env } from '../../config/env';
 import { DB, type Db } from '../../db/db.module';
@@ -47,7 +47,7 @@ import {
 } from './ipo.schema';
 import { minLots, shareOf } from './odds';
 
-type Partner = typeof ipoPartners.$inferSelect;
+type Partner = Omit<typeof ipoPartners.$inferSelect, 'panEnc'>;
 type Source = typeof ipoSources.$inferSelect;
 type App = typeof ipoApplications.$inferSelect;
 type Issue = typeof ipoIssues.$inferSelect;
@@ -267,9 +267,11 @@ export class PoolService implements OnApplicationBootstrap {
 
   // ------------------------------------------------------------------ partners and sources
 
+  /** Partners without their sealed PAN: it is read only by the allotment checks (spec 0035 §5). */
   partners(ownerId: string) {
+    const { panEnc: _sealed, ...cols } = getTableColumns(ipoPartners);
     return this.db
-      .select()
+      .select(cols)
       .from(ipoPartners)
       .where(eq(ipoPartners.ownerId, ownerId))
       .orderBy(ipoPartners.name);
@@ -856,6 +858,9 @@ export class PoolService implements OnApplicationBootstrap {
           history: a.history,
           canUndo: a.history.length > 1 && a.status !== 'settled',
           reportedBy: a.reportedBy,
+          applicationNo: a.applicationNo,
+          /** what the registrar said last (spec 0035 §5) */
+          check: a.registrarResult ?? null,
           allottedLots: a.allottedLots,
           soldPrice: a.soldPrice,
           saleCostsMinor: a.saleCostsMinor,
@@ -1246,12 +1251,7 @@ export class PoolService implements OnApplicationBootstrap {
     return n;
   }
 
-  async updateApplication(
-    ownerId: string,
-    id: string,
-    u: ApplicationUpdate,
-    by: 'owner' | 'partner' = 'owner',
-  ) {
+  async updateApplication(ownerId: string, id: string, u: ApplicationUpdate, by: By = 'owner') {
     const [a] = await this.db
       .select()
       .from(ipoApplications)

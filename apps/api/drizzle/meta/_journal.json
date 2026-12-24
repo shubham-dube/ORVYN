@@ -337,6 +337,13 @@
       "when": 1798114031320,
       "tag": "0047_money_holds",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798121256003,
+      "tag": "0048_ipo_allotment_checks",
+      "breakpoints": true
     }
   ]
 }

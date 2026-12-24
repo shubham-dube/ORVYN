@@ -53,6 +53,13 @@ export const EnvSchema = z.object({
    * The URLs are configurable so tests run against a fake Google.
    */
   CALENDAR_TOKEN_KEY: z.string().default(''),
+  /**
+   * IPO_PAN_KEY (base64, 32 bytes) seals the PANs kept for allotment checks (spec 0035 §5, ADR-0027). Without it in
+   * production, PANs can't be saved (checks by application number still run).
+   */
+  IPO_PAN_KEY: z.string().default(''),
+  /** allotment checks ask the registrars' own pages; off in tests unless a test turns it on */
+  IPO_CHECKS: z.enum(['on', 'off']).default('on'),
   GOOGLE_AUTH_URL: z.string().url().default('https://accounts.google.com/o/oauth2/v2/auth'),
   GOOGLE_TOKEN_URL: z.string().url().default('https://oauth2.googleapis.com/token'),
   GOOGLE_REVOKE_URL: z.string().url().default('https://oauth2.googleapis.com/revoke'),

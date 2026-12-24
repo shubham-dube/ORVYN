@@ -136,3 +136,59 @@ export function upiPayUrl(upi: string, name: string, amountMinor: number, note: 
     .join('&');
   return `upi://pay?${q}`;
 }
+
+export interface CheckView {
+  state: 'waiting' | 'found' | 'not_found' | 'failed' | 'needs_you' | 'no_id' | 'vault_only';
+  by: 'pan' | 'application' | null;
+  source: string | null;
+  appliedShares: number | null;
+  allottedShares: number | null;
+  at: string | null;
+}
+
+const SOURCE_NAME: Record<string, string> = {
+  kfin: 'KFin',
+  mufg: 'MUFG Intime',
+  bigshare: 'Bigshare',
+  skyline: 'Skyline',
+  purva: 'Purva',
+  maashitla: 'Maashitla',
+  cameo: 'Cameo',
+  bse: 'BSE',
+};
+
+/**
+ * What a person's allotment check says (spec 0035 §5), in a line: "Bigshare: 150 of 300 shares allotted",
+ * "Bigshare has no application for this PAN", "No PAN or application number", and so on. `tone` colours it.
+ */
+export function checkWords(
+  c: CheckView | null | undefined,
+): { text: string; tone: 'good' | 'plain' | 'warn' } | null {
+  if (!c) return null;
+  const from = c.source ? (SOURCE_NAME[c.source] ?? c.source) : 'The registrar';
+  const what = c.by === 'application' ? 'this application number' : 'this PAN';
+  switch (c.state) {
+    case 'found':
+      return (c.allottedShares ?? 0) > 0
+        ? {
+            text: `${from}: ${c.allottedShares}${c.appliedShares ? ` of ${c.appliedShares}` : ''} shares allotted`,
+            tone: 'good',
+          }
+        : {
+            text: `${from}: not allotted${c.appliedShares ? ` (applied ${c.appliedShares})` : ''}`,
+            tone: 'plain',
+          };
+    case 'not_found':
+      return { text: `${from} has no application for ${what}`, tone: 'warn' };
+    case 'waiting':
+      return { text: 'Results not out yet: ORVYN checks again every 2 hours', tone: 'plain' };
+    case 'failed':
+      return { text: `Couldn’t reach ${from}: trying again in 2 hours`, tone: 'plain' };
+    case 'needs_you':
+      return { text: `${from}’s page needs you: open it to check`, tone: 'warn' };
+    case 'no_id':
+      return { text: 'No PAN or application number: add one to check', tone: 'warn' };
+    case 'vault_only':
+      return { text: 'PAN kept in the Vault only: check by hand', tone: 'plain' };
+  }
+}
