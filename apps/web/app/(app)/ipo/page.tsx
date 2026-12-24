@@ -2,6 +2,7 @@
 
 import type { IpoIssueView } from '@orvyn/contracts';
 import { ExternalLink, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AddIssueSheet, type FeedInfo, IpoSettingsSheet, IssueCard, NotifyButton } from '@/components/ipo';
@@ -129,15 +130,20 @@ function Inner() {
           <span className="text-small text-orv-text2">India · GMP, demand, odds — and what you’ll do</span>
           <h1 className="text-title font-semibold">IPO desk</h1>
         </div>
-        <Segmented
-          label="Desk or Pool"
-          value={tab}
-          onChange={(v) => router.replace(v === 'pool' ? '/ipo?tab=pool' : '/ipo')}
-          options={[
-            { value: 'desk', label: 'Desk' },
-            { value: 'pool', label: 'My Pool' },
-          ]}
-        />
+        <div className="flex items-center gap-2">
+          <Link href="/ipo/month" className="text-[13px] text-orv-accent hover:underline">
+            This month
+          </Link>
+          <Segmented
+            label="Desk or Pool"
+            value={tab}
+            onChange={(v) => router.replace(v === 'pool' ? '/ipo?tab=pool' : '/ipo')}
+            options={[
+              { value: 'desk', label: 'Desk' },
+              { value: 'pool', label: 'My Pool' },
+            ]}
+          />
+        </div>
       </header>
       {tab === 'pool' ? <PoolOverview /> : <Desk />}
     </div>

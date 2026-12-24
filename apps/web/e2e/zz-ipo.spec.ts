@@ -102,4 +102,13 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   await mine.getByRole('button', { name: 'Save' }).click();
   await expect(allot).toContainText('ABCDE····F');
   await expect(page.getByText('ABCDE1234F')).toHaveCount(0);
+
+  // Decide (spec 0035 §8): Worth it from the GMP; research waits for SEBI's filing; the month plan
+  await page.goto('/ipo');
+  await page.getByRole('link', { name: 'Mega Power' }).click();
+  await expect(page.getByRole('region', { name: 'Worth it' })).toContainText('Expected profit');
+  await expect(page.getByRole('region', { name: 'Research' })).toContainText('filed with SEBI');
+  await page.goto('/ipo/month');
+  await expect(page.getByRole('region', { name: 'IPOs this month' })).toContainText('Mega Power');
+  await expect(page.getByRole('region', { name: 'Money out by day' })).toBeVisible();
 });

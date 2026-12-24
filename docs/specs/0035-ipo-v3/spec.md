@@ -1,6 +1,6 @@
 # 0035 — IPO v3: people, money and allotments, without the chasing
 
-Status: **Approved, building** (steps 1–4 shipped; step 5 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
+Status: **Approved, building** (steps 1–5 shipped; step 6 next) · replaces 0010 part B, 0016 part A and 0018 where they differ · builds on 0034 (Money v3)
 Surfaces: web, Android. Design: the "ORVYN IPO redesign" canvas. All names, PANs and amounts here are invented.
 
 ## Why
@@ -147,13 +147,13 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 ## 8. Decide: estimate, research, plan
 
 - **Sources (ADR-0028).** Each figure keeps its source and time.
-  - **Calendar and GMP:** IPO Guru (free plan: 300 calls a day now) and a second GMP source. The median is shown, and
-    sources that disagree by more than 5% are flagged. GMP is kept after it stops updating (it's history, not a hole).
-  - **Live subscription:** the exchanges' own bid pages, every 15 minutes while bidding, by category, with
-    applications. A paid feed is the fallback.
-  - **Documents:** the RHP from SEBI's public issues page; the anchor list and basis of offer price from the
-    exchanges.
-  - **News:** web search through the `ai` module.
+  - **Calendar and GMP:** IPO Guru (free plan: 300 calls a day now) and Investorgain as the second GMP source. The
+    median is shown, and sources that disagree by more than 5% of the price are flagged. GMP is kept after it stops updating (it's history, not a hole).
+  - **Live subscription:** NSE's own bid pages, on the desk's 30-minute tick while bidding, by category. A paid feed
+    is the fallback.
+  - **Documents:** the RHP and the abridged prospectus from SEBI's public issues page; the registrar, RHP and
+    anchors from NSE's issue page.
+  - **News:** Google News headlines (RSS), read as data. The market's last 5 days: the Nifty from Yahoo.
 - **Research (AI, through the `ai` module), once per IPO, refreshed on the day it closes.** It reads the RHP and the
   news and writes one card:
   - what the company does;
@@ -164,7 +164,8 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
   - the top 3 risks.
     Every line links its page or article. It is advice to read, never an action (rule 4).
 - **Estimated listing gain** = GMP now, adjusted by subscription (QIB and retail) and the market's last 5 days,
-  fitted to ORVYN's own past IPOs. It shows a range and how close past estimates were ("last 20: within ±6%").
+  fitted to ORVYN's own past IPOs (once there are 12; until then 90% of the GMP, and it says so). It is frozen at
+  listing so its error can be measured. It shows a range and how close past estimates were ("last 20: within ±6%").
 - **Worth it?** For N accounts:
   - expected allotments (0010 model) × lot × estimated gain;
   - minus the card cash cost, partners' shares and sale costs;
@@ -219,7 +220,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 | `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_mask, pan_vault_only, share rule, person   |
 | `ipo_applications`       | + for_person, application_no, registrar_result, checked_at                                 |
 | `ipo_checks`             | IPO, application (null = mine), by, source, state, applied and allotted shares, at; no PAN |
-| `ipo_issues`             | + registrar, rhp_url, research (jsonb), estimate (jsonb), gmp_sources (jsonb)              |
+| `ipo_issues`             | + registrar, nse_symbol, rhp_url, abridged_url, research, estimate, gmp_sources (jsonb)    |
 | `money_groups`           | + purpose (`ipo`)                                                                          |
 | `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)  |
 | `ipo_book_imports`       | an Excel import: file, mapping, rows, state                                                |
@@ -232,7 +233,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - `/ipo/people` (profiles, way, PAN set or clear, contacts import).
 - `/ipo/rounds/:id/plan`, `/ipo/rounds/:id/ask`, `/ipo/pool/rounds/:id/checks` (GET the registrar and my result,
   POST check now), `PUT /ipo/pool/partners/:id/pan`, `PUT /ipo/pool/me/pan`, `PUT /ipo/pool/applications/:id/number`.
-- `/ipo/issues/:id/research`, `/ipo/issues/:id/estimate`, `/ipo/month`, `/ipo/book` (list, export, import preview and
+- `POST /ipo/issues/:id/research` (the estimate and Worth it come with the issue), `GET /ipo/month?month=`, `/ipo/book` (list, export, import preview and
   confirm).
 - The public `/p/:token` gains Can't, Applying myself and Applied.
 
@@ -282,7 +283,15 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
      line ("Bigshare: 150 of 300 shares allotted", "No PAN or application number", "needs you"). The application
      number can be added per person.
    - Not yet: solving a captcha (none is needed today); the CDSL/NSDL credit SMS.
-5. Sources, live subscription, research, estimate, Plan the month (§8).
+5. Sources, live subscription, research, estimate, Plan the month (§8, ADR-0028). **Shipped in v0.2.22**:
+   - Each 30-minute tick reads NSE (subscription by category, registrar, RHP, anchors), SEBI (the abridged
+     prospectus), Investorgain (a second GMP) and the Nifty; a source that fails is skipped, never blanks a figure.
+   - Research: the abridged prospectus and headlines, through `ipo.research` in the `ai` module; a line that cites a
+     source not given is dropped. Made once the document is filed and again on the closing day, or on Research it.
+   - The estimate with its range and accuracy; Worth it (All, Ready only, Skip) with the numbers behind it; the
+     GMP sources with the median.
+   - This month (web `/ipo/month`, phone from the desk): each IPO with its verdict, money out by day, the peak, card
+     cash and its cost, and the month's expected profit.
 6. The Book, Excel import and export (§10); the partner link (§11).
 
 ## Acceptance criteria
@@ -298,7 +307,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
       or AI calls (tests with fake registrars).
 - [x] AC5 An ASBA block SMS makes My application and Blocked for IPO; unblock releases it.
 - [x] AC6 Card cash for IPOs: its cost is split over the month's rounds, and its principal is counted as card debt.
-- [ ] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.
+- [x] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.
 - [ ] AC8 Excel import changes nothing until confirmed. Export round-trips.
 - [ ] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).
 

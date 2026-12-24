@@ -18,6 +18,7 @@ import '../money/money.dart' show formatMoney;
 import 'common.dart';
 import 'money_ui.dart' show Segment, SheetCard, SheetRule;
 import 'ipo_contacts.dart' show ContactsSheet;
+import 'ipo_decide.dart' show EstimateCard, GmpSources, ResearchCard, WorthCard;
 import 'sheets.dart';
 
 // ------------------------------------------------------------------ data (spec 0010)
@@ -206,6 +207,16 @@ class _IpoScreenState extends ConsumerState<IpoScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     const Expanded(child: PageTitle('IPO desk', overline: 'GMP, demand, odds — and what you’ll do')),
+                    if (!_pool)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: IconButton(
+                          key: const Key('ipo-month'),
+                          tooltip: 'This month',
+                          icon: Icon(LucideIcons.calendarRange, color: l.c.text2),
+                          onPressed: () => context.push('/ipo/month'),
+                        ),
+                      ),
                     if (!_pool)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
@@ -1075,6 +1086,10 @@ class IpoDetailScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (d['worth'] != null) ...[const SizedBox(height: 12), WorthCard(w: d['worth'] as J)],
+                    if (d['estimate'] != null) ...[const SizedBox(height: 12), EstimateCard(e: d['estimate'] as J)],
+                    const SizedBox(height: 12),
+                    ResearchCard(d: d, onDone: () => ref.invalidate(ipoIssueProvider(id))),
                     const SizedBox(height: 12),
                     _GmpCard(d: d),
                     const SizedBox(height: 12),
@@ -1189,6 +1204,7 @@ class _GmpCard extends StatelessWidget {
             SizedBox(height: 64, child: CustomPaint(painter: _Sparkline(pts, l.accent)))
           else
             Text('The trend shows after a few refreshes.', style: OrvText.muted(l).copyWith(fontSize: 12)),
+          if (d['gmpSources'] != null) ...[const SizedBox(height: 6), GmpSources(g: d['gmpSources'] as J)],
           const SizedBox(height: 6),
           Text(
             [

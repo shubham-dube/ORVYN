@@ -32,6 +32,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Badge, Glass, Label, Sheet, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { EstimateCard, GmpSourcesLine, ResearchCard, WorthCard } from '@/components/ipo-decide';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
@@ -648,6 +649,14 @@ export function IssueDetailView({
         ) : null}
       </Glass>
 
+      {d.worth || d.estimate ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {d.worth ? <WorthCard w={d.worth} /> : null}
+          {d.estimate ? <EstimateCard e={d.estimate} price={d.priceMax} /> : null}
+        </div>
+      ) : null}
+      <ResearchCard d={d} onDone={onChange} />
+
       <div className="grid gap-4 md:grid-cols-2">
         <Glass level="pane" as="section" aria-label="GMP" className="flex flex-col gap-2 p-5">
           <div className="flex items-center gap-2">
@@ -668,6 +677,7 @@ export function IssueDetailView({
             </p>
           </div>
           <Trend points={d.history} />
+          {d.gmpSources ? <GmpSourcesLine g={d.gmpSources} /> : null}
           <p className="text-[12px] text-orv-text2">
             {d.gmpUpdatedAt ? `Updated ${new Date(d.gmpUpdatedAt).toLocaleString()}` : 'Not reported yet'}
             {d.manual.includes('gmp') ? ' · typed in' : ''}

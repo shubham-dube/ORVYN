@@ -40,6 +40,8 @@ import { IpoService } from './ipo.service';
 import { PoolService } from './pool.service';
 import { MineService } from './mine.service';
 import { ChecksService } from './checks.service';
+import { MonthService } from './month.service';
+import { SourcesService } from './sources.service';
 
 const id = new ParseUUIDPipe();
 
@@ -53,7 +55,32 @@ export class IpoController {
     private readonly mine: MineService,
     private readonly checks: ChecksService,
     private readonly limiter: RateLimiter,
+    private readonly months: MonthService,
+    private readonly researcher: SourcesService,
   ) {}
+
+  // ---------------------------------------------------------------- decide (spec 0035 §8)
+
+  /** Plan the month: this month's IPOs on one timeline, the peak and the card cash it needs. */
+  @Get('month')
+  month(@Auth() a: AuthContext, @Query('month') month?: string) {
+    const m =
+      month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+        ? month
+        : new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
+    return this.months.month(a.userId, m);
+  }
+
+  /** Research it now (the card is otherwise written once its prospectus is found, and again on its close day). */
+  @Post('issues/:id/research')
+  @HttpCode(200)
+  async research(@Auth() a: AuthContext, @Param('id', id) issueId: string) {
+    if (!(await this.limiter.hit(`ipo:research:${a.userId}`, 5, 3600)))
+      throw tooMany('Researched a lot this hour. Try again later.');
+    const r = await this.researcher.research(issueId);
+    if (!r) throw notFound();
+    return r;
+  }
 
   @Get('issues')
   list(@Auth() a: AuthContext, @Query('when') when?: string, @Query('type') type?: string) {

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:orvyn/features/ipo_contacts.dart' show contactsReaderProvider;
+import 'package:orvyn/features/ipo_decide.dart' show cashLine, outBars, shiftMonth;
 import 'package:orvyn/features/ipo_screen.dart' show checkWords, upiPayUri;
 
 import 'calendar_screen_test.dart' show tapIt;
@@ -363,6 +364,183 @@ void main() {
     expect(find.text('Ask and tell'), findsWidgets);
     expect(find.textContaining('Apply now', findRichText: true), findsOneWidget);
     expect(h.server.count('POST /ipo/pool/rounds/r1/ask'), 1);
+    await finish(tester);
+  });
+
+  test('the month plan matches the web (spec 0035 §8)', () {
+    expect(shiftMonth('2026-12', 1), '2027-01');
+    expect(shiftMonth('2026-01', -1), '2025-12');
+    final m = {
+      'issues': [{}],
+      'peakMinor': 400,
+      'peakDay': '2026-12-11',
+      'haveMinor': 0,
+      'cardCashMinor': 1000000,
+      'cardCashBy': '2026-12-10',
+      'cardCostMinor': 20000,
+      'feePct': 2,
+      'days': [
+        {'day': '2026-12-10', 'outMinor': 200},
+        {'day': '2026-12-11', 'outMinor': 400},
+        {'day': '2026-12-12', 'outMinor': 400},
+        {'day': '2026-12-15', 'outMinor': 0},
+      ],
+    };
+    expect(
+      [for (final b in outBars(m)) (b.day, b.share, b.peak)],
+      [('2026-12-10', 0.5, false), ('2026-12-11', 1.0, true), ('2026-12-15', 0.0, false)],
+    );
+    expect(cashLine(m), '₹10,000 short at the peak on 10 Dec: card cash at about 2% costs ₹200.');
+    expect(cashLine({...m, 'issues': <dynamic>[]}), 'Nothing to apply for this month yet.');
+  });
+
+  testWidgets('decide: worth it, the estimate, GMP sources, research with sources, and the month (spec 0035 §8)', (
+    tester,
+  ) async {
+    final h = AppHarness()..signedInAs(userJson(ent: ['ipo']));
+    Map<String, dynamic> side(int n, num profit) => {
+      'accounts': n,
+      'expectedAllotments': n * 0.1,
+      'gain': profit + 100,
+      'costs': 100,
+      'profit': profit,
+    };
+    Map<String, dynamic>? research;
+    Map<String, dynamic> issue() => {
+      ..._issue(),
+      'roundId': null,
+      'rhpUrl': 'https://example.com/rhp',
+      'abridgedUrl': 'https://example.com/abridged.pdf',
+      'gmpSources': {
+        'median': 40,
+        'disagree': true,
+        'sources': [
+          {'name': 'IPO Guru', 'gmp': 40, 'url': null, 'at': null},
+          {'name': 'Investorgain', 'gmp': 50, 'url': 'https://example.com/ig', 'at': null},
+        ],
+      },
+      'estimate': {
+        'gainPct': 21.6,
+        'low': 12.0,
+        'high': 31.2,
+        'listingPrice': 180,
+        'basis': 'prior',
+        'n': 4,
+        'accuracy': null,
+        'inputs': {'gmpPct': 27, 'qib': null, 'retail': 12.5, 'market5d': 1.2},
+        'at': '2026-11-20T00:00:00Z',
+      },
+      'worth': {
+        'verdict': 'ready',
+        'why': 'Ready only makes more: card cash for the others costs more than they’d gain.',
+        'all': side(3, -50),
+        'ready': side(1, 600),
+      },
+      'research': research,
+    };
+    h.server.on(
+      'GET /ipo/issues',
+      (_) => {
+        'issues': [issue()],
+        'feed': {'name': 'IPO Guru', 'ready': true, 'credit': null, 'subscription': false},
+      },
+    );
+    h.server.on('GET /ipo/issues/i1', (_) => issue());
+    h.server.on('POST /ipo/issues/i1/research', (_) {
+      research = {
+        'at': '2026-11-20T00:00:00Z',
+        'about': {'text': 'Makes transformers for utilities.', 'src': 1},
+        'financials': [
+          {'year': 'FY26', 'revenueCr': 820, 'profitCr': 61},
+        ],
+        'valuation': null,
+        'offer': {'text': 'Mostly a fresh issue.', 'src': 1},
+        'anchors': null,
+        'risks': [
+          {'text': 'Two customers are 60% of sales.', 'src': 2},
+        ],
+        'sources': [
+          {'n': 1, 'label': 'Abridged prospectus', 'url': 'https://example.com/abridged.pdf'},
+          {'n': 2, 'label': 'A news story', 'url': 'https://example.com/news'},
+        ],
+      };
+      return research;
+    });
+    h.server.on(
+      'GET /ipo/month',
+      (_) => {
+        'month': '2026-12',
+        'issues': [
+          {
+            'id': 'i1',
+            'name': 'Mega Power Ltd',
+            'openDate': '2026-12-10',
+            'refundDate': '2026-12-15',
+            'listingDate': '2026-12-16',
+            'verdict': 'ready',
+            'accounts': 1,
+            'needMinor': 1494800,
+            'profitMinor': 60000,
+            'from': 'worth',
+          },
+        ],
+        'days': [
+          {'day': '2026-12-10', 'outMinor': 1494800},
+          {'day': '2026-12-15', 'outMinor': 0},
+        ],
+        'peakMinor': 1494800,
+        'peakDay': '2026-12-10',
+        'haveMinor': 2000000,
+        'cardCashMinor': 0,
+        'cardCashBy': null,
+        'cardCostMinor': 0,
+        'feePct': 2,
+        'profitMinor': 60000,
+      },
+    );
+    await h.pump(tester);
+    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Open IPO'));
+    await settle(tester, 20);
+    await tester.tap(find.text('Mega Power Ltd'));
+    await settle(tester, 20);
+    expect(find.text('WORTH IT?'), findsOneWidget);
+    expect(find.text('Apply with Ready only'), findsOneWidget);
+    expect(find.text('+21.6%'), findsOneWidget);
+    expect(find.text('+12.0% to +31.2%'), findsOneWidget);
+    expect(find.textContaining('fits its own model once it has 12'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('gmp-sources')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Investorgain'), findsOneWidget);
+    expect(find.textContaining('the sources disagree'), findsOneWidget);
+    // research: one tap, then every line carries its source
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('ipo-research')),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tapIt(tester, find.byKey(const Key('rhp-link')));
+    expect(h.opened.last.toString(), 'https://example.com/rhp');
+    await tapIt(tester, find.byKey(const Key('research-run')));
+    expect(h.server.count('POST /ipo/issues/i1/research'), 1);
+    await settle(tester, 20);
+    expect(find.text('Makes transformers for utilities. [1]'), findsOneWidget);
+    expect(find.text('• Two customers are 60% of sales. [2]'), findsOneWidget);
+    expect(find.text('[2] A news story'), findsOneWidget);
+
+    // the month
+    await tester.scrollUntilVisible(find.byTooltip('Back'), -300, scrollable: find.byType(Scrollable).first);
+    await tapIt(tester, find.byTooltip('Back'));
+    await tapIt(tester, find.byKey(const Key('ipo-month')));
+    await settle(tester, 20);
+    expect(find.text('PEAK OUT'), findsOneWidget);
+    expect(find.text('Apply with Ready only'), findsOneWidget);
+    expect(find.text('You have enough: ₹14,948 out at the peak, ₹20,000 at hand.'), findsOneWidget);
+    expect(find.text('MONEY OUT BY DAY'), findsOneWidget);
     await finish(tester);
   });
 

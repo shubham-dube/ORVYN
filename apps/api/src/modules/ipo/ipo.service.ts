@@ -36,6 +36,8 @@ import {
   ipoStars,
 } from './ipo.schema';
 import { across, expectedGain, odds, verdict } from './odds';
+import { PRIOR_GMP } from './estimate';
+import { worth } from './worth';
 import { PoolService } from './pool.service';
 import { type Hold, HoldsService } from '../money/holds.service';
 
@@ -335,6 +337,8 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
   ): Promise<IpoIssueView> {
     const h = held.filter((x) => x.issueId === i.id).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
     const price = i.priceMax;
+    // spec 0035 §8: the median of the GMP sources when there's more than the feed
+    const gmp = i.gmpSources?.median ?? i.gmp;
     const o = odds({
       type: i.type,
       price,
@@ -344,8 +348,18 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     });
     const retail = o.find((x) => x.category === 'retail') ?? null;
     let pool: IpoIssueView['pool'] = null;
+    let worthIt: IpoIssueView['worth'] = null;
     if (withPool && retail && price && i.lotSize && (i.status === 'open' || i.status === 'upcoming')) {
       const r = await this.pool.readiness(ownerId, 'retail', retail.minAmount * 100);
+      worthIt = worth({
+        chance: retail.chance,
+        minShares: retail.minLots * i.lotSize,
+        price,
+        // before the first estimate is made (a typed-in IPO), the prior: 90% of the GMP
+        gainPct: i.estimate?.gainPct ?? (gmp !== null ? PRIOR_GMP * (gmp / price) * 100 : null),
+        all: r.all,
+        ready: r.ready,
+      });
       if (r.accounts > 0) {
         const p = retail.chance;
         const a = p === null ? null : across(r.accounts, p);
@@ -354,12 +368,12 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
           expectedAllotments: a?.expected ?? null,
           chanceAtLeastOne: a?.atLeastOne ?? null,
           expectedGain:
-            p !== null && i.gmp !== null
+            p !== null && gmp !== null
               ? expectedGain({
                   accounts: r.accounts,
                   chance: p,
                   minShares: retail.minLots * i.lotSize,
-                  gmp: i.gmp,
+                  gmp,
                   cardCost: r.cardCostMinor / 100,
                 })
               : null,
@@ -367,7 +381,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
         };
       }
     }
-    const gmpPct = i.gmp !== null && price ? (i.gmp / price) * 100 : null;
+    const gmpPct = gmp !== null && price ? (gmp / price) * 100 : null;
     return {
       id: i.id,
       slug: i.slug,
@@ -383,10 +397,10 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       priceMax: i.priceMax,
       lotSize: i.lotSize,
       issueSizeCr: i.issueSizeCr,
-      gmp: i.gmp,
+      gmp,
       gmpPct,
       gmpUpdatedAt: i.gmpUpdatedAt?.toISOString() ?? null,
-      estListingPrice: i.gmp !== null && price ? price + i.gmp : null,
+      estListingPrice: i.estimate?.listingPrice ?? (gmp !== null && price ? price + gmp : null),
       subscription: i.subscription,
       listingPrice: i.listingPrice,
       minInvestment: i.minInvestment ?? (price && i.lotSize ? price * i.lotSize : null),
@@ -399,7 +413,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       cmp: i.cmp,
       kostak: i.kostak,
       sauda: i.sauda,
-      gainPerLot: i.gmp !== null && i.lotSize ? Math.round(i.gmp * i.lotSize) : null,
+      gainPerLot: gmp !== null && i.lotSize ? Math.round(gmp * i.lotSize) : null,
       details: i.details,
       decision: decided?.decision ?? null,
       taskId: decided?.taskId ?? null,
@@ -421,6 +435,11 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
       odds: o,
       pool,
       verdict: verdict({ status: i.status, gmpPct, chance: retail?.chance ?? null, pool }),
+      gmpSources: i.gmpSources,
+      estimate: i.estimate,
+      worth: worthIt,
+      rhpUrl: i.rhpUrl,
+      abridgedUrl: i.abridgedUrl,
     };
   }
 
@@ -507,6 +526,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
         total: h.subscription?.total ?? null,
       })),
       roundId: round?.id ?? null,
+      research: i.research,
     };
   }
 

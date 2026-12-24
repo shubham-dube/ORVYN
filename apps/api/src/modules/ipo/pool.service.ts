@@ -817,6 +817,10 @@ export class PoolService implements OnApplicationBootstrap {
       accounts: apps.filter((a) =>
         ['will_apply', 'applied', 'mandate'].includes(STAGE_OF[a.status as ApplicationStatus]),
       ).length,
+      /** the money those applications put in (spec 0035 §8, Plan the month) */
+      committedMinor: apps
+        .filter((a) => ['will_apply', 'applied', 'mandate'].includes(STAGE_OF[a.status as ApplicationStatus]))
+        .reduce((t, a) => t + a.amountMinor, 0),
       applied: count(['applied', 'mandate', 'allotted', 'not_allotted', 'sold', 'settled']),
       allotted: apps.filter((a) => (a.allottedLots ?? 0) > 0).length,
       gainMinor: gain,
@@ -1393,12 +1397,21 @@ export class PoolService implements OnApplicationBootstrap {
     const eligible = d.partners.filter((p) => p.active && p.categories.includes(category));
     const pos = new Map(this.positions(d).map((p) => [p.partnerId, p]));
     const cheapest = d.sources.find((s) => s.active) ?? null;
-    let fee = 0;
-    for (const p of eligible) {
-      const need = Math.max(0, amountMinor - pos.get(p.id)!.available);
-      fee += cheapest ? (need * cheapest.feePct) / 100 : 0;
-    }
-    return { accounts: eligible.length, cardCostMinor: Math.round(fee) };
+    const feeOf = (p: Partner) =>
+      cheapest ? (Math.max(0, amountMinor - pos.get(p.id)!.available) * cheapest.feePct) / 100 : 0;
+    const fee = eligible.reduce((t, p) => t + feeOf(p), 0);
+    // Worth it (spec 0035 §8): those who'd be asked (Ready and Ask first), and Ready alone
+    const side = (ps: Partner[]) => ({
+      accounts: ps.length,
+      cardCost: Math.round(ps.reduce((t, p) => t + feeOf(p), 0)) / 100,
+      rules: ps.map((p) => p.share),
+    });
+    return {
+      accounts: eligible.length,
+      cardCostMinor: Math.round(fee),
+      all: side(eligible.filter((p) => p.way === 'ready' || p.way === 'ask')),
+      ready: side(eligible.filter((p) => p.way === 'ready')),
+    };
   }
 
   // ------------------------------------------------------------------ partner links (ADR-0013)

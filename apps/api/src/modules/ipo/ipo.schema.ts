@@ -3,6 +3,9 @@ import type {
   IpoCheckView,
   IpoDecision,
   IpoDetails,
+  IpoEstimate,
+  IpoGmpSources,
+  IpoResearch,
   IpoSettings,
   IpoSubscription,
   PartnerWay,
@@ -64,6 +67,13 @@ export const ipoIssues = pgTable(
     detailAt: ts('detail_at'),
     /** who runs the allotment (spec 0035 §5), from the details' registrar name */
     registrar: text('registrar'),
+    /** spec 0035 §8 (ADR-0028): the exchange's symbol, the offer documents, each source's GMP, research, estimate */
+    nseSymbol: text('nse_symbol'),
+    rhpUrl: text('rhp_url'),
+    abridgedUrl: text('abridged_url'),
+    gmpSources: jsonb('gmp_sources').$type<IpoGmpSources>(),
+    research: jsonb('research').$type<IpoResearch>(),
+    estimate: jsonb('estimate').$type<IpoEstimate>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

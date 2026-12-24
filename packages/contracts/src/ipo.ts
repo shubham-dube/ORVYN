@@ -137,6 +137,106 @@ export interface IpoIssueView {
     cardCost: number;
   } | null;
   verdict: string;
+  /** spec 0035 §8: each source's GMP, the median and whether they disagree */
+  gmpSources: IpoGmpSources | null;
+  /** the estimated listing gain, with its range and how close past estimates were */
+  estimate: IpoEstimate | null;
+  /** is it worth it with my accounts: Apply with all · Ready only · Skip */
+  worth: IpoWorth | null;
+  rhpUrl: string | null;
+  abridgedUrl: string | null;
+  /** the detail endpoint only: the research card */
+  research?: IpoResearch | null;
+}
+
+export interface IpoGmpSource {
+  name: string;
+  gmp: number;
+  at: string | null;
+  url: string | null;
+}
+export interface IpoGmpSources {
+  sources: IpoGmpSource[];
+  median: number | null;
+  /** two sources more than 5 points of the price apart */
+  disagree: boolean;
+}
+
+/** A line of research and the number of the source it comes from (spec 0035 §8). */
+export interface IpoCited {
+  text: string;
+  src: number;
+}
+export interface IpoResearch {
+  at: string;
+  sources: { n: number; label: string; url: string }[];
+  about: IpoCited | null;
+  financials: { year: string; revenueCr: number | null; profitCr: number | null; src: number }[];
+  valuation: IpoCited | null;
+  offer: IpoCited | null;
+  anchors: IpoCited | null;
+  risks: IpoCited[];
+}
+
+export interface IpoEstimate {
+  /** listing gain, % of the issue price */
+  gainPct: number;
+  low: number;
+  high: number;
+  listingPrice: number | null;
+  /** fitted on ORVYN's own past IPOs, or the stated prior until there are enough */
+  basis: 'fitted' | 'prior';
+  n: number;
+  /** frozen estimates against listing prices: "last 20: within ±6%" */
+  accuracy: { n: number; within: number } | null;
+  inputs: { gmpPct: number | null; qib: number | null; retail: number | null; market5d: number | null };
+  at: string;
+  frozen?: boolean;
+}
+
+export const IPO_WORTH = ['all', 'ready', 'skip'] as const;
+export type IpoWorthVerdict = (typeof IPO_WORTH)[number];
+export interface IpoWorthSide {
+  accounts: number;
+  expectedAllotments: number;
+  /** ₹ */
+  gain: number;
+  costs: number;
+  profit: number;
+}
+export interface IpoWorth {
+  verdict: IpoWorthVerdict;
+  all: IpoWorthSide;
+  ready: IpoWorthSide;
+  why: string;
+}
+
+/** Plan the month (spec 0035 §8). Amounts in paise. */
+export interface IpoMonth {
+  month: string;
+  issues: {
+    id: string;
+    name: string;
+    openDate: string;
+    refundDate: string | null;
+    listingDate: string | null;
+    verdict: IpoWorthVerdict;
+    accounts: number;
+    needMinor: number;
+    profitMinor: number;
+    /** from my round when there is one, else from Worth it */
+    from: 'round' | 'worth';
+  }[];
+  days: { day: string; outMinor: number }[];
+  peakMinor: number;
+  peakDay: string | null;
+  /** what people hold of mine, plus my free money in Money */
+  haveMinor: number;
+  cardCashMinor: number;
+  cardCashBy: string | null;
+  cardCostMinor: number;
+  feePct: number;
+  profitMinor: number;
 }
 
 export interface IpoDetails {
