@@ -63,6 +63,12 @@ export interface VaultIo {
   autoLockMin(): Promise<number>;
   now(): number;
 }
+const safe = (pageUrl: string) => {
+  const u = new URL(pageUrl);
+  return (
+    u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))
+  );
+};
 const PENDING_MS = 5 * 60_000;
 
 export class Vault {
@@ -190,6 +196,50 @@ export class Vault {
 
   generate(length = 20, symbols = true): string {
     return generatePassword({ length, symbols });
+  }
+
+  // ---------------------------------------------------------------- Apply (spec 0036, ADR-0031): one Start allows it
+
+  /** The key is here. Asking does not keep it open. */
+  async isOpen(): Promise<boolean> {
+    return !!(await this.key(false));
+  }
+
+  /** The one login saved for this very page, mine by name when there are several. Only https, or this PC. */
+  async loginFor(pageUrl: string, email: string): Promise<{ username: string; password: string } | null> {
+    if (!safe(pageUrl)) return null;
+    const key = await this.key();
+    if (!key) throw new Error('The Vault is locked');
+    const fit = (await this.items(key)).filter(
+      (i) =>
+        i.payload.kind === 'login' &&
+        i.payload.fields.password &&
+        loginFits(i.payload.fields.url ?? '', pageUrl),
+    );
+    const mine =
+      fit.find((i) => i.payload.fields.username?.toLowerCase() === email.toLowerCase()) ??
+      (fit.length === 1 ? fit[0] : undefined);
+    return mine
+      ? { username: mine.payload.fields.username || email, password: mine.payload.fields.password! }
+      : null;
+  }
+
+  /** Saves a new account's login, before its password is typed anywhere: an account is never lost. */
+  async keepLogin(pageUrl: string, username: string, password: string): Promise<void> {
+    if (!safe(pageUrl)) throw new Error('Not a safe page for a password');
+    const key = await this.key();
+    if (!key) throw new Error('The Vault is locked');
+    const u = new URL(pageUrl);
+    const id = crypto.randomUUID();
+    const payload: Payload = {
+      kind: 'login',
+      title: u.hostname.replace(/^www\./, ''),
+      fields: { username, password, url: u.origin, totp: '' },
+      notes: 'Made by ORVYN Apply',
+      updatedAt: new Date(this.io.now()).toISOString(),
+    };
+    await this.io.save(id, await encryptItem(key, id, payload));
+    await this.load(true);
   }
 
   // ---------------------------------------------------------------- saving a sign-in

@@ -1,20 +1,22 @@
 {
   "name": "@orvyn/extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite build --watch --mode development",
-    "build": "vite build && vite build -c vite.content.config.ts",
-    "build:dev": "vite build --mode development && vite build -c vite.content.config.ts --mode development",
+    "build": "vite build && vite build -c vite.content.config.ts && vite build -c vite.hand.config.ts",
+    "build:dev": "vite build --mode development && vite build -c vite.content.config.ts --mode development && vite build -c vite.hand.config.ts --mode development",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test",
     "test": "vitest run",
-    "build:store": "vite build --mode store && vite build -c vite.content.config.ts --mode store",
-    "build:e2e": "vite build --mode e2e && vite build -c vite.content.config.ts --mode e2e"
+    "build:own": "vite build --mode own && vite build -c vite.content.config.ts --mode own && vite build -c vite.hand.config.ts --mode own",
+    "build:store": "vite build --mode store && vite build -c vite.content.config.ts --mode store && vite build -c vite.hand.config.ts --mode store",
+    "build:e2e": "vite build --mode e2e && vite build -c vite.content.config.ts --mode e2e && vite build -c vite.hand.config.ts --mode e2e"
   },
   "dependencies": {
     "@orvyn/activity": "workspace:*",
+    "@orvyn/apply": "workspace:*",
     "@orvyn/capture": "workspace:*",
     "@orvyn/contracts": "workspace:*",
     "@orvyn/design-tokens": "workspace:*",

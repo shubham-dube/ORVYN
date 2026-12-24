@@ -15,6 +15,8 @@ const live = {
 const TARGETS: Record<string, { api: string; web: string }> = {
   production: live,
   store: live,
+  // mine: production, and may type as a real keyboard where a page ignores everything else (spec 0036, Safety)
+  own: live,
   development: { api: 'http://localhost:4000', web: 'http://localhost:3000' },
   e2e: { api: 'http://localhost:4100', web: 'http://localhost:3100' },
 };
@@ -31,9 +33,9 @@ function manifest(mode: string, t: { api: string; web: string }): Plugin {
       const ws = `${api.protocol === 'https:' ? 'wss' : 'ws'}://${api.host}`;
       const m = {
         manifest_version: 3,
-        name: mode === 'production' || mode === 'store' ? 'ORVYN' : `ORVYN (${mode})`,
+        name: ['production', 'store', 'own'].includes(mode) ? 'ORVYN' : `ORVYN (${mode})`,
         description: 'Keep, fill, find and remember anything on the web, and see where your day went.',
-        version: '0.2.0',
+        version: '0.3.0',
         minimum_chrome_version: '127',
         action: { default_popup: 'popup.html', default_title: 'ORVYN', default_icon: icons() },
         icons: icons(),
@@ -58,6 +60,8 @@ function manifest(mode: string, t: { api: string; web: string }): Plugin {
           'sidePanel',
           'idle',
           'webNavigation',
+          'tabGroups',
+          ...(mode === 'production' || mode === 'store' ? [] : ['debugger']),
         ],
         // every site, for filling, Recall and My Day (D-0020-1); passwords never go through a page's own script
         host_permissions: ['http://*/*', 'https://*/*'],
@@ -76,7 +80,7 @@ function manifest(mode: string, t: { api: string; web: string }): Plugin {
         // unpacked builds keep a fixed id so the API can allowlist it; the store gives its own
         ...(mode === 'store'
           ? {}
-          : { key: readKey(mode === 'production' ? 'prod-key.json' : 'dev-key.json') }),
+          : { key: readKey(mode === 'production' || mode === 'own' ? 'prod-key.json' : 'dev-key.json') }),
       };
       this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(m, null, 2) });
     },
@@ -101,7 +105,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: `dist/${mode}`,
       emptyOutDir: true,
-      sourcemap: mode !== 'production' && mode !== 'store',
+      sourcemap: !['production', 'store', 'own'].includes(mode),
       rollupOptions: {
         input: {
           popup: resolve(__dirname, 'popup.html'),

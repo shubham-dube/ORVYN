@@ -195,6 +195,9 @@ importers:
       '@orvyn/activity':
         specifier: workspace:*
         version: link:../../packages/activity
+      '@orvyn/apply':
+        specifier: workspace:*
+        version: link:../../packages/apply
       '@orvyn/capture':
         specifier: workspace:*
         version: link:../../packages/capture

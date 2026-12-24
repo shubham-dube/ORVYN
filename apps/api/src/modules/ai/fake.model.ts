@@ -30,9 +30,11 @@ export class FakeModel implements Model {
           ? assistant(text)
           : o.task === 'library.read'
             ? libraryRead(text, o.parts)
-            : o.task === 'mail.task'
-              ? { title: (/^Subject: (.*)$/m.exec(text)?.[1] ?? 'Mail').slice(0, 80), dueDate: null }
-              : { ok: true };
+            : o.task === 'apply.answer' || o.task === 'apply.pick'
+              ? applyWrite(text)
+              : o.task === 'mail.task'
+                ? { title: (/^Subject: (.*)$/m.exec(text)?.[1] ?? 'Mail').slice(0, 80), dueDate: null }
+                : { ok: true };
     return {
       text: typeof answer === 'string' ? answer : JSON.stringify(answer),
       inputTokens: Math.ceil(text.length / 4),
@@ -40,6 +42,20 @@ export class FakeModel implements Model {
       costUsd: this.costPerCall,
     };
   }
+}
+
+/** An application's words: the first thing done that the profile names, or nothing (spec 0036). */
+function applyWrite(text: string): unknown {
+  const did = /^\[(s\d+)\][^\n]*\n(?:(?!\[s\d).*\n)*?\s*- (.+)$/m.exec(text);
+  const list = /QUESTIONS\n(\[.*\])/.exec(text)?.[1];
+  const items = list ? (JSON.parse(list) as { i: number; options?: string[] }[]) : [];
+  return {
+    items: items.map((q) =>
+      did && !q.options
+        ? { i: q.i, answer: `I ${did[2]!.charAt(0).toLowerCase()}${did[2]!.slice(1)}.`, refs: [did[1]] }
+        : { i: q.i, answer: '', refs: [] },
+    ),
+  };
 }
 
 /** Reads a document with simple rules: a title, a category by words, an expiry date and an amount if it says so. */

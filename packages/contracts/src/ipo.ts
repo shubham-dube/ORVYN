@@ -495,16 +495,7 @@ export const LedgerEntryInput = z.object({
 export type LedgerEntryInput = z.infer<typeof LedgerEntryInput>;
 
 /** what a partner can say on their link: yes / can't / applying myself while bidding (spec 0035 §11), then the rest */
-export const PARTNER_ACTIONS = [
-  'yes',
-  'cant',
-  'own',
-  'applied',
-  'mandate',
-  'allotted',
-  'not_allotted',
-  'sold',
-] as const;
+export const PARTNER_ACTIONS = ['yes', 'cant', 'own', 'applied', 'mandate', 'allotted', 'not_allotted', 'sold'] as const;
 export const PartnerAction = z.object({
   action: z.enum(PARTNER_ACTIONS),
   lots: z.number().int().min(1).max(1000).optional(),

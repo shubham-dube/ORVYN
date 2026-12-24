@@ -26,6 +26,7 @@ export interface Ans extends ApplyAnswerView {
   file?: { fileId: string; name: string };
   decline?: boolean;
   hint?: string;
+  also?: string[];
   max: number;
 }
 /** What is sealed with one application. */

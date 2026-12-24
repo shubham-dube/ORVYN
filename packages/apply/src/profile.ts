@@ -24,7 +24,9 @@ export const plain = (s: string) =>
 
 /** A number I would only show off with is not a fact: the real one stays. */
 export const honest = (s: string) =>
-  s.replace(/\s*[·|;,(]?\s*\bbrag[- ]?safe\b:?[^·|;\n(]*(\([^)]*\))?/gi, '');
+  s
+    .replace(/\s*\(\s*brag\b[^)]*\)/gi, '')
+    .replace(/\s*[·|;,(]?\s*\bbrag[- ]?safe\b:?[^·|;\n(]*(\([^)]*\))?/gi, '');
 
 export function splitMd(md: string): Section[] {
   const out: Section[] = [];
@@ -274,12 +276,12 @@ export function relevant(sections: Section[], about: string, budget = 14_000): S
       const have = new Set(terms(`${s.title} ${s.title} ${s.text}`));
       let n = 0;
       for (const [t, c] of want) if (have.has(t)) n += 1 + Math.min(2, c - 1) * 0.5;
-      const work = /experience|internship|employment|project|achievement/i.test(`${s.path} ${s.title}`)
-        ? 1.3
-        : 1;
-      return { s, n: (n / Math.sqrt(300 + s.text.length)) * work };
+      const work = /experience|internship|employment|project|achievement/i.test(`${s.path} ${s.title}`);
+      // a short posting shares no words with me: what I have done still answers it, newest (first written) first
+      return { s, n: (n / Math.sqrt(300 + s.text.length)) * (work ? 1.3 : 1) || (work ? 1e-6 : 0) };
     })
     .sort((a, b) => b.n - a.n);
+  if (!scored.some((x) => x.n > 0)) scored.forEach((x) => (x.n = 1e-6));
   const out = new Set<Section>();
   let left = budget;
   for (const { s, n } of scored) {

@@ -40,6 +40,7 @@ import {
 import { createRoot } from 'react-dom/client';
 import { WEB_URL } from './config';
 import {
+  type ApplyPanel,
   type FoundDoc,
   type Glance,
   isLink,
@@ -50,6 +51,7 @@ import {
 } from './core';
 import { clock, dayPlan, type GlanceTask, type Row, span } from './day';
 import { DayTab, FillTab, get, PageTab, RecallTab, VaultTab } from './tabs';
+import { ApplyTab } from './apply/panel';
 import { Btn, Card, Empty, IconBtn, bare, searchBox, Skeleton } from './ui';
 import { addLabel, detail, featuresFor, KIND_LABEL, route, type ToSave, toSave, webPath } from './route';
 import { type Chip, understood } from './understood';
@@ -60,7 +62,7 @@ document.documentElement.dataset.phase = phaseAt(new Date());
 
 const ask = (req: Request) => chrome.runtime.sendMessage<Request, Status>(req);
 const rupees = (minor: number) => `₹${Math.round(minor / 100).toLocaleString('en-IN')}`;
-type Tab = 'today' | 'page' | 'fill' | 'vault' | 'recall' | 'day' | 'money' | 'inbox' | 'find';
+type Tab = 'today' | 'page' | 'fill' | 'vault' | 'recall' | 'day' | 'money' | 'inbox' | 'find' | 'apply';
 const spring = { type: 'spring', stiffness: 300, damping: 30 } as const;
 const panel = document.documentElement.dataset.surface === 'panel';
 
@@ -73,6 +75,7 @@ function Popup() {
   const [tick, setTick] = useState(0);
   const [pending, setPending] = useState(false);
   const [login, setLogin] = useState(false);
+  const [applyHere, setApplyHere] = useState(false);
   useEffect(() => {
     if (!s?.connected) return;
     // a sign-in page in front: open on the Vault
@@ -89,6 +92,15 @@ function Popup() {
       () => undefined,
     );
   }, [s?.connected, tick]);
+  const jobs = !!s?.connected && (s.me?.role === 'owner' || !!s.me?.entitlements.includes('jobs'));
+  useEffect(() => {
+    if (!jobs) return;
+    // the tab in front is an application: open on it
+    get<ApplyPanel>({ type: 'apply' }).then(
+      (a) => setApplyHere(!!a.here),
+      () => undefined,
+    );
+  }, [jobs]);
   useEffect(() => {
     if (!s?.connected) return;
     void get<Glance>({ type: 'glance' }).then(setGlance, () => undefined);
@@ -160,6 +172,7 @@ function Popup() {
   const can = (k: string) => s.me?.role === 'owner' || !!s.me?.entitlements.includes(k as never);
   const tabs: { id: Tab; label: string }[] = [
     ...(can('today') ? [{ id: 'today' as Tab, label: 'Today' }] : []),
+    ...(can('jobs') ? [{ id: 'apply' as Tab, label: 'Apply' }] : []),
     { id: 'page', label: 'Page' },
     ...(can('fill') ? [{ id: 'fill' as Tab, label: 'Fill' }] : []),
     ...(can('vault') ? [{ id: 'vault' as Tab, label: 'Vault' }] : []),
@@ -171,7 +184,13 @@ function Popup() {
   ];
   // a sign-in to save, or a sign-in page: the Vault; otherwise the day (the Inbox shows its count)
   const first =
-    (pending || login) && can('vault') ? 'vault' : can('today') ? 'today' : (tabs[0]?.id ?? 'inbox');
+    (pending || login) && can('vault')
+      ? 'vault'
+      : applyHere
+        ? 'apply'
+        : can('today')
+          ? 'today'
+          : (tabs[0]?.id ?? 'inbox');
   const tab: Tab = tabChoice ?? first;
   return (
     <Shell>
@@ -227,6 +246,7 @@ function Popup() {
         {tab === 'today' ? <TodayTab glance={glance} onDone={() => setTick((t) => t + 1)} /> : null}
         {tab === 'money' ? <MoneyTab glance={glance} /> : null}
         {tab === 'find' ? <FindTab /> : null}
+        {tab === 'apply' ? <ApplyTab /> : null}
         {tab === 'page' ? <PageTab canDrop={can('drop')} canThink={can('assistant')} /> : null}
         {tab === 'fill' ? <FillTab /> : null}
         {tab === 'vault' ? <VaultTab onSaved={() => setTick((t) => t + 1)} /> : null}

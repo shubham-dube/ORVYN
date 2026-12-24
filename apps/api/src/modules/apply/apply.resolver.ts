@@ -115,6 +115,15 @@ interface Item {
   f: ApplyField;
   options: string[];
 }
+const HEARD = [
+  'Career Site',
+  'Careers page',
+  'Company website',
+  'Corporate website',
+  'Job board',
+  'Internet',
+  'Other',
+];
 const WORDS = { short: 60, normal: 120, long: 200 } as const;
 
 /** Which answer goes in which field (spec 0036, "How a field gets its answer"): rules first, AI last, me after that. */
@@ -294,6 +303,10 @@ the job's country, or null when the page does not say. needs: the 4 to 7 things 
         give({
           value,
           source: by.source,
+          also:
+            /hear|learn|find|source|referral/i.test(f.label) && by.value === c.profile.prefs.heard
+              ? HEARD
+              : undefined,
           from: by.from,
           hint: ['city', 'university', 'state'].includes(factKeyFor(f.label) ?? '')
             ? [known.facts.state, known.facts.country].filter(Boolean).join('|')

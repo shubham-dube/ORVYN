@@ -9,6 +9,7 @@ import {
   extractLinks,
   factKeyFor,
   forWriting,
+  honest,
   groundProblems,
   isPromise,
   jobKey,
@@ -200,6 +201,9 @@ describe('the master file', () => {
       '4.1 NORTHWIND | SDE Intern',
     );
     expect(relevant(p.sections, 'Kubernetes').some((s) => s.careful)).toBe(false);
+    // a posting that shares no words with me still gets what I have done
+    expect(relevant(p.sections, 'zebra').map((s) => s.title)).toContain('4.1 NORTHWIND | SDE Intern');
+    expect(honest('**Stipend:** 20,000 a month (brag: 45,000)')).toBe('**Stipend:** 20,000 a month');
   });
   it('keeps other people’s and private lines away from AI', () => {
     const t = splitMd(MD)

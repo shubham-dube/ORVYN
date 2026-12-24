@@ -468,6 +468,8 @@ export type ApplyFill = {
   value: string;
   /** settles near matches in a list: my state, my country */
   hint?: string;
+  /** other words for the same, tried in a list that shows nothing until something is typed */
+  also?: string[];
   values?: string[];
   decline?: boolean;
   file?: { fileId: string; name: string };

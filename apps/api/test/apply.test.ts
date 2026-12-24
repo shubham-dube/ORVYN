@@ -443,7 +443,7 @@ describe('sending (AC3, AC9, AC10)', () => {
     const a = await toLast();
     await post(`/apply/applications/${a.id}/sent`);
     await set(auto);
-    fake.handlers['apply.job'] = ((old) => (t: string, p: never) => ({
+    fake.handlers['apply.job'] = ((old) => (t: string, p: any[]) => ({
       ...(old(t, p) as object),
       role: `SDE ${n - 1}`,
     }))(fake.handlers['apply.job']!);

@@ -21,6 +21,7 @@ import type { VaultKeys } from '@orvyn/vault-crypto';
 import { API_URL, VERSION, WEB_URL } from './config';
 import {
   type Answer,
+  type ApplyPanel,
   badgeText,
   captureMutations,
   Client,
@@ -50,6 +51,7 @@ import { applyMap, plan } from './match';
 import { featuresFor, route, saves, type ToSave, toSave, webPath } from './route';
 import type { PageApi } from './page/content';
 import { type Found, keepable, priceLine, Recall } from './recall';
+import { Conductor } from './apply/conductor';
 import { rewind, step, type TrackState } from './tracker';
 import { Vault, vaultMutation } from './vault';
 
@@ -103,6 +105,22 @@ const vault = new Vault({
   autoLockMin: async () => (await prefs()).autoLockMin,
   now: Date.now,
 });
+
+/** Apply (spec 0036): fills applications in the tab group "ORVYN Apply". */
+const conductor = new Conductor({
+  call: (m, p, b) => client.call(m, p, b),
+  file: (id) => client.file(id),
+  session,
+  vault: {
+    isOpen: () => vault.isOpen(),
+    loginFor: (url, email) => vault.loginFor(url, email),
+    keepLogin: (url, user, password) => vault.keepLogin(url, user, password),
+    generate: () => vault.generate(),
+  },
+});
+const applying = async () => {
+  if ((await client.isConnected()) && (await can('jobs'))) await conductor.tick();
+};
 
 let notifications: NotificationView[] = [];
 let ws: WebSocket | null = null;
@@ -251,6 +269,9 @@ async function onMessage(m: ServerMessage): Promise<void> {
       notifications = notifications.filter((n) => n.id !== m.id);
       chrome.notifications.clear(m.id);
       break;
+    case 'apply.changed':
+      void applying();
+      return;
     case 'session.revoked':
       await client.forget();
       break;
@@ -1084,6 +1105,7 @@ async function answer(req: DataRequest): Promise<unknown> {
     }
     case 'unlock':
       await vault.unlock(req.passphrase);
+      void applying(); // one may be waiting for it
       return true;
     case 'lock':
       await vault.lock();
@@ -1144,6 +1166,36 @@ async function answer(req: DataRequest): Promise<unknown> {
       await chrome.tabs.create({ url: new URL('/jobs', base).toString() });
       return true;
     }
+    case 'apply': {
+      const [home, tabs, v] = await Promise.all([
+        client.call<ApplyPanel>('GET', '/apply'),
+        conductor.tabs(),
+        (await can('vault')) ? vault.view(null).catch(() => null) : null,
+      ]);
+      const front = (await activeTab().catch(() => null))?.id;
+      const state = v?.state ?? 'none';
+      return {
+        ...home,
+        here: Object.entries(tabs).find(([, k]) => k.tabId === front)?.[0] ?? null,
+        open: Object.keys(tabs),
+        vault: state === 'off' ? 'none' : state,
+      } satisfies ApplyPanel;
+    }
+    case 'applyAdd':
+      return client.call('POST', '/apply/batches', { text: req.text, signIn: true });
+    case 'applyView':
+      return client.call('GET', `/apply/applications/${encodeURIComponent(req.id)}`);
+    case 'applyDo':
+      return client.call('POST', `/apply/applications/${encodeURIComponent(req.id)}/${req.what}`);
+    case 'applyAnswer':
+      return client.call('POST', `/apply/applications/${encodeURIComponent(req.id)}/answer`, {
+        answers: req.answers,
+        took: req.took,
+      });
+    case 'applyShow':
+      return conductor.show(req.id);
+    case 'applyMode':
+      return client.call('PUT', '/apply/settings', { mode: req.mode });
   }
 }
 
@@ -1431,6 +1483,7 @@ chrome.alarms.create('orvyn-live', { periodInMinutes: 1 });
 chrome.alarms.create('orvyn-beat', { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((a) => {
   void track();
+  void applying();
   if (a.name !== 'orvyn-live') return;
   if (!ws) void startLive();
   void flushQueue();

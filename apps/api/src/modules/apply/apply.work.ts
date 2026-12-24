@@ -331,12 +331,31 @@ export class ApplyWork {
     if (going) return this.lease(going, deviceId, { startedAt: going.startedAt ?? now });
     if (await this.holds(ownerId, s)) return null;
     let pick = queued[0]!;
-    if (pick.platform === 'linkedin' && (await this.linkedinToday(ownerId)) >= s.linkedinPerDay) {
+    if (pick.platform === 'linkedin' && !(await this.linkedinOk(ownerId, s))) {
       const other = queued.find((q) => q.platform !== 'linkedin');
       if (!other) return null;
       pick = other;
     }
     return this.lease(pick, deviceId, { startedAt: now });
+  }
+
+  /** Within my daily number, and LinkedIn has shown no warning today. */
+  private async linkedinOk(ownerId: string, s: ApplySettings): Promise<boolean> {
+    if ((await this.linkedinToday(ownerId)) >= s.linkedinPerDay) return false;
+    const { start } = await this.clock(ownerId);
+    const [w] = await this.db
+      .select({ id: applyApplications.id })
+      .from(applyApplications)
+      .where(
+        and(
+          eq(applyApplications.ownerId, ownerId),
+          eq(applyApplications.platform, 'linkedin'),
+          gte(applyApplications.startedAt, start),
+          sql`${applyApplications.stops} ? 'warning'`,
+        ),
+      )
+      .limit(1);
+    return !w;
   }
 
   async linkedinToday(ownerId: string): Promise<number> {
@@ -529,6 +548,7 @@ export class ApplyWork {
           label: f.label,
           value: use.value,
           ...(use.hint ? { hint: use.hint } : {}),
+          ...(use.also ? { also: use.also } : {}),
           ...(f.type === 'multi' ? { values: use.value.split(' | ') } : {}),
           ...(use.decline ? { decline: true } : {}),
           ...(use.file ? { file: use.file } : {}),
@@ -857,7 +877,19 @@ export class ApplyWork {
         if (!legalKind(f) && !isPromise(f)) out.push({ label: f.label, value: f.value });
       }
       if (b.last) b.last.sig = pageSig(req.page);
-      return { set: { changed: app.changed + fixed }, out };
+      // I answered everything it asked, in the tab itself: it goes on
+      const on =
+        app.state === 'needs_me' &&
+        ['question', 'legal', 'promise'].includes(app.need ?? '') &&
+        !Object.keys(b.open).length;
+      if (on) b.round = { sig: '', n: 0 };
+      return {
+        set: {
+          changed: app.changed + fixed,
+          ...(on ? { state: 'queued' as const, need: null, reason: 'Goes on in Chrome' } : {}),
+        },
+        out,
+      };
     });
     return r.out.map((x) => ({ ...x, company: r.app.company, country: r.app.country }));
   }
