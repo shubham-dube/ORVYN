@@ -6,7 +6,7 @@
 
 ## Context
 
-Job applications should be filled in the founder's own Chrome, sign-in included, up to a Submit only they press. JobOS did
+Job applications should be filled in the founder's own Chrome, sign-in included, up to Submit. JobOS did
 the filling from a separate browser profile and a server on the PC. ADR-0017 asks for a click for every password filled.
 
 ## Decision
@@ -19,11 +19,16 @@ the filling from a separate browser profile and a server on the PC. ADR-0017 ask
 - **LinkedIn: ORVYN opens the links I pasted and presses Apply too**, then goes on at the employer's site. An Easy Apply
   form is filled up to Submit. One link at a time, at a person's pace, with a daily limit, and it stops for the day at any
   warning or check. Nothing is done to hide the automation: no changed fingerprint, no evasion.
-- **Submit is always mine.** The extension has no command that submits.
+- **Submit is mine, or my rules'** (changed the same day; first it was always mine). It starts with me pressing it. I can
+  allow sending by rule; the server checks the rules and gives a permit that works once, for one page. No other click can
+  send, AI never holds a permit, and a send without a confirmation is never repeated.
+- **AI writes answers to win the job, from my real facts only.** Code checks each claim against my profile.
 
 ## Consequences
 
 - LinkedIn's rules do not allow extensions that automate activity, and it may restrict the account. The founder knows this
   and accepts it. A slow pace lowers the load; it does not make it allowed.
 - Someone at the unlocked Chrome can have a batch sign in to saved sites. The Vault's auto-lock bounds that.
+- An application sent by rule can't be taken back. The wait before sending, the limits and starting in Review bound that.
+- "AI never acts silently" (AGENTS.md, rule 4) holds: I set the rule, there is a wait with Stop, and all of it is shown.
 - `chrome.debugger` is needed for the few controls that ignore scripts, so Apply ships in the founder's build only.

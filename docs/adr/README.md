@@ -27,4 +27,4 @@
 | [0027](0027-allotment-checks.md)                   | Allotment checks ask the registrars' own endpoints; PANs sealed                       | Accepted |
 | [0028](0028-ipo-sources-research-estimate.md)      | IPO figures from several public sources; research and estimate cite them              | Accepted |
 | [0029](0029-ipo-book-import-export.md)             | The IPO Book: computed from the Pool; Excel import is a preview that never overwrites | Accepted |
-| [0031](0031-apply-in-my-own-browser.md)            | Job applications filled in my own Chrome; Submit is always mine                       | Accepted |
+| [0031](0031-apply-in-my-own-browser.md)            | Job applications filled in my own Chrome; sent by me or my rules                      | Accepted |

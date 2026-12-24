@@ -1,12 +1,12 @@
-# 0036 — Apply: from a job link to a form that only needs my Submit
+# 0036 — Apply: from a job link to a sent application
 
 Status: **Approved** 2026-12-24 · Step 0 (the proof) built in `proofs/apply` · Builds on specs 0004 (Vault), 0017 (inbox),
 0020 (extension). ADR-0031.
 
 ## Goal
 
-**I paste job links. ORVYN opens each in my own Chrome, signs in, fills every page, and stops at Submit. I read, fix and
-press Submit.** When it can't go on, it says exactly what it needs, I do that one thing in the tab, and it continues.
+**I paste job links. ORVYN opens each in my own Chrome, signs in, fills every page, and either stops at
+Submit for me or sends it, as my settings say.** When it can't go on, it says exactly what it needs, I do that one thing in the tab, and it continues.
 
 The promise is not "every site works unattended". It is: **every link ends in a clear state, and nothing is lost.**
 
@@ -79,6 +79,9 @@ stateDiagram-v2
   needs_me --> filling: Continue
   filling --> ready: last page, Submit in sight
   ready --> submitted: I press Submit
+  ready --> sending: my auto-submit rules pass
+  sending --> submitted: the site confirms
+  sending --> needs_me: no confirmation
   ready --> expired: site timed out
   expired --> queued
 ```
@@ -91,13 +94,23 @@ and goes to `needs_me`. It never loops.
 
 1. **Fact** from my profile, by rule (name, phone, degree, notice period).
 2. **Preference** I set (expected pay per currency, relocation, sponsorship, "prefer not to say").
-3. **Answer bank**: the same question, answered before.
+3. **Answer bank**, by meaning, not only by the same words. "Notice period?" and "How soon can you join?" are one
+   question. AI matches the question and the options; the answer itself is mine.
 4. **AI match**: sees the label, the options and the _names_ of my facts, not their values (as Magic fill does today).
-5. **AI draft** for open questions ("Why us?"), from my profile and the job text only. Always marked for me to read.
+5. **AI answer**, written for this job: it reads the job description, finds what they want, and picks the parts of my
+   profile that show it best.
 6. **Ask me.** Once. The answer goes to the bank.
 
-Never guessed: anything without a source. Legal agreements follow a setting; arbitration, background checks and
-non-competes always ask.
+**An AI answer argues my case; it does not change my facts.** Every claim points at the line of my profile it came from,
+and code refuses a number, employer, date or skill that is not there. An answer that would need one becomes a question.
+
+**What it learns.** Each answer I give or correct is kept with the question, the employer and the date. A fact is reused
+everywhere; an answer about one employer ("Why us?", "worked here before?") is an example for the next one, never copied.
+When I change an AI answer, the change is kept as an example of how I want to sound. One place shows, edits and deletes
+all of it.
+
+**Always mine:** arbitration, background checks and non-competes, unless I set a standing answer per kind; and anything
+without a source.
 
 A form may ask me to promise that the words are my own, or that no AI was used (Canonical does). That promise is never
 given for me, and nothing is drafted on that form.
@@ -138,12 +151,54 @@ account (setting: ask or always).
 
 Pressing **Start** on a batch allows the Vault to fill for that batch: exact saved host, https, top frame (ADR-0031).
 
-## Submit is mine
+## Submit: by me, or by my rules
 
-- The extension has no command that submits. Before any click, a guard refuses a control that reads or behaves as a final
-  submit. If Next and Submit can't be told apart, it stops and asks.
-- `ready` tabs show a side panel: every answer, where it came from, drafts and low-confidence ones first.
-- After I press Submit, the confirmation page (and later the mail) marks it `submitted`. If unsure, it asks me.
+| Mode             | What happens                                                               |
+| ---------------- | -------------------------------------------------------------------------- |
+| **Review**       | Every application stops at `ready`. The mode it starts in                  |
+| **Auto if sure** | Sent by itself when every rule below passes; the rest stop at `ready`      |
+| **Paused**       | Nothing opens, fills or is sent; takes effect at once, also from the phone |
+
+The rules, checked on the server just before sending. The first five can't be switched off:
+
+1. Every required field is filled, read back, and the site shows no error.
+2. Every answer has a source.
+3. No legal agreement without my standing answer, and no "I used no AI" promise on the form.
+4. Not a duplicate: same job, or the same role at the same employer within 60 days.
+5. The page is known for certain to be the last, and one button is certainly Submit.
+6. AI answers: _none_ · _short ones_ · _any_ (my setting; starts at none).
+7. The platform is trusted: 10 reviewed applications in a row that I sent without a correction (the number is mine).
+8. Limits: 25 a day, 2 per employer a day, my hours.
+
+Then it waits 60 seconds (my setting) with **Stop** on the phone and in Chrome, and sends. LinkedIn Easy Apply has its own
+switch, off.
+
+**The one way to send.** The server gives a permit for one application and one page, valid once and for two minutes. Only
+the send command takes it; every other click still refuses a Submit. AI has neither. If the site does not confirm, it asks
+me and **never presses twice**.
+
+**I always know what was written.** Each application, sent or not, keeps every question, its answer, its source, and AI's
+answers marked, with the page as it was sent. A daily summary lists what went out.
+
+## Settings
+
+All in one screen, web and phone, and in force from the next page filled:
+
+| Group   | Settings                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------- |
+| Submit  | Mode, wait before sending, AI answers allowed, trust number, on or off per platform                |
+| Answers | AI writes: _always_, _only when asked_, _never_; tone and length; standing answers for legal kinds |
+| Asking  | Ask before opening the tab again, or keep going with other links; which device is told             |
+| Pace    | Per day, per employer, my hours, tabs at once, LinkedIn per day                                    |
+| Account | New accounts always or ask; Google first or own login                                              |
+| Resume  | Which one for which role                                                                           |
+
+## Measuring
+
+Per platform and over time: links that reached the form, reached `ready` without me, questions asked, answers I
+corrected, time, AI cost, sent by me or by rule, and what came back (reply, interview, rejection, from the inbox). After
+enough applications it suggests a change ("Greenhouse: 10 clean in a row. Send these by itself?"). It never changes a
+setting by itself.
 
 ## Tabs
 
@@ -154,13 +209,13 @@ Pressing **Start** on a batch allows the Vault to fill for that batch: exact sav
 
 ## Where links lead
 
-| Kind                                               | Plan                                                                                                                  |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Greenhouse, Lever, Ashby, Workable, Google Forms   | First: mostly one page, no account                                                                                    |
-| Workday                                            | Second: account per employer, many pages, repeated sections                                                           |
-| Oracle, Eightfold, SmartRecruiters, SuccessFactors | Third, in the order my own links need                                                                                 |
-| Unknown career sites                               | The general loop, then a playbook if it comes up often                                                                |
-| LinkedIn (37 of my 62 links)                       | ORVYN opens the pasted link and presses Apply, then goes on at the employer's page. Easy Apply is filled up to Submit |
+| Kind                                               | Plan                                                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Greenhouse, Lever, Ashby, Workable, Google Forms   | First: mostly one page, no account                                                                                                                   |
+| Workday                                            | Second: account per employer, many pages, repeated sections                                                                                          |
+| Oracle, Eightfold, SmartRecruiters, SuccessFactors | Third, in the order my own links need                                                                                                                |
+| Unknown career sites                               | The general loop, then the vision step, then me; a playbook if it comes up often                                                                     |
+| LinkedIn (37 of my 62 links)                       | ORVYN opens the pasted link and presses Apply, then goes on at the employer's page. Easy Apply is filled up to Submit; sending it has its own switch |
 
 LinkedIn does not allow extensions that automate activity and may restrict the account; I accept that (ADR-0031). One link
 at a time, at a person's pace, with a daily limit, and it stops for the day at any warning or check. It does not hide what
@@ -169,7 +224,7 @@ it is.
 ## Safety
 
 - A page, a job text and a mail are data, never instructions. AI has no "click", "submit" or "send" of its own: it returns
-  a match, a draft or a numbered choice, and code checks it.
+  a match, an answer or a numbered choice, and code checks it.
 - My details go only to the application's own site and its known platform hosts, checked again before each page is filled.
 - Answers and screenshots are sealed per person and deleted 30 days after the application closes. Screenshots hide password
   fields.
@@ -185,33 +240,43 @@ Tables, all owner-scoped: `apply_batches`, `apply_applications` (link, resolved 
 `POST /apply/questions/:id/answer` · extension only: `POST /apply/work/next`, `POST /apply/work/:id/result`, each with a
 lease so two Chromes never take the same one. New module `apply`, off by default.
 
+## The real thing, not the proof
+
+`proofs/apply` is thrown away. Apply is part of ORVYN: a screen on web and phone (links, applications, what was written,
+settings, numbers) and a view in the extension's side panel beside the form, in Ink & Paper (ADR-0020). The screens are
+drawn and approved before they are built.
+
 ## Build order
 
-| Step | What                                                                                                                | Done when                                                                             |
-| ---- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 0    | **Proof, thrown away after:** the extension takes one Greenhouse and one Workday link to the last page in my Chrome | Custom dropdown, resume upload and a background tab all work, or we change the design |
-| 1    | Master .md → facts, preferences, answer bank, resumes                                                               | I confirm the profile once and never retype it                                        |
-| 2    | Queue, conductor, page loop, submit guard, side panel; the simple platforms                                         | 10 real links reach `ready`                                                           |
-| 3    | Questions on the phone, notifications, resume after a crash                                                         | Chrome closed in the middle loses nothing                                             |
-| 4    | Sign-in, accounts, emailed codes; Workday                                                                           | A new Workday employer needs me only for a CAPTCHA                                    |
-| 5    | Vision step, more playbooks, health per platform                                                                    | See the target below                                                                  |
+| Step | What                                                                                                  | Done when                                                                             |
+| ---- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 0    | **Proof, thrown away after:** one Greenhouse and one Workday link to the last page in my Chrome       | Custom dropdown, resume upload and a background tab all work, or we change the design |
+| 1    | The screens designed; master .md → facts, preferences, answer bank, resumes; settings                 | I confirm the profile once and never retype it                                        |
+| 2    | Queue, conductor, page loop, side panel; AI match and answers; the simple platforms; Review mode only | 10 real links reach `ready`, and I can read everything written                        |
+| 3    | Questions on the phone, notifications, resume after a crash, measuring                                | Chrome closed in the middle loses nothing                                             |
+| 4    | **Auto if sure**, for platforms that earned it                                                        | 10 sent by rule, none I would have changed                                            |
+| 5    | Sign-in, accounts, emailed codes; Workday; LinkedIn                                                   | A new Workday employer needs me only for a CAPTCHA                                    |
+| 6    | Vision step for unknown sites, more playbooks                                                         | See the target below                                                                  |
 
 ## Acceptance criteria
 
 - [ ] AC1 Pasting the 62-link text makes one application per distinct link.
 - [ ] AC2 Every application ends or waits in a named state with a reason; none is "filling" past its time limit.
-- [ ] AC3 No test page, including one whose Submit has no text, is ever submitted by the extension.
+- [ ] AC3 No test page, including one whose Submit has no text, is ever submitted without a permit; a permit works once.
 - [ ] AC4 Every filled value has a source; one without a source is a question.
 - [ ] AC5 Killing the service worker or Chrome on page 2 resumes without a duplicate account or a wrong answer.
 - [ ] AC6 Passwords never appear in an API request, log, AI call or screenshot (test).
 - [ ] AC7 Of my 62 links, those on step-2 platforms reach `ready` at least 8 times in 10 without me, questions aside.
+- [ ] AC8 An AI answer with a number, employer, date or skill that is not in my profile is refused (test).
+- [ ] AC9 Each auto-submit rule, failing alone, stops the application at `ready` (test).
+- [ ] AC10 Stop or Paused during the wait means nothing is sent.
 
 AC7's number is a target. Nothing has been measured on this design yet.
 
 ## Not in this spec
 
-Finding and scoring jobs, tailored resumes (JobOS does both; it can hand links over later), pressing Submit for me, solving
-CAPTCHAs, LinkedIn or Naukri automation, a cloud browser.
+Finding and scoring jobs, tailored resumes (JobOS does both; it can hand links over later), solving
+CAPTCHAs, Naukri, LinkedIn beyond the links I paste, a cloud browser.
 
 ## What step 0 showed (2026-12-24)
 
@@ -231,7 +296,7 @@ form can take a file and remove its upload box; the page as it is afterwards dec
 
 A tab hidden for five and a half minutes still went on to Submit (local copy, headless Chromium).
 
-Still open for step 0: Workday past the wall, in my own Chrome.
+The founder ran it in their own Chrome: it worked, and stopped for questions the rules could not answer.
 
 ## Decisions (the founder, 2026-12-24)
 
@@ -239,3 +304,7 @@ Still open for step 0: Workday past the wall, in my own Chrome.
 - **Q2** Vault filling after one Start per batch: yes.
 - **Q3** LinkedIn: ORVYN presses Apply too, at a person's pace.
 - **Q4** New accounts: always, listed in the batch.
+- **Q5** Submit: may be sent without me, by settings I can change at any time.
+- **Q6** Answers: AI writes them from the job description to give me the best chance, learns from my past answers, and
+  shows me what it wrote.
+- **Q7** The extension of step 0 is a prototype; the real one is designed properly.
