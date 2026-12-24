@@ -334,6 +334,72 @@ describe('the Book (spec 0035 §10, AC8)', () => {
   it('a file that isn’t a sheet is refused', async () => {
     expect((await upload(me, Buffer.from('not a spreadsheet'), 'x.xlsx')).status).toBe(400);
   });
+
+  it('my own application is a row too: Me, with my sale, no share, and round-trips', async () => {
+    await api(me, 'PUT', `/ipo/issues/${issue.id}/decision`, { decision: 'applied' });
+    const sale = await api(me, 'PUT', `/ipo/issues/${issue.id}/mine`, {
+      allottedLots: 1,
+      soldPrice: 120,
+      saleCosts: 20,
+    });
+    expect(sale.body).toEqual({ decision: 'allotted' });
+    expect((await api(me, 'GET', `/ipo/issues/${issue.id}`)).body.decision).toBe('allotted');
+    const b = (await api<BookView>(me, 'GET', '/ipo/book')).body;
+    expect(b.rows.map((r) => [r.person, r.mine, r.outcome])).toEqual([
+      ['Me', true, 'sold'],
+      ['Priya', false, 'not_allotted'],
+      ['Ravi', false, 'sold'],
+    ]);
+    const mine = b.rows[0]!;
+    // 150 shares × (₹120 − ₹100) − ₹20 = ₹2,980; no partner, so no share
+    expect(mine).toMatchObject({
+      applicationId: `me:${issue.id}`,
+      partnerId: null,
+      lots: 1,
+      appliedMinor: 1_500_000,
+    });
+    expect(mine).toMatchObject({ gainMinor: 298_000, shareMinor: null, netMinor: 298_000 - mine.costsMinor });
+    expect(b.people[0]).toEqual({ id: 'me', name: 'Me' });
+    expect(b.totals.gainMinor).toBe(450_000 + 298_000);
+    expect((await api<BookView>(me, 'GET', '/ipo/book?person=me')).body.rows.map((r) => r.person)).toEqual([
+      'Me',
+    ]);
+
+    // exported and brought back: all three already there
+    const p = await upload(me, (await download(me)).bytes, 'orvyn-ipo-book.xlsx');
+    expect(p.body.counts).toMatchObject({ add: 0, same: 3 });
+    expect(p.body.rows.find((r) => r.person === 'Me')).toMatchObject({ mine: true, action: 'same' });
+    await api(me, 'DELETE', `/ipo/book/imports/${p.body.id}`);
+  });
+
+  it('“Me” or “Myself” in a sheet is my own application, never a new person; it can be taken back', async () => {
+    const p = (
+      await upload(
+        me,
+        await sheet([
+          ['IPO', 'Person', 'Lots', 'Gain'],
+          ['Gamma Ltd', 'Myself', 2, 500],
+        ]),
+        'mine.xlsx',
+      )
+    ).body;
+    expect(p.rows[0]).toMatchObject({ mine: true, partner: 'found', action: 'add' });
+    expect(p.counts).toMatchObject({ add: 1, newPeople: 0, newIpos: 1 });
+    await api(me, 'POST', `/ipo/book/imports/${p.id}/confirm`);
+    const row = (await api<BookView>(me, 'GET', '/ipo/book?person=me')).body.rows.find(
+      (r) => r.ipo === 'Gamma Ltd',
+    );
+    expect(row).toMatchObject({ mine: true, lots: 2, allottedLots: 2, gainMinor: 50_000, outcome: 'sold' });
+    const people = (await api(me, 'GET', '/ipo/pool/partners')).body as any[];
+    expect(people.map((x) => x.name)).not.toContain('Myself');
+    // my figures on my own private IPO are mine alone
+    expect((await api(friend, 'PUT', `/ipo/issues/${row!.issueId}/mine`, { soldPrice: 1 })).status).toBe(404);
+    await api(me, 'DELETE', `/ipo/book/imports/${p.id}`);
+    expect((await api<BookView>(me, 'GET', '/ipo/book?person=me')).body.rows.map((r) => r.ipo)).toEqual([
+      'Nexa Industries Ltd',
+    ]);
+    expect(await db.select().from(ipoIssues).where(eq(ipoIssues.name, 'Gamma Ltd'))).toEqual([]);
+  });
 });
 
 describe('the partner’s link: Yes, Can’t, Applying myself, then Applied (spec 0035 §11, AC9)', () => {

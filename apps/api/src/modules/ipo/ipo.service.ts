@@ -9,6 +9,7 @@ import {
   IpoSettings,
   type IpoSubscription,
   type ManualFigures,
+  type MySale,
   type NewIssue,
   TODAY_TASK,
 } from '@orvyn/contracts';
@@ -621,6 +622,39 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     ])
       await this.notify.dismissByKey(ownerId, `ipo:${reason}`);
     return { decision, taskId };
+  }
+
+  /**
+   * My own application's figures for the Book (spec 0035 §10): lots bid and allotted, and the sale. Saying how many I
+   * got moves the decision to Allotted or Not allotted (through `decide`, so the Today task is ticked).
+   */
+  async setMine(ownerId: string, issueId: string, b: MySale) {
+    const [old] = await this.db
+      .select()
+      .from(ipoDecisions)
+      .where(and(eq(ipoDecisions.ownerId, ownerId), eq(ipoDecisions.issueId, issueId)));
+    const allotted = b.allottedLots !== undefined ? b.allottedLots : (old?.allottedLots ?? null);
+    const sold = b.soldPrice !== undefined ? b.soldPrice : (old?.soldPrice ?? null);
+    const next: IpoDecision =
+      allotted === 0
+        ? 'not_allotted'
+        : (allotted ?? 0) > 0 || sold !== null
+          ? 'allotted'
+          : old?.decision === 'applying' || old?.decision === 'skipped' || !old
+            ? 'applied'
+            : old.decision;
+    if (next !== old?.decision) await this.decide(ownerId, issueId, next);
+    await this.db
+      .update(ipoDecisions)
+      .set({
+        ...(b.lots !== undefined ? { lots: b.lots } : {}),
+        allottedLots: sold !== null && allotted === null ? 1 : allotted,
+        soldPrice: allotted === 0 ? null : sold,
+        ...(b.saleCosts !== undefined ? { saleCostsMinor: Math.round(b.saleCosts * 100) } : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(ipoDecisions.ownerId, ownerId), eq(ipoDecisions.issueId, issueId)));
+    return { decision: next };
   }
 
   /** "Apply for X IPO", due on the close day at the apply-by time, reminded that morning and half an hour before. */

@@ -24,6 +24,7 @@ import {
   IpoDecisionBody,
   type IpoDecision,
   ManualFigures,
+  MySale,
   NewIssue,
   NewRound,
   PartnerAction,
@@ -208,6 +209,17 @@ export class IpoController {
     await this.ipo.visible(a.userId, issueId);
     await this.ipo.clearFigures(issueId);
     return { ok: true };
+  }
+
+  /** My own application's lots, allotment and sale, for the Book (spec 0035 §10). */
+  @Put('issues/:id/mine')
+  async mySale(
+    @Auth() a: AuthContext,
+    @Param('id', id) issueId: string,
+    @Body(new ZodPipe(MySale)) b: MySale,
+  ) {
+    await this.ipo.visible(a.userId, issueId);
+    return this.ipo.setMine(a.userId, issueId, b);
   }
 
   @Put('issues/:id/star')

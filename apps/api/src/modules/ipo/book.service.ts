@@ -11,19 +11,35 @@ import {
   type BookQuery,
   type BookRow,
   type BookView,
+  type IpoDecision,
+  ME_WORDS,
   PartnerFields,
 } from '@orvyn/contracts';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { badRequest, notFound } from '../../common/errors';
 import { DB, type Db } from '../../db/db.module';
 import { AiService } from '../ai/ai.service';
-import { ipoApplications, ipoBookImports, ipoIssues, ipoPartners, ipoRounds } from './ipo.schema';
+import { HoldsService } from '../money/holds.service';
+import {
+  ipoApplications,
+  ipoBookImports,
+  ipoChecks,
+  ipoDecisions,
+  ipoIssues,
+  ipoPartners,
+  ipoRounds,
+} from './ipo.schema';
+import { minLots } from './odds';
 import { outcome, PoolService } from './pool.service';
 import { companyKey } from './registrars';
 
 const P = (rupees: number) => Math.round(rupees * 100);
 const DID_APPLY = ['applied', 'mandate', 'allotted', 'not_allotted', 'sold', 'settled'];
+/** my own decisions that mean I got a bid in */
+const MY_APPLIED: IpoDecision[] = ['applied', 'allotted', 'not_allotted'];
+type Decision = typeof ipoDecisions.$inferSelect;
+type Issue = typeof ipoIssues.$inferSelect;
 const MAX_ROWS = 2000;
 
 /** Header words → field. The Book's own export headers come first, so an export maps back exactly. */
@@ -99,6 +115,7 @@ const date = (s: string | undefined): string | null => {
   const y = m[3]!.length === 2 ? `20${m[3]}` : m[3]!;
   return `${y}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
 };
+const isMe = (s: string) => (ME_WORDS as readonly string[]).includes(norm(s));
 const personKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 const MAP_SYSTEM = `You map the columns of a person's own IPO record sheet to fields. You see only each column's header
@@ -123,6 +140,7 @@ export class BookService {
     @Inject(DB) private readonly db: Db,
     private readonly pool: PoolService,
     private readonly ai: AiService,
+    private readonly holds: HoldsService,
   ) {}
 
   // ---------------------------------------------------------------- the table
@@ -133,7 +151,7 @@ export class BookService {
     const rows = all.filter(
       (r) =>
         (q.year === undefined || year(r) === q.year) &&
-        (q.person === undefined || r.partnerId === q.person) &&
+        (q.person === undefined || (q.person === 'me' ? r.mine : r.partnerId === q.person)) &&
         (q.outcome === undefined || r.outcome === q.outcome),
     );
     const sum = (f: (r: BookRow) => number | null) => rows.reduce((s, r) => s + (f(r) ?? 0), 0);
@@ -142,7 +160,7 @@ export class BookService {
     const gain = sum((r) => r.gainMinor);
     const costs = sum((r) => r.costsMinor);
     const shares = sum((r) => r.shareMinor);
-    const people = new Map(all.map((r) => [r.partnerId, r.person]));
+    const people = new Map(all.filter((r) => !r.mine).map((r) => [r.partnerId!, r.person]));
     return {
       rows,
       totals: {
@@ -156,27 +174,45 @@ export class BookService {
         netMinor: gain - costs - shares,
       },
       years: [...new Set(all.map(year).filter((y): y is number => y !== null))].sort((a, b) => b - a),
-      people: [...people].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+      // Me first, then everyone by name
+      people: [
+        ...(all.some((r) => r.mine) ? [{ id: 'me', name: 'Me' }] : []),
+        ...[...people].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+      ],
     };
   }
 
   private async rows(ownerId: string): Promise<BookRow[]> {
-    const [apps, rounds, partners] = await Promise.all([
+    const [apps, rounds, partners, decisions] = await Promise.all([
       this.db
         .select()
         .from(ipoApplications)
         .where(and(eq(ipoApplications.ownerId, ownerId), inArray(ipoApplications.status, DID_APPLY))),
       this.db.select().from(ipoRounds).where(eq(ipoRounds.ownerId, ownerId)),
       this.db.select().from(ipoPartners).where(eq(ipoPartners.ownerId, ownerId)),
+      this.db
+        .select()
+        .from(ipoDecisions)
+        .where(and(eq(ipoDecisions.ownerId, ownerId), inArray(ipoDecisions.decision, MY_APPLIED))),
     ]);
-    if (!apps.length) return [];
-    const issueIds = [...new Set(rounds.map((r) => r.issueId))];
+    if (!apps.length && !decisions.length) return [];
+    const issueIds = [...new Set([...rounds.map((r) => r.issueId), ...decisions.map((d) => d.issueId)])];
     const issues = await this.db.select().from(ipoIssues).where(inArray(ipoIssues.id, issueIds));
-    // each round's fees and its part of card cash, split evenly over its applied rows
+    // each round's fees and its part of card cash, split evenly over the IPO's applied rows (mine included)
     const summaries = new Map((await this.pool.rounds(ownerId)).map((s) => [s.id, s]));
-    const perRound = new Map<string, number>();
-    for (const a of apps) perRound.set(a.roundId, (perRound.get(a.roundId) ?? 0) + 1);
+    const issueOfRound = new Map(rounds.map((r) => [r.id, r.issueId]));
+    const perIssue = new Map<string, number>();
+    for (const a of apps) {
+      const i = issueOfRound.get(a.roundId);
+      if (i) perIssue.set(i, (perIssue.get(i) ?? 0) + 1);
+    }
+    for (const d of decisions) perIssue.set(d.issueId, (perIssue.get(d.issueId) ?? 0) + 1);
+    const costsOf = (issueId: string) => {
+      const r = rounds.find((x) => x.issueId === issueId);
+      return r ? Math.round((summaries.get(r.id)?.costsMinor ?? 0) / (perIssue.get(issueId) ?? 1)) : 0;
+    };
     const out: BookRow[] = [];
+    if (decisions.length) out.push(...(await this.myRows(ownerId, decisions, issues, rounds, costsOf)));
     for (const a of apps) {
       const r = rounds.find((x) => x.id === a.roundId);
       const i = r && issues.find((x) => x.id === r.issueId);
@@ -185,8 +221,7 @@ export class BookService {
       const price = i.priceMax;
       // the same sums as the rounds, so the Book always equals them
       const { gain, share } = outcome(a, i, p);
-      const roundCosts = summaries.get(r.id)?.costsMinor ?? 0;
-      const costs = Math.round(roundCosts / (perRound.get(r.id) ?? 1));
+      const costs = costsOf(i.id);
       const result: BookOutcome =
         a.status === 'settled'
           ? 'settled'
@@ -199,6 +234,7 @@ export class BookService {
                 : 'waiting';
       out.push({
         applicationId: a.id,
+        mine: false,
         roundId: r.id,
         issueId: i.id,
         ipo: i.name,
@@ -219,7 +255,89 @@ export class BookService {
         outcome: result,
       });
     }
-    return out.sort((x, y) => (y.date ?? '').localeCompare(x.date ?? '') || x.person.localeCompare(y.person));
+    // newest IPO first; within one, Me first, then by name
+    return out.sort(
+      (x, y) =>
+        (y.date ?? '').localeCompare(x.date ?? '') ||
+        x.ipo.localeCompare(y.ipo) ||
+        Number(y.mine) - Number(x.mine) ||
+        x.person.localeCompare(y.person),
+    );
+  }
+
+  /** My own applications: the decision, what my bank blocked, what the registrar said, and the sale. */
+  private async myRows(
+    ownerId: string,
+    decisions: Decision[],
+    issues: Issue[],
+    rounds: { id: string; issueId: string }[],
+    costsOf: (issueId: string) => number,
+  ): Promise<BookRow[]> {
+    const [holds, checks] = await Promise.all([
+      this.holds.list(ownerId).catch(() => []),
+      this.db
+        .select()
+        .from(ipoChecks)
+        .where(
+          and(eq(ipoChecks.ownerId, ownerId), isNull(ipoChecks.applicationId), eq(ipoChecks.state, 'found')),
+        )
+        .orderBy(desc(ipoChecks.createdAt)),
+    ]);
+    const out: BookRow[] = [];
+    for (const d of decisions) {
+      const i = issues.find((x) => x.id === d.issueId);
+      if (!i) continue;
+      const price = i.priceMax;
+      const lot = price && i.lotSize ? P(price * i.lotSize) : null;
+      const hold = holds
+        .filter((h) => h.issueId === i.id && h.state !== 'released')
+        .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+      const lots =
+        d.lots ??
+        (hold && lot ? Math.max(1, Math.round(hold.amountMinor / lot)) : null) ??
+        (price && i.lotSize ? minLots('retail', i.type, price, i.lotSize) : 1);
+      const check = checks.find((c) => c.issueId === i.id && c.allottedShares !== null);
+      const allottedLots =
+        d.allottedLots ??
+        (check && i.lotSize ? Math.round(check.allottedShares! / i.lotSize) : null) ??
+        (d.decision === 'not_allotted' ? 0 : null);
+      const shares = (allottedLots ?? 0) * (i.lotSize ?? 0);
+      const gain =
+        d.soldPrice !== null && price && i.lotSize
+          ? P(shares * d.soldPrice) - P(shares * price) - d.saleCostsMinor
+          : (d.importedGainMinor ?? null);
+      const costs = costsOf(i.id);
+      out.push({
+        applicationId: `me:${i.id}`,
+        mine: true,
+        roundId: rounds.find((r) => r.issueId === i.id)?.id ?? null,
+        issueId: i.id,
+        ipo: i.name,
+        date: i.openDate ?? i.listingDate,
+        partnerId: null,
+        person: 'Me',
+        lots,
+        appliedMinor: hold?.amountMinor ?? (lot ? lots * lot : 0),
+        allottedLots,
+        soldPrice: d.soldPrice,
+        price,
+        lotSize: i.lotSize,
+        gainMinor: gain,
+        shareMinor: null,
+        costsMinor: costs,
+        netMinor: gain === null ? null : gain - costs,
+        settled: false,
+        outcome:
+          d.soldPrice !== null || d.importedGainMinor !== null
+            ? 'sold'
+            : allottedLots === 0 || d.decision === 'not_allotted'
+              ? 'not_allotted'
+              : (allottedLots ?? 0) > 0 || d.decision === 'allotted'
+                ? 'allotted'
+                : 'waiting',
+      });
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- export
@@ -383,6 +501,14 @@ export class BookService {
         .where(eq(ipoApplications.ownerId, ownerId)),
       this.db.select().from(ipoRounds).where(eq(ipoRounds.ownerId, ownerId)),
     ]);
+    const mineDone = new Set(
+      (
+        await this.db
+          .select({ issueId: ipoDecisions.issueId })
+          .from(ipoDecisions)
+          .where(and(eq(ipoDecisions.ownerId, ownerId), inArray(ipoDecisions.decision, MY_APPLIED)))
+      ).map((d) => d.issueId),
+    );
     const issueByKey = new Map(issues.map((i) => [companyKey(i.name), i]));
     const partnerByKey = new Map(partners.map((p) => [personKey(p.name), p]));
     const have = new Set(
@@ -402,7 +528,9 @@ export class BookService {
       const ipo = (get(r, 'ipo') ?? '').trim();
       const person = (get(r, 'person') ?? '').trim();
       const issue = ipo ? (issueByKey.get(companyKey(ipo)) ?? null) : null;
-      const partner = person ? (partnerByKey.get(personKey(person)) ?? null) : null;
+      // "Me", "Myself"…: my own application, not a partner
+      const mine = isMe(person);
+      const partner = person && !mine ? (partnerByKey.get(personKey(person)) ?? null) : null;
       const allottedRaw = get(r, 'allotted');
       const lots = num(get(r, 'lots'));
       const allottedLots =
@@ -421,7 +549,8 @@ export class BookService {
         ipo,
         person,
         issue: issue ? ('found' as const) : ('new' as const),
-        partner: partner ? ('found' as const) : ('new' as const),
+        partner: partner || mine ? ('found' as const) : ('new' as const),
+        mine,
         lots,
         appliedMinor: num(get(r, 'applied')) === null ? null : P(num(get(r, 'applied'))!),
         allottedLots: allottedLots === null ? null : Math.max(0, Math.round(allottedLots)),
@@ -437,16 +566,18 @@ export class BookService {
         price: num(get(r, 'price')) ?? issue?.priceMax ?? null,
         lotSize: num(get(r, 'lotSize')) ?? issue?.lotSize ?? null,
       };
-      const key = `${companyKey(ipo)}|${personKey(person)}`;
+      const key = `${companyKey(ipo)}|${mine ? 'me' : personKey(person)}`;
       if (!ipo) Object.assign(row, { action: 'skip', why: 'No IPO name' });
       else if (!person) Object.assign(row, { action: 'skip', why: 'No person' });
       else if (seen.has(key)) Object.assign(row, { action: 'skip', why: 'Already earlier in this sheet' });
       else if (issue && partner && have.has(`${issue.id}|${partner.id}`))
         Object.assign(row, { action: 'same', why: 'Already in the Book: left as it is' });
+      else if (issue && mine && mineDone.has(issue.id))
+        Object.assign(row, { action: 'same', why: 'Your application is already in the Book: left as it is' });
       if (ipo && person) seen.add(key);
       if (row.action === 'add') {
         if (!issue) newIpos.add(companyKey(ipo));
-        if (!partner) newPeople.add(personKey(person));
+        if (!partner && !mine) newPeople.add(personKey(person));
       }
       rows.push(row);
     });
@@ -466,7 +597,7 @@ export class BookService {
     for (const r of plan.rows) {
       if (r.action !== 'add') continue;
       let partnerId = r.partnerId ?? people.get(personKey(r.person));
-      if (!partnerId) {
+      if (!partnerId && !r.mine) {
         // someone new in the sheet: added as Quiet, so they're never asked automatically
         const p = await this.pool.savePartner(
           ownerId,
@@ -497,6 +628,28 @@ export class BookService {
           .returning({ id: ipoIssues.id });
         issueId = i!.id;
         ipos.set(companyKey(r.ipo), issueId);
+      }
+      if (r.mine) {
+        // my own application: a decision with its figures, no round needed
+        const allottedLots =
+          r.allottedLots ??
+          (r.soldPrice !== null || r.gainMinor !== null ? Math.max(1, Math.round(r.lots ?? 1)) : null);
+        const made = await this.db
+          .insert(ipoDecisions)
+          .values({
+            ownerId,
+            issueId,
+            decision: allottedLots === 0 ? 'not_allotted' : allottedLots ? 'allotted' : 'applied',
+            lots: r.lots === null ? null : Math.max(1, Math.round(r.lots)),
+            allottedLots,
+            soldPrice: r.soldPrice,
+            importedGainMinor: r.gainMinor,
+            importId: imp.id,
+          })
+          .onConflictDoNothing()
+          .returning({ issueId: ipoDecisions.issueId });
+        if (made.length) added++;
+        continue;
       }
       let roundId = rounds.get(issueId);
       if (!roundId) {
@@ -529,7 +682,7 @@ export class BookService {
         .values({
           ownerId,
           roundId,
-          partnerId,
+          partnerId: partnerId!,
           category: 'retail',
           lots,
           amountMinor: r.appliedMinor ?? (r.price && r.lotSize ? P(lots * r.lotSize * r.price) : 0),
@@ -566,6 +719,20 @@ export class BookService {
   async discard(ownerId: string, id: string) {
     const imp = await this.load(ownerId, id);
     if (imp.state === 'confirmed') {
+      const mine = await this.db
+        .delete(ipoDecisions)
+        .where(and(eq(ipoDecisions.ownerId, ownerId), eq(ipoDecisions.importId, id)))
+        .returning({ issueId: ipoDecisions.issueId });
+      for (const m of mine) {
+        const [round] = await this.db
+          .select({ id: ipoRounds.id })
+          .from(ipoRounds)
+          .where(and(eq(ipoRounds.ownerId, ownerId), eq(ipoRounds.issueId, m.issueId)));
+        if (!round)
+          await this.db
+            .delete(ipoIssues)
+            .where(and(eq(ipoIssues.id, m.issueId), eq(ipoIssues.privateOwnerId, ownerId)));
+      }
       const gone = await this.db
         .delete(ipoApplications)
         .where(and(eq(ipoApplications.ownerId, ownerId), eq(ipoApplications.importId, id)))
@@ -582,7 +749,13 @@ export class BookService {
           .delete(ipoRounds)
           .where(and(eq(ipoRounds.id, rid), eq(ipoRounds.ownerId, ownerId)))
           .returning({ issueId: ipoRounds.issueId });
-        if (r)
+        const [mineThere] = r
+          ? await this.db
+              .select({ id: ipoDecisions.issueId })
+              .from(ipoDecisions)
+              .where(and(eq(ipoDecisions.ownerId, ownerId), eq(ipoDecisions.issueId, r.issueId)))
+          : [];
+        if (r && !mineThere)
           await this.db
             .delete(ipoIssues)
             .where(and(eq(ipoIssues.id, r.issueId), eq(ipoIssues.privateOwnerId, ownerId)));

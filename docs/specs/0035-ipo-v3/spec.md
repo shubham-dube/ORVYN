@@ -204,7 +204,10 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
     IPOs ORVYN doesn't know come in as mine alone. Imported rows are history: balances with people don't move.
   - A confirmed import can be taken back.
 - **Export** to Excel the same way (with price and lot size, so it comes back in unchanged).
-- My own application isn't a row yet: its sale isn't recorded.
+- **My own application is a row too: Me.** Lots come from what my bank blocked, allotted lots from the registrar
+  check (or Allotted / Not allotted), and the sale from **Record my sale** (on the round's Me card or my row in the
+  Book). No share; the IPO's costs are split over its rows, mine included. A sheet row whose person is "Me",
+  "Myself" or "Self" is my own application, never a new person.
 
 ## 11. The partner's link
 
@@ -218,18 +221,19 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 
 ## Data (new or changed)
 
-| Table                    | What                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                                |
-| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                                |
-| `money_people_rules`     | "always this person" SMS rules                                                                    |
-| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_mask, pan_vault_only, share rule, person          |
-| `ipo_applications`       | + application_no, registrar_result, checked_at, imported_gain_minor, import_id; `on_own`          |
-| `ipo_checks`             | IPO, application (null = mine), by, source, state, applied and allotted shares, at; no PAN        |
-| `ipo_issues`             | + registrar, nse_symbol, rhp_url, abridged_url, research, estimate, gmp_sources, private_owner_id |
-| `money_groups`           | + purpose (`ipo`)                                                                                 |
-| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)         |
-| `ipo_book_imports`       | an Excel import: file name, columns, cells (until confirmed), mapping, state, result              |
+| Table                    | What                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `money_people`           | person: name, phone, upi, relation, sure, archived (Money owns it)                                       |
+| `money_people_entries`   | person, amount ±, on, tag, round, for_person, paid_by, note, tx_id                                       |
+| `money_people_rules`     | "always this person" SMS rules                                                                           |
+| `ipo_partners` → profile | way (ready, ask, quiet, archived), pan_enc, pan_mask, pan_vault_only, share rule, person                 |
+| `ipo_applications`       | + application_no, registrar_result, checked_at, imported_gain_minor, import_id; `on_own`                 |
+| `ipo_checks`             | IPO, application (null = mine), by, source, state, applied and allotted shares, at; no PAN               |
+| `ipo_issues`             | + registrar, nse_symbol, rhp_url, abridged_url, research, estimate, gmp_sources, private_owner_id        |
+| `ipo_decisions`          | + lots, allotted_lots, sold_price, sale_costs_minor, imported_gain_minor, import_id (my own application) |
+| `money_groups`           | + purpose (`ipo`)                                                                                        |
+| `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)                |
+| `ipo_book_imports`       | an Excel import: file name, columns, cells (until confirmed), mapping, state, result                     |
 
 `ipo_ledger` and `ipo_sources` move into `money_people_entries` (sources become a note or a card cash group).
 
@@ -239,7 +243,8 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - `/ipo/people` (profiles, way, PAN set or clear, contacts import).
 - `/ipo/rounds/:id/plan`, `/ipo/rounds/:id/ask`, `/ipo/pool/rounds/:id/checks` (GET the registrar and my result,
   POST check now), `PUT /ipo/pool/partners/:id/pan`, `PUT /ipo/pool/me/pan`, `PUT /ipo/pool/applications/:id/number`.
-- `POST /ipo/issues/:id/research` (the estimate and Worth it come with the issue), `GET /ipo/month?month=`, `GET /ipo/book` (filters),
+- `POST /ipo/issues/:id/research` (the estimate and Worth it come with the issue), `PUT /ipo/issues/:id/mine` (my
+  lots, allotment and sale), `GET /ipo/month?month=`, `GET /ipo/book` (filters),
   `GET /ipo/book/export`, `POST /ipo/book/imports` (the sheet's bytes → a preview), `PUT …/:id/mapping`,
   `POST …/:id/confirm`, `DELETE …/:id` (drop the preview or take the import back).
 - The partner's link (`/pool-links/:token`) gains the actions `yes`, `cant` and `own`.

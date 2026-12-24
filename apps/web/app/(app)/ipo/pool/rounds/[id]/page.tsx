@@ -21,6 +21,7 @@ import { MoneySheet, type Partner, type Source, Stat } from '@/components/pool';
 import { Badge, Glass, Sheet, SkeletonCards, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { MySaleSheet } from '@/components/my-sale';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import {
@@ -102,6 +103,8 @@ interface Round {
   /** spec 0035 §6: my own application, and the money my bank blocked for it */
   me: {
     decision: string | null;
+    allottedLots?: number | null;
+    soldPrice?: number | null;
     hold: {
       id: string;
       amountMinor: number;
@@ -787,6 +790,11 @@ const ME_WORD: Record<string, string> = {
 /** Me, always a row (spec 0035 §2, §6): my own decision, and what my bank blocked, released or took for it. */
 function MeRow({ r, onChange }: { r: Round; onChange(): void }) {
   const toast = useToast();
+  const [sale, setSale] = useState(false);
+  // once bidding is over and I applied: what I got and what I sold at, for the Book
+  const canRecord =
+    ['applied', 'allotted', 'not_allotted'].includes(r.me.decision ?? '') &&
+    (r.issue.status === 'closed' || r.issue.status === 'listed');
   const h = r.me.hold;
   const where = h ? (h.accountName ?? (h.last4 ? `••${h.last4}` : 'your bank')) : '';
   const line = !h
@@ -819,8 +827,24 @@ function MeRow({ r, onChange }: { r: Round; onChange(): void }) {
         <p className="text-[12.5px] text-orv-text2">
           {line}
           {h?.source === 'sms' ? ' From your bank’s SMS.' : ''}
+          {r.me.soldPrice != null ? ` Sold at ₹${r.me.soldPrice}.` : ''}
         </p>
       </div>
+      {canRecord ? (
+        <Button size="sm" variant="ghost" onClick={() => setSale(true)}>
+          {r.me.soldPrice != null ? 'Change sale' : 'Record my sale'}
+        </Button>
+      ) : null}
+      {sale ? (
+        <MySaleSheet
+          issueId={r.issue.id}
+          issueName={r.issue.name}
+          lotSize={r.issue.lotSize}
+          start={{ allottedLots: r.me.allottedLots ?? null, soldPrice: r.me.soldPrice ?? null }}
+          onClose={() => setSale(false)}
+          onSaved={onChange}
+        />
+      ) : null}
       {h?.source === 'sms' ? (
         <Button size="sm" variant="ghost" onClick={() => void notThis()}>
           Not this IPO

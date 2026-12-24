@@ -327,7 +327,13 @@ class _IpoBookScreenState extends ConsumerState<IpoBookScreen> {
                         key: Key('book-row-${r['applicationId']}'),
                         padding: const EdgeInsets.all(12),
                         child: InkWell(
-                          onTap: () => context.push('/ipo/pool/rounds/${r['roundId']}'),
+                          // my own row: what I got and sold at; a partner's: their round
+                          onTap: r['mine'] == true
+                              ? () async {
+                                  final saved = await showGlassSheet<bool>(context, (_) => MySaleSheet(row: r));
+                                  if (saved == true) ref.invalidate(ipoBookProvider);
+                                }
+                              : () => context.push('/ipo/pool/rounds/${r['roundId']}'),
                           child: Row(
                             children: [
                               Expanded(
@@ -501,6 +507,88 @@ class _BookImportSheetState extends ConsumerState<BookImportSheet> {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// My own application's figures for the Book (spec 0035 §10): lots I got, and what I sold at. Pops true when saved.
+class MySaleSheet extends ConsumerStatefulWidget {
+  const MySaleSheet({super.key, required this.row});
+  final J row;
+  @override
+  ConsumerState<MySaleSheet> createState() => _MySaleSheetState();
+}
+
+class _MySaleSheetState extends ConsumerState<MySaleSheet> {
+  late final _lots = TextEditingController(text: widget.row['allottedLots']?.toString() ?? '');
+  late final _price = TextEditingController(text: widget.row['soldPrice']?.toString() ?? '');
+  final _costs = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _lots.dispose();
+    _price.dispose();
+    _costs.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final toaster = Toaster.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).put<dynamic>('/ipo/issues/${widget.row['issueId']}/mine', {
+        'allottedLots': int.tryParse(_lots.text.trim()),
+        'soldPrice': num.tryParse(_price.text.trim()),
+        if (num.tryParse(_costs.text.trim()) != null) 'saleCosts': num.parse(_costs.text.trim()),
+      });
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      toaster.show(e is ApiError ? e.message : 'That didn’t work', tone: ToastTone.danger);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.orv;
+    final lotSize = widget.row['lotSize'];
+    Widget field(String label, TextEditingController c, Key key, {String? hint}) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        key: key,
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label, helperText: hint),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('My application', style: OrvText.heading(l)),
+          Text(widget.row['ipo'] as String, style: OrvText.muted(l).copyWith(fontSize: 12.5)),
+          const SizedBox(height: 10),
+          field(
+            'Lots I got',
+            _lots,
+            const Key('my-lots'),
+            hint: lotSize == null ? '0 if not allotted' : '$lotSize shares a lot · 0 if not allotted',
+          ),
+          field('Sold at (₹ a share)', _price, const Key('my-price'), hint: 'Leave empty if you still hold them.'),
+          field('Brokerage and charges (₹)', _costs, const Key('my-costs')),
+          OrvButton(
+            key: const Key('my-save'),
+            label: 'Save',
+            variant: ButtonVariant.primary,
+            loading: _busy,
+            onPressed: _busy ? null : _save,
           ),
         ],
       ),

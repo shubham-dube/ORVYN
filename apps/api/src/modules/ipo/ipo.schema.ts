@@ -150,6 +150,15 @@ export const ipoDecisions = pgTable(
     decision: text('decision').$type<IpoDecision>().notNull(),
     /** the Today task "Apply for …" */
     taskId: uuid('task_id'),
+    // my own application's figures, for the Book (spec 0035 §10): lots bid, allotted, the sale
+    lots: integer('lots'),
+    allottedLots: integer('allotted_lots'),
+    soldPrice: doublePrecision('sold_price'),
+    saleCostsMinor: bigint('sale_costs_minor', { mode: 'number' }).notNull().default(0),
+    /** a gain typed in an imported sheet, paise: used only when there's no sale to work it out from */
+    importedGainMinor: bigint('imported_gain_minor', { mode: 'number' }),
+    /** brought in from a sheet (ADR-0029) */
+    importId: uuid('import_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

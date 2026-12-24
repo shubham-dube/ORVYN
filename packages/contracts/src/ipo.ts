@@ -614,13 +614,17 @@ export const BOOK_OUTCOMES = ['waiting', 'allotted', 'not_allotted', 'sold', 'se
 export type BookOutcome = (typeof BOOK_OUTCOMES)[number];
 
 export interface BookRow {
+  /** a partner's application id, or `me:<issueId>` for my own */
   applicationId: string;
-  roundId: string;
+  /** my own application (no partner, no share) */
+  mine: boolean;
+  roundId: string | null;
   issueId: string;
   ipo: string;
   /** the IPO's open date, else its listing date: what the year filter goes by */
   date: string | null;
-  partnerId: string;
+  /** null: me */
+  partnerId: string | null;
   person: string;
   lots: number;
   appliedMinor: number;
@@ -658,10 +662,25 @@ export interface BookView {
 
 export const BookQuery = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
-  person: z.string().uuid().optional(),
+  /** a partner's id, or `me` */
+  person: z.union([z.string().uuid(), z.literal('me')]).optional(),
   outcome: z.enum(BOOK_OUTCOMES).optional(),
 });
 export type BookQuery = z.infer<typeof BookQuery>;
+
+/** My own application's figures (spec 0035 §10): how many lots I bid and got, and what I sold at. */
+export const MySale = z.object({
+  lots: z.number().int().min(1).max(1000).optional(),
+  allottedLots: z.number().int().min(0).max(1000).nullable().optional(),
+  /** ₹ a share */
+  soldPrice: z.number().min(0).max(1_000_000).nullable().optional(),
+  /** brokerage and charges at sale, ₹ */
+  saleCosts: z.number().min(0).max(1_000_000).optional(),
+});
+export type MySale = z.infer<typeof MySale>;
+
+/** What a sheet's "person" says when the row is my own application. */
+export const ME_WORDS = ['me', 'myself', 'self', 'mine', 'i', 'own', 'my application'] as const;
 
 /** The fields a sheet's columns can be mapped to. */
 export const BOOK_FIELDS = [
@@ -707,6 +726,8 @@ export interface BookImportRow {
   person: string;
   issue: 'found' | 'new';
   partner: 'found' | 'new';
+  /** the row is my own application ("Me", "Myself"…) */
+  mine: boolean;
   lots: number | null;
   appliedMinor: number | null;
   allottedLots: number | null;

@@ -132,4 +132,23 @@ test('IPO desk and Pool: an IPO typed in, a partner funded by card, and they con
   await expect(page.getByRole('region', { name: 'Book' })).toContainText('Old Corp');
   await page.getByRole('button', { name: 'Take it back' }).click();
   await expect(page.getByRole('region', { name: 'Book' })).not.toContainText('Old Corp');
+
+  // my own application is a row too: Me, and my sale can be changed from the Book
+  await page.getByLabel('Excel file to import').setInputFiles({
+    name: 'mine.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('IPO,Person,Lots,Allotted,Sold at,Price,Lot size\nOld Corp,Me,1,1,120,100,150\n'),
+  });
+  const mineSheet = page.getByRole('dialog', { name: 'Bring your sheet in' });
+  await expect(mineSheet).toContainText('1 to add.');
+  await mineSheet.getByRole('button', { name: 'Add 1 rows' }).click();
+  const meRow = page.getByRole('row', { name: /Old Corp.*Me/ });
+  await expect(meRow).toContainText('₹3,000');
+  await meRow.getByRole('button', { name: 'Change' }).click();
+  const sale = page.getByRole('dialog', { name: 'My application' });
+  await sale.getByLabel('Sold at (₹ a share)').fill('130');
+  await sale.getByRole('button', { name: 'Save' }).click();
+  await expect(meRow).toContainText('₹4,500');
+  await page.getByRole('button', { name: 'Take it back' }).click();
+  await expect(page.getByRole('region', { name: 'Book' })).not.toContainText('Old Corp');
 });

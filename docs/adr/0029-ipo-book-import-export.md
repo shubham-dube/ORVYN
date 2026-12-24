@@ -16,7 +16,10 @@ history with live balances.
 - **The Book is computed, not stored.** One row per partner application that was applied for (applied, mandate,
   allotted, not allotted, sold, settled), from `ipo_applications`, rounds and issues. Gain and their share come from
   the same `outcome` the rounds use. A round's costs (fees and its part of card cash) are split evenly over its applied
-  rows, so the rows add up to the round. My own application isn't a row yet: its sale isn't recorded.
+  rows, so the rows add up to the round. My own application is a row too ("Me", added after
+  v0.2.23): its figures live on my decision (`ipo_decisions`: lots, allotted lots, sale), with lots and allotment
+  filled from the bank block and the registrar check when I haven't typed them; it has no share, and it counts in the
+  even split of the IPO's costs.
 - **Import is a preview first (rule 4).**
   - The file is read in memory with exceljs (as statements are, ADR-0024); only the parsed rows are kept, in
     `ipo_book_imports` (owner-scoped), until confirmed or discarded.

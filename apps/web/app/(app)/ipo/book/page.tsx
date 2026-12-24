@@ -8,6 +8,7 @@ import {
   type BookImportPreview,
   type BookOutcome,
   type BookQuery,
+  type BookRow,
   type BookView,
   formatMoney,
 } from '@orvyn/contracts';
@@ -15,6 +16,7 @@ import { ArrowLeft, Download, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Glass, Sheet, SkeletonCards, useToast } from '@/components/ui/bits';
+import { MySaleSheet } from '@/components/my-sale';
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -39,6 +41,7 @@ export default function IpoBookPage() {
   const [preview, setPreview] = useState<BookImportPreview | null>(null);
   const [lastImport, setLastImport] = useState<{ id: string; added: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sale, setSale] = useState<BookRow | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => api<BookView>(`/ipo/book${bookQuery(q)}`).then(setB), [q]);
@@ -243,12 +246,15 @@ export default function IpoBookPage() {
                   {b.rows.map((r) => (
                     <tr key={r.applicationId} className="border-t border-orv-line">
                       <td className="px-2 py-2">
-                        <Link href={`/ipo/pool/rounds/${r.roundId}`} className="font-medium hover:underline">
+                        <Link
+                          href={r.roundId ? `/ipo/pool/rounds/${r.roundId}` : `/ipo/${r.issueId}`}
+                          className="font-medium hover:underline"
+                        >
                           {r.ipo}
                         </Link>
                         <span className="block text-[11.5px] text-orv-text2">{day(r.date)}</span>
                       </td>
-                      <td className="px-2 py-2">{r.person}</td>
+                      <td className="px-2 py-2">{r.mine ? <strong>Me</strong> : r.person}</td>
                       <td className="px-2 py-2 tabular-nums">
                         {m(r.appliedMinor)}
                         <span className="block text-[11.5px] text-orv-text2">
@@ -274,6 +280,15 @@ export default function IpoBookPage() {
                         <Badge tone={r.outcome === 'settled' ? 'success' : undefined}>
                           {OUTCOME_WORD[r.outcome]}
                         </Badge>
+                        {r.mine ? (
+                          <button
+                            type="button"
+                            className="ml-2 text-[12px] text-orv-accent hover:underline"
+                            onClick={() => setSale(r)}
+                          >
+                            {r.soldPrice === null ? 'Record sale' : 'Change'}
+                          </button>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -289,6 +304,16 @@ export default function IpoBookPage() {
         </>
       )}
 
+      {sale ? (
+        <MySaleSheet
+          issueId={sale.issueId}
+          issueName={sale.ipo}
+          lotSize={sale.lotSize}
+          start={{ allottedLots: sale.allottedLots, soldPrice: sale.soldPrice }}
+          onClose={() => setSale(null)}
+          onSaved={() => void load()}
+        />
+      ) : null}
       {preview ? (
         <Sheet
           open

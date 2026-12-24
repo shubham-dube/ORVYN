@@ -574,6 +574,7 @@ void main() {
     var imported = false;
     Map<String, dynamic> row(String id, String ipo, String person, String outcome, int? net) => {
       'applicationId': id,
+      'mine': person == 'Me',
       'roundId': 'r1',
       'issueId': 'i1',
       'ipo': ipo,
@@ -603,6 +604,7 @@ void main() {
     h.server.on('GET /ipo/book', (r) {
       queries.add(r.query.map((k, v) => MapEntry(k, '$v')));
       final rows = [
+        row('me:i1', 'Mega Power Ltd', 'Me', 'allotted', null),
         row('a1', 'Mega Power Ltd', 'Ravi', 'sold', 450000),
         row('a2', 'Mega Power Ltd', 'Priya', 'not_allotted', null),
         if (imported) row('a3', 'Old Corp Ltd', 'Ravi', 'settled', 200000),
@@ -627,6 +629,11 @@ void main() {
       };
     });
     h.server.on('GET /ipo/book/export', (_) => 'xlsx-bytes');
+    final sales = <dynamic>[];
+    h.server.on('PUT /ipo/issues/i1/mine', (r) {
+      sales.add(r.body);
+      return {'decision': 'allotted'};
+    });
     final preview = {
       'id': 'b1',
       'fileName': 'old.xlsx',
@@ -675,6 +682,12 @@ void main() {
     expect(find.text('The Book'), findsOneWidget);
     expect(find.text('Mega Power Ltd · Ravi'), findsOneWidget);
     expect(find.text('50% · 1'), findsOneWidget);
+    // my own row: tap to say what I got and sold at
+    await tapIt(tester, find.text('Mega Power Ltd · Me'));
+    expect(find.text('My application'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('my-price')), '130');
+    await tapIt(tester, find.byKey(const Key('my-save')));
+    expect(sales.single, {'allottedLots': 1, 'soldPrice': 130});
     expect(find.text('₹3,375'), findsOneWidget);
     // filters go to the server
     await tapIt(tester, find.byKey(const Key('book-person-p-Ravi')));

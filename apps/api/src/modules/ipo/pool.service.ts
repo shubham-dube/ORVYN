@@ -597,10 +597,14 @@ export class PoolService implements OnApplicationBootstrap {
    * (read from its SMS), released or used.
    */
   private me(d: Awaited<ReturnType<PoolService['everything']>>, issueId: string) {
-    const decision = d.decisions.find((x) => x.issueId === issueId)?.decision ?? null;
+    const dec = d.decisions.find((x) => x.issueId === issueId);
+    const decision = dec?.decision ?? null;
     const h = d.holds.filter((x) => x.issueId === issueId).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
     return {
       decision,
+      /** for the Book (spec 0035 §10) */
+      allottedLots: dec?.allottedLots ?? null,
+      soldPrice: dec?.soldPrice ?? null,
       hold: h
         ? {
             id: h.id,
