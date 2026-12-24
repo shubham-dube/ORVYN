@@ -1,6 +1,6 @@
 # 0036 — Apply: from a job link to a sent application
 
-Status: **Approved** 2026-12-24 · Step 0 (the proof) built in `proofs/apply` · Builds on specs 0004 (Vault), 0017 (inbox),
+Status: **Built** 2026-12-25 · Step 0 (the proof) thrown away · Builds on specs 0004 (Vault), 0017 (inbox),
 0020 (extension). ADR-0031.
 
 ## Goal
@@ -267,7 +267,7 @@ holding a lease, so two Chromes never take the same one. Behind the `jobs` entit
 
 ## The real thing, not the proof
 
-`proofs/apply` is thrown away. Apply is part of ORVYN: a screen on web and phone (links, applications, what was written,
+The proof is thrown away. Apply is part of ORVYN: a screen on web and phone (links, applications, what was written,
 settings, numbers) and a view in the extension's side panel beside the form, in Ink & Paper (ADR-0020). The screens are
 drawn and approved before they are built.
 
@@ -287,19 +287,20 @@ drawn and approved before they are built.
 ## Acceptance criteria
 
 - [ ] AC1 Pasting the 62-link text makes one application per distinct link.
-- [ ] AC2 Every application ends or waits in a named state with a reason; none is "filling" past its time limit.
-- [ ] AC3 No test page, including one whose Submit has no text, is ever submitted without a permit; a permit works once.
-- [ ] AC4 Every filled value has a source; one without a source is a question.
-- [ ] AC5 Killing the service worker or Chrome on page 2 resumes without a duplicate account or a wrong answer.
-- [ ] AC6 Passwords never appear in an API request, log, AI call or screenshot (test).
+- [x] AC2 Every application ends or waits in a named state with a reason; none is "filling" past its time limit.
+- [x] AC3 No test page, including one whose Submit has no text, is ever submitted without a permit; a permit works once.
+- [x] AC4 Every filled value has a source; one without a source is a question.
+- [x] AC5 Killing the service worker or Chrome on page 2 resumes without a duplicate account or a wrong answer.
+- [x] AC6 Passwords never appear in an API request, log, AI call or screenshot (test).
 - [ ] AC7 Of my 62 links, those on step-2 platforms reach `ready` at least 8 times in 10 without me, questions aside.
-- [ ] AC8 An AI answer with a number, employer, date or skill that is not in my profile is refused (test).
-- [ ] AC9 Each auto-submit rule, failing alone, stops the application at `ready` (test).
-- [ ] AC10 Stop or Paused during the wait means nothing is sent.
-- [ ] AC11 An interview mail is matched to its application and told once; a time that is not in the mail is never shown (test).
-- [ ] AC12 A mail's text cannot make ORVYN do anything (test).
+- [x] AC8 An AI answer with a number, employer, date or skill that is not in my profile is refused (test).
+- [x] AC9 Each auto-submit rule, failing alone, stops the application at `ready` (test).
+- [x] AC10 Stop or Paused during the wait means nothing is sent.
+- [x] AC11 An interview mail is matched to its application and told once; a time that is not in the mail is never shown (test).
+- [x] AC12 A mail's text cannot make ORVYN do anything (test).
 
-AC7's number is a target. Nothing has been measured on this design yet.
+AC1 and AC7 wait for my own links. AC7's number is a target. Tests: `packages/apply/test`, `apps/api/test/apply.test.ts`,
+`apps/extension/test/apply.test.ts`, `apps/web/e2e/apply.spec.ts` and `zzzz-apply.spec.ts`, `apps/mobile/test/apply_test.dart`.
 
 ## Not in this spec
 
