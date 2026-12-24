@@ -793,6 +793,7 @@ class _WhichSheetState extends State<_WhichSheet> {
                   for (final a in list)
                     option(
                       tile: Tile(
+                        bank: a.institution,
                         colour: bankColour(a.institution, kind: a.kind),
                         letter: initialOf(a.name, a.institution),
                         size: 32,
@@ -909,6 +910,7 @@ class _WhereMyMoneyIs extends ConsumerWidget {
         (first) => MRow(
           first: first,
           tile: Tile(
+            bank: acc?.institution,
             colour: bankColour(acc?.institution, kind: a.kind),
             letter: initialOf(a.name, acc?.institution),
           ),

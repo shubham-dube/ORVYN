@@ -307,7 +307,7 @@ export function CardsPage() {
                       key={b.id}
                       href={`/money/cards/${b.id}`}
                       tile={
-                        <Tile colour={bankColour(b.institution, 'card')}>
+                        <Tile colour={bankColour(b.institution, 'card')} bank={b.institution}>
                           {initial(b.name, b.institution)}
                         </Tile>
                       }
@@ -345,7 +345,9 @@ function LimitPanel({ g, due, today }: { g: CardGroup; due?: string; today: stri
       className="min-w-0 rounded-[20px] border border-orv-line bg-orv-surface p-5 [animation:orv-in_.24s_ease-out]"
     >
       <div className="mb-4 flex items-center gap-3">
-        <Tile colour={bankColour(g.institution, 'card')}>{initial(g.name, g.institution)}</Tile>
+        <Tile colour={bankColour(g.institution, 'card')} bank={g.institution}>
+          {initial(g.name, g.institution)}
+        </Tile>
         <span className="min-w-0 flex-1">
           <h2 className="m-0 truncate text-[16px] font-semibold">
             {g.pooled ? g.name : (g.institution ?? g.name)}
@@ -368,6 +370,7 @@ function LimitPanel({ g, due, today }: { g: CardGroup; due?: string; today: stri
               name={faceName(acc.name, acc.institution)}
               last4={acc.last4}
               network={acc.network}
+              bank={acc.institution}
               colour={faceColour(acc.institution, i)}
               width="100%"
               className="transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-[.98]"

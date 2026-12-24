@@ -409,6 +409,7 @@ class _Card extends StatelessWidget {
       child: Press(
         onTap: () => openCard(context, account.id),
         child: CardFace(
+          bank: plain ? null : account.institution,
           colour: _face(account, all),
           name: plain ? null : name,
           last4: plain ? null : account.last4,
@@ -673,6 +674,7 @@ class CardScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 40),
               children: [
                 CardFace(
+                  bank: a.institution,
                   colour: _face(a, accounts),
                   name: a.name,
                   sub: (f['holder'] ?? a.holder)?.toUpperCase(),
@@ -878,6 +880,7 @@ class _PaidSheetState extends ConsumerState<_PaidSheet> {
             MRow(
               first: i == 0,
               tile: Tile(
+                bank: b.institution,
                 colour: bankColour(b.institution, kind: b.kind),
                 letter: initialOf(b.name, b.institution),
               ),
@@ -1143,6 +1146,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                                                     MRow(
                                                       first: i == 0,
                                                       tile: Tile(
+                                                        bank: b.institution,
                                                         colour: bankColour(b.institution, kind: b.kind),
                                                         letter: initialOf(b.name, b.institution),
                                                       ),

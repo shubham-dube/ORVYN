@@ -1235,6 +1235,7 @@ export function ShareCardsPage() {
                     sub={a.holder ? 'Borrowed' : can ? null : 'No details kept'}
                     last4={a.last4}
                     network={a.network}
+                    bank={a.institution}
                     colour={faceColour(
                       a.institution,
                       cards.slice(0, i).filter((c) => c.institution === a.institution && !c.holder).length,

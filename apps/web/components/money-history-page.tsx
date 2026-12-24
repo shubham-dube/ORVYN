@@ -174,11 +174,12 @@ export function HistoryPage() {
       now: number | null;
       owed: boolean;
       href: string | null;
-      tile: { colour: string; mark: string } | null;
+      tile: { colour: string; mark: string; bank?: string | null } | null;
     }[] = [];
     const tileOf = (a: (typeof accounts)[number] | undefined) =>
       a
         ? {
+            bank: a.institution,
             colour: a.kind === 'cash' ? '#0B6E49' : bankColour(a.institution, a.kind),
             mark: a.kind === 'cash' ? '₹' : initial(a.name, a.institution),
           }
@@ -213,7 +214,11 @@ export function HistoryPage() {
         owed: true,
         href: cards[0] ? `/money/cards/${cards[0].id}` : '/money?view=cards',
         tile: cards[0]
-          ? { colour: bankColour(cards[0].institution, 'card'), mark: initial(p.name, cards[0].institution) }
+          ? {
+              bank: cards[0].institution,
+              colour: bankColour(cards[0].institution, 'card'),
+              mark: initial(p.name, cards[0].institution),
+            }
           : null,
       });
     }
@@ -406,7 +411,7 @@ export function HistoryPage() {
                 const sign = (m: number | null) =>
                   m === null ? '—' : w.owed ? `−${formatMoney(m)}` : money(m);
                 const mark = w.tile ? (
-                  <Tile colour={w.tile.colour} size={28}>
+                  <Tile colour={w.tile.colour} bank={w.tile.bank} size={28}>
                     {w.tile.mark}
                   </Tile>
                 ) : (

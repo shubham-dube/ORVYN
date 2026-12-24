@@ -687,6 +687,7 @@ function PaidFrom({
             <>
               <Tile
                 colour={a ? (cash ? '#0B6E49' : bankColour(a.institution, a.kind)) : undefined}
+                bank={a?.institution}
                 soft={a ? undefined : 'neutral'}
               >
                 {a ? (cash ? '₹' : initial(a.name, a.institution)) : '?'}

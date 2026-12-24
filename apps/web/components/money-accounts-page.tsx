@@ -170,7 +170,10 @@ export function AccountsPage({ initialId }: { initialId?: string | null }) {
                   (on ? 'bg-orv-accent-soft' : 'hover:bg-orv-sunken active:bg-orv-sunken')
                 }
               >
-                <Tile colour={cash ? '#0B6E49' : bankColour(acc.institution, acc.kind)}>
+                <Tile
+                  colour={cash ? '#0B6E49' : bankColour(acc.institution, acc.kind)}
+                  bank={acc.institution}
+                >
                   {cash ? '₹' : initial(acc.name, acc.institution)}
                 </Tile>
                 <span className="min-w-0 flex-1">
@@ -294,7 +297,11 @@ function AccountDetail({
     <div className="flex min-w-0 flex-col gap-4">
       <Panel label={acc.name}>
         <div className="flex flex-wrap items-start gap-4">
-          <Tile size={48} colour={cash ? '#0B6E49' : bankColour(acc.institution, acc.kind)}>
+          <Tile
+            size={48}
+            colour={cash ? '#0B6E49' : bankColour(acc.institution, acc.kind)}
+            bank={acc.institution}
+          >
             <span className="text-[18px]">{cash ? '₹' : initial(acc.name, acc.institution)}</span>
           </Tile>
           <div className="min-w-0 flex-[1_1_220px]">

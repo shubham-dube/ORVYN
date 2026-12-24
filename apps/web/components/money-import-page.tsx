@@ -478,7 +478,10 @@ function FileCard({
     </li>
   );
   return shell(
-    <Tile colour={bankColour(r.institution ?? acc?.institution, r.kind === 'card' ? 'card' : 'bank')}>
+    <Tile
+      colour={bankColour(r.institution ?? acc?.institution, r.kind === 'card' ? 'card' : 'bank')}
+      bank={r.institution ?? acc?.institution}
+    >
       {initial(acc?.name ?? r.institution ?? '?', r.institution ?? acc?.institution)}
     </Tile>,
     `${r.rows.length} lines, read in ${Math.max(1, Math.round((it.ms ?? 1000) / 1000))} second${Math.round((it.ms ?? 1000) / 1000) > 1 ? 's' : ''}`,

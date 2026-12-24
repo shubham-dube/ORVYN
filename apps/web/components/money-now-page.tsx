@@ -410,7 +410,7 @@ function WhereMyMoneyIs() {
             key={a.id}
             href={`/money?view=accounts&account=${a.id}`}
             tile={
-              <Tile colour={cash ? '#0B6E49' : bankColour(acc.institution, acc.kind)}>
+              <Tile colour={cash ? '#0B6E49' : bankColour(acc.institution, acc.kind)} bank={acc.institution}>
                 {cash ? '₹' : initial(acc.name, acc.institution)}
               </Tile>
             }
@@ -711,7 +711,9 @@ function OwedOnCards() {
           n++ === 0,
           <>
             <div className="mb-2 flex items-center gap-3">
-              <Tile colour={bankColour(inst)}>{initial(p.name, inst)}</Tile>
+              <Tile colour={bankColour(inst)} bank={inst}>
+                {initial(p.name, inst)}
+              </Tile>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{p.name}</span>
                 <span className="block text-[13px] text-orv-text2">
@@ -740,7 +742,9 @@ function OwedOnCards() {
           n++ === 0,
           <>
             <div className="mb-2 flex items-center gap-3">
-              <Tile colour={bankColour(a?.institution)}>{initial(c.name, a?.institution)}</Tile>
+              <Tile colour={bankColour(a?.institution)} bank={a?.institution}>
+                {initial(c.name, a?.institution)}
+              </Tile>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{a ? accountLabel(a) : c.name}</span>
                 <span className="block text-[13px] text-orv-text2">
@@ -778,7 +782,11 @@ function OwedOnCards() {
               <Row
                 key={c.id}
                 href={`/money/cards/${c.id}`}
-                tile={<Tile colour={bankColour(a?.institution)}>{initial(c.name, a?.institution)}</Tile>}
+                tile={
+                  <Tile colour={bankColour(a?.institution)} bank={a?.institution}>
+                    {initial(c.name, a?.institution)}
+                  </Tile>
+                }
                 title={c.name}
                 sub="Borrowed. Only what I used"
                 value={c.nowMinor === null ? '—' : money(c.nowMinor)}

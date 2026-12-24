@@ -596,6 +596,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
     );
     return _shell(
       Tile(
+        bank: inst ?? acc?.institution,
         colour: bankColour(inst ?? acc?.institution, kind: r['kind'] == 'card' ? 'card' : 'bank'),
         letter: initialOf(acc?.name ?? inst ?? '?', inst ?? acc?.institution),
         size: tileSize,
@@ -819,6 +820,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                   child: Row(
                     children: [
                       Tile(
+                        bank: inst ?? acc?.institution,
                         colour: bankColour(inst ?? acc?.institution, kind: _read['kind'] == 'card' ? 'card' : 'bank'),
                         letter: initialOf(acc?.name ?? inst ?? '?', inst ?? acc?.institution),
                         size: 32,
@@ -860,6 +862,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                           MRow(
                             first: i == 0,
                             tile: Tile(
+                              bank: a.institution,
                               colour: bankColour(a.institution, kind: a.kind),
                               letter: initialOf(a.name, a.institution),
                             ),

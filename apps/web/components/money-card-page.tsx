@@ -154,6 +154,7 @@ export function CardPage({ id }: { id: string }) {
             sub={acc.holder ? `${acc.holder}’s card` : null}
             last4={acc.last4}
             network={acc.network}
+            bank={acc.institution}
             colour={faceColour(acc.institution, idx, !!acc.holder)}
             width="100%"
             digits="long"

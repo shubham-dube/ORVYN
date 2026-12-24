@@ -6,6 +6,7 @@
  * tokens only.
  */
 import { formatMoney } from '@orvyn/contracts';
+import { institutionOf } from '@orvyn/money';
 import { ArrowLeft, FileDown, ListChecks, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
@@ -42,6 +43,43 @@ export const bankColour = (institution?: string | null, kind?: string) =>
   kind === 'cash'
     ? 'var(--orv-success)'
     : ((institution && BANK[institution.toLowerCase()]) ?? 'var(--orv-text2)');
+
+/** The banks whose own mark is bundled in public/banks (never fetched from anyone else: that would say which banks
+ * you use). Keyed by the name ORVYN files a bank under (`institutionOf`). */
+const LOGO: Record<string, string> = {
+  HDFC: 'hdfc.svg',
+  ICICI: 'icici.svg',
+  SBI: 'sbi.svg',
+  Axis: 'axis.svg',
+  Kotak: 'kotak.svg',
+  Amex: 'amex.png',
+  IDFC: 'idfc.svg',
+  'Yes Bank': 'yes.svg',
+  IndusInd: 'indusind.svg',
+  AU: 'au.svg',
+  RBL: 'rbl.svg',
+  Federal: 'federal.svg',
+  'Bank of Baroda': 'bob.svg',
+  PNB: 'pnb.svg',
+  Canara: 'canara.svg',
+  'Union Bank': 'union.svg',
+  IDBI: 'idbi.svg',
+  Bandhan: 'bandhan.svg',
+  'Indian Overseas Bank': 'iob.svg',
+  'Indian Bank': 'indian.svg',
+  'Standard Chartered': 'sc.svg',
+  HSBC: 'hsbc.svg',
+  Citi: 'citi.svg',
+  DBS: 'dbs.svg',
+};
+/** The bank's own mark for an institution ("hdfc", "State Bank of India", "AU Small Finance Bank"), or null. */
+export const bankLogo = (institution?: string | null): string | null => {
+  if (!institution) return null;
+  const name =
+    institutionOf(institution) ??
+    Object.keys(LOGO).find((k) => k.toLowerCase() === institution.toLowerCase());
+  return name && LOGO[name] ? `/banks/${LOGO[name]}` : null;
+};
 
 /** A white panel (radius 20, padding 20): the design's one container. */
 export function Panel({
@@ -93,8 +131,11 @@ export function Tile({
   colour,
   soft,
   size = 34,
+  bank,
 }: {
   children: ReactNode;
+  /** the account's bank: its own mark on white when ORVYN has it, else the coloured letter */
+  bank?: string | null;
   /** a solid tile with white letters */
   colour?: string;
   /** a soft tile: 'accent' | 'warning' | 'neutral' | 'success' | 'danger' */
@@ -110,6 +151,17 @@ export function Tile({
         danger: 'bg-orv-danger-soft text-orv-danger',
       }[soft]
     : 'text-white';
+  const logo = soft ? null : bankLogo(bank);
+  if (logo)
+    return (
+      <span
+        aria-hidden
+        className="flex flex-none items-center justify-center border border-orv-line bg-white"
+        style={{ width: size, height: size, borderRadius: size >= 40 ? 12 : 10 }}
+      >
+        <img src={logo} alt="" width={size * 0.66} height={size * 0.66} className="object-contain" />
+      </span>
+    );
   return (
     <span
       aria-hidden
@@ -565,6 +617,7 @@ export function CardFace({
   number,
   corner,
   className,
+  bank,
 }: {
   name: string;
   sub?: string | null;
@@ -578,7 +631,10 @@ export function CardFace({
   /** top-right: the contactless mark by default, or a tick box */
   corner?: ReactNode;
   className?: string;
+  /** the card's bank: its mark sits on a small white chip by the name */
+  bank?: string | null;
 }) {
+  const logo = bankLogo(bank);
   return (
     <div
       className={cn('flex max-w-full flex-none flex-col rounded-[16px] px-[18px] py-4 text-white', className)}
@@ -589,7 +645,12 @@ export function CardFace({
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,.18), 0 8px 20px rgba(23,23,26,.16)',
       }}
     >
-      <div className="flex items-start text-[14px] font-semibold">
+      <div className="flex items-start gap-2 text-[14px] font-semibold">
+        {logo ? (
+          <span aria-hidden className="grid size-[26px] flex-none place-items-center rounded-[8px] bg-white">
+            <img src={logo} alt="" width={18} height={18} className="object-contain" />
+          </span>
+        ) : null}
         <span className="min-w-0 flex-1 truncate">
           {name}
           {sub ? <span className="block text-[12px] font-normal opacity-[.86]">{sub}</span> : null}

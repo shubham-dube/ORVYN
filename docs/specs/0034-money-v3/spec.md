@@ -296,6 +296,10 @@ of tabs stays on top once they are gone. Rows are 44 high with 32 tiles; totals 
 account, a card, a day, Check, Import, Sharing, Settings) fill the screen with a 52-high back header and no dock; the
 bell and avatar are on Home only.
 
+An account or card of a known bank shows that bank's own mark (on a white tile, and on the card face); any other
+bank keeps its coloured letter. The marks ship with the apps and are never fetched, which would tell someone else
+which banks a person uses.
+
 Phone notifications ask at most one question each, answered from the notification: "Which account?", "Was this cash from
 the card?". Offline works for everything except reading a statement.
 

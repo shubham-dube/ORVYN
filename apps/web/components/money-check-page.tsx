@@ -30,7 +30,7 @@ type Line = {
   key: string;
   label: string;
   sub: string;
-  tile: { colour: string; mark: string };
+  tile: { colour: string; mark: string; bank?: string | null };
   nowMinor: number | null;
   accountId?: string;
   poolId?: string;
@@ -63,6 +63,7 @@ export function CheckPage() {
         label: accountLabel(acc),
         sub: a.nowMinor === null ? 'Not known yet' : howKnown(a.known, now),
         tile: {
+          bank: acc.institution,
           colour: cash ? '#0B6E49' : bankColour(acc.institution, acc.kind),
           mark: cash ? '₹' : initial(acc.name, acc.institution),
         },
@@ -96,7 +97,11 @@ export function CheckPage() {
           p.freeMinor === null
             ? 'Limit left not known'
             : `Limit left ${formatMoney(Math.max(0, p.freeMinor))}`,
-        tile: { colour: bankColour(first?.institution, 'card'), mark: initial(p.name, first?.institution) },
+        tile: {
+          bank: first?.institution,
+          colour: bankColour(first?.institution, 'card'),
+          mark: initial(p.name, first?.institution),
+        },
         nowMinor: p.usedMinor,
         poolId: p.id,
       });
@@ -115,7 +120,11 @@ export function CheckPage() {
             : a.side === 'loan'
               ? 'Owed on it'
               : 'Used on it',
-        tile: { colour: bankColour(acc.institution, 'card'), mark: initial(acc.name, acc.institution) },
+        tile: {
+          bank: acc.institution,
+          colour: bankColour(acc.institution, 'card'),
+          mark: initial(acc.name, acc.institution),
+        },
         nowMinor: a.nowMinor,
         accountId: a.id,
       });
@@ -213,7 +222,9 @@ export function CheckPage() {
                 <tr key={l.key} className="[&>*]:border-t [&>*]:border-orv-line">
                   <th scope="row" className="px-2.5 py-2 text-left font-normal">
                     <span className="flex items-center gap-3">
-                      <Tile colour={l.tile.colour}>{l.tile.mark}</Tile>
+                      <Tile colour={l.tile.colour} bank={l.tile.bank}>
+                        {l.tile.mark}
+                      </Tile>
                       <span className="min-w-0">
                         <span className="block truncate text-[14px] font-medium">{l.label}</span>
                         <span className="block truncate text-[12px] text-orv-text2">{l.sub}</span>
@@ -468,7 +479,10 @@ export function SameBankPage() {
                     (out ? ' opacity-55' : '')
                   }
                 >
-                  <Tile colour={a.kind === 'upi' ? '#5F5E5A' : bankColour(a.institution, a.kind)}>
+                  <Tile
+                    colour={a.kind === 'upi' ? '#5F5E5A' : bankColour(a.institution, a.kind)}
+                    bank={a.institution}
+                  >
                     {a.kind === 'upi' ? '?' : initial(a.name, a.institution)}
                   </Tile>
                   {!isKeep && !out && a.kind !== 'upi' ? (

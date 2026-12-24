@@ -119,7 +119,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               for (final (i, (st, acc)) in mine.indexed)
                 MRow(
                   first: i == 0,
-                  tile: Tile(colour: _tileColour(acc), letter: _tileLetter(acc), size: 32),
+                  tile: Tile(bank: acc.institution, colour: _tileColour(acc), letter: _tileLetter(acc), size: 32),
                   title: accountLabel(acc),
                   sub: st.nowMinor == null ? 'Not known yet' : knownWords(st.known, now),
                   value: st.nowMinor == null ? '—' : money(st.nowMinor!),
@@ -375,7 +375,7 @@ class AccountScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          Tile(colour: _tileColour(acc), letter: _tileLetter(acc), size: 60),
+                          Tile(bank: acc.institution, colour: _tileColour(acc), letter: _tileLetter(acc), size: 60),
                           const SizedBox(width: 18),
                           Expanded(
                             child: Column(
@@ -757,7 +757,7 @@ class _MoveSheetState extends ConsumerState<_MoveSheet> {
           for (final (i, a) in widget.to.indexed)
             MRow(
               first: i == 0,
-              tile: Tile(colour: _tileColour(a), letter: _tileLetter(a)),
+              tile: Tile(bank: a.institution, colour: _tileColour(a), letter: _tileLetter(a)),
               title: accountLabel(a),
               trailing: Icon(
                 a.id == _to ? LucideIcons.circleCheck : LucideIcons.circle,

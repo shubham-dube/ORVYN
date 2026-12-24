@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/theme.dart';
+import '../money/accounts.dart' show institutionOf;
 import '../money/money.dart';
 
 /// The pieces every Money screen on the phone is built from (the Money redesign, spec 0034), the same as the web's
@@ -49,6 +50,44 @@ const _bank = <String, Color>{
   'au': Color(0xFF6B2F8F),
   'indusind': Color(0xFF7A2E2E),
 };
+
+/// The banks whose own mark ships in assets/banks (never fetched from anyone else: that would say which banks you
+/// use). Keyed by the name ORVYN files a bank under (`institutionOf`).
+const _logo = <String, String>{
+  'HDFC': 'hdfc',
+  'ICICI': 'icici',
+  'SBI': 'sbi',
+  'Axis': 'axis',
+  'Kotak': 'kotak',
+  'Amex': 'amex',
+  'IDFC': 'idfc',
+  'Yes Bank': 'yes',
+  'IndusInd': 'indusind',
+  'AU': 'au',
+  'RBL': 'rbl',
+  'Federal': 'federal',
+  'Bank of Baroda': 'bob',
+  'PNB': 'pnb',
+  'Canara': 'canara',
+  'Union Bank': 'union',
+  'IDBI': 'idbi',
+  'Bandhan': 'bandhan',
+  'Indian Overseas Bank': 'iob',
+  'Indian Bank': 'indian',
+  'Standard Chartered': 'sc',
+  'HSBC': 'hsbc',
+  'Citi': 'citi',
+  'DBS': 'dbs',
+};
+
+/// The bank's own mark for an institution ("hdfc", "State Bank of India"), as an asset path, or null.
+String? bankLogo(String? institution) {
+  if (institution == null || institution.isEmpty) return null;
+  final name =
+      institutionOf(institution) ?? _logo.keys.where((k) => k.toLowerCase() == institution.toLowerCase()).firstOrNull;
+  final f = _logo[name];
+  return f == null ? null : 'assets/banks/$f.png';
+}
 
 Color bankColour(String? institution, {String kind = 'bank'}) {
   if (kind == 'cash') return const Color(0xFF0B7950);
@@ -168,8 +207,11 @@ class Panel extends StatelessWidget {
 
 /// A 34 px square tile: a bank's colour with a letter, or a soft tint with an icon.
 class Tile extends StatelessWidget {
-  const Tile({super.key, this.colour, this.letter, this.icon, this.soft, this.size = 32});
+  const Tile({super.key, this.colour, this.letter, this.icon, this.soft, this.size = 32, this.bank});
   final Color? colour;
+
+  /// the account's bank: its own mark on white when ORVYN has it, else the coloured letter
+  final String? bank;
   final String? letter;
   final IconData? icon;
 
@@ -180,6 +222,20 @@ class Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.orv;
+    final logo = soft == null && icon == null ? bankLogo(bank) : null;
+    if (logo != null) {
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(size * 0.3),
+          border: Border.all(color: l.c.line),
+        ),
+        child: Image.asset(logo, width: size * 0.66, height: size * 0.66, fit: BoxFit.contain),
+      );
+    }
     final (bg, fg) = switch (soft) {
       'accent' => (l.c.accentSoft, l.c.accentInk),
       'warning' => (l.c.warningSoft, l.c.warning),
@@ -533,8 +589,12 @@ class CardFace extends StatelessWidget {
     this.width = 160,
     this.corner,
     this.chip = true,
+    this.bank,
   });
   final Color colour;
+
+  /// the card's bank: its mark sits on a small white chip by the name
+  final String? bank;
   final String? name;
   final String? sub;
   final String? last4;
@@ -568,6 +628,16 @@ class CardFace extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (bankLogo(bank) case final logo?) ...[
+                Container(
+                  width: width * 0.13,
+                  height: width * 0.13,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(width * 0.035)),
+                  child: Image.asset(logo, width: width * 0.09, height: width * 0.09, fit: BoxFit.contain),
+                ),
+                SizedBox(width: width * 0.04),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

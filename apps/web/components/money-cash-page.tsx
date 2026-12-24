@@ -169,7 +169,7 @@ export function CashPage() {
                           : 'border-orv-line hover:bg-orv-sunken')
                       }
                     >
-                      <Tile size={30} colour={bankColour(c.institution, 'card')}>
+                      <Tile size={30} colour={bankColour(c.institution, 'card')} bank={c.institution}>
                         {initial(c.name, c.institution)}
                       </Tile>
                       <span className="min-w-0">
@@ -265,7 +265,7 @@ export function CashPage() {
                     <Row
                       key={g.id}
                       tile={
-                        <Tile colour={bankColour(c?.institution, 'card')}>
+                        <Tile colour={bankColour(c?.institution, 'card')} bank={c?.institution}>
                           {initial(c?.name ?? '?', c?.institution)}
                         </Tile>
                       }

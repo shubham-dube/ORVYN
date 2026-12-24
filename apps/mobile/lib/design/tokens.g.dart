@@ -5,7 +5,46 @@ import 'package:flutter/painting.dart';
 enum OrvPhase { dawn, day, dusk, night }
 
 class OrvModeColors {
-  const OrvModeColors({required this.bg, required this.surface, required this.raised, required this.sunken, required this.line, required this.lineStrong, required this.text, required this.text2, required this.text3, required this.muted, required this.faint, required this.accentFill, required this.accentInk, required this.accentSoft, required this.onAccent, required this.inverse, required this.onInverse, required this.glass, required this.glassStrong, required this.field, required this.edge, required this.hairline, required this.track, required this.scrim, required this.ring, required this.selected, required this.success, required this.successSoft, required this.warning, required this.warningSoft, required this.danger, required this.dangerSoft, required this.warningLine, required this.onTime, required this.late, required this.skipped, required this.skippedSoft, required this.skippedInk});
+  const OrvModeColors({
+    required this.bg,
+    required this.surface,
+    required this.raised,
+    required this.sunken,
+    required this.line,
+    required this.lineStrong,
+    required this.text,
+    required this.text2,
+    required this.text3,
+    required this.muted,
+    required this.faint,
+    required this.accentFill,
+    required this.accentInk,
+    required this.accentSoft,
+    required this.onAccent,
+    required this.inverse,
+    required this.onInverse,
+    required this.glass,
+    required this.glassStrong,
+    required this.field,
+    required this.edge,
+    required this.hairline,
+    required this.track,
+    required this.scrim,
+    required this.ring,
+    required this.selected,
+    required this.success,
+    required this.successSoft,
+    required this.warning,
+    required this.warningSoft,
+    required this.danger,
+    required this.dangerSoft,
+    required this.warningLine,
+    required this.onTime,
+    required this.late,
+    required this.skipped,
+    required this.skippedSoft,
+    required this.skippedInk,
+  });
   final Color bg;
   final Color surface;
   final Color raised;
@@ -47,7 +86,13 @@ class OrvModeColors {
 }
 
 class OrvPhaseColors {
-  const OrvPhaseColors({required this.dark, required this.base, required this.aurora, required this.veil, required this.colors});
+  const OrvPhaseColors({
+    required this.dark,
+    required this.base,
+    required this.aurora,
+    required this.veil,
+    required this.colors,
+  });
   final bool dark;
   final Color base;
   final List<Color> aurora;
@@ -77,30 +122,198 @@ class OrvSpring {
 }
 
 abstract final class OrvTokens {
-  static const OrvModeColors light = OrvModeColors(bg: Color(0xFFF4F2ED), surface: Color(0xFFFFFFFF), raised: Color(0xFFFAF9F6), sunken: Color(0xFFEEEBE4), line: Color(0xFFE4E0D8), lineStrong: Color(0xFFD2CDC3), text: Color(0xFF17171A), text2: Color(0xFF5F5E5A), text3: Color(0xFF6C6963), muted: Color(0xFF5F5E5A), faint: Color(0xFF6C6963), accentFill: Color(0xFF4F46E5), accentInk: Color(0xFF3730A3), accentSoft: Color(0xFFE9E7FC), onAccent: Color(0xFFFFFFFF), inverse: Color(0xFF17171A), onInverse: Color(0xFFFFFFFF), glass: Color(0xFFFFFFFF), glassStrong: Color(0xFFFFFFFF), field: Color(0xFFFAF9F6), edge: Color(0xFFE4E0D8), hairline: Color(0xFFE4E0D8), track: Color(0xFFEEEBE4), scrim: Color(0x6B0A0A0C), ring: Color(0x2E4F46E5), selected: Color(0xFFF7F6FF), success: Color(0xFF0B6E49), successSoft: Color(0xFFDDF2E8), warning: Color(0xFFAB4E0E), warningSoft: Color(0xFFFBEBDD), danger: Color(0xFFB42318), dangerSoft: Color(0xFFFDE5E2), warningLine: Color(0xFFD98A4E), onTime: Color(0xFF295FE2), late: Color(0xFFC9731A), skipped: Color(0xFF7C5CD6), skippedSoft: Color(0xFFF1EDFC), skippedInk: Color(0xFF5236A8));
-  static const OrvModeColors dark = OrvModeColors(bg: Color(0xFF0B0B0D), surface: Color(0xFF151518), raised: Color(0xFF1B1B20), sunken: Color(0xFF101013), line: Color(0xFF24242A), lineStrong: Color(0xFF34343C), text: Color(0xFFEDECE8), text2: Color(0xFFA09E99), text3: Color(0xFF8C8A85), muted: Color(0xFFA09E99), faint: Color(0xFF8C8A85), accentFill: Color(0xFF5E55F2), accentInk: Color(0xFFC9C5FF), accentSoft: Color(0xFF25224D), onAccent: Color(0xFFFFFFFF), inverse: Color(0xFFEDECE8), onInverse: Color(0xFF17171A), glass: Color(0xFF151518), glassStrong: Color(0xFF1B1B20), field: Color(0xFF1B1B20), edge: Color(0xFF24242A), hairline: Color(0xFF24242A), track: Color(0xFF24242A), scrim: Color(0x99000000), ring: Color(0x477C74FF), selected: Color(0xFF1B1B21), success: Color(0xFF4FD19C), successSoft: Color(0xFF10291E), warning: Color(0xFFF0A04B), warningSoft: Color(0xFF2A1F14), danger: Color(0xFFFF8A7E), dangerSoft: Color(0xFF33171A), warningLine: Color(0xFF8A5A2A), onTime: Color(0xFF7AA3FF), late: Color(0xFFF0A35E), skipped: Color(0xFFB7A3FF), skippedSoft: Color(0xFF241D3D), skippedInk: Color(0xFFCFC2FF));
+  static const OrvModeColors light = OrvModeColors(
+    bg: Color(0xFFF4F2ED),
+    surface: Color(0xFFFFFFFF),
+    raised: Color(0xFFFAF9F6),
+    sunken: Color(0xFFEEEBE4),
+    line: Color(0xFFE4E0D8),
+    lineStrong: Color(0xFFD2CDC3),
+    text: Color(0xFF17171A),
+    text2: Color(0xFF5F5E5A),
+    text3: Color(0xFF6C6963),
+    muted: Color(0xFF5F5E5A),
+    faint: Color(0xFF6C6963),
+    accentFill: Color(0xFF4F46E5),
+    accentInk: Color(0xFF3730A3),
+    accentSoft: Color(0xFFE9E7FC),
+    onAccent: Color(0xFFFFFFFF),
+    inverse: Color(0xFF17171A),
+    onInverse: Color(0xFFFFFFFF),
+    glass: Color(0xFFFFFFFF),
+    glassStrong: Color(0xFFFFFFFF),
+    field: Color(0xFFFAF9F6),
+    edge: Color(0xFFE4E0D8),
+    hairline: Color(0xFFE4E0D8),
+    track: Color(0xFFEEEBE4),
+    scrim: Color(0x6B0A0A0C),
+    ring: Color(0x2E4F46E5),
+    selected: Color(0xFFF7F6FF),
+    success: Color(0xFF0B6E49),
+    successSoft: Color(0xFFDDF2E8),
+    warning: Color(0xFFAB4E0E),
+    warningSoft: Color(0xFFFBEBDD),
+    danger: Color(0xFFB42318),
+    dangerSoft: Color(0xFFFDE5E2),
+    warningLine: Color(0xFFD98A4E),
+    onTime: Color(0xFF295FE2),
+    late: Color(0xFFC9731A),
+    skipped: Color(0xFF7C5CD6),
+    skippedSoft: Color(0xFFF1EDFC),
+    skippedInk: Color(0xFF5236A8),
+  );
+  static const OrvModeColors dark = OrvModeColors(
+    bg: Color(0xFF0B0B0D),
+    surface: Color(0xFF151518),
+    raised: Color(0xFF1B1B20),
+    sunken: Color(0xFF101013),
+    line: Color(0xFF24242A),
+    lineStrong: Color(0xFF34343C),
+    text: Color(0xFFEDECE8),
+    text2: Color(0xFFA09E99),
+    text3: Color(0xFF8C8A85),
+    muted: Color(0xFFA09E99),
+    faint: Color(0xFF8C8A85),
+    accentFill: Color(0xFF5E55F2),
+    accentInk: Color(0xFFC9C5FF),
+    accentSoft: Color(0xFF25224D),
+    onAccent: Color(0xFFFFFFFF),
+    inverse: Color(0xFFEDECE8),
+    onInverse: Color(0xFF17171A),
+    glass: Color(0xFF151518),
+    glassStrong: Color(0xFF1B1B20),
+    field: Color(0xFF1B1B20),
+    edge: Color(0xFF24242A),
+    hairline: Color(0xFF24242A),
+    track: Color(0xFF24242A),
+    scrim: Color(0x99000000),
+    ring: Color(0x477C74FF),
+    selected: Color(0xFF1B1B21),
+    success: Color(0xFF4FD19C),
+    successSoft: Color(0xFF10291E),
+    warning: Color(0xFFF0A04B),
+    warningSoft: Color(0xFF2A1F14),
+    danger: Color(0xFFFF8A7E),
+    dangerSoft: Color(0xFF33171A),
+    warningLine: Color(0xFF8A5A2A),
+    onTime: Color(0xFF7AA3FF),
+    late: Color(0xFFF0A35E),
+    skipped: Color(0xFFB7A3FF),
+    skippedSoft: Color(0xFF241D3D),
+    skippedInk: Color(0xFFCFC2FF),
+  );
   static const Map<OrvPhase, OrvPhaseColors> phases = {
-    OrvPhase.dawn: OrvPhaseColors(dark: false, base: Color(0xFFF4F2ED), aurora: [Color(0xFFF4F2ED), Color(0xFFF4F2ED), Color(0xFFF4F2ED)], veil: Color(0x00000000), colors: light),
-    OrvPhase.day: OrvPhaseColors(dark: false, base: Color(0xFFF4F2ED), aurora: [Color(0xFFF4F2ED), Color(0xFFF4F2ED), Color(0xFFF4F2ED)], veil: Color(0x00000000), colors: light),
-    OrvPhase.dusk: OrvPhaseColors(dark: true, base: Color(0xFF0B0B0D), aurora: [Color(0xFF0B0B0D), Color(0xFF0B0B0D), Color(0xFF0B0B0D)], veil: Color(0x00000000), colors: dark),
-    OrvPhase.night: OrvPhaseColors(dark: true, base: Color(0xFF0B0B0D), aurora: [Color(0xFF0B0B0D), Color(0xFF0B0B0D), Color(0xFF0B0B0D)], veil: Color(0x00000000), colors: dark),
+    OrvPhase.dawn: OrvPhaseColors(
+      dark: false,
+      base: Color(0xFFF4F2ED),
+      aurora: [Color(0xFFF4F2ED), Color(0xFFF4F2ED), Color(0xFFF4F2ED)],
+      veil: Color(0x00000000),
+      colors: light,
+    ),
+    OrvPhase.day: OrvPhaseColors(
+      dark: false,
+      base: Color(0xFFF4F2ED),
+      aurora: [Color(0xFFF4F2ED), Color(0xFFF4F2ED), Color(0xFFF4F2ED)],
+      veil: Color(0x00000000),
+      colors: light,
+    ),
+    OrvPhase.dusk: OrvPhaseColors(
+      dark: true,
+      base: Color(0xFF0B0B0D),
+      aurora: [Color(0xFF0B0B0D), Color(0xFF0B0B0D), Color(0xFF0B0B0D)],
+      veil: Color(0x00000000),
+      colors: dark,
+    ),
+    OrvPhase.night: OrvPhaseColors(
+      dark: true,
+      base: Color(0xFF0B0B0D),
+      aurora: [Color(0xFF0B0B0D), Color(0xFF0B0B0D), Color(0xFF0B0B0D)],
+      veil: Color(0x00000000),
+      colors: dark,
+    ),
   };
   static const Map<String, OrvAccent> modules = {
-    'core': OrvAccent(light: Color(0xFF4F46E5), dark: Color(0xFF8F88FF), from: Color(0xFF4F46E5), to: Color(0xFF4F46E5)),
-    'today': OrvAccent(light: Color(0xFF295FE2), dark: Color(0xFF7AA3FF), from: Color(0xFF295FE2), to: Color(0xFF295FE2)),
-    'drop': OrvAccent(light: Color(0xFF4F46E5), dark: Color(0xFF8F88FF), from: Color(0xFF4F46E5), to: Color(0xFF4F46E5)),
-    'money': OrvAccent(light: Color(0xFF0B7950), dark: Color(0xFF4FD19C), from: Color(0xFF0B7950), to: Color(0xFF0B7950)),
-    'library': OrvAccent(light: Color(0xFF935D0F), dark: Color(0xFFE8B35E), from: Color(0xFF935D0F), to: Color(0xFF935D0F)),
-    'assistant': OrvAccent(light: Color(0xFF4F46E5), dark: Color(0xFF8F88FF), from: Color(0xFF4F46E5), to: Color(0xFF4F46E5)),
-    'vault': OrvAccent(light: Color(0xFF6D4AD6), dark: Color(0xFFAE9AFF), from: Color(0xFF6D4AD6), to: Color(0xFF6D4AD6)),
-    'chat': OrvAccent(light: Color(0xFFBE2F6C), dark: Color(0xFFF37BB1), from: Color(0xFFBE2F6C), to: Color(0xFFBE2F6C)),
+    'core': OrvAccent(
+      light: Color(0xFF4F46E5),
+      dark: Color(0xFF8F88FF),
+      from: Color(0xFF4F46E5),
+      to: Color(0xFF4F46E5),
+    ),
+    'today': OrvAccent(
+      light: Color(0xFF295FE2),
+      dark: Color(0xFF7AA3FF),
+      from: Color(0xFF295FE2),
+      to: Color(0xFF295FE2),
+    ),
+    'drop': OrvAccent(
+      light: Color(0xFF4F46E5),
+      dark: Color(0xFF8F88FF),
+      from: Color(0xFF4F46E5),
+      to: Color(0xFF4F46E5),
+    ),
+    'money': OrvAccent(
+      light: Color(0xFF0B7950),
+      dark: Color(0xFF4FD19C),
+      from: Color(0xFF0B7950),
+      to: Color(0xFF0B7950),
+    ),
+    'library': OrvAccent(
+      light: Color(0xFF935D0F),
+      dark: Color(0xFFE8B35E),
+      from: Color(0xFF935D0F),
+      to: Color(0xFF935D0F),
+    ),
+    'assistant': OrvAccent(
+      light: Color(0xFF4F46E5),
+      dark: Color(0xFF8F88FF),
+      from: Color(0xFF4F46E5),
+      to: Color(0xFF4F46E5),
+    ),
+    'vault': OrvAccent(
+      light: Color(0xFF6D4AD6),
+      dark: Color(0xFFAE9AFF),
+      from: Color(0xFF6D4AD6),
+      to: Color(0xFF6D4AD6),
+    ),
+    'chat': OrvAccent(
+      light: Color(0xFFBE2F6C),
+      dark: Color(0xFFF37BB1),
+      from: Color(0xFFBE2F6C),
+      to: Color(0xFFBE2F6C),
+    ),
     'ipo': OrvAccent(light: Color(0xFFAC4D16), dark: Color(0xFFF6A774), from: Color(0xFFAC4D16), to: Color(0xFFAC4D16)),
-    'jobs': OrvAccent(light: Color(0xFF0D7483), dark: Color(0xFF62CFDC), from: Color(0xFF0D7483), to: Color(0xFF0D7483)),
-    'mail': OrvAccent(light: Color(0xFF0D7483), dark: Color(0xFF62CFDC), from: Color(0xFF0D7483), to: Color(0xFF0D7483)),
-    'split': OrvAccent(light: Color(0xFF0B7950), dark: Color(0xFF4FD19C), from: Color(0xFF0B7950), to: Color(0xFF0B7950)),
-    'brief': OrvAccent(light: Color(0xFF935D0F), dark: Color(0xFFE8B35E), from: Color(0xFF935D0F), to: Color(0xFF935D0F)),
-    'devices': OrvAccent(light: Color(0xFF5F5E5A), dark: Color(0xFFA09E99), from: Color(0xFF5F5E5A), to: Color(0xFF5F5E5A)),
+    'jobs': OrvAccent(
+      light: Color(0xFF0D7483),
+      dark: Color(0xFF62CFDC),
+      from: Color(0xFF0D7483),
+      to: Color(0xFF0D7483),
+    ),
+    'mail': OrvAccent(
+      light: Color(0xFF0D7483),
+      dark: Color(0xFF62CFDC),
+      from: Color(0xFF0D7483),
+      to: Color(0xFF0D7483),
+    ),
+    'split': OrvAccent(
+      light: Color(0xFF0B7950),
+      dark: Color(0xFF4FD19C),
+      from: Color(0xFF0B7950),
+      to: Color(0xFF0B7950),
+    ),
+    'brief': OrvAccent(
+      light: Color(0xFF935D0F),
+      dark: Color(0xFFE8B35E),
+      from: Color(0xFF935D0F),
+      to: Color(0xFF935D0F),
+    ),
+    'devices': OrvAccent(
+      light: Color(0xFF5F5E5A),
+      dark: Color(0xFFA09E99),
+      from: Color(0xFF5F5E5A),
+      to: Color(0xFF5F5E5A),
+    ),
   };
+
   /// Colours people pick for projects and calendars (readable as text on glass in both modes).
   static const Map<String, OrvLabel> labels = {
     'sky': OrvLabel(light: Color(0xFF295FE2), dark: Color(0xFF7AA3FF)),
@@ -112,8 +325,14 @@ abstract final class OrvTokens {
     'cyan': OrvLabel(light: Color(0xFF0D7483), dark: Color(0xFF62CFDC)),
     'slate': OrvLabel(light: Color(0xFF5F5E5A), dark: Color(0xFFA09E99)),
   };
+
   /// Minutes after midnight at which each phase begins (clock fallback when sunrise is unknown).
-  static const Map<OrvPhase, int> phaseStarts = {OrvPhase.dawn: 360, OrvPhase.day: 480, OrvPhase.dusk: 1140, OrvPhase.night: 1260};
+  static const Map<OrvPhase, int> phaseStarts = {
+    OrvPhase.dawn: 360,
+    OrvPhase.day: 480,
+    OrvPhase.dusk: 1140,
+    OrvPhase.night: 1260,
+  };
   static const double radiusXs = 6;
   static const double radiusSm = 10;
   static const double radiusMd = 14;
@@ -152,13 +371,48 @@ abstract final class OrvTokens {
   static const Duration durationBase = Duration(milliseconds: 200);
   static const Duration durationSlow = Duration(milliseconds: 320);
   static const Duration durationTheme = Duration(milliseconds: 240);
-  static const TextStyle display = TextStyle(fontSize: 34, fontWeight: FontWeight.w600, letterSpacing: -1.19, height: 1.1);
-  static const TextStyle title = TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -0.65, height: 1.2);
-  static const TextStyle title2 = TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.30, height: 1.3);
-  static const TextStyle heading = TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.17, height: 1.3);
+  static const TextStyle display = TextStyle(
+    fontSize: 34,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1.19,
+    height: 1.1,
+  );
+  static const TextStyle title = TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.65,
+    height: 1.2,
+  );
+  static const TextStyle title2 = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.30,
+    height: 1.3,
+  );
+  static const TextStyle heading = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.17,
+    height: 1.3,
+  );
   static const TextStyle body = TextStyle(fontSize: 15, fontWeight: FontWeight.w400, letterSpacing: 0.00, height: 1.5);
-  static const TextStyle callout = TextStyle(fontSize: 14, fontWeight: FontWeight.w400, letterSpacing: 0.00, height: 1.45);
-  static const TextStyle small = TextStyle(fontSize: 13, fontWeight: FontWeight.w400, letterSpacing: 0.00, height: 1.45);
-  static const TextStyle caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.06, height: 1.35);
+  static const TextStyle callout = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.00,
+    height: 1.45,
+  );
+  static const TextStyle small = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.00,
+    height: 1.45,
+  );
+  static const TextStyle caption = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.06,
+    height: 1.35,
+  );
   static const TextStyle label = TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.77, height: 1.3);
 }
