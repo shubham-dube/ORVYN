@@ -295,7 +295,7 @@ describe('cheaper AI (spec 0007 C3)', () => {
     const restore = swap({
       chat: async (o) => {
         models.push(o.model);
-        const ok = o.model.includes('fable');
+        const ok = o.model === 'strong';
         return {
           text: ok ? '{"ok":true}' : '{"ok":false}',
           inputTokens: 1,
@@ -315,10 +315,10 @@ describe('cheaper AI (spec 0007 C3)', () => {
         cache: false,
       });
     expect(await ask('a')).toEqual({ ok: false });
-    expect(models).toEqual(['anthropic/claude-haiku-5.5']);
+    expect(models).toEqual(['cheap']);
     models.length = 0;
     expect(await ask('b', (a) => !a.ok)).toEqual({ ok: true });
-    expect(models).toEqual(['anthropic/claude-haiku-5.5', 'anthropic/claude-fable-5.2']);
+    expect(models).toEqual(['cheap', 'strong']);
     restore();
   });
 
