@@ -79,5 +79,28 @@ export function choose(want: string, options: string[], hint = ''): string | nul
     const o = near.find((x) => norm(x).includes(h));
     if (o) return o;
   }
-  return null;
+  return sameTime(want, options);
+}
+
+/** "30 days", "2-4 weeks", "up to 1 month": from and to, in days. */
+function daysOf(s: string): [number, number] | null {
+  if (/^\W*(immediate(ly)?|right away|asap)\b/i.test(s)) return [0, 0];
+  const m = /(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(\+)?\s*(day|week|month)/i.exec(s);
+  if (!m) return null;
+  const unit = { d: 1, w: 7, m: 30 }[m[4]![0]!.toLowerCase() as 'd' | 'w' | 'm'];
+  const lo = +m[1]! * unit;
+  if (m[3] || /more than|over|or more|at least/i.test(s)) return [lo, Infinity];
+  if (/less than|up to|or less|within|under|max/i.test(s)) return [0, lo];
+  return [lo, m[2] ? +m[2] * unit : lo];
+}
+/** A notice of 30 days is "1 month" in one list and "2-4 weeks or 15-30 days" in another. */
+function sameTime(want: string, options: string[]): string | null {
+  const w = /^\W*\d+\s*(day|week|month)s?\W*$/i.test(want) ? daysOf(want) : null;
+  if (!w) return null;
+  const fits = options
+    .map((o) => ({ o, d: daysOf(o) }))
+    .filter((x) => x.d && x.d[0] <= w[0] && x.d[1] >= w[0])
+    // the narrowest; where two meet at my number, the one that ends there
+    .sort((a, b) => a.d![1] - a.d![0] - (b.d![1] - b.d![0]) || a.d![1] - b.d![1]);
+  return fits[0]?.o ?? null;
 }

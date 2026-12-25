@@ -31,6 +31,8 @@ export function platformOf(url: string): ApplyPlatform {
 const TRACK =
   /^(utm_\w+|gh_src|ref|refid|referrer|source|src|trk\w*|trackingid|lipi|li_\w+|fbclid|gclid|mc_\w+|lever-source|lever-origin|position|pagenum|originalsubdomain|jobboard)$/i;
 
+/** The form has an address of its own, one word behind the job's. */
+const FORM_APART = /^(lever|ashby|workable)$/;
 /** The same job pasted twice, with other tracking words behind it, is one job. */
 export function jobKey(url: string): string {
   const u = new URL(url);
@@ -40,8 +42,7 @@ export function jobKey(url: string): string {
     : null;
   if (li) return `linkedin.com/jobs/view/${li}`;
   let path = u.pathname.replace(/\/+$/, '');
-  if (platformOf(url) === 'lever' || platformOf(url) === 'ashby')
-    path = path.replace(/\/(apply|application)$/, '');
+  if (FORM_APART.test(platformOf(url))) path = path.replace(/\/(apply|application)$/, '');
   if (platformOf(url) === 'gforms') path = path.replace(/\/(viewform|formresponse|prefill)$/i, '');
   if (platformOf(url) === 'workday')
     path = path.replace(/^\/[a-z]{2}-[a-z]{2}(?=\/)/i, '').replace(/\/apply(\/.*)?$/, '');
@@ -49,10 +50,14 @@ export function jobKey(url: string): string {
   return `${host}${path}${q.length ? `?${q.map(([k, v]) => `${k}=${v}`).join('&')}` : ''}`;
 }
 
-/** LinkedIn's many ways of showing one job, opened as the job's own page. */
+/** The job's own page first: a bare form (Lever, Ashby, Workable) does not say what the employer wants. */
 export function openUrl(url: string): string {
   const k = jobKey(url);
-  return k.startsWith('linkedin.com/jobs/view/') ? `https://www.${k}/` : url;
+  if (k.startsWith('linkedin.com/jobs/view/')) return `https://www.${k}/`;
+  if (!FORM_APART.test(platformOf(url))) return url;
+  const u = new URL(url);
+  u.pathname = u.pathname.replace(/\/(apply|application)\/*$/, '');
+  return u.href;
 }
 
 const PRIVATE =

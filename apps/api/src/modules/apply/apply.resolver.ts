@@ -16,6 +16,7 @@ import {
   type Known,
   legalKind,
   norm,
+  opensWeak,
   plainLabel,
   relevant,
   resumeFor,
@@ -163,7 +164,8 @@ export class ApplyResolver {
         system: `Read a job page for a person who applies to it. Answer {"company","role","location","country","needs"}.
 company: the employer (not the hiring website); role: the job's title as written; location as written; country: the ISO two-letter code of
 the job's country, or null when the page does not say. needs: the 4 to 7 things this employer asks for that matter most, each
-{"need": a few plain words, "section": the id of the part of the PERSON that shows it best, or null when none does}.`,
+{"need": a few plain words, "section": the id of the part of the PERSON that shows it best, or null when none does}.
+needs is [] when the page is only a form and does not describe the job; what the form asks for is no need.`,
         data: [
           { type: 'text', text: `PAGE TITLE: ${title}\nJOB PAGE\n${text.slice(0, 14_000)}` },
           {
@@ -521,6 +523,8 @@ that is not written there. Open with the strongest true thing they did that bear
 something is missing only when the question asks for it outright, in half a sentence after the closest thing they did. Give "" when nothing
 fits, and also for an "optional" question the PROFILE has no good answer to: an empty box is better than a weak one.
 A question with "options": answer with exactly one of them, word for word (type "multi": a list of them), only if the PROFILE shows it; else "".
+"Yes" needs work written in the PROFILE that is exactly what was asked, not something near it: a GitHub account is no open source
+contribution, a course is no work experience. When the PROFILE does not say it, give "" and the person is asked.
 Length: about ${words} words for a long answer unless the question says otherwise; one short line for type "text". Keep under "max" characters when it is given.
 ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voice}\n` : ''}${how ? `This time: ${how}\n` : ''}Answer {"items":[{"i", "answer", "refs": ids of the PROFILE parts it rests on}]}.`;
     const data = [
@@ -581,7 +585,7 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
       ask.forEach((x, i) => {
         const w = r.items.find((y) => y.i === i);
         const refs = (w?.refs ?? []).map((s) => s.replace(/[[\]]/g, '')).filter((s) => ids.has(s));
-        const v = this.check(x, w?.answer.trim() ?? '', refs, ground, c.profile.never);
+        const v = this.check(x, w?.answer.trim() ?? '', refs, ground, c.profile.never, round === 0);
         if ('value' in v)
           out[x.key] = { value: v.value, refs: refs.map((id) => sections.find((s) => s.id === id)!.title) };
         else {
@@ -604,6 +608,7 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
     refs: string[],
     ground: Parameters<typeof groundProblems>[1],
     never: string[],
+    first: boolean,
   ): { value: string } | { why: string; retry: boolean } {
     const no = { why: 'Nothing in your profile answers this', retry: false };
     if (!answer) return no;
@@ -632,6 +637,14 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
       return { why: `it is longer than ${x.f.max} characters`, retry: true };
     if (/\[(your|name|company|insert)|as an ai\b|language model/i.test(answer))
       return { why: 'it has a gap or speaks as an AI', retry: true };
+    if (opensWeak(answer)) {
+      if (first)
+        return {
+          why: `it opens with what is missing; open with what was done${x.f.required ? '' : ', or give ""'}`,
+          retry: true,
+        };
+      if (!x.f.required) return no;
+    }
     const bad = [
       ...claimsNever(answer, never).map((n) => `${n} is only something you read about`),
       ...groundProblems(answer, { ...ground, job: `${ground.job}\n${x.f.label}` }),

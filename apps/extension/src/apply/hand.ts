@@ -107,6 +107,11 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
       ? box || aria || clean((el.name || el.id || '').replace(/[-_]+/g, ' '))
       : aria || box || clean(el.placeholder) || clean(el.name);
   }
+  /** An upload box puts the file's name and its buttons into its own label; the question stays the same one. */
+  function fileLabel(l: string): string {
+    const name = clean(l.replace(/\S+\.(pdf|docx?)\b.*$/i, ''));
+    return clean(name.replace(/\b(attach|choose|replace|upload|browse)\b.*$/i, '')) || name || 'Resume';
+  }
   const optionLabel = (el: El): string =>
     text(el.labels?.[0]) ||
     clean(el.getAttribute('aria-label')) ||
@@ -353,7 +358,7 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
         // a menu in the site's header (language, account) is not a question
         if (el.closest('header,nav,[role=banner]') || !label) continue;
         push([el], 'select', 'menu', label);
-      } else if (type === 'file') push([el], 'file', 'file', label);
+      } else if (type === 'file') push([el], 'file', 'file', fileLabel(label));
       else if (role === 'combobox' || el.getAttribute('data-uxi-widget-type') === 'selectinput')
         push([el], 'select', 'combo', label);
       else
@@ -563,7 +568,11 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
         const hit = els.length === 1 ? el : els.find((e) => optionLabel(e) === w);
         if (!hit) return 'no such option';
         if (on(hit)) continue;
-        hit.click();
+        // a drawn choice may listen only to the real one hidden in it (Workable)
+        const inner =
+          hit.tagName === 'INPUT' ? null : hit.querySelector<El>('input[type=radio],input[type=checkbox]');
+        (inner ?? hit).click();
+        if (inner?.checked) continue;
         // a pressed button may be redrawn a moment later: a second press could undo the first
         if (!on(hit) && !hit.hasAttribute('aria-pressed')) (hit.labels?.[0] ?? hit.parentElement)?.click();
       }

@@ -4,6 +4,7 @@ import {
   asksNoAi,
   bestOption,
   byRules,
+  choose,
   claimsNever,
   codeIn,
   cut,
@@ -23,6 +24,8 @@ import {
   matchMail,
   mayAuto,
   neverClaim,
+  opensWeak,
+  openUrl,
   platformOf,
   readProfile,
   relevant,
@@ -54,6 +57,18 @@ describe('links', () => {
         .map((x) => (x.startsWith('in.') ? 'linkedin.com/jobs/view/4012345678' : x))
         .filter((x, i, a) => a.indexOf(x) === i),
     );
+  });
+  it('opens the job’s own page before its form', () => {
+    expect(openUrl('https://jobs.lever.co/acme/ab-12/apply?lever-source=x')).toBe(
+      'https://jobs.lever.co/acme/ab-12?lever-source=x',
+    );
+    expect(openUrl('https://jobs.ashbyhq.com/acme/ab-12/application')).toBe(
+      'https://jobs.ashbyhq.com/acme/ab-12',
+    );
+    expect(openUrl('https://apply.workable.com/acme/j/AB12/apply/')).toBe(
+      'https://apply.workable.com/acme/j/AB12',
+    );
+    expect(openUrl('https://acme.com/careers/apply')).toBe('https://acme.com/careers/apply');
   });
   it('knows the platforms', () => {
     expect(platformOf('https://cisco.wd5.myworkdayjobs.com/x')).toBe('workday');
@@ -204,6 +219,15 @@ describe('the master file', () => {
     expect(of('Bengaluru, Karnataka')).toEqual(['Bengaluru', 'Karnataka', undefined]);
     expect(of('Berlin, Germany')).toEqual(['Berlin', undefined, 'Germany']);
   });
+  it('finds my notice in the site’s own words', () => {
+    expect(choose('30 days', ['Immediately', '2 weeks', '1 month', '2 months', '3 months+'])).toBe('1 month');
+    expect(choose('30 days', ['Less than 15 days', '15-30 days', '30-60 days', 'More than 60 days'])).toBe(
+      '15-30 days',
+    );
+    expect(choose('30 days', ['Immediately', 'Up to 1 month', 'Over 2 months'])).toBe('Up to 1 month');
+    expect(choose('90 days', ['1 month', '2 months'])).toBeNull();
+    expect(choose('30 LPA', ['30 days', '60 days'])).toBeNull();
+  });
   it('knows a place by its beginning, and shortens at a word', () => {
     const f = { type: 'text', label: 'Current location' };
     expect(sameValue(f, 'Bengaluru, Karnataka, India', 'Bengaluru')).toBe(true);
@@ -250,6 +274,17 @@ describe('an AI answer may argue, not invent (AC8)', () => {
     ['I go to the rest of the team and express two ideas.', 0],
     ['I wrote services in Go.', 1],
   ])('%s', (a, bad) => expect(groundProblems(a, g).length > 0 ? 1 : 0).toBe(bad));
+  it('does not open with what is missing', () => {
+    for (const t of [
+      "I don't have open source contributions to share yet.",
+      'I haven’t worked in a remote role yet, so',
+      'My background does not include a formal remote role',
+      "While I haven't used PyTorch,",
+    ])
+      expect(opensWeak(t)).toBe(true);
+    for (const t of ['I moved reports to a queue. I have not used Kafka.', 'I do my best work in Python.'])
+      expect(opensWeak(t)).toBe(false);
+  });
   it('never claims a skill I only read about', () =>
     expect(claimsNever('I know Kubernetes well', ['Kubernetes'])).toEqual(['Kubernetes']));
 });
