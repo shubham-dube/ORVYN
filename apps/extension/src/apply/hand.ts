@@ -90,6 +90,14 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
         if (own.includes(l) || l.contains(el) || l.querySelector('input,select,textarea')) continue;
         const t = text(l);
         if (t && t.length < 600 && !UPLOAD.test(t)) return t;
+        // a page of explanation with the question at its end
+        if (t.length >= 600 && t.length < 4000)
+          return (
+            t
+              .split(/(?<=[.?!])\s+/)
+              .filter((x) => x.length > 15)
+              .at(-1) ?? t
+          ).slice(-300);
       }
     }
     return '';

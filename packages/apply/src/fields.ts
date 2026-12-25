@@ -195,7 +195,7 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
         : { ask: 'You prefer not to say, and this must be answered' };
   }
   if (
-    /(how|where) did you (first )?(hear|learn|find)|source of (application|referral)|referral source|how you heard/i.test(
+    /(how|where) did you (first )?(hear|learn|find|(get|come) to know)|source of (application|referral)|referral source|how you heard/i.test(
       label,
     )
   ) {

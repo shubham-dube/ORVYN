@@ -59,9 +59,12 @@ export interface Ground {
 }
 /** Opens with what the person has not done. True or not, it is no way to begin an answer. */
 export const opensWeak = (answer: string): boolean =>
-  /^(honestly,? |to be (honest|straightforward),? |while |although |though )?(i|my (\w+ )?(background|experience|work|profile))( (currently|yet|personally))? ?(don['’]?t|do(es)? not|doesn['’]?t|haven['’]?t|have(n['’]t)? (not|no|never)|has(n['’]t| not)|['’]ve (not|never)|lack|am not|['’]m not|did not|didn['’]?t)\b/i.test(
+  /^(honestly,? |to be (honest|straightforward),? |while |although |though )?(i|my (\w+ )?(background|experience|work|profile))( (currently|yet|personally))? ?(don['’]?t|do(es)? not|doesn['’]?t|haven['’]?t|have(n['’]t)? (not|no|never)|has(n['’]t| not)|['’]ve (not|never)|lack|am (not|missing)|['’]m not|did not|didn['’]?t)\b/i.test(
     answer.trim(),
   );
+
+/** Says so anywhere: worth one more try without it. */
+export const saysWeak = (answer: string): boolean => answer.split(/(?<=[.!?])\s+/).some((s) => opensWeak(s));
 
 export function groundProblems(answer: string, g: Ground): string[] {
   const out: string[] = [];

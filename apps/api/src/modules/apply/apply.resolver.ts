@@ -18,6 +18,7 @@ import {
   legalKind,
   norm,
   opensWeak,
+  saysWeak,
   plainLabel,
   relevant,
   resumeFor,
@@ -308,7 +309,7 @@ needs is [] when the page is only a form and does not describe the job; what the
           value,
           source: by.source,
           also:
-            /hear|learn|find|source|referral/i.test(f.label) && by.value === c.profile.prefs.heard
+            /hear|learn|find|to know|source|referral/i.test(f.label) && by.value === c.profile.prefs.heard
               ? HEARD
               : undefined,
           from: by.from,
@@ -530,8 +531,9 @@ Work out what each question really checks and what this employer wants, then ans
 work, what they did, what came of it. Specific, warm and plain; no clichés, no flattery, no restating the question. Never use an em dash.
 Hard rules: every claim about the person must be in the PROFILE. Never add a number, employer, date, tool, skill or feeling about a past event
 that is not written there. Open with the strongest true thing they did that bears on the question, never with what they lack. Say that
-something is missing only when the question asks for it outright, in half a sentence after the closest thing they did. Give "" when nothing
-fits, and also for an "optional" question the PROFILE has no good answer to: an empty box is better than a weak one.
+something is missing only when the question asks for it outright, in half a sentence after the closest thing they did. For an
+"optional" question the PROFILE has no good answer to give "": an empty box is better than a weak one. Any other question in words needs
+an answer: build it on the closest thing they did, and give "" only when nothing comes near.
 A question with "options": answer with exactly one of them, word for word (type "multi": a list of them), only if the PROFILE shows it; else "".
 "Yes" needs work written in the PROFILE that is exactly what was asked, not something near it: a GitHub account is no open source
 contribution, a course is no work experience. When the PROFILE does not say it, give "" and the person is asked.
@@ -653,14 +655,12 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
       return { why: `it is longer than ${x.f.max} characters`, retry: true };
     if (/\[(your|name|company|insert)|as an ai\b|language model/i.test(answer))
       return { why: 'it has a gap or speaks as an AI', retry: true };
-    if (opensWeak(answer)) {
-      if (first)
-        return {
-          why: `it opens with what is missing; open with what was done${x.f.required ? '' : ', or give ""'}`,
-          retry: true,
-        };
-      if (!x.f.required) return no;
-    }
+    if (first && saysWeak(answer))
+      return {
+        why: `it speaks of what is missing; say only what was done${x.f.required ? '' : ', or give ""'}`,
+        retry: true,
+      };
+    if (!x.f.required && opensWeak(answer)) return no;
     const bad = [
       ...claimsNever(answer, never).map((n) => `${n} is only something you read about`),
       ...groundProblems(answer, { ...ground, job: `${ground.job}\n${x.f.label}` }),

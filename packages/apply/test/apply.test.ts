@@ -33,6 +33,7 @@ import {
   resumeFor,
   sameValue,
   saysTime,
+  saysWeak,
   type SendFacts,
   sendRules,
   splitMd,
@@ -290,6 +291,8 @@ describe('an AI answer may argue, not invent (AC8)', () => {
       expect(opensWeak(t)).toBe(true);
     for (const t of ['I moved reports to a queue. I have not used Kafka.', 'I do my best work in Python.'])
       expect(opensWeak(t)).toBe(false);
+    expect(saysWeak('I built search in Python. I am missing direct experience with it.')).toBe(true);
+    expect(saysWeak('I built search in Python. The queue never loses a job.')).toBe(false);
   });
   it('never claims a skill I only read about', () =>
     expect(claimsNever('I know Kubernetes well', ['Kubernetes'])).toEqual(['Kubernetes']));

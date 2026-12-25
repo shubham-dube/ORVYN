@@ -191,6 +191,7 @@ test('drawn choices, and a place chosen from its list', async () => {
   expect(got(done)).toMatchObject({
     'Will you need visa sponsorship to work here?': 'No',
     'Are you willing to relocate?': 'NO',
+    'Please select what best describes your gender:': 'Prefer not to disclose',
     'Current location': 'Bengaluru',
   });
   const p = pageOf('/drawn');
