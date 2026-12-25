@@ -57,6 +57,7 @@ Apply is the better hand for job forms. Pilot doesn't copy it and doesn't wait f
 - `apps/desktop/src-tauri/src/pilot`; the box is `ui/pilot.*`; the web and phone reach it through the sealed My PC session
   (`{t:"pilot", do, …}`), and only when the PC's `hello` says it has Pilot.
 - Checked on a real Windows desktop: find, click and type in a window by name, and the picture (`works_a_real_window`).
+  In the real app: Ctrl+Alt+P shows the box in about 0.2 s; “open calculator”, typed and sent, has Calculator open in 0.7 s.
   The AI side is tested against stand-in servers only; no real key has been used yet (AC9).
 - Speaking: Windows' own dictation on the PC, the browser's or the phone's recogniser elsewhere.
 - Claude Opus 5.6 needs 30-day data retention at Anthropic. When its safety check declines, Anthropic's own fallback answers.

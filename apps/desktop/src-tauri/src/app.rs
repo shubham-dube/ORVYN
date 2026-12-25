@@ -125,7 +125,7 @@ pub fn run() {
                 .with_handler(|app, shortcut, event| {
                     if event.state == ShortcutState::Pressed {
                         if PILOT_SHORTCUT.parse().is_ok_and(|p: Shortcut| p == *shortcut) {
-                            show_pilot(app, true);
+                            ask_pilot(app);
                         } else {
                             show_quick_add(app);
                         }
@@ -377,7 +377,7 @@ fn on_menu(app: AppHandle, id: &str) {
         "open" => {
             let _ = app.opener().open_url(WEB_URL, None::<&str>);
         }
-        "pilot" => show_pilot(&app, true),
+        "pilot" => ask_pilot(&app),
         "connect" if s.client.has_session() => {
             tauri::async_runtime::spawn(async move {
                 stop_live(&s).await;
@@ -1133,6 +1133,12 @@ fn pilot_here(_: &std::path::Path, _: mpsc::UnboundedSender<()>, _: &Arc<Remote>
     None
 }
 
+/// From a key or the tray. Windows hangs when a window is made inside such a handler, so it is made outside.
+fn ask_pilot(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || show_pilot(&app, true));
+}
+
 /// To write a wish (`ask`), or beside my work while Pilot works: then it never takes the keyboard from the window in use.
 fn show_pilot(app: &AppHandle, ask: bool) {
     let busy = state(app).pilot.as_ref().is_some_and(|p| p.it.view().status.busy());
@@ -1152,7 +1158,7 @@ fn show_pilot(app: &AppHandle, ask: bool) {
                 .build();
             match made {
                 Ok(w) => w,
-                Err(_) => return,
+                Err(e) => return eprintln!("the Pilot window could not be made: {e}"),
             }
         }
     };
