@@ -1,4 +1,4 @@
-import type { IpoWorth, IpoWorthSide, ShareRule } from '@orvyn/contracts';
+import type { IpoWorth, IpoWorthSide, IpoWorthStep, ShareRule } from '@orvyn/contracts';
 import { shareOf } from './odds';
 
 /** Brokerage, STT and charges on selling, about 0.2 % of the sale (spec 0035 §8). */
@@ -10,6 +10,8 @@ export interface Side {
   cardCost: number;
   /** each partner's share rule */
   rules: ShareRule[];
+  /** what each account's card cash would cost, in the order they'd be used */
+  costs?: number[];
 }
 
 function side(s: Side, p: number, perLot: number, saleValue: number): IpoWorthSide {
@@ -27,6 +29,28 @@ function side(s: Side, p: number, perLot: number, saleValue: number): IpoWorthSi
   };
 }
 
+/** What 1, 2, 3… accounts bring, in the order they'd be used. */
+export function steps(s: Side, p: number, perLot: number, saleValue: number): IpoWorthStep[] {
+  let cost = 0;
+  let share = 0;
+  return Array.from({ length: s.accounts }, (_, i) => {
+    cost += s.costs?.[i] ?? 0;
+    const rule = s.rules[i];
+    share += rule ? p * shareOf(rule, perLot) : 0;
+    const n = i + 1;
+    const gain = n * p * perLot - n * p * saleValue * SALE_COST;
+    return {
+      n,
+      allotments: Math.round(n * p * 100) / 100,
+      atLeastOne: 1 - (1 - p) ** n,
+      gain: Math.round(gain),
+      cardCost: Math.round(cost),
+      shares: Math.round(share),
+      net: Math.round(gain) - Math.round(cost) - Math.round(share),
+    };
+  });
+}
+
 /**
  * Is it worth it (spec 0035 §8)? Expected allotments × the minimum application's gain at the estimated listing, less
  * card cash, partners' shares and sale costs; for all ready-or-ask accounts and for Ready only.
@@ -38,18 +62,25 @@ export function worth(o: {
   gainPct: number | null;
   all: Side;
   ready: Side;
+  retail?: number | null;
 }): IpoWorth | null {
   if (o.chance === null || o.gainPct === null || !o.all.accounts) return null;
   const perLot = (o.minShares * o.price * o.gainPct) / 100;
   const saleValue = o.minShares * o.price * (1 + o.gainPct / 100);
   const all = side(o.all, o.chance, perLot, saleValue);
   const ready = side(o.ready, o.chance, perLot, saleValue);
+  const common = {
+    all,
+    ready,
+    gainPct: Math.round(o.gainPct * 10) / 10,
+    retail: o.retail ?? null,
+    steps: steps(o.all, o.chance, perLot, saleValue),
+  };
   const rs = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN')}`;
   if (o.gainPct <= 0 || (all.profit <= 0 && ready.profit <= 0))
     return {
       verdict: 'skip',
-      all,
-      ready,
+      ...common,
       why:
         o.gainPct <= 0
           ? 'The estimate says it may list flat or lower.'
@@ -58,14 +89,12 @@ export function worth(o: {
   if (ready.accounts && ready.profit > all.profit)
     return {
       verdict: 'ready',
-      all,
-      ready,
+      ...common,
       why: `Sending money to everyone costs more than it brings: Ready only keeps ${rs(ready.profit)}.`,
     };
   return {
     verdict: 'all',
-    all,
-    ready,
+    ...common,
     why: `About ${all.expectedAllotments.toFixed(1)} allotments, ${rs(all.profit)} expected after costs.`,
   };
 }

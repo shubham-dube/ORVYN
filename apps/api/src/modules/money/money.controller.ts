@@ -464,6 +464,12 @@ export class MoneyController {
     if (!(await this.peopleSvc.answer(a.userId, b))) throw notFound();
   }
 
+  @Post('people/undo/:txId')
+  @HttpCode(204)
+  async undoPerson(@Auth() a: AuthContext, @Param('txId', ParseUUIDPipe) txId: string) {
+    if (!(await this.peopleSvc.undoFiled(a.userId, txId))) throw notFound();
+  }
+
   @Get('people/rules')
   peopleRules(@Auth() a: AuthContext) {
     return this.peopleSvc.rules(a.userId);

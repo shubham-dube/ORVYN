@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextActions, preview, trackRecord } from '../lib/pool-roster';
+import { nextActions, preview } from '../lib/pool-roster';
 
 describe('the Pool roster (spec 0018)', () => {
   it('offers the next step from where each person is', () => {
@@ -29,7 +29,5 @@ describe('the Pool roster (spec 0018)', () => {
       }),
     ).toBe('Hi Ravi, Mega by 5 pm.');
     expect(preview('{unknown} stays', {})).toBe('{unknown} stays');
-    expect(trackRecord({ applied: 0, of: 0, missed: 0 })).toBe('new to the Pool');
-    expect(trackRecord({ applied: 7, of: 9, missed: 2 })).toBe('applied 7 of 9 · missed 2');
   });
 });

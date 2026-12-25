@@ -24,7 +24,7 @@ export function testEnv(over: Record<string, string> = {}): Env {
   return loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://orvyn:orvyn@localhost:5432/orvyn_test',
-    REDIS_URL: (process.env.REDIS_URL ?? 'redis://localhost:6379') + '/15',
+    REDIS_URL: (process.env.REDIS_URL ?? 'redis://localhost:6379') + `/${process.env.TEST_REDIS_DB ?? '15'}`,
     OWNER_EMAIL: OWNER,
     JWT_SECRET: TEST_JWT,
     TOKEN_PEPPER: TEST_PEPPER,
