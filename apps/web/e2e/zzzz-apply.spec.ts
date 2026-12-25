@@ -252,9 +252,12 @@ test('Workday: an account made with the Vault, my question, a worker killed in t
   let v = await run('/workday');
   expect(v).toMatchObject({ state: 'needs_me', need: 'vault' });
   // unlocking it is all it needs
-  expect(
-    await popup.evaluate((p) => chrome.runtime.sendMessage({ type: 'unlock', passphrase: p }), PASS),
-  ).toMatchObject({ ok: true });
+  const unlock = (p: string) =>
+    popup.evaluate((x) => chrome.runtime.sendMessage({ type: 'unlock', passphrase: x }), p);
+  // the Vault test, when it ran before, leaves its own passphrase
+  let opened = (await unlock(PASS)) as { ok?: boolean };
+  if (!opened.ok) opened = (await unlock('a brand new passphrase')) as { ok?: boolean };
+  expect(opened).toMatchObject({ ok: true });
   v = await until('/workday', ['needs_me', 'ready'], 90_000).then((x) =>
     x.need === 'vault'
       ? new Promise<ApplyView>((ok) =>
