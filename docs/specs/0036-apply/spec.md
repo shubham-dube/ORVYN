@@ -113,7 +113,14 @@ all of it.
 without a source.
 
 A form may ask me to promise that the words are my own, or that no AI was used (Canonical does). That promise is never
-given for me, and nothing is drafted on that form.
+given for me, and nothing is drafted on that form. One question that says "write it yourself" is left to me on its own.
+
+An answer never opens with what I lack. An optional question my profile has no good answer to stays empty, and "Yes" to "Have
+you done …?" is chosen only when that very thing is written in my profile. When the better writer is busy, the other one
+writes, and its words pass the same checks.
+
+The posting is opened before its form (Lever, Ashby and Workable keep them apart): the answers follow the job text, not the
+form's labels.
 
 ## How a control gets filled
 

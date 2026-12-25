@@ -420,10 +420,18 @@ export class Conductor {
       for (const a of plan.fills) {
         const f = page.fields.find((x) => x.id === a.id) ?? page.fields.find((x) => x.label === a.label);
         if (!f) continue;
-        const r = await this.fillOne(tabId, page.frameId, f, a).catch((e: Error) => {
-          if (e instanceof Halt) throw e;
-          return { why: e.message } as Took;
-        });
+        const one = (x: ApplyField) =>
+          this.fillOne(tabId, page.frameId, x, a).catch((e: Error) => {
+            if (e instanceof Halt) throw e;
+            return { why: e.message } as Took;
+          });
+        let r = await one(f);
+        if (r.why === 'gone') {
+          // some forms draw themselves anew once they have read the resume: the same question, found again
+          await sleep(800);
+          const fresh = again(await this.look(tabId), f);
+          if (fresh) r = await one(fresh);
+        }
         results.push({
           key: a.key,
           ok: r.chose !== undefined,

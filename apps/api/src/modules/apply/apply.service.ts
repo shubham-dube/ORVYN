@@ -23,6 +23,7 @@ import {
   type FillFact,
 } from '@orvyn/contracts';
 import {
+  asksMyself,
   answerKey,
   extractLinks,
   isPromise,
@@ -346,7 +347,7 @@ export class ApplyService {
     const a = blob.answers[key];
     const q = blob.open[key];
     if (!a && !q) throw notFound();
-    if (blob.noAi)
+    if (blob.noAi || asksMyself((a ?? q)!.label))
       throw badRequest('apply_no_ai', 'This form asks for words without AI, so nothing is drafted.');
     if ((a ?? q)!.options.length || legalKind((a ?? q)!) || (q && !q.canWrite))
       throw badRequest('apply_not_text', 'AI does not write this one.');

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { ApplyField, ApplyQuestionView, ApplyScope, ApplySettings, FillFact } from '@orvyn/contracts';
 import {
+  asksMyself,
   answerKey,
   bestOption,
   byRules,
@@ -227,6 +228,7 @@ needs is [] when the page is only a form and does not describe the job; what the
         canWrite:
           !legal &&
           !c.blob.noAi &&
+          !asksMyself(f.label) &&
           !f.options.length &&
           ['text', 'textarea'].includes(f.type) &&
           !ONLY_ME.test(f.label),
@@ -357,7 +359,13 @@ needs is [] when the page is only a form and does not describe the job; what the
     // 5. an answer written or chosen for this job
     const writes = c.settings.aiWrites === 'always' && !c.blob.noAi && c.sections.length > 0;
     const may = writes
-      ? rest.filter((x) => !ONLY_ME.test(x.f.label) && x.f.type !== 'number' && x.f.type !== 'date')
+      ? rest.filter(
+          (x) =>
+            !ONLY_ME.test(x.f.label) &&
+            !asksMyself(x.f.label) &&
+            x.f.type !== 'number' &&
+            x.f.type !== 'date',
+        )
       : [];
     const wrote = may.length ? await this.write(c, may) : {};
     for (const x of rest) {
@@ -380,9 +388,11 @@ needs is [] when the page is only a form and does not describe the job; what the
           w?.why ??
             (c.blob.noAi
               ? 'This form does not want AI, so nothing is drafted'
-              : ONLY_ME.test(x.f.label)
-                ? 'Only you know this; you are asked once'
-                : 'Nothing in your profile answers this'),
+              : asksMyself(x.f.label)
+                ? 'They ask you to write this one yourself, so nothing is drafted'
+                : ONLY_ME.test(x.f.label)
+                  ? 'Only you know this; you are asked once'
+                  : 'Nothing in your profile answers this'),
         );
     }
     return out;
@@ -558,24 +568,30 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
     const ids = new Set(sections.map((s) => s.id));
     let ask = items;
     let notes = '';
+    let by = task;
     for (let round = 0; round < 2 && ask.length; round++) {
-      const r = await this.ask(() =>
-        this.ai.complete({
-          ownerId: c.ownerId,
-          task,
-          system,
-          data: [
-            ...data,
-            {
-              type: 'text',
-              text: `QUESTIONS\n${JSON.stringify(ask.map((x, i) => ({ i, question: x.f.label, type: x.f.type, ...(x.f.required ? {} : { optional: true }), ...(x.options.length ? { options: x.options.slice(0, 80) } : {}), ...(x.f.max ? { max: x.f.max } : {}) })))}${notes}`,
-            },
-          ],
-          schema: Wrote,
-          maxTokens: Math.min(6000, 500 + ask.length * words * 3),
-          cache: false,
-        }),
-      );
+      const run = (by: typeof task) =>
+        this.ask(() =>
+          this.ai.complete({
+            ownerId: c.ownerId,
+            task: by,
+            system,
+            data: [
+              ...data,
+              {
+                type: 'text',
+                text: `QUESTIONS\n${JSON.stringify(ask.map((x, i) => ({ i, question: x.f.label, type: x.f.type, ...(x.f.required ? {} : { optional: true }), ...(x.options.length ? { options: x.options.slice(0, 80) } : {}), ...(x.f.max ? { max: x.f.max } : {}) })))}${notes}`,
+              },
+            ],
+            schema: Wrote,
+            maxTokens: Math.min(6000, 500 + ask.length * words * 3),
+            cache: false,
+            once: by === 'apply.answer',
+          }),
+        );
+      // the better writer is sometimes busy; the other one's words pass the same checks
+      let r = await run(by);
+      if (!r && by === 'apply.answer') r = await run((by = 'apply.pick'));
       if (!r) {
         for (const x of ask) out[x.key] ??= { why: 'AI could not be asked just now' };
         break;

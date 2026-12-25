@@ -1,6 +1,7 @@
 import { ApplyField, ApplyPrefs, ApplySettings } from '@orvyn/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  asksMyself,
   asksNoAi,
   bestOption,
   byRules,
@@ -133,6 +134,11 @@ describe('questions', () => {
     expect(factKeyFor('Emergency contact phone')).toBeUndefined();
     expect(factKeyFor('Company name of your referrer')).toBeUndefined();
     expect(bestOption('No', ['Not sure', 'Yes'])).toBeNull();
+  });
+  it('leaves a question that wants my own hand to me', () => {
+    expect(asksMyself('Why us? Write it yourself, in your own words. We read every answer.')).toBe(true);
+    expect(asksMyself('Describe yourself in your own words')).toBe(false);
+    expect(asksMyself('Tell us about yourself')).toBe(false);
   });
   it('sees agreements, the most binding first, and the promise about AI', () => {
     expect(legalKind(f('I agree to the terms, including binding arbitration', { type: 'checkbox' }))).toBe(

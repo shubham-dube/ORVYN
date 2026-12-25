@@ -490,7 +490,7 @@ export class ApplyWork {
         this.held(a, deviceId);
         if (!b.job.read && page.text && !b.job.text.includes(page.text.slice(0, 400)))
           b.job.text = `${b.job.text}\n\n${page.text}`.trim().slice(0, 24_000);
-        if (page.kind === 'form' && (asksNoAi(page.text) || page.fields.some((f) => isPromise(f))))
+        if (/^(form|job)$/.test(page.kind) && (asksNoAi(page.text) || page.fields.some((f) => isPromise(f))))
           b.noAi = true;
         const sig = roundSig(page);
         if (page.fields.length) b.round = { sig, n: b.round.sig === sig ? b.round.n + 1 : 1 };

@@ -111,6 +111,11 @@ const NO_AI =
   /((did|have|do|will|would) (not|n.t) (use|used|using|rely|be using)|without (the )?(use|using|help|assistance)|not (been )?(written|generated|created|assisted|produced)|refrain from|free (of|from)|no use of|prohibit|not permitted|own (words|work)).{0,80}\b(ai|artificial intelligence|chat ?gpt|llms?|language models?|generative)\b|\b(ai|artificial intelligence|chat ?gpt|llms?|generative ai)\b.{0,80}\b(not (be )?(used|permitted|allowed|accepted)|prohibited|is not|disqualif)|(my|your|in (my|your)) own (words|work)\b.{0,60}(confirm|certify|promise|agree)|(confirm|certify|promise|agree).{0,80}\bown (words|work)\b/i;
 /** A form that asks me to promise that no AI wrote my words. That promise is never given for me (spec 0036). */
 export const asksNoAi = (text: string) => NO_AI.test(text);
+/** One question that wants my own hand ("Write it yourself, in your own words"): it is left to me. */
+export const asksMyself = (label: string) =>
+  /\b(write|written|answer(ed)?|word) (it |this |these |them )?(all |entirely |completely )?(by )?yourself\b/i.test(
+    label,
+  );
 /** A promise like that on something I tick, choose or sign; the same words in a heading only stop drafting. */
 export const isPromise = (f: Pick<ApplyField, 'label' | 'options'>) =>
   asksNoAi([f.label, ...f.options.slice(0, 6)].join(' '));

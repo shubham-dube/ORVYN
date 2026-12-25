@@ -216,6 +216,8 @@ export class AiService {
     unsure?: (answer: T) => boolean;
     /** reuse an earlier answer to exactly this (default true) */
     cache?: boolean;
+    /** the caller has another way when the model is busy: no second long wait for the same one */
+    once?: boolean;
   }): Promise<T> {
     if (!this.model) throw new AiOff('AI is not set up on this server');
     await this.check(o.ownerId);
@@ -291,6 +293,7 @@ export class AiService {
       user?: string;
       schema: ZodType<T, ZodTypeDef, unknown>;
       maxTokens?: number;
+      once?: boolean;
     },
   ): Promise<T> {
     const system = `${o.system}
@@ -307,13 +310,8 @@ Answer with one JSON object only.`;
     let reply: ModelReply | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        reply = await this.chatWithRetry({
-          model,
-          system,
-          parts,
-          maxTokens: o.maxTokens ?? 800,
-          task: o.task,
-        });
+        const call = { model, system, parts, maxTokens: o.maxTokens ?? 800, task: o.task };
+        reply = o.once ? await this.model!.chat(call) : await this.chatWithRetry(call);
       } catch (e) {
         await this.record(o.ownerId, o.task, model, null, false);
         throw e;
