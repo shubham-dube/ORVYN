@@ -490,9 +490,10 @@ export class Conductor {
     if (f.type === 'text' && isPlace(f.label)) {
       // many place boxes keep only what was chosen from the list they show while one types
       await hand('type', f.id, want);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 15; i++) {
         await sleep(400);
-        const list = (await hand('near', f.id)) ?? [];
+        const list = await hand('near', f.id);
+        if (!list) break;
         const hit = list.length ? choose(want, list, a.hint) : null;
         if (!hit) continue;
         await hand('pickNear', f.id, hit);

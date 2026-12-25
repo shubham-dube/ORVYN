@@ -172,20 +172,23 @@ export class ApplyService {
     const mails = (await this.mails(ownerId, 200)).filter((m) => m.applicationId === id);
     return {
       ...row(app),
-      answers: Object.values(blob.answers).map((a) => ({
-        key: a.key,
-        label: a.label,
-        type: a.type,
-        options: a.options,
-        value: a.value,
-        source: a.source,
-        from: a.from,
-        ai: a.ai,
-        long: a.long,
-        refs: a.refs,
-        required: a.required,
-        edited: a.edited,
-      })),
+      // one the page refused is asked again below, not shown as filled
+      answers: Object.values(blob.answers)
+        .filter((a) => a.done || !blob.open[a.key])
+        .map((a) => ({
+          key: a.key,
+          label: a.label,
+          type: a.type,
+          options: a.options,
+          value: a.value,
+          source: a.source,
+          from: a.from,
+          ai: a.ai,
+          long: a.long,
+          refs: a.refs,
+          required: a.required,
+          edited: a.edited,
+        })),
       open: Object.values(blob.open),
       wants: blob.job.wants,
       says: blob.says,

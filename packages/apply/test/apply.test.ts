@@ -20,6 +20,7 @@ import {
   type JobRef,
   kindOfMail,
   type Known,
+  lakhIn,
   legalKind,
   mainLink,
   matchMail,
@@ -234,6 +235,12 @@ describe('the master file', () => {
     expect(choose('30 days', ['Immediately', 'Up to 1 month', 'Over 2 months'])).toBe('Up to 1 month');
     expect(choose('90 days', ['1 month', '2 months'])).toBeNull();
     expect(choose('30 LPA', ['30 days', '60 days'])).toBeNull();
+  });
+  it('finds my pay in a list of ranges', () => {
+    const o = ['< 10 LPA', '10 - 15 LPA', '15 - 20 LPA', '20 - 25 LPA', '35+ LPA'];
+    expect(['8', '18', '20', '40'].map((n) => lakhIn(+n, o))).toEqual([o[0], o[2], o[3], o[4]]);
+    expect(lakhIn(30, o)).toBeNull();
+    expect(lakhIn(18, ['15 - 20', '20 - 25'])).toBeNull();
   });
   it('knows a place by its beginning, and shortens at a word', () => {
     const f = { type: 'text', label: 'Current location' };

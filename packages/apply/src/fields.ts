@@ -120,6 +120,26 @@ export const asksMyself = (label: string) =>
 export const isPromise = (f: Pick<ApplyField, 'label' | 'options'>) =>
   asksNoAi([f.label, ...f.options.slice(0, 6)].join(' '));
 
+const LAKH = /\blpa\b|lakh|lac\b/i;
+/** The range of a list like "< 10 LPA, 10 - 15 LPA, 35+ LPA" that holds this many lakhs; where two meet, the higher. */
+export function lakhIn(n: number, options: string[]): string | null {
+  const hits = options.flatMap((o) => {
+    if (!LAKH.test(o)) return [];
+    const [a, b] = (o.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+    if (a === undefined) return [];
+    const [lo, hi] =
+      b !== undefined
+        ? [a, b]
+        : /<|less|below|under|up to/i.test(o)
+          ? [0, a]
+          : /\+|>|more|above|over/i.test(o)
+            ? [a, Infinity]
+            : [a, a];
+    return lo <= n && n <= hi ? [{ o, lo }] : [];
+  });
+  return hits.sort((x, y) => y.lo - x.lo)[0]?.o ?? null;
+}
+
 const EEO: [RegExp, keyof NonNullable<ApplyPrefs['about']>][] = [
   [/\bgender\b|\bsex\b|transgender/i, 'gender'],
   [/\brace\b|ethnic|hispanic|latin[oax]/i, 'race'],
@@ -215,11 +235,14 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
   }
   const pay =
     /(expected|desired|target|minimum).{0,20}(salary|compensation|ctc|pay|package)|(salary|compensation|ctc|pay).{0,20}(expectation|requirement|expected)/i;
-  if (pay.test(label) && !f.options.length) {
+  if (pay.test(label) && (!f.options.length || f.options.some((o) => LAKH.test(o)))) {
     const p =
       k.prefs.pay.find((x) => x.country === k.job.country) ??
       (k.job.country ? k.prefs.pay.find((x) => x.country === '*') : undefined);
-    if (p) {
+    if (p && f.options.length) {
+      const hit = p.amount !== null && p.country === 'IN' ? lakhIn(p.amount / 100_000, f.options) : null;
+      if (hit) return { value: hit, source: 'pref', from: 'Preference: jobs in India' };
+    } else if (p) {
       const digits = f.type === 'number' || /number(s)? only|numeric|in (numbers|digits)/i.test(words);
       if (!digits)
         return {

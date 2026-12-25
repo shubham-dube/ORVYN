@@ -652,6 +652,9 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
     if (!el) return 'gone';
     if (el.tagName === 'BUTTON') return 'not a box to type in';
     setText(el, q, false);
+    // some lists search only when they hear a key (Lever)
+    const last = q.slice(-1);
+    if (last) key(el, last, last.toUpperCase().charCodeAt(0));
     return '';
   }
   /** What a plain text box suggests under itself (Lever's and Google's place lists): only its own box is looked at. */
@@ -666,7 +669,17 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
       ...document.querySelectorAll<HTMLElement>('.pac-item'),
     ].filter((e) => visible(e) && !!text(e) && text(e).length < 200);
   }
-  const near = (id: string) => nearEls(id).slice(0, 40).map(text);
+  /** null: this box has no list of its own to wait for */
+  function near(id: string): string[] | null {
+    const el = get(id)?.[0];
+    const own = el?.closest('li,label,fieldset,[class*=field],[class*=question]') ?? el?.parentElement;
+    if (
+      !own?.querySelector('[class*=dropdown],[class*=suggestion]') &&
+      !document.querySelector('.pac-container')
+    )
+      return null;
+    return nearEls(id).slice(0, 40).map(text);
+  }
   function pickNear(id: string, label: string): string {
     const o = nearEls(id).find((e) => text(e) === label);
     if (!o) return 'no such option';
