@@ -178,6 +178,28 @@ test('a form inside another site, one that wants real keys, and one drawn like G
   );
 });
 
+test('drawn choices, and a place chosen from its list', async () => {
+  const v = await run('/drawn');
+  expect(v).toMatchObject({ state: 'needs_me', need: 'question' });
+  const open = Object.fromEntries(v.open.map((q) => [q.label, q]));
+  expect(open['Will you need visa sponsorship to work here?']?.options).toEqual(['Yes', 'No']);
+  expect(open['Are you willing to relocate?']?.options).toEqual(['YES', 'NO']);
+  await api('POST', `/apply/applications/${v.id}/answer`, {
+    answers: v.open.map((q) => ({ key: q.key, value: q.options[1] })),
+  });
+  const done = await until('/drawn', ['ready']);
+  expect(got(done)).toMatchObject({
+    'Will you need visa sponsorship to work here?': 'No',
+    'Are you willing to relocate?': 'NO',
+    'Current location': 'Bengaluru',
+  });
+  const p = pageOf('/drawn');
+  expect(await p.locator('button[aria-pressed=true]').allInnerTexts()).toEqual(['No']);
+  expect(await p.locator('[role=radio][aria-checked=true]').allInnerTexts()).toEqual(['NO']);
+  expect(await p.locator('#loc').inputValue()).toBe('Bengaluru, Karnataka, India');
+  await api('POST', `/apply/applications/${v.id}/skip`); // only so many may wait for me at once
+});
+
 test('AI’s words are marked, and what I type in the tab is mine and learned', async () => {
   const v = await run('/essay');
   expect(v.state).toBe('ready');

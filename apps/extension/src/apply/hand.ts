@@ -127,11 +127,18 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
     }
     const item = el.closest('[role=listitem]')?.querySelector('[role=heading]');
     if (/[*✱]\s*$|required question/i.test(item?.textContent ?? '')) return true;
-    const box = el.closest(
-      'fieldset,[role=group],[data-automation-id^=formField],[class*=field],[class*=question],[class*=upload]',
-    );
-    const head = box?.querySelector('legend,label,[class*=label i]')?.textContent ?? '';
-    return /[*✱]/.test(head) && (!label || norm(head).startsWith(norm(label).slice(0, 20)));
+    const BOXES =
+      'fieldset,[role=group],[data-automation-id^=formField],[class*=field],[class*=question],[class*=upload]';
+    let box = el.closest(BOXES);
+    for (let i = 0; box && i < 3; i++, box = box.parentElement?.closest(BOXES) ?? null) {
+      const head = box.querySelector('legend,label,[class*=label i]');
+      const words = head?.textContent ?? '';
+      if (!words) continue;
+      if (label && !norm(words).startsWith(norm(label).slice(0, 20))) continue;
+      // the star is often drawn by the page's style, and only the class says it (Ashby)
+      return /[*✱]/.test(words) || /(^|[\s_-])(is-?)?required/i.test(String(head!.className));
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- what is chosen now
@@ -145,15 +152,14 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
     }
     return el.value ?? '';
   }
+  /** Chosen: a real radio or tick, one drawn by the page, or a button that stays pressed. */
+  const on = (e: El) =>
+    e.checked || e.getAttribute('aria-checked') === 'true' || e.getAttribute('aria-pressed') === 'true';
   const MARK = /^(✍|❓|✅|⏳) /;
   const PLACEHOLDER = /^(select|choose|please|--|search)\b.{0,20}$/i;
   function valueOf(els: El[], type: string, widget: string): string {
     const el = els[0]!;
-    if (type === 'radio' || type === 'multi')
-      return els
-        .filter((e) => e.checked || e.getAttribute('aria-checked') === 'true')
-        .map(optionLabel)
-        .join(' | ');
+    if (type === 'radio' || type === 'multi') return els.filter(on).map(optionLabel).join(' | ');
     if (type === 'checkbox') return el.checked || el.getAttribute('aria-checked') === 'true' ? 'yes' : '';
     if (type === 'file') {
       if (el.files?.length) return el.files[0]!.name;
@@ -253,7 +259,7 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
         ...extra,
       });
     for (const el of all(
-      'input,select,textarea,[role=combobox],[role=radiogroup],[role=checkbox],div[role=listbox][aria-required],div[role=listbox][data-initvalue],[contenteditable=true],button[aria-haspopup=listbox]',
+      'input,select,textarea,[role=combobox],[role=radiogroup],[role=checkbox],div[role=listbox][aria-required],div[role=listbox][data-initvalue],[contenteditable=true],button[aria-haspopup=listbox],[role=group] button[aria-pressed]',
       scope(),
     )) {
       if (seen.has(el)) continue;
@@ -268,6 +274,16 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
         )
       )
         continue;
+      if (el.tagName === 'BUTTON' && el.hasAttribute('aria-pressed')) {
+        // Yes / No as two buttons (Ashby), with a hidden tick of its own that is not another question
+        const box = el.closest('[role=group]')!;
+        const els = [...box.querySelectorAll<El>('button[aria-pressed]')];
+        [...els, ...box.querySelectorAll('input')].forEach((e) => seen.add(e));
+        const q = boxLabel(el);
+        if (els.length > 1 && els.length < 9 && q && els.every(visible) && !box.closest('header,nav'))
+          push(els, 'radio', 'choice', q, { options: els.map(optionLabel) });
+        continue;
+      }
       if (role === 'listbox') {
         // Google Forms draws its own list, options inside
         push([el], 'select', 'gmenu', byIds(el, 'aria-labelledby') || googleQuestion(el), {
@@ -298,8 +314,12 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
         let els: El[];
         const box = el.closest('fieldset,[role=group],[role=radiogroup]');
         const mates = box && type ? [...box.querySelectorAll<El>(`input[type=${type}]`)] : [];
-        if (role === 'radiogroup') els = [...el.querySelectorAll<El>('[role=radio],input[type=radio]')];
-        else if (mates.length > 1) els = mates;
+        if (role === 'radiogroup') {
+          // a drawn choice often has the real one hidden inside it (Workable): one choice, not two
+          els = [...el.querySelectorAll<El>('[role=radio]')];
+          if (!els.length) els = [...el.querySelectorAll<El>('input[type=radio]')];
+          el.querySelectorAll('input').forEach((e) => seen.add(e));
+        } else if (mates.length > 1) els = mates;
         else if (type === 'radio' && el.name)
           els = all('input[type=radio]').filter((e) => e.name === el.name);
         else els = [el];
@@ -532,15 +552,20 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
     if (!els) return 'gone';
     const el = els[0]!;
     const type = el.getAttribute('type');
-    if (type === 'radio' || type === 'checkbox' || /^(radio|checkbox)$/.test(el.getAttribute('role') ?? '')) {
+    if (
+      type === 'radio' ||
+      type === 'checkbox' ||
+      /^(radio|checkbox)$/.test(el.getAttribute('role') ?? '') ||
+      el.hasAttribute('aria-pressed')
+    ) {
       const wants = Array.isArray(value) ? value : [value];
       for (const w of wants) {
         const hit = els.length === 1 ? el : els.find((e) => optionLabel(e) === w);
         if (!hit) return 'no such option';
-        if (hit.checked || hit.getAttribute('aria-checked') === 'true') continue;
+        if (on(hit)) continue;
         hit.click();
-        if (!hit.checked && hit.getAttribute('aria-checked') !== 'true')
-          (hit.labels?.[0] ?? hit.parentElement)?.click();
+        // a pressed button may be redrawn a moment later: a second press could undo the first
+        if (!on(hit) && !hit.hasAttribute('aria-pressed')) (hit.labels?.[0] ?? hit.parentElement)?.click();
       }
       return '';
     }
@@ -610,6 +635,25 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
     if (!el) return 'gone';
     if (el.tagName === 'BUTTON') return 'not a box to type in';
     setText(el, q, false);
+    return '';
+  }
+  /** What a plain text box suggests under itself (Lever's and Google's place lists): only its own box is looked at. */
+  function nearEls(id: string): HTMLElement[] {
+    const el = get(id)?.[0];
+    if (!el) return [];
+    const own = el.closest('li,label,fieldset,[class*=field],[class*=question]') ?? el.parentElement!;
+    return [
+      ...own.querySelectorAll<HTMLElement>(
+        '[class*=dropdown-result] > *,[class*=suggestion] > *,[role=option]',
+      ),
+      ...document.querySelectorAll<HTMLElement>('.pac-item'),
+    ].filter((e) => visible(e) && !!text(e) && text(e).length < 200);
+  }
+  const near = (id: string) => nearEls(id).slice(0, 40).map(text);
+  function pickNear(id: string, label: string): string {
+    const o = nearEls(id).find((e) => text(e) === label);
+    if (!o) return 'no such option';
+    click(o);
     return '';
   }
   function enter(id: string) {
@@ -779,6 +823,8 @@ const g = globalThis as unknown as { __orvynHand?: HandApi };
     type,
     enter,
     pick,
+    near,
+    pickNear,
     close,
     rect,
     press,

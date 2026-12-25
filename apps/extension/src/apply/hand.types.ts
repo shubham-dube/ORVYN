@@ -32,6 +32,8 @@ export interface HandApi {
   type(id: string, q: string): string;
   enter(id: string): void;
   pick(id: string, label: string): string;
+  near(id: string): string[];
+  pickNear(id: string, label: string): string;
   close(id: string): void;
   rect(id: string, label?: string): { x: number; y: number } | null;
   press(kind: string): string;

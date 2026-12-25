@@ -517,7 +517,9 @@ Answer {"items":[…]}.`,
 Work out what each question really checks and what this employer wants, then answer with the parts of the PROFILE that show it best: concrete
 work, what they did, what came of it. Specific, warm and plain; no clichés, no flattery, no restating the question. Never use an em dash.
 Hard rules: every claim about the person must be in the PROFILE. Never add a number, employer, date, tool, skill or feeling about a past event
-that is not written there. If the profile lacks what is asked, say honestly what is closest, or give "" when nothing fits.
+that is not written there. Open with the strongest true thing they did that bears on the question, never with what they lack. Say that
+something is missing only when the question asks for it outright, in half a sentence after the closest thing they did. Give "" when nothing
+fits, and also for an "optional" question the PROFILE has no good answer to: an empty box is better than a weak one.
 A question with "options": answer with exactly one of them, word for word (type "multi": a list of them), only if the PROFILE shows it; else "".
 Length: about ${words} words for a long answer unless the question says otherwise; one short line for type "text". Keep under "max" characters when it is given.
 ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voice}\n` : ''}${how ? `This time: ${how}\n` : ''}Answer {"items":[{"i", "answer", "refs": ids of the PROFILE parts it rests on}]}.`;
@@ -562,7 +564,7 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
             ...data,
             {
               type: 'text',
-              text: `QUESTIONS\n${JSON.stringify(ask.map((x, i) => ({ i, question: x.f.label, type: x.f.type, ...(x.options.length ? { options: x.options.slice(0, 80) } : {}), ...(x.f.max ? { max: x.f.max } : {}) })))}${notes}`,
+              text: `QUESTIONS\n${JSON.stringify(ask.map((x, i) => ({ i, question: x.f.label, type: x.f.type, ...(x.f.required ? {} : { optional: true }), ...(x.options.length ? { options: x.options.slice(0, 80) } : {}), ...(x.f.max ? { max: x.f.max } : {}) })))}${notes}`,
             },
           ],
           schema: Wrote,

@@ -1,5 +1,5 @@
 /// <reference types="chrome" />
-import { choose, declineIn, sameValue } from '@orvyn/apply';
+import { choose, declineIn, isPlace, sameValue } from '@orvyn/apply';
 import type {
   ApplyCode,
   ApplyField,
@@ -478,6 +478,21 @@ export class Conductor {
         ? (declineIn(f.options) ?? choose(a.value, f.options))
         : choose(a.value, f.options, a.hint);
       if (!want) return { why: `no choice matches “${a.value}”`, options: f.options };
+    }
+    if (f.type === 'text' && isPlace(f.label)) {
+      // many place boxes keep only what was chosen from the list they show while one types
+      await hand('type', f.id, want);
+      for (let i = 0; i < 6; i++) {
+        await sleep(400);
+        const list = (await hand('near', f.id)) ?? [];
+        const hit = list.length ? choose(want, list, a.hint) : null;
+        if (!hit) continue;
+        await hand('pickNear', f.id, hit);
+        await sleep(400);
+        const got = (await now())?.value ?? '';
+        if (sameValue(f, got, want)) return { chose: got };
+        break;
+      }
     }
     const e = await hand('set', f.id, want);
     if (e) return { why: e };

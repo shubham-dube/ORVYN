@@ -75,6 +75,17 @@ let ok='';z.addEventListener('input',e=>{if(e.isTrusted)ok=z.value;else z.value=
 <div role=listitem><div role=heading id=q2>Can you work from Bengaluru? <span>*</span></div><div role=radiogroup aria-labelledby=q2 aria-required=true>${['Yes', 'No'].map((o) => `<div role=radio aria-checked=false aria-label="${o}" tabindex=0 style="width:20px;height:20px" onclick="this.parentElement.querySelectorAll('[role=radio]').forEach(e=>e.setAttribute('aria-checked',e===this))"></div>${o}`).join('')}</div></div>
 <div role=listitem><div role=heading id=q3>Country <span>*</span></div><div role=listbox aria-required=true aria-labelledby=q3 tabindex=0>${['Choose', 'India', 'Nepal'].map((o, i) => `<div role=option aria-selected=${i === 0} data-value="${i ? o : ''}" onclick="this.parentElement.querySelectorAll('[role=option]').forEach(e=>e.setAttribute('aria-selected',e===this))"><span>${o}</span></div>`).join('')}</div></div>
 <div role=button onclick="this.closest('form').submit()">Submit</div></form>`,
+  // seen on real sites: Yes/No as pressed buttons with the star in the style only (Ashby), a drawn radio with the real
+  // one inside it (Workable), a place kept only when chosen from its list (Lever)
+  '/drawn': form(
+    `<div class=_fieldEntry_1><label class="_label_1 _required_1">Will you need visa sponsorship to work here?</label><div role=group class=_yesno_1>
+${['Yes', 'No'].map((o) => `<button type=button aria-pressed=false onclick="setTimeout(()=>this.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===this)),60)">${o}</button>`).join('')}<input type=checkbox tabindex=-1 style="opacity:0"></div></div>
+<div class=field><span id=rq>Are you willing to relocate?*</span><fieldset role=radiogroup aria-labelledby=rq>${['YES', 'NO'].map((o) => `<div role=radio aria-checked=false aria-required=true aria-label=${o} onclick="this.parentElement.querySelectorAll('[role=radio]').forEach(e=>e.setAttribute('aria-checked',e===this))"><label><input type=radio required aria-hidden=true name=rel>${o}</label></div>`).join('')}</fieldset></div>
+<ul><li class=application-question><label>Current location <input id=loc><div class=dropdown-container><div class=dropdown-results></div></div></label></li></ul>
+<script>const dr=document.querySelector('.dropdown-results');let kept='';loc.addEventListener('input',()=>setTimeout(()=>{dr.innerHTML=['Bengal, Texas, USA','Bengaluru, Karnataka, India'].map(t=>'<div>'+t+'</div>').join('');
+for(const d of dr.children)d.onmousedown=()=>{kept=loc.value=d.textContent;dr.innerHTML=''}},300));loc.addEventListener('blur',()=>setTimeout(()=>{if(loc.value!==kept)loc.value=kept},50));</script>`,
+    '<button>Submit application</button>',
+  ),
   // refuses to say whether it has it
   '/silent': `<!doctype html><title>Job</title><h1>Engineer</h1><form onsubmit="event.preventDefault();fetch('/submitted',{method:'POST'})">
 <label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required><button>Submit application</button></form>`,

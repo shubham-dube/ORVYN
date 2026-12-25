@@ -19,6 +19,7 @@ import {
 } from '@orvyn/contracts';
 import {
   asksNoAi,
+  cut,
   isPromise,
   legalKind,
   mayAuto,
@@ -62,6 +63,8 @@ export const pageSig = (p: ApplyPage) =>
     )
     .digest('base64url')
     .slice(0, 32);
+/** These do not show their value the way it was given. */
+const OWN_BOX = /^(file|checkbox)$/;
 const roundSig = (p: ApplyPage) => `${p.url.split(/[?#]/)[0]}|${p.step}|${p.heads.slice(0, 2).join()}`;
 
 /** The extension's half (spec 0036): what to do next, what goes in each field, and the one permit that lets it send. */
@@ -597,7 +600,7 @@ export class ApplyWork {
         } else {
           b.tries[x.key] = (b.tries[x.key] ?? 0) + 1;
           a.done = false;
-          logLine(b, `“${a.label.slice(0, 60)}”: ${x.why || 'the page did not take it'}`);
+          logLine(b, `“${cut(a.label, 60)}”: ${x.why || 'the page did not take it'}`);
         }
       }
       const on = keyed(req.page.fields);
@@ -607,6 +610,18 @@ export class ApplyWork {
       let more = false;
       const looked = new Set(req.results.map((x) => x.key));
       for (const { key, f } of on) {
+        if (!f.required && !f.value && looked.has(key) && b.answers[key]?.value && !OWN_BOX.test(f.type)) {
+          // the page let it go again: once more, then it is empty, and I am not told it is filled
+          const a = b.answers[key];
+          if (a.done) b.tries[key] = (b.tries[key] ?? 0) + 1;
+          a.done = false;
+          if (b.round.n < MAX_ROUNDS && b.tries[key]! < 2) more = true;
+          else {
+            delete b.answers[key];
+            logLine(b, `“${cut(a.label, 60)}” stays empty: the page did not keep “${cut(a.value, 60)}”`);
+          }
+          continue;
+        }
         if (!f.required || f.value || b.open[key]) continue;
         const a = b.answers[key];
         // some pages take a file and draw a new, empty box
@@ -636,8 +651,8 @@ export class ApplyWork {
         : open.every((q) => q.legal)
           ? 'legal'
           : 'question';
-      const reason = open.length === 1 ? `“${open[0]!.label.slice(0, 120)}”` : `${open.length} questions`;
-      logLine(b, `Asked you: ${open.map((q) => q.label.slice(0, 50)).join(' · ')}`);
+      const reason = open.length === 1 ? `“${cut(open[0]!.label, 120)}”` : `${open.length} questions`;
+      logLine(b, `Asked you: ${open.map((q) => cut(q.label, 60)).join(' · ')}`);
       return {
         set: {
           state: 'needs_me',
@@ -701,12 +716,13 @@ export class ApplyWork {
       };
     });
     const { app } = r;
+    const type = r.out.auto ? 'apply.sending' : 'apply.ready';
     const who = `${app.role || 'Application'}${app.company ? ` at ${app.company}` : ''}`;
     await this.notify.send({
       userId: ownerId,
       module: 'apply',
       kind: r.out.auto ? 'sending' : 'ready',
-      type: r.out.auto ? 'apply.sending' : 'apply.ready',
+      type,
       title: r.out.auto ? `Sending in ${s.waitSec} s: ${who}` : `Ready: ${who}`,
       body: r.out.auto
         ? 'Every rule passed. Press Stop to keep it.'

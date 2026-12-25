@@ -258,6 +258,22 @@ describe('from a link to ready', () => {
     expect((await view(id)).open[0]!.options).toEqual(['Red', 'Blue']);
   });
 
+  it('does not say an optional box is filled when the page emptied it', async () => {
+    const id = await add();
+    const p = P([F('e1', 'First name', { value: 'Asha' }), F('e2', 'Email', { required: false })]);
+    const once = async () => {
+      const a = await post(`/apply/work/${id}/page`, { page: p });
+      const key = a.fills[0].key as string;
+      return post(`/apply/work/${id}/filled`, { page: p, results: [{ key, ok: true, value: 'x@y.test' }] });
+    };
+    expect(await once()).toEqual({ go: false, more: true });
+    expect((await view(id)).answers.map((x) => x.label)).toContain('Email');
+    expect(await once()).toEqual({ go: true, more: false });
+    const v = await view(id);
+    expect(v.answers.map((x) => x.label)).not.toContain('Email');
+    expect(v.log.at(-1)!.text).toContain('stays empty');
+  });
+
   it('gives agreements only as I said, and never the promise that no AI helped', async () => {
     const id = await add();
     await page(

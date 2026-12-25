@@ -1,4 +1,4 @@
-import { norm } from './text';
+import { COUNTRIES, norm } from './text';
 
 /** The master .md (spec 0036): split by heading, facts read from its "**Label:** value" lines, by rules. */
 export interface Section {
@@ -191,7 +191,14 @@ export function readProfile(md: string): ReadProfile {
     add('first_name', 'First name', 'identity', p[0]!);
     if (p.length > 1) add('last_name', 'Last name', 'identity', p.at(-1)!);
   }
-  const place = one('location') || one('home_address');
+  // "Bengaluru, Karnataka, India": the country is not the state
+  let place = one('location') || one('home_address');
+  const land = Object.values(COUNTRIES).find((n) => norm(n) === norm(place.split(',').at(-1) ?? ''));
+  if (land && place.includes(',')) {
+    add('country', 'Country', 'address', land);
+    place = place.slice(0, place.lastIndexOf(',')).trim();
+    if (!place.includes(',')) add('city', 'City', 'address', place);
+  }
   const pm = /([\p{L} .]+?),\s*([\p{L} .]+?)\s*(?:[–-]\s*(\d{6}))?\s*$/u.exec(place);
   if (pm) {
     add('city', 'City', 'address', pm[1]!);

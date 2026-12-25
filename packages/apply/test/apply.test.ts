@@ -6,11 +6,13 @@ import {
   byRules,
   claimsNever,
   codeIn,
+  cut,
   extractLinks,
   factKeyFor,
   forWriting,
   honest,
   groundProblems,
+  isPlace,
   isPromise,
   jobKey,
   type JobRef,
@@ -25,6 +27,7 @@ import {
   readProfile,
   relevant,
   resumeFor,
+  sameValue,
   saysTime,
   type SendFacts,
   sendRules,
@@ -191,6 +194,23 @@ describe('the master file', () => {
     expect(fact('current_company')).toBe('NORTHWIND');
     expect(p.employers).toEqual(['NORTHWIND', 'Acme']);
     expect(JSON.stringify(p)).not.toContain('8.2');
+  });
+  it('does not take the country for the state', () => {
+    const of = (place: string) => {
+      const f = readProfile(`# Me\n**Full Name:** Asha Rao\n**Current Location:** ${place}\n`).facts;
+      return ['city', 'state', 'country'].map((k) => f.find((x) => x.key === k)?.value);
+    };
+    expect(of('Bengaluru, Karnataka, India')).toEqual(['Bengaluru', 'Karnataka', 'India']);
+    expect(of('Bengaluru, Karnataka')).toEqual(['Bengaluru', 'Karnataka', undefined]);
+    expect(of('Berlin, Germany')).toEqual(['Berlin', undefined, 'Germany']);
+  });
+  it('knows a place by its beginning, and shortens at a word', () => {
+    const f = { type: 'text', label: 'Current location' };
+    expect(sameValue(f, 'Bengaluru, Karnataka, India', 'Bengaluru')).toBe(true);
+    expect(sameValue({ ...f, label: 'Company' }, 'Acme Labs', 'Acme')).toBe(false);
+    expect(isPlace('Are you willing to relocate to another city?')).toBe(false);
+    expect(cut('with a past employer or a client', 18)).toBe('with a past…');
+    expect(cut('short', 18)).toBe('short');
   });
   it('shows a contradiction instead of choosing, and knows what is never claimed', () => {
     expect(p.clashes).toEqual([

@@ -47,6 +47,16 @@ export const COUNTRIES: Record<string, string> = {
   PT: 'Portugal',
 };
 
+/** A box for a town: these often take only what their own list offers. */
+export const isPlace = (label: string) =>
+  /\b(location|city|town)\b|where are you (currently )?(based|located)/i.test(label) &&
+  !/relocat|prefer|willing|office/i.test(label);
+/** Shortened at the end of a word. */
+export function cut(s: string, n: number): string {
+  if (s.length <= n) return s;
+  const at = s.lastIndexOf(' ', n - 1);
+  return `${s.slice(0, at > n / 2 ? at : n - 1).replace(/[\s,.;:/-]+$/, '')}…`;
+}
 const digits = (s: string) => s.replace(/\D/g, '');
 /** Does the page show what was meant? Phones by their last digits, lists loosely, the rest word for word. */
 export function sameValue(f: { type: string; label: string }, got: string, want: string): boolean {
@@ -56,6 +66,8 @@ export function sameValue(f: { type: string; label: string }, got: string, want:
     return digits(got).slice(-8) === digits(want).slice(-8);
   const g = norm(got);
   const w = norm(want);
+  // a place box writes the state and the country after the city itself
+  if (w && isPlace(f.label) && g.startsWith(w)) return true;
   return g === w || (f.type === 'select' && !!w && (g.includes(w) || w.includes(g)));
 }
 /** A city or a school often has several near matches; the state or the country settles it. */
