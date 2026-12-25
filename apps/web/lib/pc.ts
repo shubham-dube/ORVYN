@@ -66,11 +66,31 @@ export type PcDeckAsk =
   | { t: 'places' }
   | { t: 'openfile'; path: string };
 
+/** Pilot on the PC (spec 0037): what it was asked, what it does, and what it waits for. */
+export interface PcPilot {
+  status: 'idle' | 'thinking' | 'working' | 'paused' | 'allow' | 'asking' | 'done' | 'failed' | 'stopped';
+  wish: string;
+  steps: { text: string; ok: boolean | null }[];
+  say: string;
+  risk: string | null;
+  spent: number;
+  cap: number;
+  /** which AI has a key on the PC */
+  keys: string[];
+}
+export type PcPilotAsk =
+  | { do: 'view' | 'stop' | 'continue' | 'no' }
+  | { do: 'start'; wish: string }
+  /** `n`: how many steps were shown with the question, so a late yes is not taken for the next one */
+  | { do: 'yes'; n: number }
+  | { do: 'say'; text: string };
+
 export type PcStatus =
   'finding' | 'offline' | 'off' | 'locked' | 'pin' | 'open' | 'idle' | 'removed' | 'ended';
 
 type Told =
-  | { t: 'hello'; pc: string; shells: PcShell[]; terms: PcTerm[] }
+  | { t: 'hello'; pc: string; shells: PcShell[]; terms: PcTerm[]; pilot?: boolean }
+  | { t: 'pilot'; view: PcPilot }
   | { t: 'badpin'; left: number }
   | { t: 'opened'; id: string; terms: PcTerm[] }
   | { t: 'terms'; terms: PcTerm[] }
@@ -115,6 +135,9 @@ export class PcLink {
   status: PcStatus = 'finding';
   shells: PcShell[] = [];
   terms: PcTerm[] = [];
+  /** this PC has Pilot; an older ORVYN there would end the session if asked */
+  hasPilot = false;
+  pilot: PcPilot | null = null;
   remote: PcDeck = {
     sound: null,
     files: null,
@@ -221,6 +244,10 @@ export class PcLink {
   deck(m: PcDeckAsk): void {
     if (this.status === 'open') this.ask({ ...m });
     else this.events.problem('Not connected');
+  }
+  pilotAsk(m: PcPilotAsk): void {
+    if (this.status !== 'open') this.events.problem('Not connected');
+    else if (this.hasPilot) this.ask({ t: 'pilot', ...m });
   }
   /** The screen as it changes. Sharp sends more; fast is for a slow connection. */
   live(on: boolean, sharp = true): void {
@@ -343,9 +370,12 @@ export class PcLink {
         if (this.remote.live) queueMicrotask(() => this.live(true));
         this.shells = m.shells;
         this.terms = m.terms;
+        this.hasPilot = m.pilot === true;
+        if (!this.hasPilot) this.pilot = null;
         this.left = null;
         this.again = 0;
         this.set('open');
+        this.pilotAsk({ do: 'view' });
         this.beat();
         for (const [id, [c, r]] of this.sizes)
           if (m.terms.some((t) => t.id === id)) this.attach(id, c, r);
@@ -356,6 +386,10 @@ export class PcLink {
         this.pin = null;
         this.left = m.left;
         this.set('pin');
+        break;
+      case 'pilot':
+        this.pilot = m.view;
+        this.events.changed();
         break;
       case 'opened':
         this.terms = m.terms;

@@ -2,6 +2,16 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-25 (spec 0037, Pilot, by the founder)
+
+| #        | Topic     | Decision                                                                                                             |
+| -------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| D-0037-1 | Where     | The PC calls the AI itself, keys in Windows' credential store (ADR-0033, amends ADR-0010).                           |
+| D-0037-2 | Budget    | $3 a day for Pilot, apart from the $1 of D19.                                                                        |
+| D-0037-3 | Approvals | Asks before paying, sending, deleting, installing and changing security. Opening, clicking, typing and coding don't. |
+| D-0037-4 | Providers | Anthropic, Gemini and OpenRouter keys, tried in that order (as ADR-0030).                                            |
+| D-0037-5 | Apply     | Built apart from Apply, joined after it is on main. Left to Claude.                                                  |
+
 ## Decided — 2026-12-22 (spec 0034, Money v3, by the founder: "it's final")
 
 | #        | Topic              | Decision                                                                                                                    |

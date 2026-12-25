@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pilot",
+  "description": "Pilot's box: a local page that calls the app's own commands and hears how the task goes.",
+  "windows": ["pilot"],
+  "permissions": ["core:event:default"]
+}

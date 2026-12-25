@@ -112,6 +112,12 @@ pub fn combo(text: &str) -> Option<(Vec<u16>, u16)> {
             "pageup" | "pgup" => 0x21,
             "pagedown" | "pgdn" => 0x22,
             "printscreen" => 0x2C,
+            "mute" => 0xAD,
+            "volumedown" => 0xAE,
+            "volumeup" => 0xAF,
+            "nexttrack" => 0xB0,
+            "prevtrack" => 0xB1,
+            "playpause" => 0xB3,
             f if f.len() >= 2 && f.starts_with('f') && f[1..].parse::<u16>().is_ok_and(|n| (1..=12).contains(&n)) => {
                 0x70 + f[1..].parse::<u16>().ok()? - 1
             }
@@ -291,6 +297,8 @@ impl Hands for Nothing {
 
 #[cfg(windows)]
 pub struct Windows;
+#[cfg(windows)]
+pub use win::{nudge, shot_of};
 
 #[cfg(windows)]
 mod win {
@@ -501,6 +509,22 @@ mod win {
         }
     }
 
+    /// A key no program knows: Windows then lets this one bring a window to the front.
+    pub fn nudge() -> bool {
+        let e = [key(0xE8, 0, KEYBD_EVENT_FLAGS(0)), key(0xE8, 0, KEYEVENTF_KEYUP)];
+        unsafe { SendInput(&e, std::mem::size_of::<INPUT>() as i32) == 2 }
+    }
+
+    /// A part of the screen (x, y, width, height) as a JPEG of this size.
+    pub fn shot_of(of: (i32, i32, i32, i32), (w, h): (u32, u32), quality: u8) -> Option<Vec<u8>> {
+        let (pixels, w, h) = unsafe { copy(of, (w as i32, h as i32)) }?;
+        let mut out = vec![];
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
+            .encode(&pixels, w, h, image::ExtendedColorType::Rgb8)
+            .ok()?;
+        Some(out)
+    }
+
     unsafe fn grab(max_width: i32) -> Option<(Vec<u8>, u32, u32)> {
         let (x, y, w, h) = (
             GetSystemMetrics(SM_XVIRTUALSCREEN),
@@ -512,7 +536,13 @@ mod win {
             return None;
         }
         let tw = w.min(max_width);
-        let th = (i64::from(h) * i64::from(tw) / i64::from(w)) as i32;
+        copy((x, y, w, h), (tw, (i64::from(h) * i64::from(tw) / i64::from(w)) as i32))
+    }
+
+    unsafe fn copy((x, y, w, h): (i32, i32, i32, i32), (tw, th): (i32, i32)) -> Option<(Vec<u8>, u32, u32)> {
+        if w <= 0 || h <= 0 || tw <= 0 || th <= 0 {
+            return None;
+        }
         let none = None::<HWND>;
         let screen = GetDC(none);
         let mem = CreateCompatibleDC(Some(screen));

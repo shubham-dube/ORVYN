@@ -102,7 +102,8 @@ this tray; **no Vault here** (the extension and web have it). Security is for ke
 - [x] AC4 The server's database and logs hold nothing readable from a terminal session (test).
 - [x] AC5 Five wrong PINs lock it; removing a device at the PC ends its session at once (tests).
 - [ ] AC6 A full-screen program (an editor, `top`) works in the phone browser; a dropped phone reconnects to the same session.
-- [x] AC7 AI never runs a command: Run is always pressed (test).
+- [x] AC7 AI never runs a command: Run is always pressed (test). For the terminal's suggestions; Pilot has its own rules
+      (spec 0037, ADR-0033).
 - [ ] AC8 Under 80 MB and 1% CPU idle over 10 minutes (measured).
 - [ ] AC9 After an hour asleep, each missed notification shows once.
 

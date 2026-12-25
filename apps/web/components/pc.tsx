@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react';
 import { PcDeckPanel } from '@/components/pc-deck';
+import { PilotPanel } from '@/components/pc-pilot';
 import { Badge, Empty, Glass, Segmented, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -169,7 +170,7 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
   const [, redraw] = useState(0);
   const [active, setActive] = useState<string | null>(null);
   const [pin, setPin] = useState('');
-  const [tab, setTab] = useState<'terminal' | 'deck'>('terminal');
+  const [picked, setTab] = useState<'pilot' | 'terminal' | 'deck' | null>(null);
   const ctrl = useRef(false);
   const [ctrlOn, setCtrlOn] = useState(false);
   const say = useRef(toast);
@@ -201,6 +202,9 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
   const current = terms.find((t) => t.id === shown);
   const waiting = status === 'finding' && shown !== null;
   const open = status === 'open' || waiting;
+  // Pilot first, where the PC has it
+  const tab =
+    picked === 'pilot' && !l?.hasPilot ? 'terminal' : (picked ?? (l?.hasPilot ? 'pilot' : 'terminal'));
 
   const setCtrl = (v: boolean) => {
     ctrl.current = v;
@@ -229,13 +233,15 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
         <Segmented
           label="What to use"
           value={tab}
-          onChange={(v: string) => setTab(v === 'deck' ? 'deck' : 'terminal')}
+          onChange={(v: string) => setTab(v === 'deck' || v === 'pilot' ? v : 'terminal')}
           options={[
+            ...(l?.hasPilot ? [{ value: 'pilot', label: 'Pilot' }] : []),
             { value: 'terminal', label: 'Terminal' },
             { value: 'deck', label: 'Deck' },
           ]}
         />
       ) : null}
+      {open && tab === 'pilot' && l ? <PilotPanel link={l} view={l.pilot} screen={l.remote.screen} /> : null}
       {open && tab === 'deck' && l ? <PcDeckPanel link={l} deck={l.remote} /> : null}
       {open ? (
         <div className={tab === 'terminal' ? 'contents' : 'hidden'}>

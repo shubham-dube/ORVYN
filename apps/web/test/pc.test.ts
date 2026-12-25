@@ -155,6 +155,34 @@ describe('the terminal link to my PC', () => {
     t.link.stop();
   });
 
+  it('asks Pilot only where the PC has one, and a yes names its question', async () => {
+    const t = setup();
+    await t.link.connect();
+    t.pc.answer();
+    t.link.enterPin('x');
+    t.pc.say(hello);
+    t.pc.asked();
+    t.link.pilotAsk({ do: 'start', wish: 'x' });
+    expect(t.pc.asked()).toEqual([]); // an older PC would end the session
+    t.pc.say({ ...hello, pilot: true });
+    expect(t.pc.asked()).toEqual([{ t: 'pilot', do: 'view' }]);
+    const view = {
+      status: 'allow',
+      wish: 'send it',
+      steps: [{ text: 'Click “Send”', ok: null }],
+      say: 'Click “Send”?',
+      risk: 'send',
+      spent: 0.1,
+      cap: 3,
+      keys: ['gemini'],
+    };
+    t.pc.say({ t: 'pilot', view });
+    expect(t.link.pilot).toEqual(view);
+    t.link.pilotAsk({ do: 'yes', n: view.steps.length });
+    expect(t.pc.asked()).toEqual([{ t: 'pilot', do: 'yes', n: 1 }]);
+    t.link.stop();
+  });
+
   it('says when nobody answers, and drops what a terminal answers by itself', async () => {
     const t = setup();
     await t.link.connect();

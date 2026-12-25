@@ -65,6 +65,31 @@ class PcEntry {
   final int? modified;
 }
 
+/// Pilot on the PC (spec 0037): what it was asked, what it does, and what it waits for.
+class PcPilot {
+  PcPilot.fromJson(Map<String, dynamic> j)
+    : status = j['status'] as String,
+      wish = j['wish'] as String? ?? '',
+      say = j['say'] as String? ?? '',
+      spent = (j['spent'] as num? ?? 0).toDouble(),
+      cap = (j['cap'] as num? ?? 0).toDouble(),
+      hasKey = (j['keys'] as List? ?? const []).isNotEmpty,
+      steps = [
+        for (final s in (j['steps'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (text: s['text'] as String, ok: s['ok'] as bool?),
+      ];
+
+  /// idle, thinking, working, paused, allow, asking, done, failed, stopped
+  final String status;
+  final String wish;
+  final String say;
+  final double spent;
+  final double cap;
+  final bool hasKey;
+  final List<({String text, bool? ok})> steps;
+  bool get busy => const {'thinking', 'working', 'paused', 'allow', 'asking'}.contains(status);
+}
+
 enum PcStatus { finding, offline, off, locked, pin, open, idle, removed, ended }
 
 /// A terminal session with my PC (spec 0021 step 3), like apps/web/lib/pc.ts. Shells live on the PC: when the network
@@ -128,6 +153,10 @@ class PcLink extends ChangeNotifier {
   PcStatus status = PcStatus.finding;
   List<({String id, String name})> shells = [];
   List<PcTerm> terms = [];
+
+  /// This PC has Pilot; an older ORVYN there would end the session if asked.
+  bool hasPilot = false;
+  PcPilot? pilot;
 
   /// Tries left after a wrong PIN.
   int? left;
@@ -202,13 +231,15 @@ class PcLink extends ChangeNotifier {
   }
 
   /// Sharp sends more; fast is for a slow connection.
-  void live(bool on, {bool? sharp}) {
+  /// [quiet] while a screen is going away: nothing may redraw then.
+  void live(bool on, {bool? sharp, bool quiet = false}) {
+    if (!on && !liveOn) return;
     liveOn = on;
     _sharp = sharp ?? _sharp;
     if (status == PcStatus.open) {
       _ask({'t': 'live', 'on': on, 'width': _sharp ? 1600 : 960, 'quality': _sharp ? 65 : 45});
     }
-    if (!_stopped) notifyListeners();
+    if (!_stopped && !quiet) notifyListeners();
   }
 
   /// A mouse or a key on the PC; x and y are 0..1 of all its screens together.
@@ -228,6 +259,12 @@ class PcLink extends ChangeNotifier {
   }
 
   void deck(Map<String, dynamic> m) => status == PcStatus.open ? _ask(m) : problem('Not connected');
+
+  /// view, start (wish), stop, continue, yes (n: how many steps were shown with the question), no, say (text).
+  void pilotAsk(String what, [Map<String, dynamic> more = const {}]) {
+    if (status != PcStatus.open) return problem('Not connected');
+    if (hasPilot) _ask({'t': 'pilot', 'do': what, ...more});
+  }
 
   void watch(String id, bool on) => _ask({'t': 'watch', 'id': id, 'on': on});
 
@@ -371,7 +408,10 @@ class PcLink extends ChangeNotifier {
         terms = _terms(m['terms']);
         left = null;
         _again = 0;
+        hasPilot = m['pilot'] == true;
+        if (!hasPilot) pilot = null;
         _set(PcStatus.open);
+        pilotAsk('view');
         // back after a drop: the live screen goes on
         if (liveOn) live(true);
         _beat();
@@ -386,6 +426,9 @@ class PcLink extends ChangeNotifier {
         _pin = null;
         left = (m['left'] as num).toInt();
         _set(PcStatus.pin);
+      case 'pilot':
+        pilot = PcPilot.fromJson(m['view'] as Map<String, dynamic>);
+        notifyListeners();
       case 'opened':
         final id = m['id'] as String;
         terms = _terms(m['terms']);

@@ -20,6 +20,7 @@ void main() {
     late Map<String, dynamic> at;
     var typed = '';
     final inputs = <Map<String, dynamic>>[];
+    final pilot = <Map<String, dynamic>>[];
     // a 1×1 PNG
     final pixel = base64.decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -54,9 +55,29 @@ void main() {
                         {'id': 'pwsh', 'name': 'PowerShell'},
                       ],
                       'terms': <dynamic>[],
+                      'pilot': true,
                     }
                   : {'t': 'badpin', 'left': 4},
             );
+          case 'pilot':
+            pilot.add(m);
+            final on = m['do'] == 'start';
+            final done = m['do'] == 'yes';
+            say({
+              't': 'pilot',
+              'view': {
+                'status': on ? 'allow' : (done ? 'done' : 'idle'),
+                'wish': on || done ? 'send the note' : '',
+                'steps': [
+                  if (on || done) {'text': 'Click “Send”', 'ok': done ? true : null},
+                ],
+                'say': on ? 'Click “Send”?' : (done ? 'Sent.' : ''),
+                'risk': on ? 'send' : null,
+                'spent': 0.02,
+                'cap': 3.0,
+                'keys': ['gemini'],
+              },
+            });
           case 'new':
             say({
               't': 'opened',
@@ -126,6 +147,17 @@ void main() {
     await tester.tap(find.text('Open'));
     await wait();
     expect(find.text('Live · encrypted'), findsOneWidget);
+    // Pilot first: spoken words, then a yes for what it asks about (spec 0037)
+    h.spoken = 'send the note';
+    await tester.tap(find.byTooltip('Speak'));
+    await wait();
+    expect(pilot.last, {'t': 'pilot', 'do': 'start', 'wish': 'send the note'});
+    await tester.tap(find.text('Allow once'));
+    await wait();
+    expect(pilot.last, {'t': 'pilot', 'do': 'yes', 'n': 1});
+    expect(find.text('Sent.'), findsOneWidget);
+    await tester.tap(find.text('Terminal'));
+    await wait();
     await tester.tap(find.text('PowerShell'));
     await wait();
     final view = tester.widget<TerminalView>(find.byType(TerminalView));

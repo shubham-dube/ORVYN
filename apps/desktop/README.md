@@ -12,6 +12,10 @@ A tray companion: starts with Windows (optional), shows ORVYN notifications as W
 - **This PC from my phone:** a full terminal from the ORVYN app or the web, end-to-end encrypted (ADR-0019). Off until you
   choose a PIN and switch it on here; a toast and the tray say when someone is in. Log: `terminal-log.txt` beside the
   app's settings. Output and what is typed are never logged.
+- **Pilot** (spec 0037): Ctrl+Alt+P or tray → _Pilot_, or My PC → Pilot on the phone and the web. Say or write what this PC
+  should do. Simple commands need no AI; for the rest, add an Anthropic, Gemini or OpenRouter key in its Settings (kept in
+  Windows Credential Manager, used in that order). It asks before it pays, sends, deletes, installs or changes security.
+  Esc stops it; touching the mouse pauses it.
 - Sign it out from any device (Settings → Security) and it disconnects immediately.
 - Quick add from anywhere: press your shortcut (tray → _Quick add shortcut_: Ctrl+Shift+Space until you pick one,
   or Off), type the way you would anywhere in ORVYN — “call mom tomorrow 6pm”, “pay rent every month on the 1st

@@ -28,3 +28,4 @@
 | [0028](0028-ipo-sources-research-estimate.md)      | IPO figures from several public sources; research and estimate cite them                     | Accepted |
 | [0029](0029-ipo-book-import-export.md)             | The IPO Book: computed from the Pool; Excel import is a preview that never overwrites        | Accepted |
 | [0030](0030-ai-providers.md)                       | More than one AI provider (Anthropic, Gemini, OpenRouter), tried in order; tasks name a tier | Accepted |
+| [0033](0033-pilot-on-the-pc.md)                    | Pilot, an AI that works my PC, runs on the PC (0031 and 0032 are Apply's)                    | Accepted |

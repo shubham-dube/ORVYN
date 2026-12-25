@@ -20,6 +20,7 @@ import '../pc/pc_crypto.dart';
 import 'common.dart';
 import 'pc_deck.dart';
 import 'pc_did.dart';
+import 'pc_pilot.dart';
 import 'sheets.dart';
 
 /// My PC (spec 0021 step 3): a real terminal on the PC, from the phone.
@@ -236,6 +237,15 @@ const _keys = [
   ('PgDn', '\x1b[6~'),
 ];
 
+enum _View {
+  pilot('Pilot'),
+  terminal('Terminal'),
+  deck('Deck');
+
+  const _View(this.label);
+  final String label;
+}
+
 class PcTerminal extends ConsumerStatefulWidget {
   const PcTerminal({super.key, required this.pair, required this.onLeave, required this.onForget});
   final PcPairing pair;
@@ -253,7 +263,12 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
   String? _active;
   bool _ctrl = false;
   bool _writing = false;
-  bool _deck = false;
+  _View? _picked;
+
+  /// Pilot first, where the PC has it.
+  _View get _view => _picked == null || (_picked == _View.pilot && !_link.hasPilot)
+      ? (_link.hasPilot ? _View.pilot : _View.terminal)
+      : _picked!;
 
   @override
   void initState() {
@@ -373,14 +388,6 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
                 Expanded(
                   child: Text(widget.pair.name, style: OrvText.heading(l), overflow: TextOverflow.ellipsis),
                 ),
-                if (open)
-                  TextButton(
-                    onPressed: () {
-                      setState(() => _deck = !_deck);
-                      if (!_deck) _link.live(false);
-                    },
-                    child: Text(_deck ? 'Terminal' : 'Deck'),
-                  ),
                 OrvBadge(
                   _link.status == PcStatus.open ? 'Live · encrypted' : (open ? 'Reconnecting…' : 'Not connected'),
                   tone: _link.status == PcStatus.open ? l.c.success : null,
@@ -388,7 +395,28 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
                 const SizedBox(width: 12),
               ],
             ),
-            if (open && _deck)
+            if (open)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    for (final v in _View.values)
+                      if (v != _View.pilot || _link.hasPilot)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8, bottom: 4),
+                          child: ChoiceChip(
+                            label: Text(v.label),
+                            selected: v == _view,
+                            showCheckmark: false,
+                            onSelected: (_) => setState(() => _picked = v),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            if (open && _view == _View.pilot)
+              Expanded(child: PcPilotView(link: _link))
+            else if (open && _view == _View.deck)
               Expanded(child: PcDeckView(link: _link))
             else if (open)
               ..._terminal(l, shown)

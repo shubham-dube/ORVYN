@@ -688,7 +688,7 @@ function Controls({ link, deck }: { link: PcLink; deck: PcDeck }) {
   );
 }
 
-function useObjectUrl(blob: Blob | null): string | null {
+export function useObjectUrl(blob: Blob | null): string | null {
   const [href, setHref] = useState<string | null>(null);
   useEffect(() => {
     if (!blob) return setHref(null);

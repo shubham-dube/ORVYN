@@ -1,0 +1,251 @@
+//! What the AI may ask for: a batch of steps, and what should happen after them (spec 0037).
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+pub const STEPS_MAX: usize = 25;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Act {
+    Open,
+    Focus,
+    Click,
+    RightClick,
+    DoubleClick,
+    Hover,
+    Drag,
+    Type,
+    Key,
+    Scroll,
+    Wait,
+    Run,
+    /// the sound, 0 to 100; only from a reflex
+    Volume,
+}
+
+/// What a step would do that needs a person's yes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Risk {
+    Pay,
+    Send,
+    Delete,
+    Install,
+    Security,
+    /// a command that is not known to be harmless
+    Command,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    pub act: Act,
+    /// a control's number in the last list the AI saw
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// a point on the last picture
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_x: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_y: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clear: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub enter: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub times: Option<u8>,
+    /// must be on the screen after this step
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk: Option<Risk>,
+}
+
+impl Step {
+    pub fn new(act: Act) -> Self {
+        Self {
+            act,
+            id: None,
+            name: None,
+            role: None,
+            x: None,
+            y: None,
+            to_x: None,
+            to_y: None,
+            text: None,
+            clear: false,
+            enter: false,
+            times: None,
+            until: None,
+            risk: None,
+        }
+    }
+    pub fn text(mut self, t: impl Into<String>) -> Self {
+        self.text = Some(t.into());
+        self
+    }
+    pub fn name(mut self, n: impl Into<String>) -> Self {
+        self.name = Some(n.into());
+        self
+    }
+    pub fn has_target(&self) -> bool {
+        self.id.is_some() || self.name.is_some() || (self.x.is_some() && self.y.is_some())
+    }
+    /// In words, for the person. What is typed is shown short.
+    pub fn say(&self, target: Option<&str>) -> String {
+        let t = short(self.text.as_deref().unwrap_or(""), 60);
+        let at = target
+            .or(self.name.as_deref())
+            .map(|n| format!("“{}”", short(n, 60)))
+            .unwrap_or_else(|| "a point on the screen".into());
+        match self.act {
+            Act::Open => format!("Open {t}"),
+            Act::Focus => format!("Go to the window “{t}”"),
+            Act::Click => format!("Click {at}"),
+            Act::RightClick => format!("Right-click {at}"),
+            Act::DoubleClick => format!("Double-click {at}"),
+            Act::Hover => format!("Point at {at}"),
+            Act::Drag => format!("Drag {at}"),
+            Act::Type => format!("Type “{t}”{}", if self.enter { " and press Enter" } else { "" }),
+            Act::Key => format!("Press {t}"),
+            Act::Scroll => format!("Scroll {}", if t.is_empty() { "down" } else { &t }),
+            Act::Wait => format!("Wait for “{}”", short(self.until.as_deref().unwrap_or(&t), 60)),
+            Act::Run => format!("Run {}", short(self.text.as_deref().unwrap_or(""), 300)),
+            Act::Volume => format!("Volume {t}"),
+        }
+    }
+}
+
+pub fn short(s: &str, max: usize) -> String {
+    let one: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one.chars().count() <= max {
+        one
+    } else {
+        one.chars().take(max - 1).chain(['…']).collect()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Then {
+    /// show the controls again
+    #[default]
+    Look,
+    /// and a picture of the window
+    Picture,
+    /// the wish is done, if every step worked
+    Done,
+    /// a question for the person, in `say`
+    Ask,
+    /// it can't be done; why, in `say`
+    Give,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Move {
+    #[serde(default)]
+    pub steps: Vec<Step>,
+    #[serde(default)]
+    pub then: Then,
+    #[serde(default)]
+    pub say: String,
+}
+
+impl Move {
+    /// From a tool call's input, or from text that should be this JSON.
+    pub fn read(v: Value) -> Result<Self, String> {
+        let m: Move = serde_json::from_value(v).map_err(|e| format!("That was not a valid answer: {e}"))?;
+        if m.steps.len() > STEPS_MAX {
+            return Err(format!("At most {STEPS_MAX} steps at a time"));
+        }
+        if m.steps.is_empty() && matches!(m.then, Then::Ask | Then::Give) && m.say.trim().is_empty() {
+            return Err("say is empty".into());
+        }
+        Ok(m)
+    }
+    pub fn read_text(t: &str) -> Result<Self, String> {
+        let (Some(a), Some(b)) = (t.find('{'), t.rfind('}')) else {
+            return Err("Answer with the JSON object only".into());
+        };
+        if b < a {
+            return Err("Answer with the JSON object only".into());
+        }
+        Self::read(serde_json::from_str(&t[a..=b]).map_err(|e| format!("That was not valid JSON: {e}"))?)
+    }
+}
+
+/// The shape of a `Move`, for every provider.
+pub fn schema() -> Value {
+    let s = |d: &str| json!({ "type": "string", "description": d });
+    let n = |d: &str| json!({ "type": "integer", "description": d });
+    let b = |d: &str| json!({ "type": "boolean", "description": d });
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["steps", "then", "say"],
+        "properties": {
+            "steps": {
+                "type": "array",
+                "description": "Done in order, at once. The first that fails stops the rest.",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["act"],
+                    "properties": {
+                        "act": { "type": "string", "enum": ["open", "focus", "click", "right_click", "double_click", "hover", "drag", "type", "key", "scroll", "wait", "run"] },
+                        "id": n("The control's number in the newest list. Only for what is in that list"),
+                        "name": s("The control's name, for one that will appear only after an earlier step"),
+                        "role": s("Its kind, when several share the name: button, link, edit, tab…"),
+                        "x": n("A point on the newest picture, only when no control in the list fits"),
+                        "y": n("See x"),
+                        "to_x": n("Where a drag ends"),
+                        "to_y": n("Where a drag ends"),
+                        "text": s("open: an app's name, a web address or a path. focus: part of a window's title. type: the text. key: like ctrl+s, enter, alt+tab. scroll: up or down. run: one PowerShell line"),
+                        "clear": b("type: replace what is in the field"),
+                        "enter": b("type: press Enter after it"),
+                        "times": n("key and scroll: how many times"),
+                        "until": s("Words that must be on the screen after this step; it waits for them. Use it when the next step needs a new page or window"),
+                        "risk": { "type": "string", "enum": ["pay", "send", "delete", "install", "security"], "description": "Set it when the step does one of these; the person is asked first" }
+                    }
+                }
+            },
+            "then": { "type": "string", "enum": ["look", "picture", "done", "ask", "give"], "description": "After the steps. look: see the controls. picture: and a picture. done: the wish is fulfilled if the steps work. ask: say is a question for the person. give: it can't be done, say why" },
+            "say": s("done: the answer or result in one or two plain sentences. ask: the question. Otherwise empty")
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_an_answer_and_refuses_nonsense() {
+        let m = Move::read_text(
+            "```json\n{\"steps\":[{\"act\":\"click\",\"id\":3},{\"act\":\"type\",\"text\":\"hi\",\"enter\":true}],\"then\":\"done\",\"say\":\"ok\"}\n```",
+        )
+        .unwrap();
+        assert_eq!((m.steps.len(), m.then), (2, Then::Done));
+        assert!(m.steps[1].enter);
+        for bad in ["", "}{", "{\"steps\":[{\"act\":\"format\"}]}", "{\"then\":\"ask\"}"] {
+            assert!(Move::read_text(bad).is_err(), "{bad}");
+        }
+        let many = json!({ "steps": vec![json!({ "act": "wait" }); STEPS_MAX + 1] });
+        assert!(Move::read(many).is_err());
+    }
+
+    #[test]
+    fn says_steps_in_words() {
+        assert_eq!(Step::new(Act::Click).name("Save").say(None), "Click “Save”");
+        assert_eq!(short(&"a".repeat(80), 60).chars().count(), 60);
+    }
+}

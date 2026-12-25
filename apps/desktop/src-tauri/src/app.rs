@@ -7,7 +7,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::{mpsc, Mutex};
 
@@ -20,6 +20,7 @@ use crate::loopback::Loopback;
 use crate::notify::{self, Choice, Shown};
 use crate::pc::pairs::{KeyringKeys, Pairs};
 use crate::pc::{Event as PcEvent, Remote};
+use crate::pilot::{minds::Provider, purse::Purse, Answer, Pilot, Status, View};
 use crate::pkce::Pkce;
 use crate::quickadd::{Hlc, Prefs, SHORTCUTS};
 use crate::store::{KeyringStore, MemoryStore, TokenStore};
@@ -53,9 +54,16 @@ struct State {
     /// this PC from my other devices
     remote: Arc<Remote>,
     outgoing: live::Outgoing,
+    /// works this PC for me; Windows only
+    pilot: Option<PilotHere>,
     /// typed while offline
     waiting: Mutex<Waiting>,
     jobos: Arc<std::sync::Mutex<JobOs>>,
+}
+
+struct PilotHere {
+    it: Arc<Pilot>,
+    minds: Arc<crate::pilot::minds::Real>,
 }
 
 struct Items {
@@ -111,9 +119,13 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state == ShortcutState::Pressed {
-                        show_quick_add(app);
+                        if PILOT_SHORTCUT.parse().is_ok_and(|p: Shortcut| p == *shortcut) {
+                            show_pilot(app, true);
+                        } else {
+                            show_quick_add(app);
+                        }
                     }
                 })
                 .build(),
@@ -127,7 +139,13 @@ pub fn run() {
             pc_pair,
             pc_remove,
             pc_unlock,
-            pc_end
+            pc_end,
+            pilot_view,
+            pilot_start,
+            pilot_do,
+            pilot_answer,
+            pilot_key,
+            pilot_cap
         ])
         .setup(|app| {
             let store: Arc<dyn TokenStore> = match KeyringStore::new("default") {
@@ -190,6 +208,13 @@ pub fn run() {
             let open = MenuItem::with_id(h, "open", "Open ORVYN", true, None::<&str>)?;
             let day = MenuItem::with_id(h, "day", "My day", true, None::<&str>)?;
             let pc = MenuItem::with_id(h, "pc", "This PC from my phone…", true, None::<&str>)?;
+            let pilot_item = MenuItem::with_id(
+                h,
+                "pilot",
+                format!("Pilot: do it for me…  {PILOT_SHORTCUT}"),
+                cfg!(windows),
+                None::<&str>,
+            )?;
             let add = MenuItem::with_id(h, "add", "Add to Today…", true, None::<&str>)?;
             let shortcut_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = items
                 .shortcuts
@@ -222,6 +247,7 @@ pub fn run() {
                     &items.connect,
                     &items.test,
                     &sep()?,
+                    &pilot_item,
                     &pc,
                     &items.end,
                     &jobos_menu,
@@ -246,7 +272,7 @@ pub fn run() {
             let (frames, outgoing) = mpsc::unbounded_channel();
             let (pc_events, mut happened) = mpsc::unbounded_channel::<PcEvent>();
             let remote = Remote::new(
-                Pairs::load(dir.join("pc.json"), Box::new(KeyringKeys)),
+                Pairs::load(dir.join("pc.json"), Box::new(KeyringKeys("pc-pair"))),
                 dir.join("terminal-log.txt"),
                 std::env::var("COMPUTERNAME").unwrap_or_else(|_| "My PC".into()),
                 frames,
@@ -256,7 +282,10 @@ pub fn run() {
                 Box::new(|| chrono::Utc::now().timestamp_millis()),
                 hands(),
             );
+            let (pilot_changed, mut pilot_news) = mpsc::unbounded_channel::<()>();
+            let pilot = pilot_here(&dir, pilot_changed, &remote);
             let state = Arc::new(State {
+                pilot,
                 shown: std::sync::Mutex::new(Shown::load(&dir.join("shown.json"))),
                 tracker: std::sync::Mutex::default(),
                 queue: Mutex::new(Queue::load(&dir.join("activity.json"))),
@@ -284,6 +313,17 @@ pub fn run() {
                     pc_event(&pc_app, &pc_state, e);
                 }
             });
+
+            let (pi_app, pi_state) = (app.handle().clone(), state.clone());
+            tauri::async_runtime::spawn(async move {
+                while pilot_news.recv().await.is_some() {
+                    while pilot_news.try_recv().is_ok() {} // the newest is enough
+                    pilot_event(&pi_app, &pi_state);
+                }
+            });
+            if cfg!(windows) && app.global_shortcut().register(PILOT_SHORTCUT).is_err() {
+                eprintln!("{PILOT_SHORTCUT} is taken by another app: open Pilot from the tray");
+            }
 
             // the quick-add box: made once, hidden until the shortcut (or the tray) asks for it
             let qa = WebviewWindowBuilder::new(app, "quick-add", WebviewUrl::App("quick-add.html".into()))
@@ -334,6 +374,7 @@ fn on_menu(app: AppHandle, id: &str) {
         "open" => {
             let _ = app.opener().open_url(WEB_URL, None::<&str>);
         }
+        "pilot" => show_pilot(&app, true),
         "connect" if s.client.has_session() => {
             tauri::async_runtime::spawn(async move {
                 stop_live(&s).await;
@@ -1059,6 +1100,177 @@ fn pc_end(w: tauri::WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- Pilot (spec 0037, ADR-0033)
+
+const PILOT_SHORTCUT: &str = "Ctrl+Alt+P";
+/// the box I write in, and the small one that shows how it goes
+const PILOT_ASK: (f64, f64) = (600.0, 250.0);
+const PILOT_WORK: (f64, f64) = (380.0, 250.0);
+
+#[cfg(windows)]
+fn pilot_here(dir: &std::path::Path, changed: mpsc::UnboundedSender<()>, remote: &Arc<Remote>) -> Option<PilotHere> {
+    let minds = Arc::new(crate::pilot::minds::Real::new(Box::new(KeyringKeys("pilot"))));
+    let world = Arc::new(crate::pilot::win::Windows::default());
+    world.warm();
+    let log = remote.clone();
+    let it = Pilot::new(
+        world,
+        minds.clone(),
+        Purse::load(dir.join("pilot.json")),
+        Box::new(move || {
+            let _ = changed.send(());
+        }),
+        Box::new(move |l| log.note(l)),
+    );
+    remote.set_agent(Arc::new(it.clone()));
+    Some(PilotHere { it, minds })
+}
+#[cfg(not(windows))]
+fn pilot_here(_: &std::path::Path, _: mpsc::UnboundedSender<()>, _: &Arc<Remote>) -> Option<PilotHere> {
+    None
+}
+
+/// To write a wish (`ask`), or beside my work while Pilot works: then it never takes the keyboard from the window in use.
+fn show_pilot(app: &AppHandle, ask: bool) {
+    let busy = state(app).pilot.as_ref().is_some_and(|p| p.it.view().status.busy());
+    let ask = ask && !busy;
+    let w = match app.get_webview_window("pilot") {
+        Some(w) => w,
+        None => {
+            let made = WebviewWindowBuilder::new(app, "pilot", WebviewUrl::App("pilot.html".into()))
+                .title("Pilot")
+                .inner_size(PILOT_ASK.0, PILOT_ASK.1)
+                .resizable(false)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .visible(false)
+                .content_protected(true) // not in Pilot's own pictures, nor a shared screen: keys are typed here
+                .build();
+            match made {
+                Ok(w) => w,
+                Err(_) => return,
+            }
+        }
+    };
+    let (width, height) = if ask { PILOT_ASK } else { PILOT_WORK };
+    let _ = w.set_size(tauri::LogicalSize::new(width, height));
+    let _ = w.set_focusable(ask);
+    if ask {
+        let _ = w.center();
+    } else if let Ok(Some(m)) = w.primary_monitor() {
+        let (area, f) = (m.work_area(), m.scale_factor());
+        let at = |from: i32, size: u32, mine: f64| from + size as i32 - ((mine + 16.0) * f) as i32;
+        let _ = w.set_position(tauri::PhysicalPosition::new(
+            at(area.position.x, area.size.width, width),
+            at(area.position.y, area.size.height, height),
+        ));
+    }
+    let _ = w.show();
+    if ask {
+        let _ = w.set_focus();
+    }
+    let _ = w.emit("pilot:open", ask);
+}
+
+fn pilot_event(app: &AppHandle, s: &State) {
+    let Some(p) = &s.pilot else { return };
+    let v = p.it.view();
+    s.remote.tell_pilot();
+    let w = app.get_webview_window("pilot");
+    // begun from the phone: whoever sits here sees it
+    if v.status.busy() && !w.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false)) {
+        show_pilot(app, false);
+    }
+    if let Some(w) = w {
+        // words are typed into it only when it asks for some
+        let _ = w.set_focusable(v.status == Status::Asking || !v.status.busy());
+    }
+    let _ = app.emit_to("pilot", "pilot:changed", &v);
+}
+
+/// Only Pilot's own window may do any of this.
+fn from_pilot(w: &tauri::WebviewWindow) -> Result<Arc<State>, String> {
+    let s = state(w.app_handle());
+    if w.label() != "pilot" || s.pilot.is_none() {
+        return Err("Not from here".into());
+    }
+    Ok(s)
+}
+
+#[tauri::command]
+fn pilot_view(w: tauri::WebviewWindow) -> Result<View, String> {
+    Ok(from_pilot(&w)?.pilot.as_ref().unwrap().it.view())
+}
+
+#[tauri::command]
+fn pilot_start(w: tauri::WebviewWindow, wish: String) -> Result<(), String> {
+    let s = from_pilot(&w)?;
+    if is_admin() {
+        return Err("ORVYN is running as administrator. Start it normally first.".into());
+    }
+    s.pilot.as_ref().unwrap().it.start(&wish, "Here")?;
+    show_pilot(w.app_handle(), false);
+    Ok(())
+}
+
+#[tauri::command]
+fn pilot_do(w: tauri::WebviewWindow, what: String) -> Result<(), String> {
+    let s = from_pilot(&w)?;
+    let p = &s.pilot.as_ref().unwrap().it;
+    match what.as_str() {
+        "stop" => p.stop(),
+        "continue" => p.go_on(),
+        // Windows' own dictation, into the box
+        "speak" => {
+            let _ = w.set_focus();
+            hands().input(&crate::pc::deck::Input::Key { key: "win+h".into() })?;
+        }
+        "again" => show_pilot(w.app_handle(), true),
+        "hide" => {
+            let _ = w.hide();
+        }
+        _ => return Err("Not from here".into()),
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn pilot_answer(
+    w: tauri::WebviewWindow,
+    yes: Option<bool>,
+    text: Option<String>,
+    n: Option<usize>,
+) -> Result<(), String> {
+    let s = from_pilot(&w)?;
+    let a = match (yes, text) {
+        (Some(true), _) => Answer::Yes,
+        (Some(false), _) => Answer::No,
+        (None, Some(t)) if !t.trim().is_empty() => Answer::Text(t),
+        _ => return Err("Write an answer first".into()),
+    };
+    if s.pilot.as_ref().unwrap().it.answer(a, n) {
+        Ok(())
+    } else {
+        Err("That question is not open any more".into())
+    }
+}
+
+/// Into the Windows Credential Manager; it is never shown again. Empty removes it.
+#[tauri::command(async)]
+fn pilot_key(w: tauri::WebviewWindow, provider: Provider, key: String) -> Result<View, String> {
+    let s = from_pilot(&w)?;
+    let p = s.pilot.as_ref().unwrap();
+    p.minds.set_key(provider, Some(&key))?;
+    p.it.told();
+    Ok(p.it.view())
+}
+
+#[tauri::command]
+fn pilot_cap(w: tauri::WebviewWindow, usd: f64) -> Result<(), String> {
+    from_pilot(&w)?.pilot.as_ref().unwrap().it.set_cap(usd)
+}
+
 fn hands() -> Box<dyn crate::pc::deck::Hands> {
     #[cfg(windows)]
     return Box::new(crate::pc::deck::Windows);
@@ -1125,6 +1337,9 @@ async fn flush(s: &State) -> Result<(), ApiError> {
 /// Signed out: nothing of this person stays for the next one.
 async fn leave(s: &State) {
     stop_tracking(s);
+    if let Some(p) = &s.pilot {
+        p.it.stop();
+    }
     s.remote.leave();
     s.waiting.lock().await.clear();
     s.tracker.lock().unwrap().open = None;

@@ -8,6 +8,7 @@ pub mod live;
 pub mod loopback;
 pub mod notify;
 pub mod pc;
+pub mod pilot;
 pub mod pkce;
 pub mod quickadd;
 pub mod store;

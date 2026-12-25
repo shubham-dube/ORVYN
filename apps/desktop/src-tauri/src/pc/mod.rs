@@ -8,7 +8,7 @@ pub mod term;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -55,9 +55,37 @@ pub enum Event {
     Sessions(usize),
 }
 
+/// Pilot (spec 0037), as a session reaches it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "do", rename_all = "lowercase")]
+pub enum PilotAsk {
+    /// tell me how it goes, from now on
+    View,
+    Start {
+        wish: String,
+    },
+    Stop,
+    Continue,
+    /// `n`: how many steps were shown with the question
+    Yes {
+        n: usize,
+    },
+    No,
+    Say {
+        text: String,
+    },
+}
+pub trait Agent: Send + Sync {
+    fn ask(&self, who: &str, a: PilotAsk) -> Result<(), String>;
+    fn view(&self) -> serde_json::Value;
+    /// a finger on the phone moved this PC's mouse
+    fn touched(&self);
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
 enum Ask {
+    Pilot(PilotAsk),
     Auth {
         pin: String,
         #[serde(default)]
@@ -213,6 +241,8 @@ struct Session {
     put: Option<Put>,
     /// said once in the log per session
     controlled: bool,
+    /// hears how Pilot is doing
+    pilot: bool,
 }
 
 struct Inner {
@@ -228,6 +258,7 @@ pub struct Remote {
     tell: Box<dyn Fn(Event) + Send + Sync>,
     log: PathBuf,
     hands: Box<dyn Hands>,
+    agent: OnceLock<Arc<dyn Agent>>,
     pub pc_name: String,
     clock: Box<dyn Fn() -> i64 + Send + Sync>,
 }
@@ -255,9 +286,23 @@ impl Remote {
             tell,
             log,
             hands,
+            agent: OnceLock::new(),
             pc_name,
             clock,
         })
+    }
+
+    pub fn set_agent(&self, a: Arc<dyn Agent>) {
+        let _ = self.agent.set(a);
+    }
+    /// Pilot changed: every session that asked hears it. Never called while a session is being handled.
+    pub fn tell_pilot(&self) {
+        let Some(a) = self.agent.get() else { return };
+        let m = json!({ "t": "pilot", "view": a.view() });
+        let mut i = self.inner.lock().unwrap();
+        for (s, x) in i.sessions.iter_mut().filter(|(_, x)| x.ok && x.pilot) {
+            self.say(x, s, &m);
+        }
     }
 
     fn now(&self) -> i64 {
@@ -336,6 +381,11 @@ impl Remote {
         t.lines().rev().take(lines).map(str::to_owned).collect()
     }
 
+    /// From Pilot, into the same log.
+    pub fn note(&self, what: &str) {
+        self.write_log(what);
+    }
+
     fn write_log(&self, what: &str) {
         use std::io::Write;
         if std::fs::metadata(&self.log).is_ok_and(|m| m.len() > LOG_MAX) {
@@ -405,6 +455,7 @@ impl Remote {
                 live: None,
                 put: None,
                 controlled: false,
+                pilot: false,
             },
         );
         self.send(from, s, format!("r.{mine}"));
@@ -433,7 +484,7 @@ impl Remote {
                     i.pairs.used(&pair, &name, now);
                     x.ok = true;
                     x.active = now;
-                    let m = json!({ "t": "hello", "pc": self.pc_name, "shells": term::shells(), "terms": self.terms.list() });
+                    let m = json!({ "t": "hello", "pc": self.pc_name, "shells": term::shells(), "terms": self.terms.list(), "pilot": self.agent.get().is_some() });
                     self.say(x, s, &m);
                     let n = i.sessions.values().filter(|x| x.ok).count();
                     drop(guard);
@@ -551,7 +602,21 @@ impl Remote {
                     (self.tell)(Event::Watching(who, on));
                 }
             }
+            Ask::Pilot(ask) => {
+                let Some(a) = self.agent.get() else {
+                    return self.say(x, s, &json!({ "t": "error", "text": "This PC has no Pilot" }));
+                };
+                x.pilot = true;
+                let who = i.pairs.name(&x.pair).unwrap_or_default();
+                if let Err(e) = a.ask(&who, ask) {
+                    self.say(x, s, &json!({ "t": "error", "text": e }));
+                }
+                self.say(x, s, &json!({ "t": "pilot", "view": a.view() }));
+            }
             Ask::Input(input) => {
+                if let Some(a) = self.agent.get() {
+                    a.touched();
+                }
                 if !x.controlled {
                     x.controlled = true;
                     let who = i.pairs.name(&x.pair).unwrap_or_default();
@@ -1288,5 +1353,68 @@ mod tests {
         t.remote.pump();
         assert!(t.read(&mut p).iter().any(|m| m["t"] == "out"));
         t.remote.terms.close_all();
+    }
+
+    #[derive(Default)]
+    struct FakeAgent(Mutex<Vec<(String, PilotAsk)>>);
+    impl Agent for FakeAgent {
+        fn ask(&self, who: &str, a: PilotAsk) -> Result<(), String> {
+            let busy = matches!(a, PilotAsk::Start { ref wish } if wish == "busy");
+            self.0.lock().unwrap().push((who.into(), a));
+            if busy {
+                Err("It is still working".into())
+            } else {
+                Ok(())
+            }
+        }
+        fn view(&self) -> serde_json::Value {
+            json!({ "status": "working" })
+        }
+        fn touched(&self) {}
+    }
+
+    #[test]
+    fn pilot_is_reached_only_with_the_pin_and_tells_who_asked() {
+        let mut t = pc("pilot");
+        let agent = Arc::new(FakeAgent::default());
+        t.remote.set_agent(agent.clone());
+        let (id, key) = t.code();
+        let mut p = t.connect(&id, key, "session-pilot-0001");
+        let d = p
+            .chan
+            .seal(&json!({ "t": "pilot", "do": "start", "wish": "x" }).to_string());
+        t.remote.handle("phone", &p.s, &d);
+        assert!(agent.0.lock().unwrap().is_empty(), "no PIN, no Pilot");
+
+        while t.next().is_some() {}
+        let mut p = t.connect(&id, key, "session-pilot-0002");
+        let hi = t.ask(&mut p, json!({ "t": "auth", "pin": "826193", "name": "My phone" }));
+        assert_eq!(hi[0]["pilot"], true);
+        t.remote.tell_pilot();
+        assert!(t.next().is_none(), "only those who asked hear of it");
+        let a = t.ask(&mut p, json!({ "t": "pilot", "do": "start", "wish": "open notepad" }));
+        assert_eq!(
+            (a[0]["t"].as_str(), a[0]["view"]["status"].as_str()),
+            (Some("pilot"), Some("working"))
+        );
+        t.ask(&mut p, json!({ "t": "pilot", "do": "yes", "n": 3 }));
+        assert_eq!(
+            *agent.0.lock().unwrap(),
+            [
+                (
+                    "My phone".to_owned(),
+                    PilotAsk::Start {
+                        wish: "open notepad".into()
+                    }
+                ),
+                ("My phone".to_owned(), PilotAsk::Yes { n: 3 })
+            ]
+        );
+        t.remote.tell_pilot();
+        assert_eq!(t.read(&mut p)[0]["t"], "pilot");
+        assert_eq!(
+            t.ask(&mut p, json!({ "t": "pilot", "do": "start", "wish": "busy" }))[0]["t"],
+            "error"
+        );
     }
 }

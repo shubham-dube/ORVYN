@@ -22,17 +22,18 @@ pub trait KeyStore: Send + Sync {
     fn set(&self, id: &str, value: Option<&str>) -> bool;
 }
 
-pub struct KeyringKeys;
+/// Which entry of the Credential Manager: `pc-pair` or `pilot`.
+pub struct KeyringKeys(pub &'static str);
 
 impl KeyStore for KeyringKeys {
     fn get(&self, id: &str) -> Option<String> {
-        keyring::Entry::new("ORVYN", &format!("pc-pair:{id}"))
+        keyring::Entry::new("ORVYN", &format!("{}:{id}", self.0))
             .ok()?
             .get_password()
             .ok()
     }
     fn set(&self, id: &str, value: Option<&str>) -> bool {
-        let Ok(e) = keyring::Entry::new("ORVYN", &format!("pc-pair:{id}")) else {
+        let Ok(e) = keyring::Entry::new("ORVYN", &format!("{}:{id}", self.0)) else {
             return false;
         };
         match value {

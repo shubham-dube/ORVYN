@@ -1,0 +1,103 @@
+/* Pilot's box (spec 0037), on pc.css and tokens.css. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+main {
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--orv-space-4);
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--orv-space-2);
+  flex: 1;
+  min-height: 0;
+}
+#ask-form {
+  flex: 1;
+}
+textarea,
+select {
+  box-sizing: border-box;
+  padding: var(--orv-space-3);
+  font: inherit;
+  color: var(--orv-text);
+  background: var(--orv-raised);
+  border: 1px solid var(--orv-line-strong);
+  border-radius: var(--orv-radius-md);
+}
+textarea {
+  flex: 1;
+  resize: none;
+  font-size: var(--orv-type-heading-size);
+}
+select {
+  height: var(--orv-size-md);
+  padding: 0 var(--orv-space-2);
+}
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--orv-accent-fill);
+  box-shadow: 0 0 0 4px var(--orv-ring);
+}
+form.row {
+  flex-direction: row;
+}
+#title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#steps {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--orv-type-callout-size);
+  line-height: var(--orv-type-callout-line);
+  color: var(--orv-text2);
+}
+#steps li {
+  justify-content: flex-start;
+  min-height: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+#steps li::before {
+  content: '· ';
+}
+#steps li.ok::before {
+  content: '✓ ';
+  color: var(--orv-success);
+}
+#steps li.bad::before {
+  content: '✕ ';
+  color: var(--orv-danger);
+}
+#steps li.now {
+  color: var(--orv-text);
+}
+#say {
+  max-height: 40%;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#say:empty,
+#status:empty {
+  display: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

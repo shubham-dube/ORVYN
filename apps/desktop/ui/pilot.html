@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-module="devices">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pilot</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="fonts.css" />
+    <link rel="stylesheet" href="pc.css" />
+    <link rel="stylesheet" href="pilot.css" />
+    <script src="theme.js"></script>
+  </head>
+  <body>
+    <main>
+      <section id="ask">
+        <form id="ask-form">
+          <label for="wish" class="sr-only">What should this PC do?</label>
+          <textarea
+            id="wish"
+            maxlength="4000"
+            placeholder="open my downloads and tell me the newest file"
+            spellcheck="false"
+            autofocus
+          ></textarea>
+          <div class="row">
+            <span class="muted" id="left"></span>
+            <span class="row start">
+              <button type="button" class="ghost small" id="settings-open">Settings</button>
+              <button type="button" class="small" id="speak">Speak</button>
+              <button type="submit" class="primary small">Do it</button>
+            </span>
+          </div>
+        </form>
+      </section>
+
+      <section id="work" hidden>
+        <div class="row">
+          <h2 id="title"></h2>
+          <span class="row start">
+            <button id="again" class="small">New</button>
+            <button id="go-on" class="primary small">Continue</button>
+            <button id="stop" class="danger small">Stop</button>
+          </span>
+        </div>
+        <ol id="steps" aria-label="Steps"></ol>
+        <p id="say" role="status" aria-live="polite"></p>
+        <div id="allow" class="row start">
+          <button id="yes" class="primary small">Allow once</button>
+          <button id="no" class="small">Don’t</button>
+        </div>
+        <form id="answer-form" class="row">
+          <label for="answer" class="sr-only">Your answer</label>
+          <input id="answer" maxlength="2000" autocomplete="off" />
+          <button type="submit" class="primary small">Answer</button>
+        </form>
+      </section>
+
+      <section id="settings" hidden>
+        <div class="row">
+          <h2>AI keys</h2>
+          <button id="settings-close" class="ghost small">Back</button>
+        </div>
+        <form id="key-form" class="row">
+          <label for="provider" class="sr-only">Whose key</label>
+          <select id="provider">
+            <option value="anthropic">Anthropic</option>
+            <option value="gemini">Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+          </select>
+          <label for="key" class="sr-only">Key</label>
+          <input id="key" type="password" autocomplete="off" placeholder="Paste a key; empty removes it" />
+          <button type="submit" class="primary small">Save</button>
+        </form>
+        <p class="muted" id="keys"></p>
+        <form id="cap-form" class="row">
+          <label for="cap">At most a day, in $</label>
+          <input id="cap" type="number" min="0" max="100" step="0.5" required />
+          <button type="submit" class="small">Save</button>
+        </form>
+        <p class="muted">
+          Kept in Windows’ credential store. The AI gets the text of the window in front, and pictures of it.
+          On a free Gemini key, Google may use what it gets.
+        </p>
+      </section>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script src="pilot.js"></script>
+  </body>
+</html>

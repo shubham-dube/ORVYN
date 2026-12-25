@@ -1,0 +1,864 @@
+//! Pilot (spec 0037, ADR-0033): I say what I want, and this PC does it. A wish either needs no AI (`reflex`) or goes to a
+//! model, which answers with a batch of steps. Each step is checked here against the real screen just before it is done.
+pub mod eyes;
+pub mod guard;
+pub mod minds;
+pub mod plan;
+pub mod purse;
+pub mod reflex;
+#[cfg(windows)]
+pub mod win;
+
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use crate::pc::deck::Input;
+use eyes::{Control, Frame, Scene};
+use minds::{Brain, Lost, Minds, Provider, Tier, Told};
+use plan::{Act, Move, Risk, Step, Then};
+use purse::Purse;
+
+/// The PC as Pilot uses it; another one in tests.
+pub trait World: Send + Sync {
+    fn look(&self) -> Result<Scene, String>;
+    /// the window in front, as a JPEG
+    fn picture(&self) -> Result<(Vec<u8>, Frame), String>;
+    /// a pixel as a part (0..1) of all screens
+    fn part(&self, at: (i32, i32)) -> (f64, f64);
+    fn input(&self, i: &Input) -> Result<(), String>;
+    fn apps(&self) -> Vec<String>;
+    /// an app's name, a web address, or a path
+    fn open(&self, what: &str) -> Result<(), String>;
+    fn focus(&self, title: &str) -> Result<(), String>;
+    fn run(&self, line: &str, stopped: &dyn Fn() -> bool) -> Result<String, String>;
+    fn volume(&self, to: u8) -> Result<(), String>;
+    /// While this lives, a real mouse or key (not Pilot's own) is told to `ctl`.
+    fn watch(&self, ctl: Arc<Ctl>) -> Box<dyn std::any::Any>;
+}
+
+const TURNS_MAX: usize = 40;
+const TARGET_WAIT: Duration = Duration::from_secs(5);
+const UNTIL_WAIT: Duration = Duration::from_secs(12);
+const ANSWER_WAIT: Duration = Duration::from_secs(15 * 60);
+/// after Start or Continue my hand is still on the mouse
+const GRACE: Duration = Duration::from_millis(1500);
+const WISH_MAX: usize = 4000;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Answer {
+    Yes,
+    No,
+    Text(String),
+}
+
+#[derive(Default)]
+struct Now {
+    stop: bool,
+    paused: bool,
+    waiting: bool,
+    answer: Option<Answer>,
+    grace: Option<Instant>,
+}
+
+/// Stop, pause and answers, from any thread.
+#[derive(Default)]
+pub struct Ctl {
+    now: Mutex<Now>,
+    wake: Condvar,
+}
+
+impl Ctl {
+    pub fn stop(&self) {
+        self.now.lock().unwrap().stop = true;
+        self.wake.notify_all();
+    }
+    pub fn stopped(&self) -> bool {
+        self.now.lock().unwrap().stop
+    }
+    /// A real mouse or key at the PC. Esc ends it, anything else pauses it.
+    pub fn touched(&self, esc: bool) {
+        let mut n = self.now.lock().unwrap();
+        if esc {
+            n.stop = true;
+        } else if !n.waiting && n.grace.is_none_or(|g| g.elapsed() > GRACE) {
+            n.paused = true;
+        }
+        drop(n);
+        self.wake.notify_all();
+    }
+    fn go_on(&self) {
+        let mut n = self.now.lock().unwrap();
+        n.paused = false;
+        n.grace = Some(Instant::now());
+        drop(n);
+        self.wake.notify_all();
+    }
+    fn answer(&self, a: Answer) -> bool {
+        let mut n = self.now.lock().unwrap();
+        if !n.waiting {
+            return false;
+        }
+        n.answer = Some(a);
+        n.grace = Some(Instant::now());
+        drop(n);
+        self.wake.notify_all();
+        true
+    }
+    fn paused(&self) -> bool {
+        self.now.lock().unwrap().paused
+    }
+    /// None: stopped, or nobody answered.
+    fn ask(&self) -> Option<Answer> {
+        let mut n = self.now.lock().unwrap();
+        (n.waiting, n.answer) = (true, None);
+        let until = Instant::now() + ANSWER_WAIT;
+        while !n.stop && n.answer.is_none() && Instant::now() < until {
+            n = self.wake.wait_timeout(n, Duration::from_millis(500)).unwrap().0;
+        }
+        n.waiting = false;
+        if n.stop {
+            None
+        } else {
+            n.answer.take()
+        }
+    }
+    /// Until continued. False: stopped.
+    fn hold(&self) -> bool {
+        let mut n = self.now.lock().unwrap();
+        while n.paused && !n.stop {
+            n = self.wake.wait_timeout(n, Duration::from_millis(500)).unwrap().0;
+        }
+        !n.stop
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    #[default]
+    Idle,
+    Thinking,
+    Working,
+    Paused,
+    /// waits for a yes or no
+    Allow,
+    /// waits for words
+    Asking,
+    Done,
+    Failed,
+    Stopped,
+}
+impl Status {
+    pub fn busy(self) -> bool {
+        !matches!(self, Status::Idle | Status::Done | Status::Failed | Status::Stopped)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Did {
+    pub text: String,
+    /// None while it is being done
+    pub ok: Option<bool>,
+}
+
+/// What the PC's own window, the phone and the web show.
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+pub struct View {
+    pub status: Status,
+    pub wish: String,
+    pub steps: Vec<Did>,
+    /// the question, the result, or what went wrong
+    pub say: String,
+    pub risk: Option<Risk>,
+    /// dollars today, and the most a day
+    pub spent: f64,
+    pub cap: f64,
+    /// which AI has a key
+    pub keys: Vec<Provider>,
+    /// the AI that works on it
+    pub by: String,
+}
+const SHOWN: usize = 60;
+
+enum Fail {
+    Stopped,
+    /// what the AI is told
+    Because(String),
+}
+type Out<T> = Result<T, Fail>;
+/// the screen now, the control meant, and the pixel to hit
+type Aim = (Scene, Option<Control>, Option<(i32, i32)>);
+fn because<T>(e: impl Into<String>) -> Out<T> {
+    Err(Fail::Because(e.into()))
+}
+
+#[derive(Debug, PartialEq)]
+enum End {
+    Done(String),
+    Failed(String),
+    Stopped,
+}
+
+pub struct Pilot {
+    world: Arc<dyn World>,
+    minds: Arc<dyn Minds>,
+    purse: Mutex<Purse>,
+    view: Mutex<View>,
+    ctl: Mutex<Arc<Ctl>>,
+    changed: Box<dyn Fn() + Send + Sync>,
+    log: Box<dyn Fn(&str) + Send + Sync>,
+}
+
+/// What a task has done so far, for the next step and for the next AI.
+#[derive(Default)]
+struct Task {
+    seen: Scene,
+    frame: Option<(Frame, String)>,
+    /// into the line that Enter would send
+    typed: String,
+    done: Vec<String>,
+}
+
+impl Pilot {
+    pub fn new(
+        world: Arc<dyn World>,
+        minds: Arc<dyn Minds>,
+        purse: Purse,
+        changed: Box<dyn Fn() + Send + Sync>,
+        log: Box<dyn Fn(&str) + Send + Sync>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            world,
+            minds,
+            purse: Mutex::new(purse),
+            view: Mutex::default(),
+            ctl: Mutex::default(),
+            changed,
+            log,
+        })
+    }
+
+    pub fn view(&self) -> View {
+        let mut v = self.view.lock().unwrap().clone();
+        let mut p = self.purse.lock().unwrap();
+        (v.spent, v.cap, v.keys) = (p.today(), p.cap(), self.minds.keys());
+        v
+    }
+    pub fn set_cap(&self, usd: f64) -> Result<(), String> {
+        let r = self.purse.lock().unwrap().set_cap(usd);
+        (self.changed)();
+        r
+    }
+    pub fn told(&self) {
+        (self.changed)();
+    }
+
+    fn show(&self, f: impl FnOnce(&mut View)) {
+        f(&mut self.view.lock().unwrap());
+        (self.changed)();
+    }
+    fn status(&self, s: Status) {
+        self.show(|v| v.status = s);
+    }
+
+    // ------------------------------------------------------------ from the person
+
+    pub fn start(self: &Arc<Self>, wish: &str, who: &str) -> Result<(), String> {
+        let wish = wish.trim().to_owned();
+        if wish.is_empty() {
+            return Err("Say what to do".into());
+        }
+        if wish.chars().count() > WISH_MAX {
+            return Err("That is too long".into());
+        }
+        let ctl = Arc::new(Ctl::default());
+        {
+            let mut v = self.view.lock().unwrap();
+            if v.status.busy() {
+                return Err("It is still working. Stop it first.".into());
+            }
+            *v = View {
+                status: Status::Working,
+                wish: wish.clone(),
+                ..View::default()
+            };
+            ctl.now.lock().unwrap().grace = Some(Instant::now());
+            *self.ctl.lock().unwrap() = ctl.clone();
+        }
+        (self.changed)();
+        (self.log)(&format!("{who}: gave Pilot a task"));
+        let me = self.clone();
+        std::thread::Builder::new()
+            .name("pilot".into())
+            .spawn(move || {
+                let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let _watch = me.world.watch(ctl.clone());
+                    me.go(&wish, &ctl)
+                }))
+                .unwrap_or_else(|_| End::Failed("Something broke inside Pilot".into()));
+                let (status, say) = match end {
+                    End::Done(s) => (Status::Done, s),
+                    End::Failed(s) => (Status::Failed, s),
+                    End::Stopped => (Status::Stopped, "Stopped".into()),
+                };
+                (me.log)(&format!("Pilot: {status:?}").to_lowercase());
+                me.show(|v| {
+                    (v.status, v.say, v.risk) = (status, say, None);
+                    if let Some(d) = v.steps.last_mut().filter(|d| d.ok.is_none()) {
+                        d.ok = Some(false);
+                    }
+                });
+            })
+            .map(|_| ())
+            .map_err(|_| "Pilot couldn’t start".into())
+    }
+
+    pub fn stop(&self) {
+        self.ctl.lock().unwrap().stop();
+    }
+    pub fn go_on(&self) {
+        self.ctl.lock().unwrap().go_on();
+    }
+    /// A yes is only taken for the question that is open now: `n` steps were shown when it was asked.
+    pub fn answer(&self, a: Answer, n: Option<usize>) -> bool {
+        let v = self.view.lock().unwrap();
+        let fits = match (&a, v.status) {
+            (Answer::Yes | Answer::No, Status::Allow) => n.is_none_or(|n| n == v.steps.len()),
+            (Answer::Text(_), Status::Asking) => true,
+            _ => false,
+        };
+        drop(v);
+        let ctl = self.ctl.lock().unwrap().clone();
+        fits && ctl.answer(a)
+    }
+    /// The phone's own finger on this PC's mouse or keys.
+    pub fn touched(&self) {
+        if self.view.lock().unwrap().status.busy() {
+            self.ctl.lock().unwrap().touched(false);
+        }
+    }
+
+    // ------------------------------------------------------------ one task
+
+    fn go(&self, wish: &str, ctl: &Arc<Ctl>) -> End {
+        let mut t = Task::default();
+        if let Ok(scene) = self.world.look() {
+            if let Some(step) = reflex::reflex(wish, &scene, &self.world.apps()) {
+                t.seen = scene;
+                match self.step(&step, &mut t, ctl) {
+                    Ok(_) => return End::Done(String::new()),
+                    Err(Fail::Stopped) => return End::Stopped,
+                    Err(Fail::Because(e)) if self.minds.ready().is_empty() => return End::Failed(e),
+                    Err(Fail::Because(e)) => t.done.push(format!("{} — failed: {e}", step.say(None))),
+                }
+            }
+        }
+        self.think(wish, t, ctl)
+    }
+
+    fn think(&self, wish: &str, mut t: Task, ctl: &Arc<Ctl>) -> End {
+        let mut tier = if small(wish) { Tier::Cheap } else { Tier::Strong };
+        let mut ready = self.minds.ready();
+        if ready.is_empty() {
+            return End::Failed(if self.minds.keys().is_empty() {
+                "This needs an AI key. Add one in Pilot’s settings on the PC.".into()
+            } else {
+                "No AI answers now (out of credit or over its limit). Try again in a few minutes.".into()
+            });
+        }
+        let mut brain: Option<(Provider, Box<dyn Brain>)> = None;
+        let mut told = Told::default();
+        let (mut odd, mut failed) = (0, 0);
+        for _ in 0..TURNS_MAX {
+            if !ctl.hold_shown(self) {
+                return End::Stopped;
+            }
+            if let Err(e) = self.purse.lock().unwrap().check() {
+                return End::Failed(e);
+            }
+            self.status(Status::Thinking);
+            if brain.is_none() {
+                let Some(p) = ready.first().copied() else {
+                    return End::Failed("No AI could go on with this. What was done stays done.".into());
+                };
+                let Some(b) = self.minds.open(p, tier) else {
+                    ready.remove(0);
+                    continue;
+                };
+                self.show(|v| v.by = b.name());
+                brain = Some((p, b));
+                told = self.first(wish, &mut t);
+            }
+            let (p, b) = brain.as_mut().unwrap();
+            let said = match b.next(&told, ctl) {
+                Ok(s) => s,
+                Err(Lost::Stopped) => return End::Stopped,
+                Err(lost) => {
+                    // the next one goes on from what was done
+                    let p = *p;
+                    self.minds.rest(p, &lost);
+                    ready.retain(|x| *x != p);
+                    brain = None;
+                    if ready.is_empty() {
+                        return End::Failed(lost.say(p));
+                    }
+                    continue;
+                }
+            };
+            self.purse.lock().unwrap().spend(said.usd);
+            let m: Move = match said.answer {
+                Ok(m) => m,
+                Err(e) => {
+                    odd += 1;
+                    if odd > 3 {
+                        return End::Failed("The AI’s answers made no sense".into());
+                    }
+                    told = Told { text: e, jpg: None };
+                    continue;
+                }
+            };
+            let mut report = String::new();
+            let mut all = true;
+            for (n, step) in m.steps.iter().enumerate() {
+                match self.step(step, &mut t, ctl) {
+                    Ok(out) => {
+                        report += &format!("{}. worked\n", n + 1);
+                        if let Some(o) = out {
+                            report += &format!("<output>\n{}\n</output>\n", untag(&o));
+                        }
+                    }
+                    Err(Fail::Stopped) => return End::Stopped,
+                    Err(Fail::Because(e)) => {
+                        report += &format!("{}. FAILED: {e}\n", n + 1);
+                        if n + 1 < m.steps.len() {
+                            report += "The steps after it were not done.\n";
+                        }
+                        all = false;
+                        failed += 1;
+                        break;
+                    }
+                }
+            }
+            // a small model that struggles hands over
+            let hard = tier == Tier::Cheap && (failed >= 2 || (all && m.then == Then::Give));
+            if hard {
+                tier = Tier::Strong;
+                brain = None;
+                continue;
+            }
+            match m.then {
+                Then::Done if all => return End::Done(m.say),
+                Then::Give if all => return End::Failed(m.say),
+                Then::Ask if all => {
+                    self.show(|v| (v.status, v.say) = (Status::Asking, m.say.clone()));
+                    let a = ctl.ask();
+                    self.show(|v| v.say.clear());
+                    match a {
+                        Some(Answer::Text(a)) => {
+                            t.done.push(format!("You asked: {} The person answered: {a}", m.say));
+                            report += &format!("The person answered: {a}\n");
+                        }
+                        _ => return End::Stopped,
+                    }
+                }
+                _ => {}
+            }
+            told = self.screen(report, m.then == Then::Picture, &mut t);
+        }
+        End::Failed("That took too many steps. What was done stays done.".into())
+    }
+
+    fn first(&self, wish: &str, t: &mut Task) -> Told {
+        let mut s = format!("What the person wants: {wish}\n");
+        if !t.done.is_empty() {
+            let from = t.done.len().saturating_sub(40);
+            s += &format!("\nAlready done for it:\n{}\n", t.done[from..].join("\n"));
+        }
+        self.screen(s, false, t)
+    }
+
+    /// The screen, once it has come to rest.
+    fn screen(&self, mut text: String, picture: bool, t: &mut Task) -> Told {
+        let mut now = self.world.look();
+        for n in 0..16 {
+            if n >= 8 && !now.as_ref().is_ok_and(|s| s.waking) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(90));
+            let again = self.world.look();
+            let same =
+                matches!((&now, &again), (Ok(a), Ok(b)) if a.title == b.title && a.controls == b.controls && !b.waking);
+            now = again;
+            if same {
+                break;
+            }
+        }
+        let mut jpg = None;
+        match now {
+            Ok(scene) => {
+                text += &format!("\n<screen>\n{}</screen>\n", untag(&scene.text()));
+                // a window that lists next to nothing can only be seen
+                if !scene.private && (picture || scene.controls.iter().filter(|c| !c.name.is_empty()).count() < 4) {
+                    match self.world.picture() {
+                        Ok((j, f)) => {
+                            text += &format!("A picture of this window follows, {}×{}.\n", f.w, f.h);
+                            t.frame = Some((f, scene.title.clone()));
+                            jpg = Some(j);
+                        }
+                        Err(e) => text += &format!("No picture: {e}\n"),
+                    }
+                }
+                t.seen = scene;
+            }
+            Err(e) => text += &format!("\nThe screen can’t be read now: {e}\n"),
+        }
+        Told { text, jpg }
+    }
+
+    // ------------------------------------------------------------ one step
+
+    fn step(&self, step: &Step, t: &mut Task, ctl: &Arc<Ctl>) -> Out<Option<String>> {
+        if !ctl.hold_shown(self) {
+            return Err(Fail::Stopped);
+        }
+        self.show(|v| {
+            v.status = Status::Working;
+            v.steps.push(Did {
+                text: step.say(None),
+                ok: None,
+            });
+            if v.steps.len() > SHOWN {
+                v.steps.remove(0);
+            }
+        });
+        let r = self.really(step, t, ctl);
+        let words = self
+            .view
+            .lock()
+            .unwrap()
+            .steps
+            .last()
+            .map(|d| d.text.clone())
+            .unwrap_or_default();
+        match &r {
+            Ok(_) => t.done.push(format!("{words} — worked")),
+            Err(Fail::Because(e)) => t.done.push(format!("{words} — failed: {e}")),
+            Err(Fail::Stopped) => {}
+        }
+        self.show(|v| {
+            if let Some(d) = v.steps.last_mut() {
+                d.ok = Some(r.is_ok());
+            }
+        });
+        r
+    }
+
+    /// The screen now and the point meant on it; waits for a control that is still to come.
+    fn aim(&self, step: &Step, t: &Task, ctl: &Ctl) -> Out<Aim> {
+        let until = Instant::now() + TARGET_WAIT;
+        loop {
+            if ctl.stopped() {
+                return Err(Fail::Stopped);
+            }
+            let scene = self.world.look();
+            let why = match scene {
+                Err(e) => e,
+                Ok(s) if s.private => {
+                    return because("That window is private (passwords). Only the person works in it.")
+                }
+                Ok(s) if !step.has_target() => return Ok((s, None, None)),
+                Ok(s) if step.id.is_none() && step.x.is_some() && step.y.is_some() => {
+                    let Some((f, title)) = &t.frame else {
+                        return because("Ask for a picture first");
+                    };
+                    if *title != s.title {
+                        return because("The window changed since the picture. Ask for a new one");
+                    }
+                    let Some(p) = f.at(step.x.unwrap_or(-1), step.y.unwrap_or(-1)) else {
+                        return because("That point is outside the picture");
+                    };
+                    let c = s.at(p).cloned();
+                    return Ok((s, c, Some(p)));
+                }
+                Ok(s) => match s.find(step, &t.seen).cloned() {
+                    Ok(c) if c.enabled => return Ok((s, Some(c.clone()), Some(c.rect.mid()))),
+                    Ok(c) => format!("{} “{}” is switched off", c.role, c.name),
+                    Err(e) if e.contains(" fits ") || e.starts_with("There is no") => return because(e),
+                    Err(e) => e,
+                },
+            };
+            if Instant::now() > until {
+                return because(why);
+            }
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
+
+    fn really(&self, step: &Step, t: &mut Task, ctl: &Arc<Ctl>) -> Out<Option<String>> {
+        let text = step.text.as_deref().unwrap_or("");
+        let on_screen = !matches!(step.act, Act::Open | Act::Focus | Act::Wait | Act::Run | Act::Volume);
+        if on_screen && !step.has_target() && !matches!(step.act, Act::Type | Act::Key | Act::Scroll) {
+            return because("Which control? Give its number");
+        }
+        let (mut scene, mut on, mut at) = if on_screen {
+            self.aim(step, t, ctl)?
+        } else {
+            (t.seen.clone(), None, None)
+        };
+        let words = step.say(on.as_ref().map(|c| c.name.as_str()).filter(|n| !n.is_empty()));
+        self.show(|v| {
+            if let Some(d) = v.steps.last_mut() {
+                d.text.clone_from(&words);
+            }
+        });
+
+        if let Some(risk) = guard::risk(step, &scene, on.as_ref(), &t.typed) {
+            let place = if on_screen {
+                format!(" in “{}”", plan::short(&scene.title, 60))
+            } else {
+                String::new()
+            };
+            self.show(|v| (v.status, v.say, v.risk) = (Status::Allow, format!("{words}{place}?"), Some(risk)));
+            let a = ctl.ask();
+            self.show(|v| {
+                (v.status, v.risk) = (Status::Working, None);
+                v.say.clear();
+            });
+            match a {
+                Some(Answer::Yes) => (self.log)(&format!("Pilot: allowed ({risk:?})")),
+                Some(_) => {
+                    (self.log)(&format!("Pilot: refused ({risk:?})"));
+                    return because("The person said no. Don’t do it another way: finish without it, or ask");
+                }
+                None => return Err(Fail::Stopped),
+            }
+            if on_screen {
+                // the yes was for this control in this window, not for whatever is there by now
+                let (s2, on2, at2) = self.aim(step, t, ctl)?;
+                let same = |a: &Option<Control>, b: &Option<Control>| {
+                    a.as_ref().map(|c| (c.role, &c.name)) == b.as_ref().map(|c| (c.role, &c.name))
+                };
+                if s2.title != scene.title || !same(&on, &on2) {
+                    return because("The screen changed while the person was asked. Look again");
+                }
+                (scene, on, at) = (s2, on2, at2);
+            }
+        }
+        if ctl.stopped() {
+            return Err(Fail::Stopped);
+        }
+
+        let hand = |i: Input| self.world.input(&i).map_err(Fail::Because);
+        let xy = at.map(|p| self.world.part(p));
+        let mut out = None;
+        match step.act {
+            Act::Open => {
+                if text.is_empty() {
+                    return because("Open what?");
+                }
+                let before = self.world.look().map(|s| (s.title, s.program)).ok();
+                self.world.open(text).map_err(Fail::Because)?;
+                // in front, or 10 s
+                let until = Instant::now() + Duration::from_secs(10);
+                while step.until.is_none() && Instant::now() < until && !ctl.stopped() {
+                    std::thread::sleep(Duration::from_millis(80));
+                    if self.world.look().map(|s| (s.title, s.program)).ok() != before {
+                        break;
+                    }
+                }
+            }
+            Act::Focus => self.world.focus(text).map_err(Fail::Because)?,
+            Act::Click | Act::DoubleClick | Act::RightClick => {
+                let (x, y) = xy.unwrap_or_default();
+                hand(Input::Click {
+                    x,
+                    y,
+                    right: step.act == Act::RightClick,
+                    double: step.act == Act::DoubleClick,
+                })?;
+            }
+            Act::Hover => {
+                let (x, y) = xy.unwrap_or_default();
+                hand(Input::Move { x, y })?;
+            }
+            Act::Drag => {
+                let to = t
+                    .frame
+                    .as_ref()
+                    .and_then(|(f, _)| f.at(step.to_x.unwrap_or(-1), step.to_y.unwrap_or(-1)));
+                let Some(to) = to else {
+                    return because("A drag needs to_x and to_y on a picture");
+                };
+                let ((x, y), (tx, ty)) = (xy.unwrap_or_default(), self.world.part(to));
+                hand(Input::Down { x, y })?;
+                for i in 1..=8 {
+                    let f = f64::from(i) / 8.0;
+                    std::thread::sleep(Duration::from_millis(12));
+                    // the button must come up again, whatever happens
+                    let _ = self.world.input(&Input::Move {
+                        x: x + (tx - x) * f,
+                        y: y + (ty - y) * f,
+                    });
+                }
+                hand(Input::Up { x: tx, y: ty })?;
+            }
+            Act::Type => {
+                let secret = "That is a password field. The person types passwords: ask them to, then go on";
+                let field = on.as_ref().or_else(|| scene.focused());
+                if field.is_some_and(|c| c.secret) {
+                    return because(secret);
+                }
+                if let Some((x, y)) = xy {
+                    hand(Input::Click {
+                        x,
+                        y,
+                        right: false,
+                        double: false,
+                    })?;
+                    std::thread::sleep(Duration::from_millis(40));
+                    if self
+                        .world
+                        .look()
+                        .is_ok_and(|s| s.private || s.focused().is_some_and(|c| c.secret))
+                    {
+                        return because(secret);
+                    }
+                }
+                if step.clear {
+                    hand(Input::Key { key: "ctrl+a".into() })?;
+                }
+                let chars: Vec<char> = text.replace("\r\n", "\n").replace('\r', "\n").chars().collect();
+                for part in chars.chunks(400) {
+                    if ctl.stopped() || ctl.paused() {
+                        return Err(Fail::Stopped); // half a text must not go on after a pause
+                    }
+                    hand(Input::Text {
+                        text: part.iter().collect(),
+                    })?;
+                }
+                if step.enter {
+                    hand(Input::Key { key: "enter".into() })?;
+                }
+                if step.enter || text.contains('\n') {
+                    t.typed.clear();
+                } else {
+                    t.typed += text;
+                }
+            }
+            Act::Key => {
+                let k = eyes::fold(text).replace(' ', "");
+                if crate::pc::deck::combo(&k).is_none() {
+                    return because(format!("There is no key “{text}”"));
+                }
+                for _ in 0..step.times.unwrap_or(1).clamp(1, 50) {
+                    if ctl.stopped() {
+                        return Err(Fail::Stopped);
+                    }
+                    hand(Input::Key { key: k.clone() })?;
+                }
+                if k == "enter" || k == "return" {
+                    t.typed.clear();
+                } else {
+                    t.typed.push('\0'); // the line is no longer only what was typed
+                }
+            }
+            Act::Scroll => {
+                let p = at.or_else(|| middle(&scene));
+                let (x, y) = p.map(|p| self.world.part(p)).unwrap_or((0.5, 0.5));
+                let one = if eyes::fold(text) == "up" { -600 } else { 600 };
+                for _ in 0..step.times.unwrap_or(1).clamp(1, 20) {
+                    hand(Input::Scroll { x, y, dy: one })?;
+                    std::thread::sleep(Duration::from_millis(15));
+                }
+            }
+            Act::Wait => {
+                if step.until.is_none() {
+                    std::thread::sleep(Duration::from_millis(1000));
+                }
+            }
+            Act::Run => {
+                (self.log)(&format!("Pilot ran: {}", plan::short(text, 500)));
+                out = Some(self.world.run(text, &|| ctl.stopped()).map_err(Fail::Because)?);
+            }
+            Act::Volume => self.world.volume(text.parse().unwrap_or(50)).map_err(Fail::Because)?,
+        }
+        if ctl.stopped() {
+            return Err(Fail::Stopped);
+        }
+        if let Some(words) = step.until.as_deref().filter(|w| !w.trim().is_empty()) {
+            let until = Instant::now() + UNTIL_WAIT;
+            while !self.world.look().is_ok_and(|s| !s.private && s.shows(words)) {
+                if ctl.stopped() {
+                    return Err(Fail::Stopped);
+                }
+                if Instant::now() > until {
+                    return because(format!("It was done, but “{words}” did not appear"));
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl crate::pc::Agent for Arc<Pilot> {
+    fn ask(&self, who: &str, a: crate::pc::PilotAsk) -> Result<(), String> {
+        use crate::pc::PilotAsk::*;
+        let late = || "That question is not open any more".to_owned();
+        match a {
+            View => {}
+            Start { wish } => return self.start(&wish, who),
+            Stop => self.stop(),
+            Continue => self.go_on(),
+            Yes { n } => return self.answer(Answer::Yes, Some(n)).then_some(()).ok_or_else(late),
+            No => return self.answer(Answer::No, None).then_some(()).ok_or_else(late),
+            Say { text } => return self.answer(Answer::Text(text), None).then_some(()).ok_or_else(late),
+        }
+        Ok(())
+    }
+    fn view(&self) -> serde_json::Value {
+        serde_json::to_value(Pilot::view(self)).unwrap_or_default()
+    }
+    fn touched(&self) {
+        Pilot::touched(self);
+    }
+}
+
+impl Ctl {
+    /// `hold`, and says so while it lasts.
+    fn hold_shown(&self, p: &Pilot) -> bool {
+        if self.paused() && !self.stopped() {
+            p.show(|v| (v.status, v.say) = (Status::Paused, "You took over. Continue when you are ready.".into()));
+            let on = self.hold();
+            p.show(|v| {
+                v.status = Status::Working;
+                v.say.clear();
+            });
+            return on;
+        }
+        !self.stopped()
+    }
+}
+
+fn middle(s: &Scene) -> Option<(i32, i32)> {
+    s.controls
+        .iter()
+        .max_by_key(|c| i64::from(c.rect.w) * i64::from(c.rect.h))
+        .map(|c| c.rect.mid())
+}
+
+/// Text from the screen can't close the block it is in.
+fn untag(s: &str) -> String {
+    s.replace("</screen", "< /screen").replace("</output", "< /output")
+}
+
+/// One short thing to do: the cheap model tries first.
+fn small(wish: &str) -> bool {
+    let w = wish.to_lowercase();
+    w.split_whitespace().count() <= 9 && ![" and ", " then ", ",", ";", "\n"].iter().any(|x| w.contains(x))
+}
+
+#[cfg(test)]
+mod tests;

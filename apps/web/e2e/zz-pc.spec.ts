@@ -35,6 +35,7 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
   const out = (d: string) => say({ t: 'out', id: 't1', d, end: (sent += d.length), reset: false });
   let terms: unknown[] = [];
   const inputs: Record<string, unknown>[] = [];
+  const wishes: Record<string, unknown>[] = [];
   // a 1×1 JPEG
   const PIXEL = Uint8Array.from(
     atob(
@@ -54,8 +55,25 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
     const m = JSON.parse(chan!.open(f.d)) as Record<string, string>;
     if (m.t === 'auth' && m.pin !== PIN) say({ t: 'badpin', left: 4 });
     else if (m.t === 'auth')
-      say({ t: 'hello', pc: 'PC', shells: [{ id: 'powershell', name: 'PowerShell' }], terms });
-    else if (m.t === 'new') say({ t: 'opened', id: 't1', terms: (terms = [term]) });
+      say({ t: 'hello', pc: 'PC', shells: [{ id: 'powershell', name: 'PowerShell' }], terms, pilot: true });
+    else if (m.t === 'pilot') {
+      wishes.push(m);
+      const waits = m.do === 'start';
+      const step = { text: 'Click “Send”', ok: waits ? null : true };
+      say({
+        t: 'pilot',
+        view: {
+          status: waits ? 'allow' : m.do === 'yes' ? 'done' : 'idle',
+          wish: waits || m.do === 'yes' ? 'send the note' : '',
+          steps: waits || m.do === 'yes' ? [step] : [],
+          say: waits ? 'Click “Send”?' : m.do === 'yes' ? 'Sent.' : '',
+          risk: waits ? 'send' : null,
+          spent: 0.02,
+          cap: 3,
+          keys: ['gemini'],
+        },
+      });
+    } else if (m.t === 'new') say({ t: 'opened', id: 't1', terms: (terms = [term]) });
     else if (m.t === 'attach') {
       size = `${m.cols}x${m.rows}`;
       if (!sent) out('PS C:\\> ');
@@ -94,6 +112,21 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
   await page.getByLabel('PIN').fill(PIN);
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByText('Live · encrypted')).toBeVisible();
+  // Pilot first: words, then a yes for what it asks about (spec 0037)
+  await page.getByLabel('What should the PC do?').fill('send the note');
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await page.getByRole('button', { name: 'Allow once' }).click();
+  await expect(page.getByText('Sent.')).toBeVisible();
+  expect(wishes.slice(-2)).toMatchObject([
+    { do: 'start', wish: 'send the note' },
+    { do: 'yes', n: 1 },
+  ]);
+  await page.screenshot({ path: info.outputPath('pilot.png') });
+  await page
+    .getByRole('radio', { name: 'Terminal' })
+    .or(page.getByRole('tab', { name: 'Terminal' }))
+    .first()
+    .click();
   await page.getByRole('button', { name: 'PowerShell' }).click();
   const rows = page.locator('.xterm-rows');
   await expect(rows).toContainText('PS C:\\>');

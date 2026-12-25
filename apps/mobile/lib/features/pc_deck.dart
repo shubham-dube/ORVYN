@@ -45,7 +45,7 @@ class _PcDeckViewState extends State<PcDeckView> {
 
   @override
   void dispose() {
-    widget.link.live(false); // nothing streams unseen
+    widget.link.live(false, quiet: true); // nothing streams unseen
     super.dispose();
   }
 
