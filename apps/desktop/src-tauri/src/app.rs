@@ -20,7 +20,7 @@ use crate::loopback::Loopback;
 use crate::notify::{self, Choice, Shown};
 use crate::pc::pairs::{KeyringKeys, Pairs};
 use crate::pc::{Event as PcEvent, Remote};
-use crate::pilot::{minds::Provider, purse::Purse, Answer, Pilot, Status, View};
+use crate::pilot::{minds::Provider, Answer, Pilot, Status, View};
 use crate::pkce::Pkce;
 use crate::quickadd::{Hlc, Prefs, SHORTCUTS};
 use crate::store::{KeyringStore, MemoryStore, TokenStore};
@@ -60,6 +60,9 @@ struct State {
     waiting: Mutex<Waiting>,
     jobos: Arc<std::sync::Mutex<JobOs>>,
 }
+
+/// A build I am trying out never uses the sign-in of the installed app.
+const PROFILE: &str = if cfg!(debug_assertions) { "dev" } else { "default" };
 
 struct PilotHere {
     it: Arc<Pilot>,
@@ -148,7 +151,7 @@ pub fn run() {
             pilot_cap
         ])
         .setup(|app| {
-            let store: Arc<dyn TokenStore> = match KeyringStore::new("default") {
+            let store: Arc<dyn TokenStore> = match KeyringStore::new(PROFILE) {
                 Ok(s) => Arc::new(s),
                 Err(_) => Arc::new(MemoryStore::default()), // no keychain: works until quit, never written to disk
             };
@@ -1116,7 +1119,7 @@ fn pilot_here(dir: &std::path::Path, changed: mpsc::UnboundedSender<()>, remote:
     let it = Pilot::new(
         world,
         minds.clone(),
-        Purse::load(dir.join("pilot.json")),
+        crate::pilot::purse::Purse::load(dir.join("pilot.json")),
         Box::new(move || {
             let _ = changed.send(());
         }),
