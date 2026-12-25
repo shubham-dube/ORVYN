@@ -41,6 +41,11 @@ const DEFAULT_ROUTES: Record<string, string> = {
   'library.read': CHEAP,
   'escalate.library.read': STRONG,
   'escalate.page.read': STRONG, // the extension's page answers: when the cheap one doesn't fit
+  'apply.answer': STRONG, // it speaks for the person to an employer (spec 0036): the better writer, a few cents each
+  'apply.pick': CHEAP, // choices and one-liners
+  'escalate.apply.pick': STRONG,
+  'escalate.apply.job': STRONG,
+  'escalate.apply.mail': STRONG,
   'money.reply': CHEAP, // one word in, one number out (spec 0007 C1)
 };
 
@@ -130,6 +135,21 @@ export class AiService {
   }
 
   /** Where the person stands today (shown when work is waiting). */
+  /** What this person's tasks with this prefix have cost since then. */
+  async cost(ownerId: string, prefix: string, since: Date): Promise<number> {
+    const [r] = await this.db
+      .select({ v: sql<number>`coalesce(sum(${aiUsage.costUsd}), 0)` })
+      .from(aiUsage)
+      .where(
+        and(
+          eq(aiUsage.ownerId, ownerId),
+          sql`starts_with(${aiUsage.task}, ${prefix})`,
+          gte(aiUsage.createdAt, since),
+        ),
+      );
+    return Number(r?.v ?? 0);
+  }
+
   async status(ownerId: string) {
     const s = await this.spent(ownerId);
     const cap = this.env.AI_DAILY_BUDGET_USD;
@@ -196,6 +216,8 @@ export class AiService {
     unsure?: (answer: T) => boolean;
     /** reuse an earlier answer to exactly this (default true) */
     cache?: boolean;
+    /** the caller has another way when the model is busy: no second long wait for the same one */
+    once?: boolean;
   }): Promise<T> {
     if (!this.model) throw new AiOff('AI is not set up on this server');
     await this.check(o.ownerId);
@@ -271,6 +293,7 @@ export class AiService {
       user?: string;
       schema: ZodType<T, ZodTypeDef, unknown>;
       maxTokens?: number;
+      once?: boolean;
     },
   ): Promise<T> {
     const system = `${o.system}
@@ -287,13 +310,8 @@ Answer with one JSON object only.`;
     let reply: ModelReply | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        reply = await this.chatWithRetry({
-          model,
-          system,
-          parts,
-          maxTokens: o.maxTokens ?? 800,
-          task: o.task,
-        });
+        const call = { model, system, parts, maxTokens: o.maxTokens ?? 800, task: o.task };
+        reply = o.once ? await this.model!.chat(call) : await this.chatWithRetry(call);
       } catch (e) {
         await this.record(o.ownerId, o.task, model, null, false);
         throw e;

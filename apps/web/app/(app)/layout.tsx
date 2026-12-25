@@ -1,10 +1,12 @@
 'use client';
 
+import type { ApplyHome } from '@orvyn/contracts';
 import type { ModuleKey } from '@orvyn/design-tokens';
 import {
   Activity,
   ArrowDownToLine,
   Bell,
+  BriefcaseBusiness,
   BookOpen,
   CalendarCheck2,
   Home,
@@ -36,6 +38,7 @@ import { CaptureButton, LoadingMark } from '@/components/ui/capture';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { NotificationsProvider, useNotifications } from '@/lib/notifications';
+import { realtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { DropProvider } from '@/lib/drop';
 import { LibraryProvider } from '@/lib/library';
@@ -152,6 +155,7 @@ const PLACES: Place[] = [
     group: 'Daily',
     needs: 'assistant',
   },
+  { href: '/apply', label: 'Apply', icon: BriefcaseBusiness, module: 'jobs', group: 'Daily', needs: 'jobs' },
   { href: '/money', label: 'Money', icon: Wallet, module: 'money', group: 'Money', needs: 'money' },
   { href: '/split', label: 'Split', icon: Receipt, module: 'split', group: 'Money', needs: 'split' },
   { href: '/ipo', label: 'IPO desk', icon: TrendingUp, module: 'ipo', group: 'Money', needs: 'ipo' },
@@ -259,7 +263,12 @@ function Shell({ children }: { children: ReactNode }) {
     const g = groupTasks(today.tasks, new Date());
     return g.overdue.length + g.today.length;
   }, [today?.ready, today?.tasks]);
-  const counts: Record<string, number> = { '/today': todayCount, '/mail': mailCount };
+  const applyCount = useApplyCount(has('/apply'));
+  const counts: Record<string, number> = {
+    '/today': todayCount,
+    '/mail': mailCount,
+    '/apply': applyCount,
+  };
   const active = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -647,6 +656,31 @@ function SpacesSheet({
 }
 
 /** The important mail count for the sidebar (D-0018-6): on open, on focus, and every five minutes. */
+/** Applications that wait for me. */
+function useApplyCount(on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      void api<ApplyHome>('/apply').then(
+        (h) => setN(h.items.filter((a) => a.state === 'needs_me' || a.state === 'ready').length),
+        () => undefined,
+      );
+    load();
+    const off = realtime?.on((m) => {
+      if (m.type !== 'apply.changed') return;
+      clearTimeout(soon);
+      soon = setTimeout(load, 1500);
+    });
+    return () => {
+      clearTimeout(soon);
+      off?.();
+    };
+  }, [on]);
+  return n;
+}
+
 function useMailCount(on: boolean) {
   const [n, setN] = useState(0);
   useEffect(() => {

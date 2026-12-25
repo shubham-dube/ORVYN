@@ -15,6 +15,7 @@ COPY packages/money/package.json packages/money/
 COPY packages/vault-crypto/package.json packages/vault-crypto/
 COPY packages/library/package.json packages/library/
 COPY packages/activity/package.json packages/activity/
+COPY packages/apply/package.json packages/apply/
 COPY apps/api/package.json apps/api/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @orvyn/api...
 COPY tsconfig.base.json ./

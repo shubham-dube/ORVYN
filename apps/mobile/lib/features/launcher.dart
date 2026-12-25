@@ -37,6 +37,7 @@ const launcherModules = <LauncherModule>[
   LauncherModule('chat', 'Chat', LucideIcons.messageCircle, '/chat', entitlement: 'chat'),
   LauncherModule('split', 'Split', LucideIcons.receipt, '/split', entitlement: 'split'),
   LauncherModule('ipo', 'IPO', LucideIcons.trendingUp, '/ipo', entitlement: 'ipo'),
+  LauncherModule('jobs', 'Apply', LucideIcons.briefcaseBusiness, '/apply', entitlement: 'jobs'),
   LauncherModule('mail', 'Mail', LucideIcons.mail, '/mail', entitlement: 'today'),
   LauncherModule('day', 'My Day', LucideIcons.activity, '/day', entitlement: 'activity'),
   LauncherModule('pc', 'My PC', LucideIcons.squareTerminal, '/pc', entitlement: 'pc'),
@@ -45,7 +46,18 @@ const launcherModules = <LauncherModule>[
 ];
 
 /// Routes that live behind "Spaces" in the dock (so Spaces lights up while you are in one of them).
-const moreRoutes = ['/chat', '/split', '/ipo', '/brief', '/assistant', '/drop', '/library', '/vault', '/settings'];
+const moreRoutes = [
+  '/apply',
+  '/chat',
+  '/split',
+  '/ipo',
+  '/brief',
+  '/assistant',
+  '/drop',
+  '/library',
+  '/vault',
+  '/settings',
+];
 
 /// The colour key of a place (tokens `modules`).
 String placeKey(String key) => switch (key) {
@@ -124,6 +136,8 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
           return 'Private, encrypted';
         case 'split':
           return 'Who owes whom';
+        case 'jobs':
+          return 'Job applications';
       }
       return null;
     }

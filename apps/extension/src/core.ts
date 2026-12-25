@@ -6,6 +6,7 @@ import type {
   PageMode,
   SessionResponse,
 } from '@orvyn/contracts';
+import type { ApplyHome } from '@orvyn/contracts';
 import { occurredAtFor } from '@orvyn/money';
 import type { ToSave } from './route';
 
@@ -151,6 +152,26 @@ export class Client {
     return r.id;
   }
 
+  /** A file of mine, as the page's upload box wants it. */
+  async file(id: string): Promise<{ name: string; type: string; b64: string }> {
+    const go = () =>
+      this.fetchFn(`${this.apiUrl}/files/${encodeURIComponent(id)}`, {
+        headers: { authorization: `Bearer ${this.access}` },
+      });
+    if (!this.access) await this.refresh();
+    let r = await go();
+    if (r.status === 401 && (await this.refresh())) r = await go();
+    if (!r.ok) throw await apiError(r);
+    const b = new Uint8Array(await r.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return {
+      name: '',
+      type: r.headers.get('content-type')?.split(';')[0] ?? 'application/pdf',
+      b64: btoa(s),
+    };
+  }
+
   private async send<T>(
     method: string,
     path: string,
@@ -257,8 +278,23 @@ export type DataRequest =
   | { type: 'unstash'; id: string; open: boolean }
   | { type: 'prefs' }
   | { type: 'setPrefs'; prefs: Partial<Prefs> }
-  | { type: 'jobos' };
+  | { type: 'jobos' }
+  /** Apply (spec 0036): the list, one application, and what I press on it */
+  | { type: 'apply' }
+  | { type: 'applyAdd'; text: string }
+  | { type: 'applyView'; id: string }
+  | { type: 'applyDo'; id: string; what: 'submit' | 'stop' | 'continue' | 'skip' | 'sent' }
+  | { type: 'applyAnswer'; id: string; answers: { key: string; value: string }[]; took: number }
+  | { type: 'applyShow'; id: string }
+  | { type: 'applyMode'; mode: 'review' | 'auto' | 'paused' };
 export type Answer<T> = { ok: T } | { error: string };
+
+/** Apply's list, with the application the tab in front belongs to. */
+export type ApplyPanel = ApplyHome & {
+  here: string | null;
+  open: string[];
+  vault: 'none' | 'locked' | 'open';
+};
 
 export interface Prefs {
   /** My Day: record which pages I'm on */

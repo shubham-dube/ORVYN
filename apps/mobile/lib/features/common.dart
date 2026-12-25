@@ -38,7 +38,7 @@ const moduleInfo = <String, (String, String)>{
   'assistant': ('Assistant', 'Ask anything about your life, and act on it'),
   'chat': ('Chat', 'End-to-end encrypted conversations with friends'),
   'ipo': ('IPO desk', 'Every Indian IPO, read and reasoned for you'),
-  'jobs': ('Jobs', 'JobOS reviews and applications from your phone'),
+  'jobs': ('Apply', 'Job links in, applications filled in your own Chrome'),
 };
 
 class PageTitle extends StatelessWidget {

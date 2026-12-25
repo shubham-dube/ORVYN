@@ -20,4 +20,5 @@
 | [0033-today-v3](0033-today-v3/spec.md)                                 | Today v3: the day arc, skipping, settling overdue, and the Review                    | Building                        |
 | [0034-money-v3](0034-money-v3/spec.md)                                 | Money v3: what's in hand every day, cards, statements, daily history                 | Building, steps 1–6 built       |
 | [0035-ipo-v3](0035-ipo-v3/spec.md)                                     | IPO v3: people, money with people, allotment checks, month plan                      | Shipped (v0.2.18–v0.2.23)       |
+| [0036-apply](0036-apply/spec.md)                                       | Apply: job links filled in my own Chrome, sent by me or my rules                     | Approved; proof built           |
 | [0037-pilot](0037-pilot/spec.md)                                       | Pilot: say it, and the PC does it                                                    | Approved; step 1 building       |

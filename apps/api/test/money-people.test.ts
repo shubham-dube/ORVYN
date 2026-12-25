@@ -10,7 +10,13 @@ const clock = new Hlc('dev');
 
 const api = <T = any>(who: SessionResponse, method: string, path: string, body?: unknown) =>
   call<T>(h, method, path, { token: who.accessToken, body });
-const push = (who: SessionResponse, entity: string, id: string, fields: Record<string, unknown>, op = 'upsert') =>
+const push = (
+  who: SessionResponse,
+  entity: string,
+  id: string,
+  fields: Record<string, unknown>,
+  op = 'upsert',
+) =>
   api(who, 'POST', '/sync/push', {
     mutations: [{ mutationId: v7(), entity, entityId: id, op, fields, hlc: clock.tick() }],
   });
@@ -23,7 +29,9 @@ const rows = async (who: SessionResponse, entity: string) => {
 const people = async (who = me) => (await api(who, 'GET', '/money/people')).body as any[];
 const balanceOf = async (name: string) => (await people()).find((p) => p.name === name)?.balanceMinor;
 const inbox = async () =>
-  ((await api(me, 'GET', '/notifications')).body.items as any[]).filter((n) => n.module === 'money' && !n.dismissedAt);
+  ((await api(me, 'GET', '/notifications')).body.items as any[]).filter(
+    (n) => n.module === 'money' && !n.dismissedAt,
+  );
 const act = (n: any, action: string) => api(me, 'POST', `/notifications/${n.id}/actions/${action}`, {});
 const person = async (name: string, f: Record<string, unknown> = {}) => {
   const id = v7();
@@ -59,9 +67,15 @@ afterAll(() => h.close());
 
 describe('money with people (spec 0035 §3, ADR-0026)', () => {
   it('IPO’s movements with a partner are Money’s entries; the balance is their sum, the same in both (AC1)', async () => {
-    const ravi = (await api(me, 'POST', '/ipo/pool/partners', { name: 'Ravi Varma', upi: 'ravi.v@okaxis' })).body.id;
+    const ravi = (await api(me, 'POST', '/ipo/pool/partners', { name: 'Ravi Varma', upi: 'ravi.v@okaxis' }))
+      .body.id;
     const self = (await api(me, 'GET', '/ipo/pool/sources')).body[0].id;
-    await api(me, 'POST', '/ipo/pool/ledger', { kind: 'fund', amount: 15000, sourceId: self, partnerId: ravi });
+    await api(me, 'POST', '/ipo/pool/ledger', {
+      kind: 'fund',
+      amount: 15000,
+      sourceId: self,
+      partnerId: ravi,
+    });
     const back = (
       await api(me, 'POST', '/ipo/pool/ledger', { kind: 'return', amount: 5000, partnerId: ravi })
     ).body[0].id;
@@ -97,7 +111,12 @@ describe('money with people (spec 0035 §3, ADR-0026)', () => {
     const arun = await person('Arun Das');
     const on = new Date().toISOString();
     // Neha gives me ₹15,000 to apply for her; I send it to Arun, for Neha
-    await push(me, 'money.person_entry', v7(), { personId: neha, amountMinor: -1_500_000, on, kind: 'received' });
+    await push(me, 'money.person_entry', v7(), {
+      personId: neha,
+      amountMinor: -1_500_000,
+      on,
+      kind: 'received',
+    });
     await push(me, 'money.person_entry', v7(), {
       personId: arun,
       amountMinor: 1_500_000,
@@ -108,7 +127,11 @@ describe('money with people (spec 0035 §3, ADR-0026)', () => {
     });
     expect(await balanceOf('Neha Iyer')).toBe(-1_500_000);
     expect(await balanceOf('Arun Das')).toBe(1_500_000);
-    const r = await api(me, 'POST', '/money/people/settle', { fromId: arun, toId: neha, amountMinor: 1_500_000 });
+    const r = await api(me, 'POST', '/money/people/settle', {
+      fromId: arun,
+      toId: neha,
+      amountMinor: 1_500_000,
+    });
     expect(r.status).toBe(201);
     expect(await balanceOf('Neha Iyer')).toBe(0);
     expect(await balanceOf('Arun Das')).toBe(0);
@@ -166,8 +189,9 @@ describe('money with people (spec 0035 §3, ADR-0026)', () => {
     expect(r.body.rejected).toHaveLength(1);
     const theirs = v7();
     await push(other, 'money.person', theirs, { name: 'Their friend' });
-    expect((await api(me, 'POST', '/money/people/settle', { fromId: mine, toId: theirs, amountMinor: 100 })).status).toBe(
-      404,
-    );
+    expect(
+      (await api(me, 'POST', '/money/people/settle', { fromId: mine, toId: theirs, amountMinor: 100 }))
+        .status,
+    ).toBe(404);
   });
 });

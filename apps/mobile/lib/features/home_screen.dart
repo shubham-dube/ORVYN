@@ -93,6 +93,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           'assistant': '/assistant',
                           'chat': '/chat',
                           'ipo': '/ipo',
+                          'jobs': '/apply',
                         };
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -105,7 +106,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 IconTile(
                                   icon:
                                       launcherModules.where((m) => m.key == k).firstOrNull?.icon ??
-                                      (k == 'jobs' ? LucideIcons.briefcase : LucideIcons.layoutGrid),
+                                      LucideIcons.layoutGrid,
                                   colour: ml.accent,
                                   size: OrvTokens.sizeSm,
                                 ),

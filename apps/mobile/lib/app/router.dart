@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/apply_screen.dart';
 import '../features/chat_screen.dart';
 import '../features/split_screen.dart';
 import '../features/ipo_book.dart' show IpoBookScreen;
@@ -92,6 +93,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/split/:id',
         builder: (_, s) => SplitGroupScreen(id: s.pathParameters['id']!),
       ),
+      GoRoute(path: '/apply/settings', builder: (_, _) => const ApplySettingsScreen()),
+      GoRoute(
+        path: '/apply/:id',
+        builder: (_, s) => ApplyOneScreen(id: s.pathParameters['id']!),
+      ),
       GoRoute(path: '/ipo/month', builder: (_, _) => const IpoMonthScreen()),
       GoRoute(path: '/ipo/book', builder: (_, _) => const IpoBookScreen()),
       GoRoute(
@@ -124,6 +130,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, s) => NoTransitionPage(
               child: BackToHome(child: MoneyScreen(ask: s.uri.queryParameters['ask'])),
             ),
+          ),
+          GoRoute(
+            path: '/apply',
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: ApplyScreen())),
           ),
           GoRoute(
             path: '/library',

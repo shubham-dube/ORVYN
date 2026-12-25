@@ -78,6 +78,10 @@ jobs:
       - run: pnpm --filter @orvyn/extension build:store
         env: { VITE_API_URL: '${{ env.API_URL }}', VITE_WEB_URL: '${{ env.WEB_URL }}' }
       - run: cd apps/extension/dist/store && zip -r ../../../../orvyn-chrome-store.zip .
+      # my own Chrome (Load unpacked): with chrome.debugger, for forms that take only real key presses (spec 0036)
+      - run: pnpm --filter @orvyn/extension build:own
+        env: { VITE_API_URL: '${{ env.API_URL }}', VITE_WEB_URL: '${{ env.WEB_URL }}' }
+      - run: cd apps/extension/dist/own && zip -r ../../../../orvyn-chrome-own.zip .
       - uses: actions/upload-artifact@v4
         with: { name: extension, path: 'orvyn-chrome-*.zip' }
 
@@ -114,4 +118,5 @@ jobs:
             orvyn-android.apk
             orvyn-chrome-extension.zip
             orvyn-chrome-store.zip
+            orvyn-chrome-own.zip
             orvyn-windows-setup.exe

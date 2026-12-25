@@ -69,7 +69,7 @@ describe('the vault', () => {
       unlockWithRecovery(keys, 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA'),
     ).rejects.toBeInstanceOf(WrongRecoveryKey);
     await expect(unlockWithRecovery(keys, 'short')).rejects.toBeInstanceOf(WrongRecoveryKey);
-  });
+  }, 30_000); // the new wraps are made at full strength, seconds each on a slow machine
 
   it('an item is bound to its id and to the vault key, and is never the same twice', async () => {
     const { vaultKey } = await createVault('p', light);
