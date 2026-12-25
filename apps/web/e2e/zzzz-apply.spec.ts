@@ -276,9 +276,9 @@ test('Workday: an account made with the Vault, my question, a worker killed in t
   });
 
   const vault = await popup.evaluate(() => chrome.runtime.sendMessage({ type: 'vault' }));
-  expect((vault as { ok: { logins: { username: string }[] } }).ok.logins).toMatchObject([
-    { username: 'asha@example.test' },
-  ]);
+  // other tests keep logins of their own there; this site has exactly one
+  const logins = (vault as { ok: { logins: { url: string; username: string }[] } }).ok.logins;
+  expect(logins.filter((l) => l.url === s.url)).toMatchObject([{ username: 'asha@example.test' }]);
   const typed = await sw.evaluate(() => (globalThis as unknown as { sent: string[] }).sent.join('\n'));
   expect(typed).toContain('workday');
   expect(typed).not.toMatch(/"password"/);
