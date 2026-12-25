@@ -120,7 +120,9 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
   - Requests are spaced out (about 1 a second).
 - **Captcha:** may be solved automatically (the founder, 2026-12-24; this replaced "never solved by machine").
   - Today none of these registrars checks a captcha on its server, so there is nothing to solve.
-  - A page ORVYN can't read (a new captcha, a new layout) shows **needs you** on that person, with the registrar's page.
+  - If a registrar's form starts asking for one, ORVYN shows its picture and the person types the letters: one person
+    after another, no visit to the registrar's page (§12, Allotment). Nothing solves it by machine yet.
+  - A page ORVYN can't read (a new layout) shows **needs you** on that person, with the registrar's page.
   - My own demat's CDSL/NSDL credit SMS confirms mine too.
 - **Results:** found → Allotted (lots = shares ÷ lot size) or Not allotted, marked as ORVYN's; "no record for this
   PAN" changes nothing and says so. One push per round: "2 of 5 allotted".
@@ -223,6 +225,37 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
   - Their result and share once allotted.
 - No sign-in. Revocable, it expires (0010).
 
+## 12. The screens
+
+Drawn first on the "ORVYN IPO redesign" canvas; both apps follow it, in light and dark. Three tabs, and the rest opens
+from them.
+
+| Screen            | Web                    | Phone                  | What it answers                                                      |
+| ----------------- | ---------------------- | ---------------------- | -------------------------------------------------------------------- |
+| Desk              | `/ipo`                 | `/ipo`                 | The open IPO and its round, **Needs you**, what is coming, money out |
+| One IPO           | `/ipo/:id`             | `/ipo/:id`             | Estimate, Worth it by number of accounts, research, my round, dates  |
+| Allotment         | `/ipo/:id/allotment`   | `/ipo/:id/allotment`   | Who got it, captchas to type, what happens to the money              |
+| Money with people | `/ipo/settle`          | `/ipo/settle`          | Who holds what, bank SMS to file, who can pay whom directly          |
+| Next 30 days      | `/ipo/month`           | `/ipo/month`           | Money needed each day, the card cash to take and if it is worth it   |
+| People, a person  | `/ipo/people`          | `/ipo/people`, `/:id`  | Everyone by how they work; one person's money, IPOs, PAN and share   |
+| Import contacts   | on People (.vcf)       | `/ipo/contacts`        | Pick several, say how each works; only the name and number come in   |
+| The Book, import  | `/ipo/book`, `/import` | `/ipo/book`, `/import` | Every application, where the profit went, my own sheet               |
+| All IPOs          | `/ipo/all`             | `/ipo/all`             | The whole list, as before                                            |
+| The partner       | `/p/:token`            | the same page          | What to apply for, their answer, what they hold                      |
+
+- **Needs you** is one list: captchas, bank SMS to file, someone applying on their own, someone who hasn't answered,
+  a missing PAN. Each row has its one button.
+- **Roles:** a person is a _partner_ (applies), a _backer_ (gives money, never asked to apply) or _checked only_ (their
+  allotment is looked up; no round, no money, never in my figures).
+- **Applying for someone else:** an application can be _for_ another person. Its money and its profit are theirs: it is
+  left out of my figures, and I hold the profit for them until it is settled.
+- **Someone applying themselves** asks me once: OK, or put someone else in their place.
+- **Import asks:** a name the sheet has and ORVYN doesn't is asked (add, or pick who it is) before the rows come in.
+- **UPI:** Send opens the phone's UPI app with the amount filled in; money is written down only when I say I sent it.
+  The web has no such button.
+- Old links keep working: `?tab=people`, `?tab=pool`, and a round's link opens its IPO.
+- Person and company tiles take their colour from the name (`avatar` tokens); bars and ranges use the `chart` tokens.
+
 ## Data (new or changed)
 
 | Table                    | What                                                                                                     |
@@ -239,6 +272,9 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 | `money_holds`            | money blocked in an account for an IPO bid: account, amount, label, state, issue (synced)                |
 | `ipo_book_imports`       | an Excel import: file name, columns, cells (until confirmed), mapping, state, result                     |
 
+For the screens (§12): `ipo_partners.role`, `ipo_applications.for_partner_id` and `note`, `ipo_decisions.note`,
+`ipo_book_imports.people` and `sheets`.
+
 `ipo_ledger` and `ipo_sources` move into `money_people_entries` (sources become a note or a card cash group).
 
 ## API (summary)
@@ -251,6 +287,10 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
   lots, allotment and sale), `GET /ipo/month?month=`, `GET /ipo/book` (filters),
   `GET /ipo/book/export`, `POST /ipo/book/imports` (the sheet's bytes → a preview), `PUT …/:id/mapping`,
   `POST …/:id/confirm`, `DELETE …/:id` (drop the preview or take the import back).
+- One read per screen (§12): `GET /ipo/desk`, `/ipo/issues/:id/round`, `/ipo/issues/:id/allotment`, `/ipo/people`,
+  `/ipo/people/:id`, `/ipo/settle`, `/ipo/book/imports/:id`.
+- `POST /ipo/issues/:id/allotment` (check now), `POST …/captcha` (a new picture) and `…/captcha/answer`.
+- `POST /ipo/pool/applications/:id/own-ok` and `…/instead`, `PUT …/for`, `PUT /ipo/book/imports/:id/person`.
 - The partner's link (`/pool-links/:token`) gains the actions `yes`, `cant` and `own`.
 
 ## Build order (each step shipped)
@@ -298,7 +338,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
    - Each round has an Allotment card (registrar, when checks start or last ran, Check now, my PAN) and each person a
      line ("Bigshare: 150 of 300 shares allotted", "No PAN or application number", "needs you"). The application
      number can be added per person.
-   - Not yet: solving a captcha (none is needed today); the CDSL/NSDL credit SMS.
+   - Not yet: solving a captcha by machine (none is needed today); the CDSL/NSDL credit SMS.
 5. Sources, live subscription, research, estimate, Plan the month (§8, ADR-0028). **Shipped in v0.2.22**:
    - Each 30-minute tick reads NSE (subscription by category, registrar, RHP, anchors), SEBI (the abridged
      prospectus), Investorgain (a second GMP) and the Nifty; a source that fails is skipped, never blanks a figure.
@@ -313,6 +353,9 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
      every row computed from the rounds, a round's costs split evenly over its rows.
    - Excel export; import as a preview with column mapping, then Confirm; Take it back.
    - The partner's link: Yes / Can't / Applying myself, changeable until they apply; each answer pings me.
+
+7. The screens of §12 on the web, the phone and the partner's link, with roles, applying for someone else, typed
+   captchas and the import's questions. **Shipped in v0.2.27**.
 
 ## Acceptance criteria
 
@@ -330,6 +373,7 @@ I apply to IPOs through friends' and family's accounts. Today it takes four plac
 - [x] AC7 Research and the estimate cite their sources. Without AI or sources, the desk still works on the figures.
 - [x] AC8 Excel import changes nothing until confirmed. Export round-trips.
 - [x] AC9 Owner-only; a partner link shows only that partner's own items (two-person tests).
+- [x] AC10 The screens match the canvas, checked side by side from the same made-up data on both apps, light and dark.
 
 ## Answered by the founder (approved with the proposed defaults)
 

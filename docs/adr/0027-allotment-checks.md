@@ -1,6 +1,7 @@
 # ADR-0027: Allotment checks ask the registrars' own status endpoints, with PANs sealed on the server
 
-- Status: Accepted (spec 0035 approved; captcha rule changed by the founder, 2026-12-24)
+- Status: Accepted (spec 0035 approved; captcha rule changed by the founder, 2026-12-24; typed captchas added
+  2026-12-25)
 - Date: 2026-12-24
 - Related: ADR-0004, ADR-0011, spec 0035 §5
 
@@ -51,9 +52,11 @@ The third.
 - When: from the allotment day at 18:00 IST, then every 2 hours (the IPO worker's 30-minute tick), for 7 days, while
   someone ORVYN can ask still has no result. **Check now** on the round asks at once (6 an hour). A result set by hand
   is not asked again.
-- Captchas: none is solved today because none is checked by a server. If a registrar starts checking one, its adapter
-  reads "unreadable" and the person is asked to look; solving it automatically (the founder allows it) would be a new
-  adapter step, without a third-party service.
+- Captchas: none is solved today because none is checked by a server. If Skyline's or Purva's form starts asking for
+  one, its picture (from the registrar's own site only) is shown and the owner types the letters. The form and the
+  site's cookies wait in Redis for ten minutes, under the owner, without the PAN, and are used once; a wrong answer
+  brings the next picture. Another registrar's new captcha reads "unreadable" and the person is asked to look. Solving
+  one automatically (the founder allows it) would be a new adapter step, without a third-party service.
 - MUFG's token encryption mirrors the page's own script with Node's `crypto` (AES-128-CBC). It is not ORVYN's
   cryptography and protects nothing of ours; rule 3 is about protecting our data.
 

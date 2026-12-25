@@ -606,6 +606,22 @@ export class NotifyService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  /** Questions still open for refs that start with this (not answered or dismissed). */
+  waiting(ownerId: string, refPrefix: string) {
+    return this.db
+      .select()
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.ownerId, ownerId),
+          isNull(notifications.dismissedAt),
+          sql`starts_with(${notifications.ref}, ${refPrefix})`,
+        ),
+      )
+      .orderBy(desc(notifications.createdAt))
+      .limit(50);
+  }
+
   /** Has this person ever been sent a notification with this key (read or not)? */
   async hasKey(ownerId: string, dedupeKey: string): Promise<boolean> {
     const [r] = await this.db

@@ -49,4 +49,9 @@ describe('contrast on Ink & Paper surfaces', () => {
       expect(contrast(parseColor('#FFFFFF'), parseColor(a.from!))).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it('white letters read on every person and company tile', () => {
+    for (const c of [...T.avatar.people, ...T.avatar.companies, T.avatar.unknown, T.avatar.quiet]) {
+      expect(contrast(parseColor('#FFFFFF'), parseColor(c))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

@@ -115,6 +115,12 @@ export function render(template: string, v: Record<string, string>) {
     .trim();
 }
 
+/** A second id worked out from the first, for the entry a backer gets from the same sale. */
+const idFor = (id: string) => {
+  const h = createHash('sha256').update(`${id}|for`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+};
+
 const WAY_ORDER: Record<PartnerWay, number> = { ready: 0, ask: 1, quiet: 2, archived: 3 };
 const QUIET_REF = 'ipo.quiet:';
 
@@ -157,6 +163,7 @@ export class PoolService implements OnApplicationBootstrap {
       'removeFromRound',
       'undo',
       'updateApplication',
+      'setFor',
       'settle',
     ] as const;
     for (const m of mirrored) {
@@ -254,6 +261,19 @@ export class PoolService implements OnApplicationBootstrap {
           roundId: a.roundId,
           note: `${issue.name}: ${o.gain > 0 ? 'gain' : 'loss'}`,
         });
+        // done for a backer: what's left after the applicant's share is theirs (spec 0035 §3)
+        const backer = a.forPartnerId ? personOf.get(a.forPartnerId) : undefined;
+        const theirs = o.gain - (o.share ?? 0);
+        if (backer && theirs)
+          want.push({
+            ipoEntryId: idFor(a.id),
+            personId: backer,
+            amountMinor: -theirs,
+            on: a.soldAt ?? a.updatedAt,
+            kind: 'result',
+            roundId: a.roundId,
+            note: `${issue.name}: their ${theirs > 0 ? 'gain' : 'loss'}, with ${partner.name}`,
+          });
       }
       await this.people.mirror(ownerId, want);
     } catch (err) {
@@ -301,6 +321,7 @@ export class PoolService implements OnApplicationBootstrap {
 
   /** Quiet is suggested after 3 asks in a row with no reply, unless I said "not now" since the last of them. */
   private quietDue(p: Partner, r: { noReplyRun: number; lastNoReplyAt: string | null }) {
+    if (p.role !== 'partner') return false;
     if (p.way !== 'ready' && p.way !== 'ask') return false;
     if (r.noReplyRun < 3) return false;
     return !p.quietAskedAt || (!!r.lastNoReplyAt && p.quietAskedAt.toISOString() < r.lastNoReplyAt);
@@ -376,8 +397,9 @@ export class PoolService implements OnApplicationBootstrap {
         ownerId,
         name: x.name,
         phone: x.phone,
-        way: b.way,
-        active: b.way !== 'archived',
+        way: x.way ?? b.way,
+        role: x.role ?? 'partner',
+        active: (x.way ?? b.way) !== 'archived',
         share: { kind: 'none', value: 0 },
       });
     }
@@ -543,7 +565,7 @@ export class PoolService implements OnApplicationBootstrap {
 
   // ------------------------------------------------------------------ balances (always from the ledger)
 
-  private async everything(ownerId: string) {
+  async everything(ownerId: string) {
     const [partners, sources, entries, apps, rounds] = await Promise.all([
       this.partners(ownerId),
       this.sources(ownerId),
@@ -596,7 +618,7 @@ export class PoolService implements OnApplicationBootstrap {
    * My own application in a round (spec 0035 §6): what I decided on the desk, and the money my bank blocked for it
    * (read from its SMS), released or used.
    */
-  private me(d: Awaited<ReturnType<PoolService['everything']>>, issueId: string) {
+  me(d: Awaited<ReturnType<PoolService['everything']>>, issueId: string) {
     const dec = d.decisions.find((x) => x.issueId === issueId);
     const decision = dec?.decision ?? null;
     const h = d.holds.filter((x) => x.issueId === issueId).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
@@ -623,7 +645,7 @@ export class PoolService implements OnApplicationBootstrap {
    * Each partner's position with your money: cash (what came in and stayed, plus what sales made, less what is in
    * shares now), how much of it is blocked for open bids, and what is free for the next IPO.
    */
-  private positions(d: Awaited<ReturnType<PoolService['everything']>>, excludeRound?: string) {
+  positions(d: Awaited<ReturnType<PoolService['everything']>>, excludeRound?: string) {
     const issueOf = new Map(d.rounds.map((r) => [r.id, d.issues.find((i) => i.id === r.issueId)!]));
     return d.partners.map((p) => {
       let ledger = 0;
@@ -642,6 +664,13 @@ export class PoolService implements OnApplicationBootstrap {
       let blocked = 0;
       let shareDue = 0;
       for (const a of d.apps) {
+        // applied for by someone else with this backer's money: the profit is theirs, so I hold (or owe) it
+        if (a.forPartnerId === p.id && !a.importId && (a.status === 'sold' || a.status === 'settled')) {
+          const issue = issueOf.get(a.roundId);
+          const by = d.partners.find((x) => x.id === a.partnerId);
+          const o = issue && by ? outcome(a, issue, by) : null;
+          if (o?.gain != null) realized -= o.gain - (o.share ?? 0);
+        }
         // history brought in from a sheet never moves who holds what (ADR-0029)
         if (a.partnerId !== p.id || a.importId) continue;
         const issue = issueOf.get(a.roundId);
@@ -748,7 +777,9 @@ export class PoolService implements OnApplicationBootstrap {
    * left out (they can be added by hand). Someone already in the round stays where they are.
    */
   async planRound(ownerId: string, b: PlanRound) {
-    const all = (await this.partners(ownerId)).filter((p) => p.categories.includes(b.category));
+    const all = (await this.partners(ownerId)).filter(
+      (p) => p.role === 'partner' && p.categories.includes(b.category),
+    );
     const of = (w: PartnerWay) => all.filter((p) => p.way === w).map((p) => p.id);
     const base = { issueId: b.issueId, category: b.category, lots: b.lots, note: '' };
     let view = await this.createRound(ownerId, { ...base, partnerIds: of('ready'), status: 'planned' });
@@ -799,6 +830,8 @@ export class PoolService implements OnApplicationBootstrap {
     let shares = 0;
     for (const a of apps) {
       const p = d.partners.find((x) => x.id === a.partnerId)!;
+      // a backer's profit isn't mine
+      if (a.forPartnerId) continue;
       const o = outcome(a, issue, p);
       if (o.gain !== null) gain += o.gain;
       if (o.share) shares += o.share;
@@ -865,7 +898,18 @@ export class PoolService implements OnApplicationBootstrap {
         const need = ['planned', 'funded'].includes(a.status) ? Math.max(0, a.amountMinor - holds) : 0;
         return {
           id: a.id,
-          partner: { id: p.id, name: p.name, upi: p.upi, phone: p.phone, share: p.share },
+          partner: {
+            id: p.id,
+            name: p.name,
+            upi: p.upi,
+            phone: p.phone,
+            share: p.share,
+            way: p.way,
+            role: p.role,
+          },
+          forPartner: a.forPartnerId
+            ? { id: a.forPartnerId, name: d.partners.find((x) => x.id === a.forPartnerId)?.name ?? '' }
+            : null,
           category: a.category,
           lots: a.lots,
           amountMinor: a.amountMinor,
@@ -901,7 +945,7 @@ export class PoolService implements OnApplicationBootstrap {
     const inRound = new Map(apps.map((a) => [a.partner.id, a]));
     const roster = [...d.partners]
       .sort((a, b) => WAY_ORDER[a.way] - WAY_ORDER[b.way] || a.name.localeCompare(b.name))
-      .filter((p) => p.active || inRound.has(p.id))
+      .filter((p) => (p.active && p.role === 'partner') || inRound.has(p.id))
       .map((p) => {
         const a = inRound.get(p.id);
         return {
@@ -963,7 +1007,7 @@ export class PoolService implements OnApplicationBootstrap {
   }
 
   /** Each partner's track record from the other rounds that have closed (spec 0018 B). */
-  private records(d: Awaited<ReturnType<PoolService['everything']>>, exceptRound?: string) {
+  records(d: Awaited<ReturnType<PoolService['everything']>>, exceptRound?: string) {
     const closeOf = (roundId: string) => {
       const r = d.rounds.find((x) => x.id === roundId);
       return d.issues.find((i) => i.id === r?.issueId);
@@ -1119,6 +1163,21 @@ export class PoolService implements OnApplicationBootstrap {
         ...(DID_APPLY.includes(prev) ? {} : { appliedAt: null }),
       })
       .where(eq(ipoApplications.id, a.id));
+    return this.roundView(ownerId, a.roundId);
+  }
+
+  /** This application is for a backer, with their money (or mine again): their profit goes to them. */
+  async setFor(ownerId: string, id: string, forPartnerId: string | null) {
+    const [a] = await this.db
+      .select()
+      .from(ipoApplications)
+      .where(and(eq(ipoApplications.id, id), eq(ipoApplications.ownerId, ownerId)));
+    if (!a) throw notFound();
+    if (forPartnerId) {
+      if (forPartnerId === a.partnerId) throw badRequest('same_person', 'Pick someone else.');
+      if (!(await this.partner(ownerId, forPartnerId))) throw notFound();
+    }
+    await this.db.update(ipoApplications).set({ forPartnerId }).where(eq(ipoApplications.id, id));
     return this.roundView(ownerId, a.roundId);
   }
 
@@ -1405,9 +1464,16 @@ export class PoolService implements OnApplicationBootstrap {
   // ------------------------------------------------------------------ for the desk: what a new IPO would cost
 
   /** How many accounts can bid in a category, and the card cost of topping them up to `amount` (paise). */
-  async readiness(ownerId: string, category: IpoCategory, amountMinor: number) {
-    const d = await this.everything(ownerId);
-    const eligible = d.partners.filter((p) => p.active && p.categories.includes(category));
+  async readiness(
+    ownerId: string,
+    category: IpoCategory,
+    amountMinor: number,
+    data?: Awaited<ReturnType<PoolService['everything']>>,
+  ) {
+    const d = data ?? (await this.everything(ownerId));
+    const eligible = d.partners.filter(
+      (p) => p.active && p.role === 'partner' && p.categories.includes(category),
+    );
     const pos = new Map(this.positions(d).map((p) => [p.partnerId, p]));
     const cheapest = d.sources.find((s) => s.active) ?? null;
     const feeOf = (p: Partner) =>
@@ -1418,11 +1484,13 @@ export class PoolService implements OnApplicationBootstrap {
       accounts: ps.length,
       cardCost: Math.round(ps.reduce((t, p) => t + feeOf(p), 0)) / 100,
       rules: ps.map((p) => p.share),
+      costs: ps.map((p) => feeOf(p) / 100),
     });
     return {
       accounts: eligible.length,
       cardCostMinor: Math.round(fee),
-      all: side(eligible.filter((p) => p.way === 'ready' || p.way === 'ask')),
+      // Ready first, so N accounts are the ones I'd use first
+      all: side([...eligible.filter((p) => p.way === 'ready'), ...eligible.filter((p) => p.way === 'ask')]),
       ready: side(eligible.filter((p) => p.way === 'ready')),
     };
   }
@@ -1521,6 +1589,19 @@ export class PoolService implements OnApplicationBootstrap {
           allottedLots: a.allottedLots,
           soldPrice: a.soldPrice,
           gain: o.gain === null ? null : R(o.gain),
+          /** what was sent for it, when and to which UPI ID */
+          sent: (() => {
+            const e = d.entries
+              .filter((x) => x.kind === 'fund' && x.partnerId === partner.id && x.roundId === a.roundId)
+              .sort((x, y) => y.at.getTime() - x.at.getTime());
+            return e.length
+              ? {
+                  amount: R(e.reduce((t, x) => t + x.amountMinor, 0)),
+                  at: e[0]!.at.toISOString(),
+                  upi: partner.upi,
+                }
+              : null;
+          })(),
           yourShare: o.share === null ? null : R(o.share),
           sendBack: o.gain === null ? null : R(a.amountMinor + o.gain - (o.share ?? 0)),
         };

@@ -908,12 +908,19 @@ class _PaidSheetState extends ConsumerState<_PaidSheet> {
 
 // ------------------------------------------------------------------ cash from a card
 
-Future<void> openCash(BuildContext context, {String? card}) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => CashScreen(card: card)));
+/// [amountMinor] and [forIpos] come from the IPO month plan: the amount filled in, and marked for IPOs.
+Future<void> openCash(BuildContext context, {String? card, int? amountMinor, bool forIpos = false}) =>
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CashScreen(card: card, amountMinor: amountMinor, forIpos: forIpos),
+      ),
+    );
 
 class CashScreen extends ConsumerStatefulWidget {
-  const CashScreen({super.key, this.card});
+  const CashScreen({super.key, this.card, this.amountMinor, this.forIpos = false});
   final String? card;
+  final int? amountMinor;
+  final bool forIpos;
   @override
   ConsumerState<CashScreen> createState() => _CashScreenState();
 }
@@ -921,12 +928,14 @@ class CashScreen extends ConsumerStatefulWidget {
 class _CashScreenState extends ConsumerState<CashScreen> {
   String? _card;
   String? _to;
-  final _amount = TextEditingController();
+  late final _amount = TextEditingController(
+    text: widget.amountMinor == null ? '' : '${(widget.amountMinor! / 100).round()}',
+  );
   final _charge = TextEditingController();
   bool _busy = false;
 
   /// spec 0035 §7: taken for IPOs, its cost is a cost of that month's IPOs (the cash stays card debt)
-  bool _forIpos = false;
+  late bool _forIpos = widget.forIpos;
   final _purpose = <String, bool>{};
 
   @override

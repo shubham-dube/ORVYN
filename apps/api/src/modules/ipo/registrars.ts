@@ -7,8 +7,8 @@ import type { CheckSource, Registrar } from '@orvyn/contracts';
  * Each adapter speaks to the endpoint the registrar's public page calls from the browser: MUFG Intime's page methods,
  * KFin's query API, Bigshare's Data.aspx, Maashitla's check API, and Skyline's and Purva's forms (read as HTML). BSE's
  * status API answers for issues listed there, whoever the registrar, and is asked when the registrar's own page has no
- * answer. None of them checks a captcha on the server today; if one starts to, the adapter can't read the answer and
- * the person's row says to open the registrar's page.
+ * answer. None of them checks a captcha on the server today; a form that starts to is shown to the person, who types
+ * what it says (`captchaIn`); any other page ORVYN can't read says to open the registrar's page.
  *
  * A PAN goes only to the registrar (or BSE) in the request it is needed for. It never appears in an error, a log line
  * or a stored row: failures are reported as bare kinds.
@@ -21,6 +21,20 @@ export interface Ask {
   applicationNo: string | null;
   /** the company's name as ORVYN has it */
   company: string;
+  /** a captcha the person read: the form it belongs to, and what they typed */
+  typed?: { form: CaptchaForm; text: string };
+}
+
+/** The rest of a form that waits for its captcha. Never holds the PAN: it is put back when the form is sent. */
+export interface CaptchaForm {
+  source: CheckSource;
+  url: string;
+  referer: string;
+  /** the field the letters go in, and the ones the PAN or application number go in */
+  field: string;
+  panField: string;
+  appField: string;
+  fields: Record<string, string>;
 }
 
 export type Answer =
@@ -30,6 +44,8 @@ export type Answer =
   | { kind: 'not_listed' }
   /** asked, but the answer couldn't be read (a captcha, a new page, a refusal): a person has to look */
   | { kind: 'unreadable' }
+  /** the form wants the letters in a picture; a person reads them */
+  | { kind: 'captcha'; image: string; form: CaptchaForm }
   | { kind: 'failed' };
 
 const UA =
@@ -88,6 +104,42 @@ export class Session {
       return this.req(new URL(to, url).toString(), { headers: init.headers }, hops + 1);
     }
     return { status: r.status, text: await r.text(), url };
+  }
+
+  /** A picture from the same conversation, as a data: URL; null when it isn't one or is too big. */
+  async picture(url: string, referer: string): Promise<string | null> {
+    if (url.startsWith('data:image/')) return url.length < 400_000 ? url : null;
+    await this.wait();
+    const jar = this.cookies.get(new URL(url).host);
+    const r = await this.f(url, {
+      headers: {
+        'user-agent': UA,
+        referer,
+        ...(jar?.size ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}),
+      },
+      signal: AbortSignal.timeout(this.timeout),
+    });
+    const type = (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
+    if (!r.ok || !/^image\/(png|jpe?g|gif|webp)$/.test(type)) return null;
+    for (const c of r.headers.getSetCookie?.() ?? []) this.keep(new URL(url).host, c);
+    const b = Buffer.from(await r.arrayBuffer());
+    return b.length < 300_000 ? `data:${type};base64,${b.toString('base64')}` : null;
+  }
+
+  private keep(host: string, setCookie: string) {
+    const jar = this.cookies.get(host) ?? new Map<string, string>();
+    const [pair] = setCookie.split(';');
+    const i = pair!.indexOf('=');
+    if (i > 0) jar.set(pair!.slice(0, i).trim(), pair!.slice(i + 1).trim());
+    this.cookies.set(host, jar);
+  }
+
+  /** The conversation's cookies, to pick it up again when the person has typed the letters. */
+  dump(): Record<string, Record<string, string>> {
+    return Object.fromEntries([...this.cookies].map(([h, j]) => [h, Object.fromEntries(j)]));
+  }
+  restore(c: Record<string, Record<string, string>>) {
+    for (const [h, j] of Object.entries(c)) this.cookies.set(h, new Map(Object.entries(j)));
   }
 
   async ok(url: string, init?: RequestInit) {
@@ -175,6 +227,58 @@ export function sharesIn(text: string): { applied: number | null; allotted: numb
     /(?:shares?\s+)?applied(?:\s+shares?)?(?:\s+qty|\s+quantity)?\s*[:\-]?\s*([0-9][0-9,]*)/i.exec(text);
   if (!allot && !notAllot) return null;
   return { applied: applied ? int(applied[1]) : null, allotted: allot ? (int(allot[1]) ?? 0) : 0 };
+}
+
+/**
+ * A captcha a page wants before it answers: the picture and the field beside it. Read by its name only ("captcha",
+ * "security code", "verification code"), the way these forms mark it. The picture must come from the same site.
+ */
+export function captchaIn(html: string, page: string): { src: string; field: string } | null {
+  const word = /captcha|securit(?:y|_?code)|verif(?:y|ication)[_-]?code|vercode/i;
+  const attr = (t: string, n: string) => new RegExp(`\\b${n}\\s*=\\s*["']([^"']*)["']`, 'i').exec(t)?.[1];
+  const img = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).find((t) => word.test(t));
+  const input = [...html.matchAll(/<input\b[^>]*>/gi)]
+    .map((m) => m[0])
+    .find((t) => word.test(attr(t, 'name') ?? '') && (attr(t, 'type') ?? 'text').toLowerCase() !== 'hidden');
+  const src = img && attr(img, 'src');
+  const field = input && attr(input, 'name');
+  if (!src || !field) return null;
+  if (src.startsWith('data:image/')) return { src, field };
+  const url = new URL(decode(src), page);
+  return url.host === new URL(page).host ? { src: url.toString(), field } : null;
+}
+
+/** The form asks a captcha: fetch its picture for the person to read. */
+async function askCaptcha(
+  s: Session,
+  html: string,
+  form: Omit<CaptchaForm, 'field'>,
+): Promise<Answer | null> {
+  const c = captchaIn(html, form.url);
+  if (!c) return null;
+  const image = await s.picture(c.src, form.referer);
+  return image ? { kind: 'captcha', image, form: { ...form, field: c.field } } : null;
+}
+
+/** Sends a form with the letters the person typed. */
+async function sendTyped(s: Session, a: Ask, by: 'pan' | 'application'): Promise<Answer> {
+  const { form: f, text } = a.typed!;
+  const html = await s.ok(f.url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      referer: f.referer,
+      origin: new URL(f.url).origin,
+    },
+    body: new URLSearchParams({
+      ...f.fields,
+      [f.panField]: by === 'pan' ? a.pan! : '',
+      [f.appField]: by === 'application' ? a.applicationNo! : '',
+      [f.field]: text,
+    }).toString(),
+  });
+  const read = readPage(htmlText(html), by);
+  return read.kind === 'unreadable' ? ((await askCaptcha(s, html, f)) ?? read) : read;
 }
 
 type Adapter = (s: Session, a: Ask) => Promise<Answer>;
@@ -367,6 +471,15 @@ const skyline: Adapter = async (s, a) => {
   });
   const csrf = /name="csrf_token"[^>]*value="([^"]+)"/.exec(step)?.[1];
   if (!csrf) return { kind: 'unreadable' };
+  const wants = await askCaptcha(s, step, {
+    source: 'skyline',
+    url: `${SKY}/display_application.php`,
+    referer: `${SKY}/display_application.php`,
+    panField: 'pan',
+    appField: 'application_no',
+    fields: { client_id: '', csrf_token: csrf, company: c.id, action: 'search' },
+  });
+  if (wants) return wants;
   const html = await s.ok(`${SKY}/display_application.php`, {
     method: 'POST',
     headers: { ...form, referer: `${SKY}/display_application.php` },
@@ -398,6 +511,15 @@ const purva: Adapter = async (s, a) => {
   const csrf = /name=["']csrfmiddlewaretoken["'] value=["']([^"']+)/.exec(page)?.[1];
   if (!csrf) return { kind: 'unreadable' };
   const by = a.pan ? 'pan' : 'application';
+  const wants = await askCaptcha(s, page, {
+    source: 'purva',
+    url: PURVA,
+    referer: PURVA,
+    panField: 'panNumber',
+    appField: 'applicationNumber',
+    fields: { csrfmiddlewaretoken: csrf, company_id: c.id },
+  });
+  if (wants) return wants;
   const r = await s.req(PURVA, {
     method: 'POST',
     headers: {
@@ -492,6 +614,14 @@ export interface Result {
  */
 export async function ask(s: Session, registrar: Registrar | null, a: Ask): Promise<Result> {
   if (!a.pan && !a.applicationNo) return { answer: { kind: 'not_found', by: 'pan' }, source: null };
+  if (a.typed) {
+    const source = a.typed.form.source;
+    try {
+      return { answer: await sendTyped(s, a, a.pan ? 'pan' : 'application'), source };
+    } catch {
+      return { answer: { kind: 'failed' }, source };
+    }
+  }
   const order: CheckSource[] = registrar ? [registrar, 'bse'] : ['bse'];
   let best: Result = { answer: { kind: 'not_listed' }, source: null };
   for (const src of order) {
@@ -505,7 +635,7 @@ export async function ask(s: Session, registrar: Registrar | null, a: Ask): Prom
     }
     if (answer.kind === 'found' || answer.kind === 'not_found') return { answer, source: src };
     // keep the most useful of the rest: unreadable (a person can look) over failed over not listed
-    const rank = { unreadable: 3, failed: 2, not_listed: 1 } as const;
+    const rank = { captcha: 4, unreadable: 3, failed: 2, not_listed: 1 } as const;
     if (rank[answer.kind] > rank[best.answer.kind as keyof typeof rank]) best = { answer, source: src };
   }
   return best;

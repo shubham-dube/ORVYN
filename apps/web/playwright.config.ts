@@ -4,8 +4,11 @@ import { defineConfig, devices } from '@playwright/test';
  * End-to-end: the real API (dev mailbox on) + the production web build, against a throwaway database.
  * Ports differ from `pnpm dev` so both can run side by side.
  */
-const API = 'http://localhost:4100';
-const WEB = 'http://localhost:3100';
+// a second checkout can run its own at the same time: other ports, database and Redis db
+const API_PORT = process.env.E2E_API_PORT ?? '4100';
+const WEB_PORT = process.env.E2E_WEB_PORT ?? '3100';
+const API = `http://localhost:${API_PORT}`;
+const WEB = `http://localhost:${WEB_PORT}`;
 const secret = () => Array.from({ length: 48 }, () => Math.random().toString(36)[2]).join('');
 
 export default defineConfig({
@@ -24,9 +27,10 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         NODE_ENV: 'development',
-        PORT: '4100',
+        PORT: API_PORT,
         DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgres://orvyn:orvyn@localhost:5432/orvyn_e2e',
-        REDIS_URL: (process.env.REDIS_URL ?? 'redis://localhost:6379') + '/14',
+        REDIS_URL:
+          (process.env.REDIS_URL ?? 'redis://localhost:6379') + `/${process.env.E2E_REDIS_DB ?? '14'}`,
         OWNER_EMAIL: 'owner@example.test',
         JWT_SECRET: secret(),
         TOKEN_PEPPER: secret(),
@@ -53,7 +57,7 @@ export default defineConfig({
       },
     },
     {
-      command: 'pnpm exec next start -p 3100',
+      command: `pnpm exec next start -p ${WEB_PORT}`,
       url: WEB + '/sign-in',
       reuseExistingServer: false,
       timeout: 60_000,

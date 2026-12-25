@@ -9,6 +9,7 @@ import type {
   IpoResearch,
   IpoSettings,
   IpoSubscription,
+  PartnerRole,
   PartnerWay,
   ShareRule,
 } from '@orvyn/contracts';
@@ -157,6 +158,7 @@ export const ipoDecisions = pgTable(
     saleCostsMinor: bigint('sale_costs_minor', { mode: 'number' }).notNull().default(0),
     /** a gain typed in an imported sheet, paise: used only when there's no sale to work it out from */
     importedGainMinor: bigint('imported_gain_minor', { mode: 'number' }),
+    note: text('note').notNull().default(''),
     /** brought in from a sheet (ADR-0029) */
     importId: uuid('import_id'),
     createdAt: createdAt(),
@@ -181,6 +183,8 @@ export const ipoPartners = pgTable(
     active: boolean('active').notNull().default(true),
     /** how they work (spec 0035 §9): ready, ask, quiet, archived; archived keeps `active` false */
     way: text('way').$type<PartnerWay>().notNull().default('ask'),
+    /** applies for me, gives me money to apply for them, or is only checked (spec 0035 §1) */
+    role: text('role').$type<PartnerRole>().notNull().default('partner'),
     /** when ORVYN last suggested Quiet, so it isn't suggested again for the same run of no replies */
     quietAskedAt: ts('quiet_asked_at'),
     notes: text('notes').notNull().default(''),
@@ -239,6 +243,8 @@ export const ipoApplications = pgTable(
     ownerId: uuid('owner_id').notNull(),
     roundId: uuid('round_id').notNull(),
     partnerId: uuid('partner_id').notNull(),
+    /** done for this backer with their money: the profit is theirs (spec 0035 §3) */
+    forPartnerId: uuid('for_partner_id'),
     category: text('category', { enum: ['retail', 'snii'] }).notNull(),
     lots: integer('lots').notNull(),
     /** paise blocked for the bid */
@@ -268,6 +274,7 @@ export const ipoApplications = pgTable(
     importedGainMinor: bigint('imported_gain_minor', { mode: 'number' }),
     /** brought in from a sheet (ADR-0029): history only, never part of who holds what */
     importId: uuid('import_id'),
+    note: text('note').notNull().default(''),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -351,10 +358,13 @@ export const ipoBookImports = pgTable(
     columns: jsonb('columns').$type<string[]>().notNull(),
     cells: jsonb('cells').$type<string[][]>().notNull(),
     mapping: jsonb('mapping').$type<BookMapping>().notNull(),
+    /** names in the sheet I answered for: 'add', or the partner they are */
+    people: jsonb('people').$type<Record<string, string>>().notNull().default({}),
+    sheets: integer('sheets').notNull().default(1),
     mappedBy: text('mapped_by').$type<'headers' | 'ai'>().notNull().default('headers'),
     state: text('state').$type<'preview' | 'confirmed' | 'discarded'>().notNull().default('preview'),
     /** what Confirm did */
-    result: jsonb('result').$type<{ added: number; same: number; skipped: number }>(),
+    result: jsonb('result').$type<{ added: number; same: number; skipped: number; waiting?: number }>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
