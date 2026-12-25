@@ -91,6 +91,9 @@ test.beforeAll(async () => {
     fileId: ((await f.json()) as { id: string }).id,
     name: 'asha-rao.pdf',
   });
+  // only so many may wait for me at once: what another spec left is put away
+  for (const x of await items())
+    if (x.state !== 'submitted') await api('POST', `/apply/applications/${x.id}/skip`).catch(() => undefined);
   const box = await api<{ keys: unknown }>('GET', '/vault/box');
   if (!box.keys) {
     const { keys } = await createVault(PASS);

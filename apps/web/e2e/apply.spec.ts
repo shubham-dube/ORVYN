@@ -111,13 +111,11 @@ test('my details: read from the .md, confirmed, settled; a resume; where I may w
   await settle.getByRole('button', { name: '30 days' }).click();
   await expect(settle).toBeHidden();
 
-  await page
-    .getByLabel('Resume file')
-    .setInputFiles({
-      name: 'asha-rao.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4 made up'),
-    });
+  await page.getByLabel('Resume file').setInputFiles({
+    name: 'asha-rao.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 made up'),
+  });
   const cv = page.getByRole('dialog', { name: 'Resume' });
   await cv.getByLabel('For roles with these words').fill('backend, sde');
   await cv.getByRole('button', { name: 'Save' }).click();

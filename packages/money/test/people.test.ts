@@ -18,7 +18,9 @@ describe('who a bank payment was with (spec 0035 §4)', () => {
     expect(nameFits('PRIYA', 'Ravi Kumar')).toBe(false);
   });
   it('UPI ID first, then phone, then a learnt name, then the name', () => {
-    expect(matchPeople({ upi: 'RAVI.K@okaxis', name: 'R SHAH' }, people)).toEqual([{ id: 'ravi', by: 'upi' }]);
+    expect(matchPeople({ upi: 'RAVI.K@okaxis', name: 'R SHAH' }, people)).toEqual([
+      { id: 'ravi', by: 'upi' },
+    ]);
     expect(matchPeople({ upi: '9876543210@ybl' }, people)).toEqual([{ id: 'ravi', by: 'phone' }]);
     expect(matchPeople({ name: 'P Shah HUF' }, people)).toEqual([{ id: 'priya', by: 'alias' }]);
     expect(matchPeople({ name: 'RAVI K' }, people)).toEqual([{ id: 'ravi', by: 'name' }]);
