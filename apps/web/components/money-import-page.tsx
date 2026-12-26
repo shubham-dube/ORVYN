@@ -8,8 +8,8 @@
  * many rows are new, need you or are already here. A locked one asks for its password (kept in the Vault if you
  * say so, and tried on the next ones). The same file twice says so. Below: what was brought in before, with Undo.
  *
- * Review: the rows grouped (Needs you, New spending, Money moved, Already here, Left out), each with its suggestion
- * and why; the sum from the first balance to the last; what bringing it in changes; and what ORVYN has that the bank
+ * Review (spec 0037): one group at a time (Needs you, Spending, Came in, Doesn't count, Already here, Left out), each
+ * row cleaned and filed, with why; changing one changes every payment with that name; the sum from the first balance to the last; what bringing it in changes; and what ORVYN has that the bank
  * doesn't. One tap brings it in; one tap undoes the whole import.
  */
 import {
@@ -47,7 +47,7 @@ import { sourceMarks } from '@/lib/money-view';
 import { SpreadsheetSheet } from './money-history';
 import { bankColour, Btn, BtnLink, money, Panel, Pill, Row, SubHeader, Tile } from './money-kit';
 import { initial } from './money-now-page';
-import { type Answer, KINDS, sendStatement } from './money-statement';
+import { type Answer, answerOf, KINDS, MOVED, sendStatement, WhatSelect } from './money-statement';
 
 const day = (d: string) =>
   new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', {
@@ -77,6 +77,9 @@ const bestOf = (choices: string[], txs: { accountId: string | null }[]) => {
 };
 const signed = (r: { amountMinor: number; direction: string }) =>
   `${r.direction === 'credit' ? '+' : '−'}${formatMoney(r.amountMinor)}`;
+/** "Axis ··4417": what the file says about its account */
+const printed = (r: StatementRead) =>
+  [r.institution, r.last4 ? `··${r.last4}` : null].filter(Boolean).join(' ');
 const VAULT_TITLE = 'Statement password';
 const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.value, k.label]));
 const KIND_ICON: Record<string, typeof Banknote> = {
@@ -327,7 +330,11 @@ function FileCard({
   const [pw, setPw] = useState('');
   const [keep, setKeep] = useState(true);
   const r = it.read;
-  const acc = accounts.find((a) => a.id === (r?.accountId ?? bestOf(r?.choices ?? [], transactions)));
+  const acc = accounts.find(
+    (a) =>
+      a.id ===
+      (r?.accountId ?? ((r?.choices.length ?? 0) > 1 ? bestOf(r!.choices, transactions) : undefined)),
+  );
   const name = <span className="block truncate text-[15px] font-semibold">{it.file.name}</span>;
   const shell = (tile: React.ReactNode, sub: React.ReactNode, body: React.ReactNode) => (
     <section
@@ -451,7 +458,7 @@ function FileCard({
       </>,
     );
   }
-  const counts = { needs: 0, spend: 0, moved: 0, here: 0, left: 0 } as Record<
+  const counts = { needs: 0, spend: 0, income: 0, moved: 0, here: 0, left: 0 } as Record<
     StatementRowView['group'],
     number
   >;
@@ -488,9 +495,15 @@ function FileCard({
     <>
       <ul className="mb-4">
         {check(
-          acc ? true : false,
-          acc ? accountLabel(acc) : `${r.institution ?? 'Account'}${r.last4 ? ` ··${r.last4}` : ''}`,
-          acc ? (r.choices.length > 1 ? 'best match' : 'from the header') : 'pick one',
+          !!acc || !!printed(r),
+          acc && !r.choices.length ? accountLabel(acc) : printed(r) || (acc ? accountLabel(acc) : 'Account'),
+          r.accountId
+            ? 'from the header'
+            : r.choices.length > 1
+              ? 'check which'
+              : printed(r)
+                ? 'new here'
+                : 'pick one',
         )}
         {r.from && r.to
           ? check(
@@ -501,12 +514,16 @@ function FileCard({
           : null}
         {check(
           r.proof.ok,
-          r.proof.ok === false ? 'Doesn’t add up' : 'Adds up to the last rupee',
+          r.proof.ok === false
+            ? 'Doesn’t add up'
+            : r.proof.ok
+              ? 'Adds up to the last rupee'
+              : 'No balances in it to check',
           last?.balanceMinor !== null && last ? `ends ${formatMoney(last.balanceMinor!)}` : '',
         )}
         {check(
           counts.needs ? null : true,
-          `${counts.spend + counts.moved} new${counts.needs ? `, ${counts.needs} need you` : ''}`,
+          `${counts.spend + counts.income + counts.moved} new${counts.needs ? `, ${counts.needs} need you` : ''}`,
           `${counts.here} already here`,
         )}
       </ul>
@@ -525,14 +542,16 @@ function FileCard({
 
 const TABS: { key: StatementRowView['group']; title: string }[] = [
   { key: 'needs', title: 'Needs you' },
-  { key: 'spend', title: 'New spending' },
-  { key: 'moved', title: 'Money moved' },
+  { key: 'spend', title: 'Spending' },
+  { key: 'income', title: 'Came in' },
+  { key: 'moved', title: 'Doesn’t count' },
   { key: 'here', title: 'Already here' },
   { key: 'left', title: 'Left out' },
 ];
 /** The other answer offered beside a suggestion that needs you. */
 const OTHER: Record<string, { kind: Answer['kind']; label: string }> = {
-  'came-in': { kind: 'transfer', label: 'Paid me back' },
+  'came-in': { kind: 'person', label: 'Paid me back' },
+  person: { kind: 'spend', label: 'Spending' },
   spend: { kind: 'leave', label: 'Not mine' },
   atm: { kind: 'spend', label: 'Spending' },
   transfer: { kind: 'spend', label: 'Spending' },
@@ -551,7 +570,11 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
   const [accountId, setAccountId] = useState(read.accountId ?? '');
   const [tab, setTab] = useState<StatementRowView['group'] | null>(null);
   const [newName, setNewName] = useState(
-    read.institution ? `${read.institution}${read.last4 ? ` ··${read.last4}` : ''}` : '',
+    read.institution
+      ? accounts.some((a) => a.name === read.institution)
+        ? printed(read)
+        : read.institution
+      : '',
   );
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [missing, setMissing] = useState<Record<string, 'cash' | 'wrong' | 'other'>>({});
@@ -560,7 +583,6 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
   useEffect(() => () => URL.revokeObjectURL(pdf), [pdf]);
   const acc = accounts.find((a) => a.id === accountId);
   const byId = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
-  const spendCats = categories.filter((c) => c.kind === 'expense' && !c.archived);
   const set = (n: number, a: Answer | null) =>
     setAnswers((x) => {
       const next = { ...x };
@@ -568,38 +590,82 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
       else delete next[String(n)];
       return next;
     });
+  /** the last change, when it went to the other payments with that name too */
+  const [spread, setSpread] = useState<{ n: number; before: Record<string, Answer | undefined> } | null>(
+    null,
+  );
+  const answer = (r: StatementRowView, a: Answer) => {
+    const same = read.rows.filter(
+      (x) =>
+        x.n !== r.n &&
+        x.payee === r.payee &&
+        x.direction === r.direction &&
+        x.match.kind === 'new' &&
+        x.group !== 'needs',
+    );
+    const others = a.kind === 'leave' ? [] : same; // leaving out is about one row
+    const next = { ...answers, [String(r.n)]: a };
+    for (const x of others) next[String(x.n)] = a;
+    setSpread(
+      others.length
+        ? { n: r.n, before: Object.fromEntries(others.map((x) => [String(x.n), answers[String(x.n)]])) }
+        : null,
+    );
+    setAnswers(next);
+  };
+  const onlyThis = () => {
+    if (!spread) return;
+    const next = { ...answers };
+    for (const [n, a] of Object.entries(spread.before)) {
+      if (a) next[n] = a;
+      else delete next[n];
+    }
+    setAnswers(next);
+    setSpread(null);
+  };
   const groups = useMemo(() => {
     const g = new Map<StatementRowView['group'], StatementRowView[]>();
     for (const r of read.rows) g.set(r.group, [...(g.get(r.group) ?? []), r]);
+    // what nothing could name comes first
+    g.get('spend')?.sort((a, b) => Number(a.suggestion.sure) - Number(b.suggestion.sure) || a.n - b.n);
     return g;
   }, [read]);
   const kindOf = (r: StatementRowView) => answers[String(r.n)]?.kind ?? r.suggestion.kind;
   const choose = async (id: string) => {
     setAccountId(id);
     if (!id) return;
-    setRead(
-      await api<StatementRead>(`/money/statements/${read.importId}/account`, {
-        method: 'POST',
-        body: { accountId: id },
-      }),
-    );
+    const next = await api<StatementRead>(`/money/statements/${read.importId}/account`, {
+      method: 'POST',
+      body: { accountId: id },
+    });
+    setRead((was) => ({
+      ...next,
+      institution: was.institution,
+      choices: was.choices,
+      accountId: was.accountId,
+    }));
   };
   // a file that could be more than one account starts on the likeliest, and can be switched
   const picked = useRef(false);
   useEffect(() => {
     if (picked.current || read.accountId) return;
     picked.current = true; // only once, for the file as it came
-    const best = bestOf(read.choices, transactions);
+    // one account of that bank with other digits: most likely another account, so a new one is offered first
+    const best = read.choices.length > 1 ? bestOf(read.choices, transactions) : undefined;
     if (best) void choose(best);
   });
   const needs = groups.get('needs') ?? [];
   const open = needs.filter((r) => !answers[String(r.n)]).length;
+  const unnamed = (groups.get('spend') ?? []).filter(
+    (r) => !r.suggestion.sure && !answers[String(r.n)],
+  ).length;
   const coming = read.rows.filter(
     (r) => r.group !== 'here' && kindOf(r) !== 'leave' && answers[String(r.n)]?.kind !== 'join',
   );
   const spendUp = coming
-    .filter((r) => kindOf(r) === 'spend' && r.direction === 'debit')
+    .filter((r) => ['spend', 'cost'].includes(kindOf(r)) && r.direction === 'debit')
     .reduce((a, r) => a + r.amountMinor, 0);
+  const kept = coming.filter((r) => MOVED.includes(kindOf(r))).length;
   // the sum, first balance to last
   const firstBal = read.rows.find((r) => r.balanceMinor !== null);
   const lastBal = [...read.rows].reverse().find((r) => r.balanceMinor !== null);
@@ -609,7 +675,7 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
     : null;
   const inn = read.rows.filter((r) => r.direction === 'credit').reduce((a, r) => a + r.amountMinor, 0);
   const out = read.rows.filter((r) => r.direction === 'debit').reduce((a, r) => a + r.amountMinor, 0);
-  const sectionRef = useRef<Record<string, HTMLElement | null>>({});
+  const shownTab = tab ?? TABS.find((x) => groups.get(x.key)?.length)?.key;
 
   const bringIn = async () => {
     setBusy(true);
@@ -664,43 +730,33 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
     }
   };
 
-  const catSelect = (r: StatementRowView) => {
+  const what = (r: StatementRowView) => {
     const a = answers[String(r.n)];
-    const value = a?.categoryId ?? spendCats.find((c) => c.slug === r.suggestion.category)?.id ?? '';
     return (
-      <span className="relative inline-flex">
-        <select
-          aria-label={`Category for ${r.payee} ${day(r.date)}`}
-          value={value}
-          onChange={(e) => set(r.n, { kind: 'spend', categoryId: e.target.value || null })}
-          className="h-9 rounded-[10px] border border-orv-line-strong bg-orv-surface px-3 text-[13px] font-medium whitespace-nowrap hover:bg-orv-sunken"
-        >
-          <option value="">No category</option>
-          {spendCats.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </span>
+      <>
+        <WhatSelect
+          label={`${r.payee} ${day(r.date)} is`}
+          row={r}
+          value={answerOf(r, a)}
+          categories={categories}
+          warn={!a && !r.suggestion.sure}
+          onChange={(x) => answer(r, x)}
+        />
+        {spread?.n === r.n ? (
+          <span role="status" className="mt-1 block text-[12px] text-orv-text2">
+            And {Object.keys(spread.before).length} more.{' '}
+            <button
+              type="button"
+              onClick={onlyThis}
+              className="font-medium text-orv-accent-ink hover:underline"
+            >
+              Only this one
+            </button>
+          </span>
+        ) : null}
+      </>
     );
   };
-  const kindSelect = (r: StatementRowView) => (
-    <span className="relative inline-flex">
-      <select
-        aria-label={`${r.payee} ${day(r.date)} is`}
-        value={kindOf(r)}
-        onChange={(e) => set(r.n, { kind: e.target.value as Answer['kind'] })}
-        className="h-9 rounded-[10px] border border-orv-line-strong bg-orv-surface px-3 text-[13px] font-medium whitespace-nowrap hover:bg-orv-sunken"
-      >
-        {KINDS.map((k) => (
-          <option key={k.value} value={k.value}>
-            {k.label}
-          </option>
-        ))}
-      </select>
-    </span>
-  );
   const table = (
     rows: StatementRowView[],
     third: string,
@@ -714,10 +770,10 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
             <th scope="col" className="w-[12%] px-2.5 py-2 font-medium">
               Day
             </th>
-            <th scope="col" className="w-[28%] px-2.5 py-2 font-medium">
+            <th scope="col" className="w-[26%] px-2.5 py-2 font-medium">
               Payment
             </th>
-            <th scope="col" className="w-[22%] px-2.5 py-2 font-medium">
+            <th scope="col" className="w-[25%] px-2.5 py-2 font-medium">
               {third}
             </th>
             <th scope="col" className="px-2.5 py-2 font-medium">
@@ -733,11 +789,19 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
             <tr
               key={r.n}
               data-row={r.n}
-              className={kindOf(r) === 'leave' && r.group !== 'left' ? 'opacity-55' : ''}
+              className={
+                (kindOf(r) === 'leave' && r.group !== 'left') ||
+                (MOVED.includes(kindOf(r)) && (r.group === 'spend' || r.group === 'income'))
+                  ? 'opacity-55'
+                  : ''
+              }
             >
               <td className="text-orv-text2">{day(r.date)}</td>
               <td className="font-medium" title={r.description}>
                 {r.payee}
+                {r.note ? (
+                  <span className="block text-[12px] font-normal text-orv-text2">{r.note}</span>
+                ) : null}
               </td>
               <td>{cell(r)}</td>
               <td className="text-[13px] text-orv-text2">{why(r)}</td>
@@ -763,13 +827,7 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
   return (
     <>
       <SubHeader
-        title={
-          acc
-            ? accountLabel(acc)
-            : read.institution
-              ? `${read.institution}${read.last4 ? ` ··${read.last4}` : ''}`
-              : read.name
-        }
+        title={acc ? accountLabel(acc) : read.institution ? printed(read) : read.name}
         back="/money/import"
         sub={`${read.from ? dayLong(read.from).replace(/ \d{4}$/, '') : ''}${read.to ? ` to ${dayLong(read.to)}` : ''}, ${read.rows.length} lines`}
         actions={
@@ -790,17 +848,14 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
             {TABS.map((t) => {
               const n = groups.get(t.key)?.length ?? 0;
               if (!n) return null;
-              const on = (tab ?? TABS.find((x) => groups.get(x.key)?.length)?.key) === t.key;
+              const on = shownTab === t.key;
               return (
                 <button
                   key={t.key}
                   type="button"
                   role="tab"
                   aria-selected={on}
-                  onClick={() => {
-                    setTab(t.key);
-                    sectionRef.current[t.key]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
+                  onClick={() => setTab(t.key)}
                   className={
                     'inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[14px] font-medium transition-transform active:scale-[.97] ' +
                     (on
@@ -814,14 +869,8 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
             })}
           </div>
 
-          {needs.length ? (
-            <section
-              ref={(e) => {
-                sectionRef.current.needs = e;
-              }}
-              aria-label="Needs you"
-              className="mb-2 scroll-mt-6"
-            >
+          {shownTab === 'needs' ? (
+            <section aria-label="Needs you" className="mb-2 scroll-mt-6">
               {needs.map((r) => {
                 const a = answers[String(r.n)];
                 const unsure = r.match.kind === 'unsure' ? r.match : null;
@@ -887,49 +936,27 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
             </section>
           ) : null}
 
-          {(groups.get('spend') ?? []).length ? (
-            <section
-              ref={(e) => {
-                sectionRef.current.spend = e;
-              }}
-              aria-label="New spending"
-              className="scroll-mt-6"
-            >
-              {table(
-                groups.get('spend')!,
-                'Goes under',
-                (r) => (kindOf(r) === 'spend' ? catSelect(r) : kindSelect(r)),
-                (r) => r.suggestion.why,
-              )}
-              <p className="mt-2 mb-4 text-[13px] text-orv-text2">
-                Filed like before. Change any that’s wrong.
+          {shownTab === 'spend' || shownTab === 'income' ? (
+            <section aria-label={TABS.find((t) => t.key === shownTab)!.title}>
+              {table(groups.get(shownTab) ?? [], 'What it is', what, (r) => r.suggestion.why)}
+              <p className="mt-2 text-[13px] text-orv-text2">
+                Change one and every payment with that name follows. ORVYN remembers it for the next
+                statement.
               </p>
             </section>
           ) : null}
-          {(groups.get('moved') ?? []).length ? (
-            <section
-              ref={(e) => {
-                sectionRef.current.moved = e;
-              }}
-              aria-label="Money moved"
-              className="scroll-mt-6"
-            >
-              {table(groups.get('moved')!, 'What it is', kindSelect, (r) =>
+          {shownTab === 'moved' ? (
+            <section aria-label="Doesn’t count" className="scroll-mt-6">
+              {table(groups.get('moved')!, 'What it is', what, (r) =>
                 r.match.kind === 'new' ? r.suggestion.why : r.match.why,
               )}
               <p className="mt-2 mb-4 text-[13px] text-orv-text2">
-                None of these count as spending or income.
+                Kept in ORVYN and in your balances, never in spending or income.
               </p>
             </section>
           ) : null}
-          {(groups.get('here') ?? []).length ? (
-            <section
-              ref={(e) => {
-                sectionRef.current.here = e;
-              }}
-              aria-label="Already here"
-              className="scroll-mt-6"
-            >
+          {shownTab === 'here' ? (
+            <section aria-label="Already here" className="scroll-mt-6">
               {table(
                 groups.get('here')!,
                 'Seen in',
@@ -945,20 +972,14 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
               </p>
             </section>
           ) : null}
-          {(groups.get('left') ?? []).length ? (
-            <section
-              ref={(e) => {
-                sectionRef.current.left = e;
-              }}
-              aria-label="Left out"
-              className="scroll-mt-6"
-            >
+          {shownTab === 'left' ? (
+            <section aria-label="Left out" className="scroll-mt-6">
               {table(
                 groups.get('left')!,
                 'What it is',
                 (r) =>
                   answers[String(r.n)] ? (
-                    kindSelect(r)
+                    what(r)
                   ) : (
                     <button
                       type="button"
@@ -976,10 +997,22 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
         </Panel>
 
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
-          {!read.accountId || !accountId || read.choices.length > 1 ? (
+          {!read.accountId ? (
             <Panel
-              title="Which account is it?"
-              sub={read.choices.length ? 'It could be one of these.' : 'ORVYN couldn’t tell from the file.'}
+              title={
+                !printed(read) || read.choices.length > 1
+                  ? 'Which account is it?'
+                  : `${printed(read)} is new here`
+              }
+              sub={
+                read.choices.length
+                  ? read.choices.length > 1
+                    ? 'It could be one of these.'
+                    : `Bringing it in adds it. Pick ${accounts.find((a) => a.id === read.choices[0])?.name ?? 'yours'} if it’s the same one.`
+                  : printed(read)
+                    ? 'Bringing it in adds the account.'
+                    : 'The file doesn’t say.'
+              }
             >
               <select
                 value={accountId}
@@ -1009,14 +1042,20 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
             </Panel>
           ) : null}
           <Panel
-            title="It adds up"
+            title={
+              read.proof.ok
+                ? 'It adds up'
+                : read.proof.ok === false
+                  ? 'It doesn’t add up'
+                  : 'No balances to check'
+            }
             aside={
               read.proof.ok ? (
                 <Pill tone="success">
                   <Check size={12} aria-hidden /> to the rupee
                 </Pill>
               ) : read.proof.ok === false ? (
-                <Pill tone="warning">doesn’t add up</Pill>
+                <Pill tone="warning">look</Pill>
               ) : null
             }
           >
@@ -1041,11 +1080,11 @@ function Review({ item, onDone }: { item: Item; onDone(importId: string): void }
           </Panel>
           <Panel title="After this">
             <Row tight title="Spending goes up" value={money(spendUp)} />
-            <Row tight title="Payments brought in" value={String(coming.length)} />
+            <Row tight title="Kept, not counted" value={String(kept)} />
             <Row tight title="Already here, confirmed" value={String(groups.get('here')?.length ?? 0)} />
-            {open ? (
+            {open + unnamed ? (
               <p className="mt-3 text-[13px] text-orv-text2">
-                {open} still to answer. If you leave them, they come in marked “to check”.
+                {open + unnamed} still to answer. If you leave them, they come in marked “to check”.
               </p>
             ) : null}
             <Btn

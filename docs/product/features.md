@@ -51,7 +51,7 @@ Each feature gets its own spec before it is built; the "Decide" column lists wha
 
 - **Automatic capture:** Android reads bank and UPI SMS and payment notifications on the device and turns them
   into transactions (raw messages never leave the phone unparsed without consent). iPhone/web: statement
-  emails, receipt photos, voice ("spent 240 on lunch"), CSV/PDF statement import.
+  emails, receipt photos, voice ("spent 240 on lunch"), CSV/PDF statement import that cleans names, files each payment and leaves transfers out (spec 0037).
 - Auto-categorised, merchants cleaned up ("UPI-RAZ*SWIGGY" → Swiggy · Food), duplicates merged, transfers
   between own accounts recognised.
 - Budgets, subscriptions detection, month story ("what changed vs last month"), split with a friend.

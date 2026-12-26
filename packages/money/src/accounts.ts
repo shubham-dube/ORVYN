@@ -47,6 +47,51 @@ export function institutionOf(text: string | null | undefined): string | null {
   return BANKS.find(([, re]) => re.test(text))?.[0] ?? null;
 }
 
+/** Banks by the first four letters of their IFSC codes: a statement prints its own branch's. */
+const IFSC: Record<string, string> = {
+  HDFC: 'HDFC',
+  ICIC: 'ICICI',
+  SBIN: 'SBI',
+  UTIB: 'Axis',
+  KKBK: 'Kotak',
+  IDFB: 'IDFC',
+  YESB: 'Yes Bank',
+  INDB: 'IndusInd',
+  AUBL: 'AU',
+  RATN: 'RBL',
+  FDRL: 'Federal',
+  BARB: 'Bank of Baroda',
+  PUNB: 'PNB',
+  CNRB: 'Canara',
+  UBIN: 'Union Bank',
+  IBKL: 'IDBI',
+  BDBL: 'Bandhan',
+  IOBA: 'Indian Overseas Bank',
+  IDIB: 'Indian Bank',
+  SCBL: 'Standard Chartered',
+  HSBC: 'HSBC',
+  CITI: 'Citi',
+  DBSS: 'DBS',
+};
+
+/**
+ * The bank a longer text is about (a statement's header): its IFSC code, else the bank named first. A header may name
+ * other banks further down ("transfers to my HDFC account"), so the order of BANKS must not decide.
+ */
+export function bankInText(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const code = /\bIFSC?\b[^A-Z0-9]*(?:code)?[^A-Z0-9]*([A-Z]{4})0[A-Z0-9]{6}\b/i
+    .exec(text)?.[1]
+    ?.toUpperCase();
+  if (code && IFSC[code]) return IFSC[code];
+  let best: { name: string; at: number } | null = null;
+  for (const [name, re] of BANKS) {
+    const at = text.search(re);
+    if (at >= 0 && (!best || at < best.at)) best = { name, at };
+  }
+  return best?.name ?? null;
+}
+
 /** The UPI app a text names, or null. */
 export function upiAppOf(text: string | null | undefined): string | null {
   if (!text) return null;

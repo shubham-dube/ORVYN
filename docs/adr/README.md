@@ -30,3 +30,4 @@
 | [0030](0030-ai-providers.md)                       | More than one AI provider (Anthropic, Gemini, OpenRouter), tried in order; tasks name a tier | Accepted |
 | [0031](0031-apply-in-my-own-browser.md)            | Job applications filled in my own Chrome; sent by me or my rules                             | Accepted |
 | [0032](0032-application-mail.md)                   | Mail about my job applications is read, never acted on                                       | Accepted |
+| [0033](0033-ai-names-shops-on-statements.md)       | The AI may name shops on a statement, and nothing else                                       | Accepted |

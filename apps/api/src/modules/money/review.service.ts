@@ -287,6 +287,22 @@ export class ReviewService {
       );
       return;
     }
+    if (rule.action === 'person') {
+      const moves = (await this.categories(ownerId)).find((c) => c.slug === 'transfers')?.id;
+      await this.write(ownerId, t.id, {
+        counted: false,
+        reviewed: true,
+        ...(moves ? { categoryId: moves } : {}),
+      });
+      await this.quiet(
+        ownerId,
+        t.id,
+        `${money} ${name}: kept, not counted`,
+        'You said these don’t count.',
+        true,
+      );
+      return;
+    }
     const cat = (await this.categories(ownerId)).find((c) => c.id === rule.categoryId);
     if (!cat) return this.ask(ownerId, t); // the category was deleted since
     await this.write(ownerId, t.id, { categoryId: cat.id, reviewed: true, counted: true });
@@ -548,7 +564,7 @@ export class ReviewService {
   async remember(
     ownerId: string,
     merchant: string,
-    action: 'category' | 'transfer',
+    action: 'category' | 'transfer' | 'person',
     categoryId: string | null,
     always: boolean,
   ): Promise<boolean> {

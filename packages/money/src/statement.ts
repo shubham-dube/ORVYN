@@ -3,7 +3,7 @@
  * each row matched one to one against what ORVYN already has; the rest suggested, each with its reason in words. Pure:
  * the server reads the file in memory and calls these. Made-up statements only in tests.
  */
-import { institutionOf } from './accounts';
+import { bankInText } from './accounts';
 import { narrationPayee, statementDate } from './csv';
 import { cleanMerchant } from './merchants';
 
@@ -60,8 +60,18 @@ const HEAD = {
   type: /^(type|dr\s*\/\s*cr|cr\s*\/\s*dr)$/,
   balance: /balance|^bal\b/,
   ref: /ref|chq|cheque|utr/,
+  // what a cleaned file or an export adds (spec 0037 §1): used, never thrown away
+  merchant: /merchant|payee|^party\b|^paid (to|by)\b|beneficiary|counterparty|^name$/,
+  category: /^categor(y|ies)$/,
+  transfer: /^(self |own |is )?transfer\??$/,
+  account: /^(bank )?account( (no\.?|number|name))?$/,
+  note: /^notes?\b|^memo\b|^comments?$/,
 };
-type Col = keyof typeof HEAD;
+/** What a column of a statement can hold. */
+export type StatementColumn = keyof typeof HEAD;
+type Col = StatementColumn;
+/** Which column is which, by its place in the row. */
+export type StatementColumns = Partial<Record<StatementColumn, number>>;
 
 function headerOf(cells: string[]): Partial<Record<Col, number>> | null {
   const h = cells.map((c) => c.toLowerCase().replace(/\s+/g, ' ').trim());
@@ -69,7 +79,10 @@ function headerOf(cells: string[]): Partial<Record<Col, number>> | null {
   // the transaction date, not the value date, when both are there
   let date = h.findIndex((x) => HEAD.date.test(x) && !/^value/.test(x));
   if (date < 0) date = find(HEAD.date);
-  const desc = find(HEAD.desc);
+  const merchant = find(HEAD.merchant);
+  const note = find(HEAD.note);
+  let desc = find(HEAD.desc);
+  if (desc < 0) desc = merchant >= 0 ? merchant : note;
   if (date < 0 || desc < 0) return null;
   const balance = find(HEAD.balance);
   const debit = find(HEAD.debit, [balance]);
@@ -85,6 +98,12 @@ function headerOf(cells: string[]): Partial<Record<Col, number>> | null {
   if (type >= 0) col.type = type;
   const ref = find(HEAD.ref, [desc]);
   if (ref >= 0) col.ref = ref;
+  if (merchant >= 0) col.merchant = merchant;
+  if (note >= 0) col.note = note;
+  for (const k of ['category', 'transfer', 'account'] as const) {
+    const i = find(HEAD[k], [desc]);
+    if (i >= 0) col[k] = i;
+  }
   return col;
 }
 
@@ -127,6 +146,8 @@ export interface ReadRow {
   balanceMinor: number | null;
   ref: string | null;
   refType: 'upi' | 'bank' | null;
+  /** what the file itself says about the row, when it has such columns (a cleaned CSV, an export) */
+  given?: { payee?: string; category?: string; note?: string; transfer?: boolean };
 }
 
 export interface ReadStatement {
@@ -140,6 +161,17 @@ export interface ReadStatement {
   rows: ReadRow[];
   /** lines that looked like payments but couldn't be read */
   skipped: number;
+  /** whose statement it is, when it says so: tells my own transfers from money to others; never stored */
+  holder?: string | null;
+}
+
+export interface ReadOptions {
+  /** text below the table (the closing figures): never used to tell the bank or the account */
+  after?: string;
+  /** the file's name: the last thing to go by for the bank and the digits */
+  fileName?: string;
+  /** the columns, when the headings weren't understood by the rules (spec 0037 §1) */
+  columns?: { header: number; cols: StatementColumns };
 }
 
 const refOf = (refCell: string, desc: string): { ref: string | null; refType: 'upi' | 'bank' | null } => {
@@ -156,16 +188,46 @@ const refOf = (refCell: string, desc: string): { ref: string | null; refType: 'u
 const FIGURE =
   /(opening|closing|previous|total)\s+(balance|amount due|due)|^balance (b\/f|c\/f|brought|carried)/i;
 
+/** The last 4 digits of the account a text names: masked, spaced or in full ("Account Number 50100123451234"). */
+function accountDigits(text: string): string | null {
+  const re =
+    /(?:a\/c|account|acct|card)\s*(?:(no\b\.?|number|num\b|#|ending(?: in| with)?)\s*)?[:.-]{0,2}\s*([x*•·\d]{2,20}(?:[\s-]+[x*•·\d]{3,6})*)(?![\d/])/gi;
+  for (const m of text.matchAll(re)) {
+    const v = m[2]!.replace(/[\s-]/g, '');
+    const tail = /(\d{4})$/.exec(v)?.[1];
+    if (tail && (m[1] || /[x*•·]/i.test(v) || v.length >= 9)) return tail;
+  }
+  return null;
+}
+
+/** Whose statement it is: said ("Account Holder: …"), or the name a bank prints alone on the first line. */
+function holderOf(text: string): string | null {
+  const said =
+    /(?:^|\n|\b(?=account holder|customer name|name of))\s*(?:account holder|customer name|name of (?:the )?(?:customer|account holder)|name)(?:'s name)?\s*[:-]{1,2}\s*((?:(?:mr|mrs|ms|shri|smt)\.? )?[A-Za-z][A-Za-z.]*(?: [A-Za-z.]+){0,4})/i.exec(
+      text,
+    )?.[1];
+  const first = (text.split('\n').find((l) => l.trim()) ?? '').trim();
+  const alone =
+    /^[A-Z][A-Z.]*(?: [A-Z][A-Z.]*){1,4}$/.test(first) &&
+    !/\b(BANK|LIMITED|LTD|STATEMENT|ACCOUNT|CARD|SUMMARY|DETAILS)\b/.test(first)
+      ? first
+      : null;
+  return (said ?? alone)?.trim() || null;
+}
+
 /** The words around the table: the bank, the last 4 digits, the dates covered, opening and closing balances. */
-function headerFacts(text: string) {
-  const flat = text.replace(/\s+/g, ' ');
+function headerFacts(before: string, after: string, fileName = '') {
+  const head = before.replace(/\s+/g, ' ');
+  const flat = `${head} ${after.replace(/\s+/g, ' ')}`;
+  const file = fileName.replace(/[_-]+/g, ' ');
   const last4 =
-    /(?:a\/c|account|acct|card)\s*(?:no\.?|number|#)?\s*[:.-]?\s*(?:[x*•]+[\s-]*)*(?:\d{2,}[x*•\s-]+)*(\d{4})\b/i.exec(
-      flat,
-    )?.[1] ?? null;
+    accountDigits(head) ??
+    accountDigits(after.replace(/\s+/g, ' ')) ??
+    /(?<!\d)\d{5,14}(\d{4})(?!\d)/.exec(fileName)?.[1] ??
+    null;
   const dateRe = String.raw`(\d{1,2}[/.-](?:\d{1,2}|[A-Za-z]{3})[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2} [A-Za-z]{3,9},? \d{4})`;
   const period = new RegExp(
-    String.raw`(?:from|period|statement period)\s*:?\s*${dateRe}\s*(?:to|-|–)\s*${dateRe}`,
+    String.raw`(?:from|period|statement period|\()\s*:?\s*${dateRe}\s*(?:to|-|–)\s*${dateRe}`,
     'i',
   ).exec(flat);
   const fig = (re: RegExp) => {
@@ -175,10 +237,13 @@ function headerFacts(text: string) {
     ).exec(flat);
     return m ? statementAmount(m[1]) : null;
   };
-  const card = /credit card|card statement|total amount due|minimum amount due/i.test(flat);
+  const card =
+    /credit card|card statement|total amount due|minimum amount due/i.test(head) ||
+    /(total|minimum) amount due/i.test(after);
   return {
-    institution: institutionOf(flat),
+    institution: bankInText(head) ?? bankInText(file) ?? bankInText(after),
     last4,
+    holder: holderOf(before),
     card,
     from: period ? looseDate(period[1]!) : null,
     to: period ? looseDate(period[2]!) : null,
@@ -200,21 +265,27 @@ function looseDate(s: string): string | null {
  * Rows of cells (a CSV, a sheet, or a PDF's lines put into the header's columns) → payments. `around` is the text
  * outside the table (the header and the summary), for the account, the dates and the opening and closing figures.
  */
-export function readTable(rows: string[][], around = ''): ReadStatement {
-  let col: Partial<Record<Col, number>> | null = null;
-  let head = -1;
+export function readTable(rows: string[][], around = '', opts: ReadOptions = {}): ReadStatement {
+  let col: Partial<Record<Col, number>> | null = opts.columns?.cols ?? null;
+  let head = opts.columns?.header ?? -1;
   for (let i = 0; i < Math.min(rows.length, 80) && !col; i++) {
     col = headerOf(rows[i]!);
     if (col) head = i;
   }
-  const facts = headerFacts([around, ...rows.slice(0, Math.max(head, 0)).map((r) => r.join(' '))].join('\n'));
+  const facts = headerFacts(
+    [around, ...rows.slice(0, Math.max(head, 0)).map((r) => r.join(' ').trim())].filter(Boolean).join('\n'),
+    opts.after ?? '',
+    opts.fileName,
+  );
+  /** the account each row names, when the file has such a column: the most used one is the statement's */
+  const named = new Map<string, number>();
   const out: Omit<ReadRow, 'n'>[] = [];
   let opening: number | null = facts.opening ? signed(facts.opening, facts.card) : null;
   let closing: number | null = facts.closing ? signed(facts.closing, facts.card) : null;
   let skipped = 0;
   if (col) {
     const at = (r: string[], k: Col) => (col![k] === undefined ? '' : (r[col![k]!] ?? '').trim());
-    const headerLine = rows[head]!.join('|').toLowerCase();
+    const headerLine = (rows[head] ?? []).join('|').toLowerCase();
     for (const r of rows.slice(head + 1)) {
       if (r.join('|').toLowerCase() === headerLine) continue; // the header again on the next page
       const line = r.join(' ');
@@ -251,8 +322,10 @@ export function readTable(rows: string[][], around = ''): ReadStatement {
         if (a && a.minor !== 0) {
           const type = at(r, 'type').toLowerCase();
           amount = Math.abs(a.minor);
-          const isCr = /^c(r|redit)?\b/.test(type) || a.dr === false;
-          const isDr = /^d(r|ebit)?\b/.test(type) || a.dr === true;
+          const isCr =
+            /^(c(r|redit)?|received|came in|money in|income|deposit)\b/.test(type) || a.dr === false;
+          const isDr =
+            /^(d(r|ebit)?|spent|paid|sent|money out|expense|withdrawal)\b/.test(type) || a.dr === true;
           // a card's amount column is money spent unless it says Cr; a bank's is money in unless it says Dr
           direction = isCr ? 'credit' : isDr ? 'debit' : facts.card ? 'debit' : 'credit';
         }
@@ -262,7 +335,15 @@ export function readTable(rows: string[][], around = ''): ReadStatement {
         skipped++;
         continue;
       }
-      const description = at(r, 'desc').replace(/\s+/g, ' ');
+      const text = (k: Col) => at(r, k).replace(/\s+/g, ' ');
+      const description = text('desc');
+      const acct = text('account');
+      if (acct) named.set(acct, (named.get(acct) ?? 0) + 1);
+      const given: NonNullable<ReadRow['given']> = {};
+      if (text('merchant')) given.payee = text('merchant');
+      if (text('category')) given.category = text('category');
+      if (text('note') && col.note !== col.desc) given.note = text('note');
+      if (/^(yes|y|true|1|self)$/i.test(text('transfer'))) given.transfer = true;
       out.push({
         date,
         description,
@@ -270,7 +351,8 @@ export function readTable(rows: string[][], around = ''): ReadStatement {
         amountMinor: amount,
         direction,
         balanceMinor: bal ? signed(bal, facts.card) : null,
-        ...refOf(at(r, 'ref'), description),
+        ...refOf(at(r, 'ref'), `${description} ${text('note')}`),
+        ...(Object.keys(given).length ? { given } : {}),
       });
     }
   }
@@ -279,13 +361,16 @@ export function readTable(rows: string[][], around = ''): ReadStatement {
   const asc = out.filter((r, i) => i > 0 && r.date > out[i - 1]!.date).length;
   if (desc > asc) out.reverse();
   const rowsOut = out.map((r, n) => {
-    const payee = cleanMerchant(narrationPayee(r.description)).merchant || r.description;
+    const payee = r.given?.payee || cleanMerchant(narrationPayee(r.description)).merchant || r.description;
     return { ...r, n, payee, ref: r.ref, refType: r.refType };
   });
+  const account = [...named].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
   return {
-    kind: facts.card ? 'card' : 'bank',
-    institution: facts.institution,
-    last4: facts.last4,
+    kind: facts.card || /\bcard\b/i.test(account) ? 'card' : 'bank',
+    // a column that names the account beats the words around the table
+    institution: bankInText(account) ?? facts.institution,
+    last4: /(\d{4})\D*$/.exec(account)?.[1] ?? facts.last4,
+    holder: facts.holder,
     from: facts.from ?? rowsOut[0]?.date ?? null,
     to: facts.to ?? rowsOut.at(-1)?.date ?? null,
     openingMinor: opening,
@@ -302,26 +387,53 @@ function signed(a: { minor: number; dr: boolean | null }, card: boolean): number
   return a.dr === true || a.minor < 0 ? -v : v;
 }
 
-/** A PDF's lines → the table under its header, the header's columns deciding where each cell belongs. */
-export function readPdfLines(lines: TextItem[][]): ReadStatement {
-  let head = -1;
-  let col: Partial<Record<Col, number>> | null = null;
+const PAGE_LINE = /\bpage \d+( of \d+)?\b/i;
+const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+
+/**
+ * A PDF's lines → the table under its header, the header's columns deciding where each cell belongs. A payment often
+ * takes several lines, and banks print its date on the first of them (HDFC) or on the last (Axis): the space between
+ * lines says which payment a line belongs to, so a name never lands on its neighbour.
+ */
+export function readPdfLines(lines: TextItem[][], opts: Omit<ReadOptions, 'after'> = {}): ReadStatement {
+  let head = opts.columns?.header ?? -1;
+  let col: Partial<Record<Col, number>> | null = opts.columns?.cols ?? null;
   for (let i = 0; i < lines.length && !col; i++) {
     col = headerOf(lines[i]!.map((c) => c.text));
     if (col) head = i;
   }
-  if (!col) return readTable([], lines.map((l) => l.map((c) => c.text).join(' ')).join('\n'));
+  const words = (l: TextItem[]) => l.map((c) => c.text).join(' ');
+  if (!col || !lines[head]) return readTable([], lines.map(words).join('\n'), { fileName: opts.fileName });
+  const cols = col;
   const header = lines[head]!;
   const centre = (c: TextItem) => c.x + c.w / 2;
+  const over = (h: { x: number; w: number }, c: TextItem) =>
+    Math.min(h.x + h.w, c.x + c.w) - Math.max(h.x, c.x);
+  // a heading may be centred over a wide column: how far the column really reaches is what sits under its heading
+  // (measured on the payments' own lines: a disclaimer runs across everything)
+  const dated = lines.slice(head + 1).filter((l) => l.some((c) => statementDate(c.text)));
+  const reach = header.map((h) => {
+    let from = h.x;
+    let to = h.x + h.w;
+    for (const l of dated)
+      for (const c of l)
+        if (over(h, c) > 0 && header.filter((o) => over(o, c) > 0).length === 1) {
+          from = Math.min(from, c.x);
+          to = Math.max(to, c.x + c.w);
+        }
+    return { x: from, w: to - from };
+  });
   const place = (line: TextItem[]): string[] => {
     const cells = header.map(() => '');
     for (const c of line) {
-      // the header cell it sits under: overlapping, else the nearest
+      // the header cell it sits under; else the column it is within; else the nearest
       let best = 0;
       let score = -Infinity;
       header.forEach((h, i) => {
-        const overlap = Math.min(h.x + h.w, c.x + c.w) - Math.max(h.x, c.x);
-        const s = overlap > 0 ? overlap : -Math.abs(centre(h) - centre(c));
+        const under = over(h, c);
+        const within = over(reach[i]!, c);
+        const s =
+          under > 0 ? 1e6 + under : within > c.w * 0.5 ? 1e3 + within : -Math.abs(centre(h) - centre(c));
         if (s > score) {
           score = s;
           best = i;
@@ -331,15 +443,105 @@ export function readPdfLines(lines: TextItem[][]): ReadStatement {
     }
     return cells;
   };
-  const before = lines.slice(0, head).map((l) => l.map((c) => c.text).join(' '));
-  const after: string[] = [];
-  const table: string[][] = [header.map((h) => h.text)];
-  for (const l of lines.slice(head + 1)) {
-    const cells = place(l);
-    table.push(cells);
-    if (!statementDate(cells[col.date!] ?? '')) after.push(l.map((c) => c.text).join(' '));
+
+  interface Line {
+    page: number;
+    y: number;
+    cells: string[];
+    text: string;
+    /** 'pay' starts (or ends) a payment; 'figure' and 'stop' part what is around them; 'more' belongs to a payment */
+    is: 'pay' | 'figure' | 'stop' | 'more';
   }
-  return readTable(table, [...before, ...after].join('\n'));
+  const headText = words(header).toLowerCase();
+  const body: Line[] = lines.slice(head + 1).map((l) => {
+    const cells = place(l);
+    const text = words(l);
+    const is = statementDate(cells[cols.date!] ?? '')
+      ? 'pay'
+      : text.toLowerCase() === headText || PAGE_LINE.test(text)
+        ? 'stop'
+        : FIGURE.test(text)
+          ? 'figure'
+          : 'more';
+    return { page: l[0]!.page, y: l[0]!.y, cells, text, is };
+  });
+  // runs of loose lines between two others, and which payment (by its place in `body`) each line goes to
+  const owner = new Map<number, number>();
+  const joins = (i: number) => (body[i] && body[i]!.is === 'pay' ? i : -1);
+  const runs: { from: number; to: number; up: number; down: number }[] = [];
+  for (let i = 0; i < body.length; i++) {
+    if (body[i]!.is !== 'more') continue;
+    let j = i;
+    while (body[j + 1]?.is === 'more' && body[j + 1]!.page === body[i]!.page) j++;
+    const same = (k: number) => (body[k]?.page === body[i]!.page ? joins(k) : -1);
+    runs.push({ from: i, to: j, up: same(i - 1), down: same(j + 1) });
+    i = j;
+  }
+  const gapsOf = (r: { from: number; to: number; up: number; down: number }) => {
+    const ys: number[] = [];
+    for (let k = r.up >= 0 ? r.up : r.from; k <= (r.down >= 0 ? r.down : r.to); k++) ys.push(body[k]!.y);
+    return ys.slice(1).map((y, k) => ys[k]! - y);
+  };
+  let above = 0;
+  let below = 0;
+  const inside: number[] = [];
+  const unclear: typeof runs = [];
+  for (const r of runs.filter((x) => x.up >= 0 && x.down >= 0)) {
+    const gaps = gapsOf(r);
+    const widest = Math.max(...gaps);
+    if (widest - Math.min(...gaps) < 1) {
+      unclear.push(r);
+      continue;
+    }
+    const cut = gaps.indexOf(widest);
+    inside.push(...gaps.filter((_, k) => k !== cut));
+    for (let k = r.from; k <= r.to; k++) owner.set(k, k - r.from < cut ? r.up : r.down);
+    above += cut;
+    below += r.to - r.from + 1 - cut;
+  }
+  const dateLast = below > above;
+  for (const r of unclear) for (let k = r.from; k <= r.to; k++) owner.set(k, dateLast ? r.down : r.up);
+  // a run with a payment on one side only: its own lines sit close; a footer or a disclaimer doesn't
+  const close = inside.length ? (sum(inside) / inside.length) * 1.5 : 16;
+  for (const r of runs.filter((x) => x.up < 0 !== x.down < 0)) {
+    if (r.down >= 0) {
+      // the first lines of a payment whose date comes last; or, dates first, the end of the one on the page before
+      const before = body.slice(0, r.from).findLastIndex((l) => l.is === 'pay');
+      if (dateLast || before < 0)
+        for (let k = r.to; k >= r.from && body[k]!.y - body[k + 1]!.y <= close; k--) owner.set(k, r.down);
+      else for (let k = r.from; k <= r.to; k++) owner.set(k, before);
+    } else if (!dateLast)
+      for (let k = r.from; k <= r.to && body[k - 1]!.y - body[k]!.y <= close; k++) owner.set(k, r.up);
+  }
+  const figures = new Set([cols.debit, cols.credit, cols.amount, cols.balance, cols.date, cols.type]);
+  const table: string[][] = [header.map((h) => h.text)];
+  const loose: string[] = [];
+  const parts = new Map<number, number[]>();
+  for (const [k, o] of owner) parts.set(o, [...(parts.get(o) ?? []), k]);
+  body.forEach((l, i) => {
+    if (l.is === 'figure') {
+      table.push(l.cells);
+      loose.push(l.text);
+    } else if (l.is === 'more' && !owner.has(i)) loose.push(l.text);
+    else if (l.is === 'pay') {
+      const all = [...(parts.get(i) ?? []), i].sort((a, b) => a - b).map((k) => body[k]!.cells);
+      table.push(
+        header.map((_, c) =>
+          figures.has(c)
+            ? l.cells[c] || (all.find((x) => x[c])?.[c] ?? '')
+            : all
+                .map((x) => x[c])
+                .filter(Boolean)
+                .join(' '),
+        ),
+      );
+    }
+  });
+  return readTable(table, lines.slice(0, head).map(words).join('\n'), {
+    after: loose.join('\n'),
+    fileName: opts.fileName,
+    columns: { header: 0, cols },
+  });
 }
 
 // ------------------------------------------------------------------ proving
@@ -539,6 +741,8 @@ export const SUGGESTIONS = [
   'spend',
   'came-in',
   'transfer',
+  /** to or from someone else: kept, never counted (spec 0037 §3) */
+  'person',
   'card-bill',
   'atm',
   'refund',
@@ -555,6 +759,9 @@ export interface Suggestion {
   category: string | null;
 }
 
+/** Money that only moves: it stays in ORVYN and never counts as spending or income. */
+export const MOVES: readonly string[] = ['transfer', 'person', 'card-bill', 'atm'];
+
 /** What a new row most likely is, with the reason in words. `ownDigits`: last digits of the person's other accounts. */
 export function suggestRow(r: ReadRow, kind: 'bank' | 'card', ownDigits: string[] = []): Suggestion {
   const d = r.description;
@@ -562,11 +769,13 @@ export function suggestRow(r: ReadRow, kind: 'bank' | 'card', ownDigits: string[
   if (r.direction === 'debit') {
     if (
       kind === 'bank' &&
-      (/credit\s*card|\bcc\b.*(pay|bill)|card\s*(payment|bill)|billdesk.*card/i.test(d) ||
+      (/credit\s*card|\bcc\b.*(pay|bill)|card\s*(payment|bill)|billdesk.*card|\bcred(?: club)?\b(?!\s*adj)/i.test(
+        d,
+      ) ||
         (own && /card/i.test(d)))
     )
       return { kind: 'card-bill', why: 'Paid a card bill', category: null };
-    if (/\batm\b|cash\s*withdrawal|\bnwd\b|\bawd\b|cash wdl/i.test(d))
+    if (/\batm\b|cash\s*withdrawal|cash withdrawn|\bnwd\b|\bawd\b|cash wdl/i.test(d))
       return { kind: 'atm', why: 'Cash from an ATM: it moves to Cash', category: null };
     if (
       /interest|finance\s*charge|late\s*(payment\s*)?fee|\b[ci]?gst\b|annual\s*fee|\bcharges?\b|cash\s*adv(ance)?\s*fee|\bpenal/i.test(
@@ -588,17 +797,18 @@ export function suggestRow(r: ReadRow, kind: 'bank' | 'card', ownDigits: string[
   }
   if (kind === 'card' && /payment\s*(received|thank)|thank\s*you|autopay|\bbbps\b|neft|imps|upi/i.test(d))
     return { kind: 'card-bill', why: 'A payment to this card', category: null };
-  if (/refund|reversal|reversed|cashback|chargeback/i.test(d))
+  if (/refund|reversal|reversed|cashback|chargeback|\bcradj\b|credit adjustment/i.test(d))
     return { kind: 'refund', why: 'Money given back', category: null };
   if (own) return { kind: 'transfer', why: `From my account ending ${own}`, category: null };
   return { kind: 'came-in', why: 'Came in', category: null };
 }
 
 /** The groups a person looks through (spec 0034 §7): what needs them first, what ORVYN already has last. */
-export type RowGroup = 'needs' | 'spend' | 'moved' | 'here' | 'left';
+export type RowGroup = 'needs' | 'spend' | 'income' | 'moved' | 'here' | 'left';
 export function groupOf(m: RowMatch, s: Suggestion, brokenAt: number | null, n: number): RowGroup {
   if (m.kind === 'same' || m.kind === 'likely') return 'here';
   if (m.kind === 'unsure' || n === brokenAt) return 'needs';
   if (s.kind === 'leave') return 'left';
-  return s.kind === 'spend' ? 'spend' : 'moved';
+  if (MOVES.includes(s.kind)) return 'moved';
+  return s.kind === 'came-in' || s.kind === 'refund' ? 'income' : 'spend';
 }

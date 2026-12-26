@@ -47,6 +47,8 @@ const DEFAULT_ROUTES: Record<string, string> = {
   'escalate.apply.job': STRONG,
   'escalate.apply.mail': STRONG,
   'money.reply': CHEAP, // one word in, one number out (spec 0007 C1)
+  'money.tidy': CHEAP, // shop names from a statement → a clean name and a category (spec 0037)
+  'money.columns': CHEAP, // which column is which, figures masked
 };
 
 /** Images are sent at most this big on the longest side: what the model reads best, at a fraction of the tokens. */

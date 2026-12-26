@@ -319,7 +319,8 @@ the card?". Offline works for everything except reading a statement.
 ## 14. Privacy and safety
 
 - SMS text stays on the phone. Statement files are read in memory and dropped, unless the person keeps them (encrypted).
-- Vault contents never reach the server in the clear, logs or AI. No AI reads statements or money messages.
+- Vault contents never reach the server in the clear, logs or AI. No AI reads money messages; on
+  statements it only names shops the rules can't (spec 0037, ADR-0033).
 - ORVYN records money. It never moves it. Every automatic join, link and learning can be undone.
 - Logs carry counts and ids only: no payee, amount or digits.
 

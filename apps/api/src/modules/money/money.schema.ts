@@ -205,7 +205,7 @@ export const moneyMerchantRules = pgTable(
     merchantKey: text('merchant_key').notNull(),
     merchant: text('merchant').notNull(),
     /** 'ask': the person removed what was learned — ask again, and don't file it from history either */
-    action: text('action', { enum: ['category', 'transfer', 'ignore', 'ask'] }).notNull(),
+    action: text('action', { enum: ['category', 'transfer', 'person', 'ignore', 'ask'] }).notNull(),
     categoryId: uuid('category_id'),
     hits: integer('hits').notNull().default(1),
     always: boolean('always').notNull().default(false),

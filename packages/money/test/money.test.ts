@@ -108,7 +108,7 @@ Generated on 18/11/26`;
       parseStatement(
         'Txn Date,Description,Ref No./Cheque No.,Debit,Credit,Balance\n17 Nov 2026,TO TRANSFER-UPI/DR/432167890123/CHAI POINT,,120.00,,5000',
       ).rows,
-    ).toHaveLength(0);
+    ).toMatchObject([{ date: '2026-11-17', amountMinor: 12000, direction: 'debit' }]); // "17 Nov 2026", as SBI prints it
     expect(statementDate('17-Nov-26')).toBe('2026-11-17');
     const signed = parseStatement('Date,Description,Amount\n2026-11-17,Netflix,-799\n2026-11-18,Refund,99.5');
     expect(signed.rows.map((r) => [r.direction, r.amountMinor])).toEqual([

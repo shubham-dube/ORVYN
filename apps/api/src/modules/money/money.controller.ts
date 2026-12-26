@@ -54,7 +54,7 @@ const ClaimAccount = z.object({ accountId: z.string().uuid() });
 /** "What was it?" answered in Money (spec 0034 §11): remember how this merchant is filed. */
 const Remember = z.object({
   merchant: z.string().trim().min(1).max(120),
-  action: z.enum(['category', 'transfer']),
+  action: z.enum(['category', 'transfer', 'person']),
   categoryId: z.string().uuid().nullable().optional(),
   always: z.boolean().default(false),
 });

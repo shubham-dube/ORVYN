@@ -49,26 +49,26 @@ Future<void> fileFromAsk(
   unawaited(HapticFeedback.selectionClick());
   final all = ref.read(transactionsProvider).value ?? const <TxItem>[];
   final batch = always ? _sameShop(t, unfiledPayments(all)) : [t];
-  final before = {for (final x in batch) x.id: (x.categoryId, x.transfer, x.reviewed)};
+  final before = {for (final x in batch) x.id: (x.categoryId, x.counted, x.reviewed)};
   final actions = ref.read(moneyActionsProvider);
   for (final x in batch) {
     await actions.update(
       x.id,
-      categoryId == null ? {'transfer': true, 'reviewed': true} : {'categoryId': categoryId, 'reviewed': true},
+      categoryId == null ? {'counted': false, 'reviewed': true} : {'categoryId': categoryId, 'reviewed': true},
     );
   }
   final shop = t.merchant.isEmpty ? 'it' : t.merchant;
   if (context.mounted) {
     Toaster.of(context).show(
-      categoryId == null ? 'Left out of spending' : 'Filed as ${categoryName ?? 'that'}',
+      categoryId == null ? 'Kept, not counted' : 'Filed as ${categoryName ?? 'that'}',
       body: always
           ? 'From now on $shop is filed this way.${batch.length > 1 ? ' ${batch.length - 1} earlier too.' : ''}'
           : null,
       low: true,
       action: 'Undo',
       onAction: () async {
-        for (final MapEntry(key: id, value: (cat, transfer, reviewed)) in before.entries) {
-          await actions.update(id, {'categoryId': cat, 'transfer': transfer, 'reviewed': reviewed});
+        for (final MapEntry(key: id, value: (cat, counted, reviewed)) in before.entries) {
+          await actions.update(id, {'categoryId': cat, 'counted': counted, 'reviewed': reviewed});
         }
       },
     );
@@ -77,7 +77,7 @@ Future<void> fileFromAsk(
   try {
     await ref.read(apiProvider).post<dynamic>('/money/rules', {
       'merchant': t.merchant,
-      'action': categoryId == null ? 'transfer' : 'category',
+      'action': categoryId == null ? 'person' : 'category',
       'categoryId': categoryId,
       'always': always,
     });

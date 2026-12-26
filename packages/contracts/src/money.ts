@@ -533,6 +533,8 @@ export const STATEMENT_ANSWERS = [
   'spend',
   'came-in',
   'transfer',
+  /** to or from someone else: kept, never counted (spec 0037) */
+  'person',
   'card-bill',
   'atm',
   'refund',
@@ -557,8 +559,20 @@ export interface StatementRowView {
     | { kind: 'same' | 'likely'; txId: string; why: string }
     | { kind: 'unsure'; txIds: string[]; why: string }
     | { kind: 'new' };
-  suggestion: { kind: (typeof STATEMENT_ANSWERS)[number]; why: string; category: string | null };
-  group: 'needs' | 'spend' | 'moved' | 'here' | 'left';
+  suggestion: {
+    kind: (typeof STATEMENT_ANSWERS)[number];
+    why: string;
+    /** the category's slug, for apps from before `categoryId` */
+    category: string | null;
+    categoryId: string | null;
+    /** what decided: how the person filed it before, a rule, the file itself, the AI, or nothing */
+    by: 'you' | 'rule' | 'file' | 'ai' | 'none';
+    /** false: it comes in marked "to check" unless the person answers */
+    sure: boolean;
+  };
+  /** what the payer wrote, cleaned */
+  note: string;
+  group: 'needs' | 'spend' | 'income' | 'moved' | 'here' | 'left';
 }
 
 export interface StatementRead {

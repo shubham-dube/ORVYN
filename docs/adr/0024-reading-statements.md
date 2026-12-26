@@ -1,6 +1,6 @@
 # ADR-0024: Statements are read on the server, in memory, by rules
 
-- Status: Accepted (D-0034-1)
+- Status: Accepted, amended by ADR-0033 (the AI may name unknown shops) (D-0034-1)
 - Date: 2026-12-22
 - Related: ADR-0004, ADR-0011, ADR-0021, spec 0034 §7
 

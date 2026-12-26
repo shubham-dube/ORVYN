@@ -2,6 +2,15 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-26 (tidy imports, spec 0037)
+
+| #        | Topic        | Decision                                                                                                          |
+| -------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| D-0037-1 | Cleaning     | ORVYN cleans a statement itself; raw text is never brought in as it is.                                           |
+| D-0037-2 | Transfers    | Money to me, from me to others and from others to me stays in ORVYN and never counts, unless I say so for a name. |
+| D-0037-3 | Default view | Payments list only what counts; the rest is one choice away.                                                      |
+| D-0037-4 | AI           | It may name and file shops the rules can't (ADR-0033, amends D-0034-4).                                           |
+
 ## Decided — 2026-12-24 (spec 0036, Apply)
 
 | #         | Topic            | Decision                                                                                                              |

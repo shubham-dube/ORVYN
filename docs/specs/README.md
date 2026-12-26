@@ -21,3 +21,4 @@
 | [0034-money-v3](0034-money-v3/spec.md)                                 | Money v3: what's in hand every day, cards, statements, daily history                 | Building, steps 1–6 built       |
 | [0035-ipo-v3](0035-ipo-v3/spec.md)                                     | IPO v3: people, money with people, allotment checks, month plan                      | Shipped (v0.2.18–v0.2.23)       |
 | [0036-apply](0036-apply/spec.md)                                       | Apply: job links filled in my own Chrome, sent by me or my rules                     | Approved; proof built           |
+| [0037-tidy-imports](0037-tidy-imports/spec.md)                         | Imports that clean names, file and leave transfers out by themselves                 | Built                           |
