@@ -59,7 +59,7 @@ test('an invited friend joins and sees only the modules they were given', async 
   await expect(friend.getByText(/invited you/)).toBeVisible();
   await signInWithEmail(friend, 'friend@example.test', path);
   await expect(friend.getByText('Tasks and calendar on one river of time')).toBeVisible();
-  await expect(friend.getByText('IPO desk')).toHaveCount(0);
+  await expect(friend.getByRole('link', { name: 'IPO', exact: true })).toHaveCount(0);
   await expect(friend.getByRole('link', { name: 'People' })).toHaveCount(0);
   // the server, not the UI, is the boundary: admin APIs refuse a member
   const token = await friend.evaluate(async () => {

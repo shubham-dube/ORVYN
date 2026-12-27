@@ -65,7 +65,7 @@ class PcEntry {
   final int? modified;
 }
 
-/// Pilot on the PC (spec 0037): what it was asked, what it does, and what it waits for.
+/// Pilot on the PC (spec 0038): what it was asked, what it does, and what it waits for.
 class PcPilot {
   PcPilot.fromJson(Map<String, dynamic> j)
     : status = j['status'] as String,

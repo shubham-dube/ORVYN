@@ -1,4 +1,4 @@
-//! Pilot's eyes and hands on Windows (spec 0037). What is in a window comes from UI Automation, all of it in one call.
+//! Pilot's eyes and hands on Windows (spec 0038). What is in a window comes from UI Automation, all of it in one call.
 use std::cell::RefCell;
 use std::io::Read;
 use std::os::windows::process::CommandExt;

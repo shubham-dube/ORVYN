@@ -39,7 +39,8 @@ export function FileAsk() {
   if (waiting.length === 0) return null;
   const usable = categories.filter((c) => !c.archived);
 
-  const file = async (t: Transaction, c: Category | null) => {
+  const file = async (t: Transaction, c: Category | 'transfer' | 'person') => {
+    const cat = typeof c === 'string' ? null : c;
     const sticks = always.has(t.id);
     const key = merchantKey(t.merchant);
     const batch =
@@ -48,17 +49,22 @@ export function FileAsk() {
       id: x.id,
       categoryId: x.categoryId,
       transfer: x.transfer,
+      counted: x.counted,
       reviewed: x.reviewed,
     }));
     for (const x of batch) {
       await updateTransaction(
         x.id,
-        c ? { categoryId: c.id, reviewed: true } : { transfer: true, reviewed: true },
+        cat
+          ? { categoryId: cat.id, reviewed: true }
+          : c === 'person'
+            ? { counted: false, reviewed: true }
+            : { transfer: true, reviewed: true },
       );
     }
     const shop = t.merchant || 'it';
     toast({
-      title: c ? `Filed as ${c.name}` : 'Left out of spending',
+      title: cat ? `Filed as ${cat.name}` : 'Kept, not counted',
       body: sticks
         ? `From now on ${shop} is filed this way.${batch.length > 1 ? ` ${batch.length - 1} earlier too.` : ''}`
         : undefined,
@@ -76,8 +82,8 @@ export function FileAsk() {
       method: 'POST',
       body: {
         merchant: t.merchant,
-        action: c ? 'category' : 'transfer',
-        categoryId: c?.id ?? null,
+        action: cat ? 'category' : c,
+        categoryId: cat?.id ?? null,
         always: sticks,
       },
     }).catch(() => {});
@@ -149,7 +155,8 @@ export function FileAsk() {
                   value=""
                   onChange={(e) => {
                     const c = usable.find((x) => x.id === e.target.value);
-                    if (e.target.value === 'transfer') void file(t, null);
+                    if (e.target.value === 'transfer' || e.target.value === 'person')
+                      void file(t, e.target.value);
                     else if (c) void file(t, c);
                   }}
                   className="h-8 rounded-[10px] border border-orv-line bg-transparent px-2 text-[13px] text-orv-text2"
@@ -162,7 +169,10 @@ export function FileAsk() {
                         {c.name}
                       </option>
                     ))}
-                  <option value="transfer">Not spending (a transfer)</option>
+                  <optgroup label="Doesn’t count">
+                    <option value="person">With a person</option>
+                    <option value="transfer">Between my accounts</option>
+                  </optgroup>
                 </select>
               </div>
               {t.merchant ? (

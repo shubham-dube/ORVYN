@@ -54,7 +54,7 @@ const ClaimAccount = z.object({ accountId: z.string().uuid() });
 /** "What was it?" answered in Money (spec 0034 §11): remember how this merchant is filed. */
 const Remember = z.object({
   merchant: z.string().trim().min(1).max(120),
-  action: z.enum(['category', 'transfer']),
+  action: z.enum(['category', 'transfer', 'person']),
   categoryId: z.string().uuid().nullable().optional(),
   always: z.boolean().default(false),
 });
@@ -462,6 +462,12 @@ export class MoneyController {
   @HttpCode(204)
   async answerPerson(@Auth() a: AuthContext, @Body(new ZodPipe(PersonMatchAnswer)) b: PersonMatchAnswer) {
     if (!(await this.peopleSvc.answer(a.userId, b))) throw notFound();
+  }
+
+  @Post('people/undo/:txId')
+  @HttpCode(204)
+  async undoPerson(@Auth() a: AuthContext, @Param('txId', ParseUUIDPipe) txId: string) {
+    if (!(await this.peopleSvc.undoFiled(a.userId, txId))) throw notFound();
   }
 
   @Get('people/rules')

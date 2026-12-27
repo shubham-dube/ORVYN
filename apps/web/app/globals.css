@@ -273,6 +273,13 @@ kbd.orv-kbd,
 [data-money-view] .mv-panel:nth-child(n + 4) {
   animation-delay: 140ms;
 }
+/* a line between rows, never above the first */
+.ipo-row + .ipo-row {
+  border-top: 1px solid var(--orv-line);
+}
+:not(.ipo-row) + .ipo-row-tight {
+  padding-top: 0;
+}
 [data-money-view] .orv-row-press {
   transition:
     background-color 140ms,
@@ -284,6 +291,7 @@ kbd.orv-kbd,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

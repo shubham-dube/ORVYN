@@ -2,15 +2,6 @@
 
 export type Stage = 'not_asked' | 'asked' | 'will_apply' | 'applied' | 'mandate' | 'out';
 
-export const STAGES: { key: Stage; label: string; hint: string }[] = [
-  { key: 'not_asked', label: 'Not asked', hint: 'in this IPO, not asked yet' },
-  { key: 'asked', label: 'Asked', hint: 'waiting for an answer' },
-  { key: 'will_apply', label: 'Will apply', hint: 'said yes · money to sort' },
-  { key: 'applied', label: 'Applied', hint: 'bid in · mandate to approve' },
-  { key: 'mandate', label: 'Mandate done', hint: 'all set' },
-  { key: 'out', label: 'Not applying', hint: 'can’t, no reply or missed' },
-];
-
 export const STATUS_WORD: Record<string, string> = {
   to_ask: 'To ask',
   asked: 'Asked',
@@ -114,12 +105,6 @@ export function preview(template: string, v: Record<string, string>) {
     .trim();
 }
 
-/** "applied 7 of 9" — and a warning when they missed the last one. */
-export function trackRecord(r: { applied: number; of: number; missed: number }) {
-  if (!r.of) return 'new to the Pool';
-  return `applied ${r.applied} of ${r.of}${r.missed ? ` · missed ${r.missed}` : ''}`;
-}
-
 /**
  * "Send ₹15,000" (spec 0035 §2): a UPI link that opens the person's UPI app with their UPI ID, the amount and a note
  * filled in. ORVYN never pays: the app asks for the PIN, and the bank's SMS that follows is matched (§4).
@@ -141,7 +126,7 @@ export function upiPayUrl(upi: string, name: string, amountMinor: number, note: 
 }
 
 export interface CheckView {
-  state: 'waiting' | 'found' | 'not_found' | 'failed' | 'needs_you' | 'no_id' | 'vault_only';
+  state: 'waiting' | 'found' | 'not_found' | 'failed' | 'captcha' | 'needs_you' | 'no_id' | 'vault_only';
   by: 'pan' | 'application' | null;
   source: string | null;
   appliedShares: number | null;
@@ -187,6 +172,8 @@ export function checkWords(
       return { text: 'Results not out yet: ORVYN checks again every 2 hours', tone: 'plain' };
     case 'failed':
       return { text: `Couldn’t reach ${from}: trying again in 2 hours`, tone: 'plain' };
+    case 'captcha':
+      return { text: `${from} asks a captcha: type it on the allotment page`, tone: 'warn' };
     case 'needs_you':
       return { text: `${from}’s page needs you: open it to check`, tone: 'warn' };
     case 'no_id':

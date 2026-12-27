@@ -1,12 +1,13 @@
 import type { SessionResponse } from '@orvyn/contracts';
 import { type Page, expect } from '@playwright/test';
 
-export const API = 'http://localhost:4100';
+export const API = `http://localhost:${process.env.E2E_API_PORT ?? '4100'}`;
+const WEB = `http://localhost:${process.env.E2E_WEB_PORT ?? '3100'}`;
 export const OWNER = 'owner@example.test';
 
 /** Signs in through the real email-code flow, reading the code from the API's dev mailbox. */
 export async function signInWithEmail(page: Page, email: string, path = '/sign-in', landsOn?: string) {
-  if (page.url() !== new URL(path, 'http://localhost:3100').toString()) await page.goto(path);
+  if (page.url() !== new URL(path, WEB).toString()) await page.goto(path);
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await expect(page.getByText('Check your inbox')).toBeVisible();

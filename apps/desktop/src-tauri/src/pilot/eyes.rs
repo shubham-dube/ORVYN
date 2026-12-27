@@ -1,4 +1,4 @@
-//! What is on the screen, as names and kinds of controls, and finding one again just before it is used (spec 0037).
+//! What is on the screen, as names and kinds of controls, and finding one again just before it is used (spec 0038).
 use super::plan::{short, Step};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

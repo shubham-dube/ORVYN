@@ -21,21 +21,6 @@ export function bookQuery(q: BookQuery): string {
   return s ? `?${s}` : '';
 }
 
-/** One line on what Confirm will do. */
-export function importLine(p: Pick<BookImportPreview, 'counts'>): string {
-  const c = p.counts;
-  const parts = [
-    `${c.add} to add`,
-    c.same ? `${c.same} already in the Book` : '',
-    c.skip ? `${c.skip} skipped` : '',
-  ].filter(Boolean);
-  const extra = [
-    c.newPeople ? `${c.newPeople} new ${c.newPeople === 1 ? 'person' : 'people'} (added as Quiet)` : '',
-    c.newIpos ? `${c.newIpos} IPO${c.newIpos === 1 ? '' : 's'} only you will see` : '',
-  ].filter(Boolean);
-  return `${parts.join(' · ')}${extra.length ? `. New: ${extra.join(', ')}.` : '.'}`;
-}
-
 async function withAuth(send: () => Promise<Response>) {
   let res = await send();
   if (res.status === 401 && (await refreshSession())) res = await send();

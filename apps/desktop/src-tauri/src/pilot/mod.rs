@@ -1,4 +1,4 @@
-//! Pilot (spec 0037, ADR-0033): I say what I want, and this PC does it. A wish either needs no AI (`reflex`) or goes to a
+//! Pilot (spec 0038, ADR-0034): I say what I want, and this PC does it. A wish either needs no AI (`reflex`) or goes to a
 //! model, which answers with a batch of steps. Each step is checked here against the real screen just before it is done.
 pub mod eyes;
 pub mod guard;

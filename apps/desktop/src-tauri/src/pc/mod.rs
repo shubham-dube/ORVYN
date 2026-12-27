@@ -55,7 +55,7 @@ pub enum Event {
     Sessions(usize),
 }
 
-/// Pilot (spec 0037), as a session reaches it.
+/// Pilot (spec 0038), as a session reaches it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "do", rename_all = "lowercase")]
 pub enum PilotAsk {

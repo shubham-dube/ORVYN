@@ -12,6 +12,7 @@ import { ChecksService } from './checks.service';
 import { SourcesService } from './sources.service';
 import { BookService } from './book.service';
 import { MonthService } from './month.service';
+import { ScreensService } from './screens.service';
 
 /** The IPO desk and the IPO Pool (spec 0010). Owns every ipo_* table. */
 @Module({
@@ -24,6 +25,7 @@ import { MonthService } from './month.service';
     SourcesService,
     MonthService,
     BookService,
+    ScreensService,
     {
       provide: IpoFeed,
       inject: [ENV],

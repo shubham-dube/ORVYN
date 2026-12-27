@@ -11,7 +11,7 @@ import {
   type SettleDirectRequest,
 } from '@orvyn/contracts';
 import { cleanMerchant, matchPeople, merchantKey, personKey } from '@orvyn/money';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { v7 } from 'uuid';
 import { badRequest, notFound } from '../../common/errors';
@@ -22,6 +22,7 @@ import type { AuthContext } from '../auth/auth.decorators';
 import { type NotifyAction, NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, SyncService } from '../sync/sync.service';
 import {
+  moneyAccounts,
   moneyMerchantRules,
   moneyPeople,
   moneyPeopleEntries,
@@ -426,6 +427,81 @@ export class PeopleService {
     if (!p) return false;
     if (a.always) await this.remember(ownerId, t, p.id);
     await this.file(ownerId, t, p);
+    return true;
+  }
+
+  /**
+   * Bank payments still waiting for "who was this?", and the ones filed with a person in the last days, for the
+   * Money with people screen (spec 0035 §12). Read from the questions asked, so nothing shows that wasn't asked.
+   */
+  async asks(ownerId: string) {
+    const since = new Date(this.now() - 14 * 86_400_000);
+    const [open, people, entries] = await Promise.all([
+      this.notify.waiting(ownerId, REF),
+      this.people(ownerId),
+      this.entries(ownerId),
+    ]);
+    const recent = entries.filter((e) => e.txId && !e.ipoEntryId && e.on > since);
+    const ids = [...new Set([...open.map((n) => n.ref!.slice(REF.length)), ...recent.map((e) => e.txId!)])];
+    if (!ids.length) return { waiting: [], filed: [] };
+    const txs = await this.payments(ownerId, ids);
+    const done = new Set(entries.map((e) => e.txId).filter(Boolean));
+    return {
+      waiting: open
+        .filter((n) => !n.dedupeKey?.endsWith(':filed'))
+        .flatMap((n) => {
+          const x = txs.find((y) => y.txId === n.ref!.slice(REF.length));
+          const pid = n.actions.find((a) => a.id.startsWith('p.'))?.id.slice(2);
+          const p = people.find((y) => y.id === pid);
+          return x && p && !done.has(x.txId) ? [{ ...x, person: p }] : [];
+        })
+        .sort((a, b) => b.at.getTime() - a.at.getTime()),
+      filed: recent
+        .flatMap((e) => {
+          const x = txs.find((y) => y.txId === e.txId);
+          const p = people.find((y) => y.id === e.personId);
+          return x && p ? [{ ...x, person: p, entry: e }] : [];
+        })
+        .sort((a, b) => b.at.getTime() - a.at.getTime())
+        .slice(0, 5),
+    };
+  }
+
+  /** Bank payments by id: who with, how much, when, and which bank said so. */
+  async payments(ownerId: string, ids: string[]) {
+    if (!ids.length) return [];
+    const txs = await this.db
+      .select({ t: moneyTransactions, bank: moneyAccounts.institution, name: moneyAccounts.name })
+      .from(moneyTransactions)
+      .leftJoin(
+        moneyAccounts,
+        and(eq(moneyAccounts.id, moneyTransactions.accountId), eq(moneyAccounts.ownerId, ownerId)),
+      )
+      .where(
+        and(
+          eq(moneyTransactions.ownerId, ownerId),
+          inArray(moneyTransactions.id, ids),
+          isNull(moneyTransactions.deletedAt),
+        ),
+      );
+    return txs.map((x) => ({
+      txId: x.t.id,
+      payee: x.t.merchant || cleanMerchant(x.t.rawMerchant).merchant || x.t.rawMerchant,
+      amountMinor: x.t.amountMinor,
+      currency: x.t.currency,
+      credit: x.t.direction === 'credit',
+      at: x.t.occurredAt,
+      bank: x.bank || x.name || null,
+      source: x.t.source as string,
+    }));
+  }
+
+  /** Undo from the app: the payment waits for a look again. */
+  async undoFiled(ownerId: string, txId: string): Promise<boolean> {
+    const t = await this.tx(ownerId, txId);
+    const e = (await this.entries(ownerId)).find((x) => x.txId === txId && !x.ipoEntryId);
+    if (!t || !e) return false;
+    await this.undo(ownerId, t, e.id);
     return true;
   }
 

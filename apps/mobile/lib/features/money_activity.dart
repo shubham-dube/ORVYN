@@ -260,6 +260,9 @@ String dayHeading(DateTime t, DateTime now, MaterialLocalizations loc) {
       'in' => t.credit,
       'check' => !t.reviewed,
       'mail' => t.seenIn.contains('email'),
+      // what counts or still waits for an answer, unless a search looks across everything (spec 0037 §5)
+      'counted' => allTime || datedQuery || (t.counted && !t.transfer) || !t.reviewed,
+      'moved' => allTime || datedQuery || (t.reviewed && (!t.counted || t.transfer)),
       _ when chip.startsWith('acct:') => t.accountId == chip.substring(5),
       _ => true,
     };

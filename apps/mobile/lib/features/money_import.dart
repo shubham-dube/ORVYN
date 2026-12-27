@@ -13,10 +13,13 @@ import '../design/toast.dart';
 import '../money/money.dart';
 import '../vault/vault.dart';
 import 'money_kit.dart';
+import 'money_ui.dart' show CategoryLook;
+import 'today_kit.dart' show PickOption, pickOne;
 
 /// Import statements on the phone (spec 0034 §7, boards PImport and PImportReview): pick PDFs, Excel or CSV files;
 /// each is read by the server, which says which account it is, whether it adds up and what is new. Then a review of
-/// only what needs the person, and one tap brings it in (and one tap takes it back).
+/// what is new, one group at a time (spec 0037): each row cleaned and filed, a change going to every payment with that
+/// name; and one tap brings it in (and one tap takes it back).
 
 typedef StatementFile = ({Uint8List bytes, String name});
 
@@ -58,7 +61,8 @@ const _vaultTitle = 'Statement password';
 
 /// The other answer offered beside a suggestion that needs the person (the same as the web).
 const _other = {
-  'came-in': ('transfer', 'Paid me back'),
+  'came-in': ('person', 'Paid me back'),
+  'person': ('spend', 'Spending'),
   'spend': ('leave', 'Not mine'),
   'atm': ('spend', 'Spending'),
   'transfer': ('spend', 'Spending'),
@@ -71,12 +75,20 @@ const kindLabels = {
   'spend': 'Spending',
   'came-in': 'Came in',
   'transfer': 'My transfer',
+  'person': 'With a person',
   'card-bill': 'Card bill',
   'atm': 'Move to Cash',
   'refund': 'Refund',
   'cost': 'Bank charge',
   'leave': 'Leave out',
 };
+
+/// The kinds that only move money: kept, never counted.
+const _moved = ['person', 'transfer', 'card-bill', 'atm'];
+
+/// "Axis ··4417": what the file says about its account; empty when it says nothing.
+String _printed(Map<String, dynamic> r) =>
+    [r['institution'] as String?, if (r['last4'] != null) '··${r['last4']}'].whereType<String>().join(' ');
 
 class _Item {
   _Item(this.file) : key = '${file.name}-${DateTime.now().microsecondsSinceEpoch}';
@@ -516,7 +528,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
     final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
     final imports = ref.watch(importsProvider).value ?? const <MoneyRow>[];
     final choices = [for (final c in (r['choices'] as List?) ?? const []) '$c'];
-    final accId = (r['accountId'] as String?) ?? _bestOf(choices, txs);
+    final accId = (r['accountId'] as String?) ?? (choices.length > 1 ? _bestOf(choices, txs) : null);
     final acc = accounts.where((a) => a.id == accId).firstOrNull;
     final rows = [for (final x in (r['rows'] as List?) ?? const []) x as Map<String, dynamic>];
     if (r['same'] == true) {
@@ -540,7 +552,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
         ),
       );
     }
-    final counts = {'needs': 0, 'spend': 0, 'moved': 0, 'here': 0, 'left': 0};
+    final counts = {'needs': 0, 'spend': 0, 'income': 0, 'moved': 0, 'here': 0, 'left': 0};
     for (final x in rows) {
       counts[x['group'] as String] = (counts[x['group'] as String] ?? 0) + 1;
     }
@@ -567,7 +579,7 @@ class _FileCardState extends ConsumerState<_FileCard> {
     final ok = proof?['ok'] as bool?;
     final secs = (it.ms / 1000).round().clamp(1, 999);
     final inst = r['institution'] as String?;
-    final last4 = r['last4'] as String?;
+    final printed = _printed(r);
     Widget check(bool? good, String text, String aside) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
@@ -606,9 +618,19 @@ class _FileCardState extends ConsumerState<_FileCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           check(
-            acc != null,
-            acc != null ? accountLabel(acc) : '${inst ?? 'Account'}${last4 != null ? ' ··$last4' : ''}',
-            acc != null ? (choices.length > 1 ? 'best match' : 'from the header') : 'pick one',
+            acc != null || printed.isNotEmpty,
+            acc != null && choices.isEmpty
+                ? accountLabel(acc)
+                : printed.isNotEmpty
+                ? printed
+                : (acc != null ? accountLabel(acc) : 'Account'),
+            r['accountId'] != null
+                ? 'from the header'
+                : choices.length > 1
+                ? 'check which'
+                : printed.isNotEmpty
+                ? 'new here'
+                : 'pick one',
           ),
           if (from != null && to != null)
             check(
@@ -622,12 +644,16 @@ class _FileCardState extends ConsumerState<_FileCard> {
             ),
           check(
             ok,
-            ok == false ? 'Doesn’t add up' : 'Adds up to the last rupee',
+            ok == false
+                ? 'Doesn’t add up'
+                : ok == true
+                ? 'Adds up to the last rupee'
+                : 'No balances in it to check',
             last != null ? 'ends ${money(_n(last['balanceMinor']))}' : '',
           ),
           check(
             counts['needs']! > 0 ? null : true,
-            '${counts['spend']! + counts['moved']!} new${counts['needs']! > 0 ? ', ${counts['needs']} need you' : ''}',
+            '${counts['spend']! + counts['income']! + counts['moved']!} new${counts['needs']! > 0 ? ', ${counts['needs']} need you' : ''}',
             '${counts['here']} already here',
           ),
           const SizedBox(height: 16),
@@ -642,8 +668,9 @@ class _FileCardState extends ConsumerState<_FileCard> {
 
 const _tabs = [
   ('needs', 'Needs you'),
-  ('spend', 'New spending'),
-  ('moved', 'Money moved'),
+  ('spend', 'Spending'),
+  ('income', 'Came in'),
+  ('moved', 'Doesn’t count'),
   ('here', 'Already here'),
   ('left', 'Left out'),
 ];
@@ -663,12 +690,10 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
   String? _tab;
   bool _busy = false;
   bool _picked = false;
-  late final _newName = TextEditingController(
-    text: widget.read['institution'] != null
-        ? '${widget.read['institution']}${widget.read['last4'] != null ? ' ··${widget.read['last4']}' : ''}'
-        : '',
-  );
-  final _keys = {for (final t in _tabs) t.$1: GlobalKey()};
+  late final _newName = TextEditingController(text: widget.read['institution'] != null ? _printed(widget.read) : '');
+
+  /// the last change, when it went to the other payments with that name too
+  ({int n, Map<String, Map<String, Object?>?> before})? _spread;
 
   @override
   void dispose() {
@@ -689,12 +714,90 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     final r = await ref.read(apiProvider).post<Map<String, dynamic>>('/money/statements/${_read['importId']}/account', {
       'accountId': id,
     });
-    if (mounted) setState(() => _read = r);
+    // what the file itself said stays
+    if (mounted) {
+      setState(
+        () => _read = {
+          ...r,
+          for (final k in const ['institution', 'choices', 'accountId']) k: _read[k],
+        },
+      );
+    }
   }
 
   void _set(int n, Map<String, Object?>? a) {
     unawaited(HapticFeedback.selectionClick());
     setState(() => a == null ? _answers.remove('$n') : _answers['$n'] = a);
+  }
+
+  Map<String, Object?> _answerOf(Map<String, dynamic> r) =>
+      _answers['${r['n']}'] ??
+      {'kind': (r['suggestion'] as Map)['kind'], 'categoryId': (r['suggestion'] as Map)['categoryId']};
+  bool _sure(Map<String, dynamic> r) => (r['suggestion'] as Map)['sure'] != false || _answers.containsKey('${r['n']}');
+
+  /// What a row is, said once for every payment with that name.
+  void _answer(Map<String, dynamic> r, Map<String, Object?> a) {
+    unawaited(HapticFeedback.selectionClick());
+    final others = a['kind'] == 'leave'
+        ? const <Map<String, dynamic>>[]
+        : [
+            for (final x in _rows)
+              if (x['n'] != r['n'] &&
+                  x['payee'] == r['payee'] &&
+                  x['direction'] == r['direction'] &&
+                  (x['match'] as Map)['kind'] == 'new' &&
+                  x['group'] != 'needs')
+                x,
+          ];
+    setState(() {
+      _spread = others.isEmpty
+          ? null
+          : (n: _n(r['n']), before: {for (final x in others) '${x['n']}': _answers['${x['n']}']});
+      _answers['${r['n']}'] = a;
+      for (final x in others) {
+        _answers['${x['n']}'] = a;
+      }
+    });
+  }
+
+  void _onlyThis() => setState(() {
+    for (final MapEntry(key: n, value: a) in _spread!.before.entries) {
+      a == null ? _answers.remove(n) : _answers[n] = a;
+    }
+    _spread = null;
+  });
+
+  Future<void> _pick(Map<String, dynamic> r) async {
+    final credit = r['direction'] == 'credit';
+    final cats = [
+      for (final c in ref.read(categoriesProvider).value ?? const <CategoryItem>[])
+        if (!c.archived && c.kind == (credit ? 'income' : 'expense')) c,
+    ];
+    final now = _answerOf(r);
+    final v = await pickOne<String>(context, '${r['payee']} is', [
+      for (final c in cats) PickOption('c:${c.id}', c.name, icon: c.iconData, selected: now['categoryId'] == c.id),
+      for (final k in _moved)
+        if (!credit || k != 'atm')
+          PickOption(
+            k,
+            kindLabels[k]!,
+            sub: 'Doesn’t count',
+            icon: LucideIcons.arrowLeftRight,
+            selected: now['kind'] == k,
+          ),
+      PickOption('leave', 'Leave out', icon: LucideIcons.circleSlash, selected: now['kind'] == 'leave'),
+    ]);
+    if (v == null || !mounted) return;
+    final c = v.startsWith('c:') ? cats.firstWhere((x) => 'c:${x.id}' == v) : null;
+    _answer(
+      r,
+      c == null
+          ? {'kind': v, 'categoryId': null}
+          : {
+              'kind': credit ? (c.slug == 'refunds' ? 'refund' : 'came-in') : (c.slug == 'fees' ? 'cost' : 'spend'),
+              'categoryId': c.id,
+            },
+    );
   }
 
   Future<void> _bringIn() async {
@@ -753,7 +856,8 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     final txs = ref.watch(transactionsProvider).value ?? const <TxItem>[];
     if (!_picked && _read['accountId'] == null) {
       _picked = true;
-      final best = _bestOf(_choices, txs);
+      // one account of that bank with other digits: most likely another account, so a new one is offered first
+      final best = _choices.length > 1 ? _bestOf(_choices, txs) : null;
       if (best != null) WidgetsBinding.instance.addPostFrameCallback((_) => _choose(best));
     }
     final acc = accounts.where((a) => a.id == _accountId).firstOrNull;
@@ -762,21 +866,25 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     for (final r in rows) {
       (groups[r['group'] as String] ??= []).add(r);
     }
+    groups['spend']?.sort((a, b) {
+      int late(Map<String, dynamic> r) => (r['suggestion'] as Map)['sure'] == false ? 0 : 1;
+      return late(a) != late(b) ? late(a) - late(b) : _n(a['n']) - _n(b['n']);
+    });
     final needs = groups['needs'] ?? const [];
     final open = needs.where((r) => !_answers.containsKey('${r['n']}')).length;
+    final toAnswer = open + (groups['spend'] ?? const []).where((r) => !_sure(r)).length;
     final coming = rows
         .where((r) => r['group'] != 'here' && _kindOf(r) != 'leave' && _answers['${r['n']}']?['kind'] != 'join')
         .length;
     final inst = _read['institution'] as String?;
-    final last4 = _read['last4'] as String?;
-    final title = acc != null
-        ? accountLabel(acc)
-        : (inst != null ? '$inst${last4 != null ? ' ··$last4' : ''}' : '${_read['name']}');
+    final printed = _printed(_read);
+    final title = acc != null ? accountLabel(acc) : (_printed(_read).isNotEmpty ? _printed(_read) : '${_read['name']}');
     final from = _read['from'] as String?;
     final to = _read['to'] as String?;
     final last = rows.reversed.where((x) => x['balanceMinor'] != null).firstOrNull;
     final ok = (_read['proof'] as Map?)?['ok'] as bool?;
-    final firstTab = _tabs.where((t) => (groups[t.$1] ?? const []).isNotEmpty).firstOrNull?.$1;
+    final tab = _tab ?? _tabs.where((t) => (groups[t.$1] ?? const []).isNotEmpty).firstOrNull?.$1;
+    final cats = ref.watch(categoriesProvider).value ?? const <CategoryItem>[];
     final bottom = MediaQuery.paddingOf(context).bottom;
     final byId = {for (final t in txs) t.id: t};
     String txLabel(String id) {
@@ -787,24 +895,40 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     }
 
     Widget section(String key, List<Widget> children) =>
-        Column(key: _keys[key], crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        Column(key: ValueKey(key), crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     Widget listRow(Map<String, dynamic> r, Widget? control) => MRow(
       title: '${r['payee']}',
-      sub: '${_day(r['date'] as String)}${control == null ? '. ${(r['suggestion'] as Map)['why']}' : ''}',
+      sub: [
+        _day(r['date'] as String),
+        if (control == null)
+          '${(r['match'] as Map)['why'] ?? (r['suggestion'] as Map)['why']}'
+        else if ('${r['note'] ?? ''}'.isNotEmpty)
+          '${r['note']}',
+      ].join('. '),
       value: '${r['direction'] == 'credit' ? '+' : '−'}${money(_n(r['amountMinor']))}',
       valueColour: r['direction'] == 'credit' ? l.c.success : null,
       trailing: control,
     );
-    Widget kindPick(Map<String, dynamic> r) => Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: PopupMenuButton<String>(
-        tooltip: '${r['payee']} is',
-        initialValue: _kindOf(r),
-        onSelected: (k) => _set(_n(r['n']), {'kind': k}),
-        itemBuilder: (_) => [for (final e in kindLabels.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
-        child: MPill(kindLabels[_kindOf(r)] ?? _kindOf(r), icon: LucideIcons.chevronDown),
-      ),
-    );
+    Widget kindPick(Map<String, dynamic> r) {
+      final a = _answerOf(r);
+      final kind = '${a['kind']}';
+      final cat = cats.where((c) => c.id == a['categoryId']).firstOrNull;
+      final text = _moved.contains(kind) || kind == 'leave'
+          ? kindLabels[kind]!
+          : cat?.name ?? (r['direction'] == 'credit' ? 'Income' : 'Pick what for');
+      return Padding(
+        padding: const EdgeInsets.only(left: 10),
+        child: Semantics(
+          button: true,
+          label: '${r['payee']} is $text',
+          excludeSemantics: true,
+          child: Press(
+            onTap: () => _pick(r),
+            child: MPill(text, icon: LucideIcons.chevronDown, tone: _sure(r) ? 'neutral' : 'warning'),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: l.c.bg,
@@ -848,10 +972,16 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                     ],
                   ),
                 ),
-                if (_accountId == null || _choices.length > 1)
+                if (_read['accountId'] == null)
                   Panel(
-                    title: 'Which account is it?',
-                    sub: _choices.isNotEmpty ? 'It could be one of these.' : 'ORVYN couldn’t tell from the file.',
+                    title: printed.isEmpty || _choices.length > 1 ? 'Which account is it?' : '$printed is new here',
+                    sub: _choices.length > 1
+                        ? 'It could be one of these.'
+                        : _choices.isNotEmpty
+                        ? 'Bringing it in adds it. Pick yours if it’s the same one.'
+                        : printed.isNotEmpty
+                        ? 'Bringing it in adds the account.'
+                        : 'The file doesn’t say.',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -871,9 +1001,9 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                               a.id == _accountId ? LucideIcons.circleCheck : LucideIcons.circle,
                               color: a.id == _accountId ? l.c.accentFill : l.c.text3,
                             ),
-                            onTap: () => _choose(a.id),
+                            onTap: () => _choose(a.id == _accountId ? null : a.id),
                           ),
-                        if (_choices.isEmpty) ...[
+                        if (_accountId == null) ...[
                           const SizedBox(height: 8),
                           TextField(
                             controller: _newName,
@@ -895,27 +1025,17 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                             padding: const EdgeInsets.only(right: 8, bottom: 12),
                             child: Semantics(
                               button: true,
-                              selected: (_tab ?? firstTab) == t.$1,
+                              selected: tab == t.$1,
                               label: t.$2,
                               excludeSemantics: true,
                               child: Press(
-                                onTap: () {
-                                  setState(() => _tab = t.$1);
-                                  final c = _keys[t.$1]!.currentContext;
-                                  if (c != null) {
-                                    Scrollable.ensureVisible(
-                                      c,
-                                      duration: OrvTokens.durationBase,
-                                      curve: Curves.easeOut,
-                                    );
-                                  }
-                                },
+                                onTap: () => setState(() => _tab = t.$1),
                                 child: AnimatedContainer(
                                   duration: OrvTokens.durationFast,
                                   padding: const EdgeInsets.symmetric(horizontal: 18),
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: (_tab ?? firstTab) == t.$1 ? l.c.inverse : l.c.sunken,
+                                    color: tab == t.$1 ? l.c.inverse : l.c.sunken,
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   child: Text(
@@ -923,7 +1043,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                                     style: OrvText.body(l).copyWith(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w500,
-                                      color: (_tab ?? firstTab) == t.$1 ? l.c.onInverse : l.c.text2,
+                                      color: tab == t.$1 ? l.c.onInverse : l.c.text2,
                                     ),
                                   ),
                                 ),
@@ -933,7 +1053,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                     ],
                   ),
                 ),
-                if (needs.isNotEmpty)
+                if (tab == 'needs')
                   section('needs', [
                     for (final r in needs)
                       () {
@@ -997,23 +1117,37 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                       }(),
                   ]),
                 for (final (key, title, note) in const [
-                  ('spend', 'New spending', 'Filed like before. Change any that’s wrong.'),
-                  ('moved', 'Money moved', 'None of these count as spending or income.'),
+                  ('spend', 'Spending', 'Change one and every payment with that name follows.'),
+                  ('income', 'Came in', 'Change one and every payment with that name follows.'),
+                  ('moved', 'Doesn’t count', 'Kept, and in your balances. Never in spending or income.'),
                   ('here', 'Already here', 'The statement only confirms them. Nothing is added twice.'),
                   ('left', 'Left out', 'Never counted. You can still bring one in.'),
                 ])
-                  if ((groups[key] ?? const []).isNotEmpty)
+                  if (tab == key)
                     section(key, [
                       Panel(
                         title: title,
                         sub: note,
                         child: Column(
                           children: [
-                            for (final r in groups[key]!)
+                            for (final r in groups[key] ?? const <Map<String, dynamic>>[]) ...[
                               Opacity(
-                                opacity: _kindOf(r) == 'leave' && key != 'left' ? 0.55 : 1,
+                                opacity:
+                                    (_kindOf(r) == 'leave' && key != 'left') ||
+                                        (_moved.contains(_kindOf(r)) && (key == 'spend' || key == 'income'))
+                                    ? 0.55
+                                    : 1,
                                 child: listRow(r, key == 'here' ? null : kindPick(r)),
                               ),
+                              if (_spread?.n == r['n'])
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text('And ${_spread!.before.length} more.', style: OrvText.small(l)),
+                                    TextButton(onPressed: _onlyThis, child: const Text('Only this one')),
+                                  ],
+                                ),
+                            ],
                           ],
                         ),
                       ),
@@ -1031,9 +1165,9 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (open > 0) ...[
+                if (toAnswer > 0) ...[
                   Text(
-                    '$open still to answer. If you leave them, they come in marked “to check”.',
+                    '$toAnswer still to answer. If you leave them, they come in marked “to check”.',
                     style: OrvText.small(l).copyWith(fontSize: 15, height: 1.45),
                   ),
                   const SizedBox(height: 12),

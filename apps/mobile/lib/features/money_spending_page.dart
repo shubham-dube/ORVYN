@@ -17,6 +17,7 @@ import 'money_kit.dart';
 import 'money_ui.dart' show CategoryLook, pickMonth;
 import 'payment_sheet.dart' show openPayment;
 import 'sheets.dart' show showGlassSheet;
+import 'today_kit.dart' show PickOption, pickOne;
 
 /// Spending (board PSpending): what went out this month against the last, what came in and the cost of debt kept
 /// apart; where it went, by category against its budget; and the payments, by day. Search from the header finds any
@@ -33,6 +34,8 @@ String _prevMonth(String m) {
   final d = DateTime(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)) - 1);
   return monthKey(d);
 }
+
+const _views = {'counted': 'Counted', 'moved': 'Doesn’t count', 'all': 'All'};
 
 class SpendingPage extends ConsumerStatefulWidget {
   const SpendingPage({
@@ -60,6 +63,9 @@ class SpendingPage extends ConsumerStatefulWidget {
 
 class _SpendingPageState extends ConsumerState<SpendingPage> {
   bool _toCheck = false;
+
+  /// what is listed: only what counts, until asked otherwise (spec 0037 §5)
+  String _view = 'counted';
   int _shown = 30;
 
   @override
@@ -131,7 +137,7 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
     // payments: the month, or what the search asks for ("swiggy", ">500", "food dec", "from mail")
     final q = widget.search.text.trim().toLowerCase();
     final query = parseMoneyQuery(widget.search.text, MoneyQueryContext.of(now, cats, accounts));
-    final found = activityRows(txs: txs, query: query, chip: _toCheck ? 'check' : 'all', month: month);
+    final found = activityRows(txs: txs, query: query, chip: _toCheck ? 'check' : _view, month: month);
     final list = found.list;
     var out = 0, inn = 0;
     for (final t in list) {
@@ -317,6 +323,43 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
           aside: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (!_toCheck && q.isEmpty) ...[
+                Semantics(
+                  button: true,
+                  label: 'Show payments: ${_views[_view]}',
+                  excludeSemantics: true,
+                  child: Press(
+                    key: const Key('money-view'),
+                    onTap: () async {
+                      final v = await pickOne<String>(context, 'Show payments', [
+                        for (final e in _views.entries) PickOption(e.key, e.value, selected: e.key == _view),
+                      ]);
+                      if (v != null && mounted) setState(() => _view = v);
+                    },
+                    child: Container(
+                      height: 32,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: l.c.lineStrong),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _views[_view]!,
+                            style: OrvText.body(l).copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(LucideIcons.chevronDown, size: 14, color: l.c.text2),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               if (toCheck > 0 || _toCheck) ...[
                 Semantics(
                   button: true,
@@ -419,7 +462,7 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                   child: Text(
                     q.isNotEmpty || _toCheck
                         ? 'Nothing matches. Clear a filter to see more.'
-                        : 'No payments this month.',
+                        : (_view == 'counted' ? 'Nothing counted this month.' : 'No payments this month.'),
                     style: OrvText.small(l),
                   ),
                 ),
@@ -434,7 +477,9 @@ class _SpendingPageState extends ConsumerState<SpendingPage> {
                     final acct = accounts.where((a) => a.id == t.accountId).firstOrNull;
                     final sources = capturedSources(t);
                     final what = t.transfer
-                        ? 'Moved'
+                        ? 'Between my accounts'
+                        : !t.counted && t.reviewed && t.refundOf == null
+                        ? 'Doesn’t count'
                         : t.refundOf != null
                         ? 'Refund'
                         : (cat?.name ?? (t.credit ? 'Came in' : 'No category'));

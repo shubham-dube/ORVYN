@@ -252,9 +252,12 @@ test('Workday: an account made with the Vault, my question, a worker killed in t
   let v = await run('/workday');
   expect(v).toMatchObject({ state: 'needs_me', need: 'vault' });
   // unlocking it is all it needs
-  expect(
-    await popup.evaluate((p) => chrome.runtime.sendMessage({ type: 'unlock', passphrase: p }), PASS),
-  ).toMatchObject({ ok: true });
+  const unlock = (p: string) =>
+    popup.evaluate((x) => chrome.runtime.sendMessage({ type: 'unlock', passphrase: x }), p);
+  // the Vault test, when it ran before, leaves its own passphrase
+  let opened = (await unlock(PASS)) as { ok?: boolean };
+  if (!opened.ok) opened = (await unlock('a brand new passphrase')) as { ok?: boolean };
+  expect(opened).toMatchObject({ ok: true });
   v = await until('/workday', ['needs_me', 'ready'], 90_000).then((x) =>
     x.need === 'vault'
       ? new Promise<ApplyView>((ok) =>
@@ -273,9 +276,9 @@ test('Workday: an account made with the Vault, my question, a worker killed in t
   });
 
   const vault = await popup.evaluate(() => chrome.runtime.sendMessage({ type: 'vault' }));
-  expect((vault as { ok: { logins: { username: string }[] } }).ok.logins).toMatchObject([
-    { username: 'asha@example.test' },
-  ]);
+  // other tests keep logins of their own there; this site has exactly one
+  const logins = (vault as { ok: { logins: { url: string; username: string }[] } }).ok.logins;
+  expect(logins.filter((l) => l.url === s.url)).toMatchObject([{ username: 'asha@example.test' }]);
   const typed = await sw.evaluate(() => (globalThis as unknown as { sent: string[] }).sent.join('\n'));
   expect(typed).toContain('workday');
   expect(typed).not.toMatch(/"password"/);

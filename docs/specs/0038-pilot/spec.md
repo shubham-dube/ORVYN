@@ -1,6 +1,6 @@
-# 0037 — Pilot: say it, and the PC does it
+# 0038 — Pilot: say it, and the PC does it
 
-Status: **Approved** 2026-12-25 · step 1 building · Builds on spec 0021 step 3, ADR-0019 and ADR-0033
+Status: **Approved** 2026-12-25 · step 1 building · Builds on spec 0021 step 3, ADR-0019 and ADR-0034
 
 ## Goal
 

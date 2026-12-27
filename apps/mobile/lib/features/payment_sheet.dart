@@ -61,6 +61,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   bool _busy = false;
   bool _noteOpen = false;
 
+  /// how it is filed, for the others with this name and the next ones too (spec 0037 §4)
+  bool _all = false;
+
   bool get _editing => widget.tx != null;
 
   @override
@@ -287,7 +290,11 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     if (_date.compareTo(dayKeyOf(now)) > 0) {
       return setState(() => _problem = 'That day hasn’t happened yet.');
     }
-    if (_kind == 'move' && (_accountId == null || _toAccountId == null || _accountId == _toAccountId)) {
+    // one that came from a statement may not say where it went; a new one must
+    if (_kind == 'move' &&
+        (_editing
+            ? _accountId != null && _accountId == _toAccountId
+            : _accountId == null || _toAccountId == null || _accountId == _toAccountId)) {
       return setState(() => _problem = 'Pick both accounts the money moved between.');
     }
     if ((_between == Between.theyOwe || _between == Between.iOwe) && _person.text.trim().isEmpty) {
@@ -338,8 +345,45 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         'reviewed': true,
       };
       if (_editing) {
+        final alike = _all && _refiled ? _alike() : const <TxItem>[];
+        final before = {
+          for (final t in alike)
+            t.id: {'categoryId': t.categoryId, 'counted': t.counted, 'transfer': t.transfer, 'reviewed': t.reviewed},
+        };
         await actions.update(widget.tx!.id, fields);
-        toaster.show('Saved', tone: ToastTone.success);
+        for (final t in alike) {
+          await actions.update(t.id, {
+            for (final k in const ['categoryId', 'counted', 'transfer', 'reviewed']) k: fields[k],
+          });
+        }
+        final name = _merchant.text.trim();
+        if (_all && _refiled) {
+          // the server files the next ones the same way; offline or refused, these are filed all the same
+          unawaited(
+            ref
+                .read(apiProvider)
+                .post<dynamic>('/money/rules', {
+                  'merchant': name,
+                  'action': _kind == 'move' ? 'transfer' : (_counted ? 'category' : 'person'),
+                  'categoryId': fields['categoryId'],
+                  'always': true,
+                })
+                .then((_) {}, onError: (Object _) {}),
+          );
+          toaster.show(
+            '${alike.length + 1} from $name filed',
+            body: 'The next ones too.',
+            tone: ToastTone.success,
+            action: alike.isEmpty ? null : 'Undo',
+            onAction: () async {
+              for (final MapEntry(key: id, value: was) in before.entries) {
+                await actions.update(id, was);
+              }
+            },
+          );
+        } else {
+          toaster.show('Saved', tone: ToastTone.success);
+        }
       } else {
         await actions.add(fields);
         toaster.show(
@@ -352,6 +396,29 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// How it is filed changed: offered to the others with this name.
+  bool get _refiled {
+    final t = widget.tx;
+    if (t == null || merchantKey(_merchant.text).isEmpty || _between != Between.none || t.iouId != null) return false;
+    final moved = _kind == 'move';
+    return (moved != t.transfer || (!moved && _counted != t.counted) || (!moved && _categoryId != t.categoryId)) &&
+        (moved || !_counted || _categoryId != null);
+  }
+
+  List<TxItem> _alike() {
+    final t = widget.tx!;
+    final key = merchantKey(_merchant.text);
+    return [
+      for (final x in ref.read(transactionsProvider).value ?? const <TxItem>[])
+        if (x.id != t.id &&
+            x.credit == t.credit &&
+            x.refundOf == null &&
+            x.iouId == null &&
+            merchantKey(x.merchant) == key)
+          x,
+    ];
   }
 
   /// Where this payment was seen ("Seen in SMS and mail, counted once", spec 0027 §B) and, for money in, the
@@ -648,6 +715,35 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                       ),
                   ],
                 ),
+                if (_editing && _refiled) ...[
+                  const SizedBox(height: 10),
+                  SheetCard(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(() {
+                                final n = _alike().length;
+                                final name = _merchant.text.trim();
+                                return n == 0 ? '$name from now on too' : 'The other $n from $name, and from now on';
+                              }(), style: OrvText.callout(l)),
+                            ),
+                            const SizedBox(width: 10),
+                            Switch(
+                              key: const Key('money-all-alike'),
+                              value: _all,
+                              onChanged: (v) => setState(() => _all = v),
+                              activeTrackColor: l.accent,
+                              inactiveTrackColor: l.c.line,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (_problem != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),

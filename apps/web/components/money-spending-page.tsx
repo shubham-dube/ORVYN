@@ -311,6 +311,8 @@ function Payments({
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [check, setCheck] = useState(false);
+  /** what is listed: only what counts, until asked otherwise (spec 0037 §5) */
+  const [view, setView] = useState<'counted' | 'moved' | 'all'>('counted');
   const [more, setMore] = useState(1);
   useEffect(() => {
     if (!search) return;
@@ -341,12 +343,18 @@ function Payments({
         (t) =>
           (q || check || monthOf(t.occurredAt, tz) === month) &&
           (cat === undefined || t.categoryId === cat) &&
+          // what waits for an answer is listed too; a search and "to check" look through everything
+          (q ||
+            check ||
+            view === 'all' ||
+            (view === 'counted') === (!t.reviewed || (t.counted && !t.transfer))) &&
           (!q || matchesQuery(t, q, tz)),
       ),
-    [transactions, toCheck, check, q, month, tz, cat],
+    [transactions, toCheck, check, q, month, tz, cat, view],
   );
   // a short list here, like the design; History has every day in full
   const filtered = check || !!q || cat !== undefined;
+  const moved = !check && !q && view === 'counted' && cat === undefined;
   const shown = list.slice(0, more === 1 && !filtered ? FIRST : 40 * more);
   const groups = useMemo(() => {
     const out: { day: string; items: Transaction[] }[] = [];
@@ -365,6 +373,18 @@ function Payments({
       title="Payments"
       aside={
         <>
+          {!check && !searching ? (
+            <select
+              aria-label="Show payments"
+              value={view}
+              onChange={(e) => setView(e.target.value as typeof view)}
+              className="h-8 rounded-[10px] border border-orv-line-strong bg-orv-surface px-2 text-[13px] font-medium"
+            >
+              <option value="counted">Counted</option>
+              <option value="moved">Doesn’t count</option>
+              <option value="all">All</option>
+            </select>
+          ) : null}
           {toCheck.length ? (
             <Btn size="sm" tone="soft" aria-pressed={check} onClick={() => setCheck((v) => !v)}>
               {check ? 'All payments' : `${toCheck.length} to check`}
@@ -440,7 +460,14 @@ function Payments({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium leading-[1.35]">{txName(t, c)}</span>
                     <span className="block truncate text-[13px] leading-[1.4] text-orv-text2">
-                      {[t.transfer ? 'Moved' : (c?.name ?? (t.reviewed ? 'Not filed' : 'To check')), a?.name]
+                      {[
+                        t.transfer
+                          ? 'Between my accounts'
+                          : !t.counted && t.reviewed
+                            ? 'Doesn’t count'
+                            : (c?.name ?? (t.reviewed ? 'Not filed' : 'To check')),
+                        a?.name,
+                      ]
                         .filter(Boolean)
                         .join(', ')}
                     </span>
@@ -465,7 +492,11 @@ function Payments({
         ))}
         {!list.length ? (
           <p className="text-[13px] text-orv-text2">
-            {filtered ? 'Nothing matches. Clear the search to see more.' : 'No payments this month yet.'}
+            {filtered
+              ? 'Nothing matches. Clear the search to see more.'
+              : moved
+                ? 'Nothing counted this month yet.'
+                : 'No payments this month yet.'}
           </p>
         ) : null}
       </div>

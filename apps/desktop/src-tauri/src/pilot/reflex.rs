@@ -1,4 +1,4 @@
-//! Wishes that need no AI (spec 0037): one clear thing, said plainly. Anything else is left to the planner.
+//! Wishes that need no AI (spec 0038): one clear thing, said plainly. Anything else is left to the planner.
 use super::eyes::{fold, Scene};
 use super::plan::{Act, Step};
 

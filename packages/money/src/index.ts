@@ -17,6 +17,7 @@ export * from './standing';
 export * from './days';
 export * from './sheet';
 export * from './statement';
+export * from './tidy';
 export * from './cards';
 export * from './card-share';
 export * from './spend-change';

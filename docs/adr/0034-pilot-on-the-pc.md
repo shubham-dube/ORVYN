@@ -1,8 +1,8 @@
-# ADR-0033: Pilot, an AI that works my PC, runs on the PC
+# ADR-0034: Pilot, an AI that works my PC, runs on the PC
 
 - Status: Accepted (the founder, 2026-12-25)
 - Date: 2026-12-25
-- Related: spec 0037; amends ADR-0010 (one AI gateway) and ADR-0019 / spec 0021 AC7 ("AI never runs a command")
+- Related: spec 0038; amends ADR-0010 (one AI gateway) and ADR-0019 / spec 0021 AC7 ("AI never runs a command")
 
 ## Context
 

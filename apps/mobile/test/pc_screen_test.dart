@@ -147,7 +147,7 @@ void main() {
     await tester.tap(find.text('Open'));
     await wait();
     expect(find.text('Live · encrypted'), findsOneWidget);
-    // Pilot first: spoken words, then a yes for what it asks about (spec 0037)
+    // Pilot first: spoken words, then a yes for what it asks about (spec 0038)
     h.spoken = 'send the note';
     await tester.tap(find.byTooltip('Speak'));
     await wait();

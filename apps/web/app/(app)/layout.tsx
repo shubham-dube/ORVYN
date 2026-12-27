@@ -158,7 +158,7 @@ const PLACES: Place[] = [
   { href: '/apply', label: 'Apply', icon: BriefcaseBusiness, module: 'jobs', group: 'Daily', needs: 'jobs' },
   { href: '/money', label: 'Money', icon: Wallet, module: 'money', group: 'Money', needs: 'money' },
   { href: '/split', label: 'Split', icon: Receipt, module: 'split', group: 'Money', needs: 'split' },
-  { href: '/ipo', label: 'IPO desk', icon: TrendingUp, module: 'ipo', group: 'Money', needs: 'ipo' },
+  { href: '/ipo', label: 'IPO', icon: TrendingUp, module: 'ipo', group: 'Money', needs: 'ipo' },
   { href: '/brief', label: 'Brief', icon: Sunrise, module: 'brief', group: 'Money', needs: 'brief' },
   { href: '/library', label: 'Library', icon: BookOpen, module: 'library', group: 'Keep', needs: 'library' },
   { href: '/vault', label: 'Vault', icon: KeyRound, module: 'vault', group: 'Keep', needs: 'vault' },

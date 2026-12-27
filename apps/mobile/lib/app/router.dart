@@ -3,11 +3,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/apply_screen.dart';
+import '../features/ipo/all.dart';
+import '../features/ipo/allot.dart';
+import '../features/ipo/book.dart';
+import '../features/ipo/contacts.dart';
+import '../features/ipo/desk.dart';
+import '../features/ipo/issue.dart';
+import '../features/ipo/month.dart';
+import '../features/ipo/people.dart';
+import '../features/ipo/settle.dart';
 import '../features/chat_screen.dart';
 import '../features/split_screen.dart';
-import '../features/ipo_book.dart' show IpoBookScreen;
-import '../features/ipo_decide.dart' show IpoMonthScreen;
-import '../features/ipo_screen.dart';
 import '../features/brief_screen.dart';
 import '../features/mail_screen.dart';
 import '../features/day_screen.dart';
@@ -99,14 +105,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => ApplyOneScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(path: '/ipo/month', builder: (_, _) => const IpoMonthScreen()),
-      GoRoute(path: '/ipo/book', builder: (_, _) => const IpoBookScreen()),
+      GoRoute(path: '/ipo/settle', builder: (_, _) => const IpoSettleScreen()),
+      GoRoute(path: '/ipo/contacts', builder: (_, _) => const IpoContactsScreen()),
+      GoRoute(path: '/ipo/all', builder: (_, _) => const IpoAllScreen()),
+      GoRoute(
+        path: '/ipo/book/import',
+        builder: (_, s) => IpoImportScreen(id: s.uri.queryParameters['id'] ?? ''),
+      ),
+      // links in notifications name a round; it lives on its IPO's page
       GoRoute(
         path: '/ipo/pool/rounds/:id',
-        builder: (_, s) => RoundScreen(id: s.pathParameters['id']!),
+        builder: (_, s) => IpoRoundLink(id: s.pathParameters['id']!),
       ),
       GoRoute(
-        path: '/ipo/:id',
-        builder: (_, s) => IpoDetailScreen(id: s.pathParameters['id']!),
+        path: '/ipo/:id/allotment',
+        builder: (_, s) => IpoAllotScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(path: '/gallery', builder: (_, _) => const GalleryScreen()),
       ShellRoute(
@@ -160,9 +173,34 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/ipo',
+            // links from before the People page
+            redirect: (_, s) => const ['people', 'pool'].contains(s.uri.queryParameters['tab']) ? '/ipo/people' : null,
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: IpoDeskScreen())),
+          ),
+          GoRoute(
+            path: '/ipo/people',
+            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: IpoPeopleScreen())),
+          ),
+          GoRoute(
+            path: '/ipo/book',
             pageBuilder: (_, s) => NoTransitionPage(
-              child: BackToHome(child: IpoScreen(pool: s.uri.queryParameters['tab'] == 'pool')),
+              child: BackToHome(
+                child: IpoBookScreen(
+                  // after an import it opens at the top, where Undo is
+                  key: ValueKey(s.uri.queryParameters['undo']),
+                  undo: s.uri.queryParameters['undo'],
+                  added: s.uri.queryParameters['added'],
+                ),
+              ),
             ),
+          ),
+          GoRoute(
+            path: '/ipo/people/:id',
+            builder: (_, s) => IpoPersonScreen(id: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/ipo/:id',
+            builder: (_, s) => IpoIssueScreen(id: s.pathParameters['id']!),
           ),
           GoRoute(
             path: '/brief',

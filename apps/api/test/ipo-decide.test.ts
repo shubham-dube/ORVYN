@@ -154,9 +154,11 @@ describe('decide: sources, research, estimate, worth it, the month (spec 0035 §
     });
     expect(d.estimate.gainPct).toBeCloseTo(16.1, 1);
     expect(d.estimate.inputs.market5d).toBeCloseTo(((105 - 101) / 101) * 100, 1);
-    // Worth it: three who'd be asked, two of them Ready
-    expect(d.worth.all.accounts).toBe(3);
-    expect(d.worth.ready.accounts).toBe(2);
+    // Worth it: me and three who'd be asked, two of them Ready; and what each number of accounts brings
+    expect(d.worth.all.accounts).toBe(4);
+    expect(d.worth.ready.accounts).toBe(3);
+    expect(d.worth.steps.map((x: any) => x.n)).toEqual([1, 2, 3, 4]);
+    expect(d.worth.steps[3].allotments).toBeCloseTo(d.worth.all.expectedAllotments, 1);
     expect(['all', 'ready']).toContain(d.worth.verdict);
     expect(d.worth.why).toMatch(/expected after costs|Ready only keeps/);
   });

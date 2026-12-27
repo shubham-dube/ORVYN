@@ -12,6 +12,7 @@ export * from './vault';
 export * from './assistant';
 export * from './brief';
 export * from './ipo';
+export * from './ipo-screens';
 export * from './chat';
 export * from './split';
 export * from './inbox';

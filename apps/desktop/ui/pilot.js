@@ -1,4 +1,4 @@
-// Pilot's box (spec 0037): a wish goes in, then the steps, the questions and the result are shown. Everything it shows is
+// Pilot's box (spec 0038): a wish goes in, then the steps, the questions and the result are shown. Everything it shows is
 // set as text: names on the screen come from other programs.
 (() => {
   const { invoke } = window.__TAURI__.core;

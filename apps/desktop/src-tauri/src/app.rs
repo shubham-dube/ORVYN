@@ -1103,7 +1103,7 @@ fn pc_end(w: tauri::WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-// ---------------------------------------------------------------- Pilot (spec 0037, ADR-0033)
+// ---------------------------------------------------------------- Pilot (spec 0038, ADR-0034)
 
 const PILOT_SHORTCUT: &str = "Ctrl+Alt+P";
 /// the box I write in, and the small one that shows how it goes

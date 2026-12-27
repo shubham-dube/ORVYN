@@ -66,7 +66,7 @@ export type PcDeckAsk =
   | { t: 'places' }
   | { t: 'openfile'; path: string };
 
-/** Pilot on the PC (spec 0037): what it was asked, what it does, and what it waits for. */
+/** Pilot on the PC (spec 0038): what it was asked, what it does, and what it waits for. */
 export interface PcPilot {
   status: 'idle' | 'thinking' | 'working' | 'paused' | 'allow' | 'asking' | 'done' | 'failed' | 'stopped';
   wish: string;

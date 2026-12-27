@@ -112,6 +112,24 @@ abstract final class OrvTokens {
     'cyan': OrvLabel(light: Color(0xFF0D7483), dark: Color(0xFF62CFDC)),
     'slate': OrvLabel(light: Color(0xFF5F5E5A), dark: Color(0xFFA09E99)),
   };
+  /// Chart colours: how far a round is, money locked, over what is held, gains and costs.
+  static const Map<String, OrvLabel> chart = {
+    'asked': OrvLabel(light: Color(0xFFA5A0F5), dark: Color(0xFF6E67D8)),
+    'out': OrvLabel(light: Color(0xFFCFCABF), dark: Color(0xFF4A4A55)),
+    'range': OrvLabel(light: Color(0xFFBFE6D3), dark: Color(0xFF1F5A42)),
+    'lockA': OrvLabel(light: Color(0xFFC9C5F7), dark: Color(0xFF4A44A0)),
+    'lockB': OrvLabel(light: Color(0xFFE4E2FB), dark: Color(0xFF332E6B)),
+    'skipA': OrvLabel(light: Color(0xFFBDB7AA), dark: Color(0xFF55545C)),
+    'skipB': OrvLabel(light: Color(0xFFDAD6CC), dark: Color(0xFF3A3A43)),
+    'over': OrvLabel(light: Color(0xFFAB4E0E), dark: Color(0xFFD9822B)),
+    'gain': OrvLabel(light: Color(0xFF0B7950), dark: Color(0xFF2E9E72)),
+    'cost': OrvLabel(light: Color(0xFFC9731A), dark: Color(0xFFE3A05E)),
+  };
+  /// Lettered tiles for people and companies, picked by name; white letters on each.
+  static const List<Color> avatarPeople = [Color(0xFF0D6470), Color(0xFF123F8C), Color(0xFF0B6E49), Color(0xFF7A2E12), Color(0xFFB3261E), Color(0xFFA8501C), Color(0xFF3F5E3A), Color(0xFF6B3FA0), Color(0xFF8A1F4D)];
+  static const List<Color> avatarCompanies = [Color(0xFF0F5F73), Color(0xFF6B4E16), Color(0xFF1B4F8C), Color(0xFF5B2A86), Color(0xFF0B6E49), Color(0xFF8A3B12)];
+  static const Color avatarUnknown = Color(0xFF5F5E5A);
+  static const Color avatarQuiet = Color(0xFF6C6963);
   /// Minutes after midnight at which each phase begins (clock fallback when sunrise is unknown).
   static const Map<OrvPhase, int> phaseStarts = {OrvPhase.dawn: 360, OrvPhase.day: 480, OrvPhase.dusk: 1140, OrvPhase.night: 1260};
   static const double radiusXs = 6;

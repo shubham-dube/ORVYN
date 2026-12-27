@@ -38,6 +38,9 @@ for (const [k, v] of Object.entries<Record<string, number>>(T.glass)) {
     `  --orv-glass-${k}-radius: ${v.radius}px;`,
   );
 }
+T.avatar.people.forEach((c: string, i: number) => css.push(`  --orv-avatar-person-${i}: ${c};`));
+T.avatar.companies.forEach((c: string, i: number) => css.push(`  --orv-avatar-company-${i}: ${c};`));
+css.push(`  --orv-avatar-unknown: ${T.avatar.unknown};`, `  --orv-avatar-quiet: ${T.avatar.quiet};`);
 for (const [k, v] of Object.entries(T.motion.duration)) css.push(`  --orv-duration-${k}: ${v}ms;`);
 for (const [k, v] of Object.entries(T.motion.easing)) css.push(`  --orv-ease-${kebab(k)}: ${v};`);
 css.push('}');
@@ -57,6 +60,9 @@ function phaseBlock(selector: string, phase: string): void {
   for (const k of modeKeys) css.push(`  --orv-${kebab(k)}: ${m[k]};`);
   css.push(
     ...Object.entries<Record<string, string>>(T.labels).map(([k, v]) => `  --orv-label-${k}: ${v[p.mode]};`),
+    ...Object.entries<Record<string, string>>(T.chart).map(
+      ([k, v]) => `  --orv-chart-${kebab(k)}: ${v[p.mode]};`,
+    ),
     `  --orv-accent: ${core[p.mode]};`,
     `  --orv-accent-from: ${core.from};`,
     `  --orv-accent-to: ${core.to};`,
@@ -154,6 +160,8 @@ export declare const tokens: {
   phases: Record<Phase, { mode: Mode; base: string; aurora: string[]; veil: string; starts: string }>;
   modules: Record<ModuleKey, { light: string; dark: string; from: string; to: string }>;
   labels: Record<LabelKey, { light: string; dark: string }>;
+  avatar: { people: string[]; companies: string[]; unknown: string; quiet: string };
+  chart: Record<string, { light: string; dark: string }>;
   glass: Record<'pane' | 'float' | 'halo', { blur: number; saturate: number; radius: number }>;
   radius: Record<string, number>;
   space: Record<string, number>;
@@ -254,6 +262,17 @@ for (const [k, a] of Object.entries<Record<string, string>>(T.labels)) {
   dart.push(`    '${k}': OrvLabel(light: ${dc(a.light!)}, dark: ${dc(a.dark!)}),`);
 }
 dart.push('  };');
+dart.push('  /// Chart colours: how far a round is, money locked, over what is held, gains and costs.');
+dart.push('  static const Map<String, OrvLabel> chart = {');
+for (const [k, a] of Object.entries<Record<string, string>>(T.chart)) {
+  dart.push(`    '${k}': OrvLabel(light: ${dc(a.light!)}, dark: ${dc(a.dark!)}),`);
+}
+dart.push('  };');
+dart.push('  /// Lettered tiles for people and companies, picked by name; white letters on each.');
+dart.push(`  static const List<Color> avatarPeople = [${T.avatar.people.map(dc).join(', ')}];`);
+dart.push(`  static const List<Color> avatarCompanies = [${T.avatar.companies.map(dc).join(', ')}];`);
+dart.push(`  static const Color avatarUnknown = ${dc(T.avatar.unknown)};`);
+dart.push(`  static const Color avatarQuiet = ${dc(T.avatar.quiet)};`);
 dart.push(
   '  /// Minutes after midnight at which each phase begins (clock fallback when sunrise is unknown).',
 );

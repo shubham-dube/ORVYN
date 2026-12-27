@@ -22,7 +22,7 @@ const WORDS: Record<PcPilot['status'], string> = {
 };
 const BUSY: PcPilot['status'][] = ['thinking', 'working', 'paused', 'allow', 'asking'];
 
-/** Pilot from here (spec 0037): say or write a wish; the PC does it, and asks before what can't be undone. */
+/** Pilot from here (spec 0038): say or write a wish; the PC does it, and asks before what can't be undone. */
 export function PilotPanel({
   link,
   view,

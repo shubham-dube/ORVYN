@@ -1,5 +1,5 @@
 //! What waits for a person's yes. Decided here by rules over the real control, window and command; the AI's own warning
-//! can only add to it (ADR-0033).
+//! can only add to it (ADR-0034).
 use super::eyes::{fold, Control, Scene};
 use super::plan::{Act, Risk, Step};
 

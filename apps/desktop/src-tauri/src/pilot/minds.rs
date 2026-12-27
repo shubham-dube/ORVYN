@@ -1,4 +1,4 @@
-//! The AIs Pilot can ask (ADR-0033): Anthropic, Gemini and OpenRouter, in that order, whichever have a key. Each keeps its
+//! The AIs Pilot can ask (ADR-0034): Anthropic, Gemini and OpenRouter, in that order, whichever have a key. Each keeps its
 //! own conversation, which only ever grows, so what was sent before is read from the provider's cache.
 use std::collections::HashMap;
 use std::sync::Mutex;

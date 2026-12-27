@@ -87,7 +87,7 @@ describe('reading a sheet (ADR-0029)', () => {
       Allotted: 'allotted',
       Profit: 'gain',
       Paid: 'settled',
-      Notes: null,
+      Notes: 'note',
     });
     const own = ['IPO', 'Person', 'Date', 'Lots', 'Applied (₹)', 'Allotted lots', 'Sold at (₹)', 'Price (₹)'];
     expect(Object.values(mapByHeaders(own))).toEqual([
@@ -171,6 +171,21 @@ describe('the Book (spec 0035 §10, AC8)', () => {
       'Priya',
     );
     expect((await api<BookView>(me, 'GET', '/ipo/book?year=2001')).body.rows).toEqual([]);
+    // what each person brought; whoever is Quiet now is marked
+    const quiet = async (way: string) => {
+      await api(me, 'PUT', `/ipo/pool/partners/${id.Priya}`, { name: 'Priya', way });
+      return (await api<BookView>(me, 'GET', '/ipo/book')).body.byPerson.map((p) => [
+        p.name,
+        p.rows,
+        p.allotted,
+        p.quiet,
+      ]);
+    };
+    expect(await quiet('quiet')).toEqual([
+      ['Ravi', 1, 1, false],
+      ['Priya', 1, 0, true],
+    ]);
+    expect((await quiet('ask'))[1]).toEqual(['Priya', 1, 0, false]);
   });
 
   it('export round-trips: importing my own export finds every row already in the Book', async () => {
@@ -180,9 +195,10 @@ describe('the Book (spec 0035 §10, AC8)', () => {
     const p = await upload(me, x.bytes, 'orvyn-ipo-book.xlsx');
     expect(p.status).toBe(200);
     expect(p.body.mappedBy).toBe('headers');
-    expect(p.body.counts).toEqual({ add: 0, same: 2, skip: 0, newPeople: 0, newIpos: 0 });
+    expect(p.body.counts).toMatchObject({ add: 0, same: 2, skip: 0, ask: 0, newPeople: 0, newIpos: 0 });
     expect((await api(me, 'POST', `/ipo/book/imports/${p.body.id}/confirm`)).body).toEqual({
       added: 0,
+      waiting: 0,
       same: 2,
       skipped: 0,
     });
@@ -210,12 +226,13 @@ describe('the Book (spec 0035 §10, AC8)', () => {
     });
     expect(imp.rows.map((r) => [r.ipo, r.person, r.issue, r.partner, r.action, r.why])).toEqual([
       ['Old Corp Ltd', 'Ravi', 'new', 'found', 'add', null],
-      ['Old Corp Limited', 'neha  sharma', 'new', 'new', 'add', null],
+      ['Old Corp Limited', 'neha  sharma', 'new', 'new', 'ask', 'New person?'],
       ['', 'Ravi', 'new', 'found', 'skip', 'No IPO name'],
       ['Old Corp', 'Ravi', 'new', 'found', 'skip', 'Already earlier in this sheet'],
       ['Nexa Industries', 'Ravi', 'found', 'found', 'same', 'Already in the Book: left as it is'],
     ]);
-    expect(imp.counts).toEqual({ add: 2, same: 1, skip: 2, newPeople: 1, newIpos: 1 });
+    expect(imp.counts).toMatchObject({ add: 1, ask: 1, same: 1, skip: 2, newPeople: 0, newIpos: 1 });
+    expect(imp.fits).toMatchObject({ Company: 100, Allotted: 100, Profit: 100 });
     // nothing yet
     expect((await api<BookView>(me, 'GET', '/ipo/book')).body.rows).toHaveLength(2);
     expect(await db.select().from(ipoIssues).where(eq(ipoIssues.name, 'Old Corp Ltd'))).toEqual([]);
@@ -238,9 +255,25 @@ describe('the Book (spec 0035 §10, AC8)', () => {
     expect(imp.rows[0]!.gainMinor).toBe(200_000);
   });
 
-  it('confirm adds only the new rows, as history: who holds what doesn’t move', async () => {
+  it('confirm brings in the ready rows; one that needs me waits, then comes in too', async () => {
+    expect((await api(me, 'POST', `/ipo/book/imports/${imp.id}/confirm`)).body).toEqual({
+      added: 1,
+      waiting: 1,
+      same: 1,
+      skipped: 2,
+    });
+    const left = (await api<BookImportPreview>(me, 'GET', `/ipo/book/imports/${imp.id}`)).body;
+    expect(left.rows.map((r) => [r.person, r.action, r.needs])).toEqual([['neha  sharma', 'ask', 'person']]);
+    const person = `/ipo/book/imports/${imp.id}/person`;
+    expect((await api(friend, 'PUT', person, { name: 'neha sharma', as: 'add' })).status).toBe(404);
+    const said = await api<BookImportPreview>(me, 'PUT', person, { name: 'neha  sharma', as: 'add' });
+    expect(said.body.rows[0]).toMatchObject({ action: 'add' });
+  });
+
+  it('it all comes in as history: who holds what doesn’t move', async () => {
     expect((await api(me, 'POST', `/ipo/book/imports/${imp.id}/confirm`)).body).toEqual({
       added: 2,
+      waiting: 0,
       same: 1,
       skipped: 2,
     });
@@ -322,7 +355,7 @@ describe('the Book (spec 0035 §10, AC8)', () => {
       ipo: 'Zeta Foods',
       person: 'Kiran Bedi-Rao',
       appliedMinor: 1_500_000,
-      action: 'add',
+      action: 'ask',
     });
     const sent = fake.calls.filter((c) => c.task === 'ipo.book.map').at(-1)!.text;
     expect(sent).toContain('"A"');

@@ -15,8 +15,12 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
+  ApplicationForSet,
   ApplicationNoSet,
   BookMappingSet,
+  BookPersonSet,
+  CaptchaAnswer,
+  CaptchaAsk,
   BookQuery,
   ApplicationUpdate,
   IpoSettings,
@@ -49,6 +53,7 @@ import { MineService } from './mine.service';
 import { ChecksService } from './checks.service';
 import { BookService } from './book.service';
 import { MonthService } from './month.service';
+import { ScreensService } from './screens.service';
 import { SourcesService } from './sources.service';
 
 const id = new ParseUUIDPipe();
@@ -66,7 +71,104 @@ export class IpoController {
     private readonly months: MonthService,
     private readonly researcher: SourcesService,
     private readonly books: BookService,
+    private readonly screens: ScreensService,
   ) {}
+
+  // ---------------------------------------------------------------- the screens (spec 0035 §12)
+
+  @Get('desk')
+  desk(@Auth() a: AuthContext) {
+    return this.screens.desk(a.userId);
+  }
+
+  @Get('people')
+  peopleList(@Auth() a: AuthContext) {
+    return this.screens.peopleList(a.userId);
+  }
+
+  @Get('people/:id')
+  person(@Auth() a: AuthContext, @Param('id', id) pid: string) {
+    return this.screens.person(a.userId, pid);
+  }
+
+  @Get('settle')
+  settleScreen(@Auth() a: AuthContext) {
+    return this.screens.settle(a.userId);
+  }
+
+  /** My round on this IPO's page; null without one. */
+  @Get('issues/:id/round')
+  async roundCard(@Auth() a: AuthContext, @Param('id', id) issueId: string) {
+    return { round: await this.screens.roundCard(a.userId, issueId) };
+  }
+
+  @Get('issues/:id/allotment')
+  allotment(@Auth() a: AuthContext, @Param('id', id) issueId: string) {
+    return this.screens.allotment(a.userId, issueId);
+  }
+
+  /** Check allotment now, for everyone still without a result (me alone when there's no round). */
+  @Post('issues/:id/allotment')
+  @HttpCode(200)
+  async checkAllotment(@Auth() a: AuthContext, @Param('id', id) issueId: string) {
+    await this.ipo.visible(a.userId, issueId);
+    if (!(await this.limiter.hit(`ipo:checks:${a.userId}`, 6, 3600)))
+      throw tooMany('Checked a lot this hour. ORVYN keeps checking every 2 hours by itself.');
+    await this.checks.runFor(a.userId, issueId);
+    return this.screens.allotment(a.userId, issueId);
+  }
+
+  /** The registrar's captcha for one person: its picture, for me to read. */
+  @Post('issues/:id/captcha')
+  @HttpCode(200)
+  async captcha(
+    @Auth() a: AuthContext,
+    @Param('id', id) issueId: string,
+    @Body(new ZodPipe(CaptchaAsk)) b: CaptchaAsk,
+  ) {
+    await this.ipo.visible(a.userId, issueId);
+    if (!(await this.limiter.hit(`ipo:captcha:${a.userId}`, 40, 3600))) throw tooMany();
+    return this.checks.captcha(a.userId, issueId, b.applicationId);
+  }
+
+  @Post('issues/:id/captcha/answer')
+  @HttpCode(200)
+  async answerCaptcha(
+    @Auth() a: AuthContext,
+    @Param('id', id) issueId: string,
+    @Body(new ZodPipe(CaptchaAnswer)) b: CaptchaAnswer,
+  ) {
+    await this.ipo.visible(a.userId, issueId);
+    if (!(await this.limiter.hit(`ipo:captcha:${a.userId}`, 40, 3600))) throw tooMany();
+    return this.checks.answerCaptcha(a.userId, issueId, b);
+  }
+
+  /** Someone applies for themselves: OK, or ask someone else in their place. */
+  @Post('pool/applications/:id/own-ok')
+  @HttpCode(200)
+  ownOk(@Auth() a: AuthContext, @Param('id', id) aid: string) {
+    return this.screens.ackOwn(a.userId, aid);
+  }
+
+  @Post('pool/applications/:id/instead')
+  @HttpCode(200)
+  instead(
+    @Auth() a: AuthContext,
+    @Param('id', id) aid: string,
+    @Body(new ZodPipe(z.object({ partnerId: z.string().uuid() }))) b: { partnerId: string },
+  ) {
+    return this.screens.instead(a.userId, aid, b.partnerId);
+  }
+
+  /** Applied for a backer with their money, or mine again (spec 0035 §3). */
+  @Put('pool/applications/:id/for')
+  setFor(
+    @Auth() a: AuthContext,
+    @Param('id', id) aid: string,
+    @Body(new ZodPipe(ApplicationForSet)) b: ApplicationForSet,
+  ) {
+    return this.pool.setFor(a.userId, aid, b.forPartnerId);
+  }
 
   // ---------------------------------------------------------------- the Book (spec 0035 §10, ADR-0029)
 
@@ -129,6 +231,16 @@ export class IpoController {
     return this.books.setMapping(a.userId, importId, b.mapping);
   }
 
+  /** Who a name in the sheet is: someone new, or this partner. */
+  @Put('book/imports/:id/person')
+  importPerson(
+    @Auth() a: AuthContext,
+    @Param('id', id) importId: string,
+    @Body(new ZodPipe(BookPersonSet)) b: BookPersonSet,
+  ) {
+    return this.books.setPerson(a.userId, importId, b);
+  }
+
   @Post('book/imports/:id/confirm')
   @HttpCode(200)
   confirmImport(@Auth() a: AuthContext, @Param('id', id) importId: string) {
@@ -143,14 +255,14 @@ export class IpoController {
 
   // ---------------------------------------------------------------- decide (spec 0035 §8)
 
-  /** Plan the month: this month's IPOs on one timeline, the peak and the card cash it needs. */
+  /** Plan the next 30 days (or a calendar month) on one timeline: the peak and the card cash it needs. */
   @Get('month')
-  month(@Auth() a: AuthContext, @Query('month') month?: string) {
-    const m =
-      month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-        ? month
-        : new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
-    return this.months.month(a.userId, m);
+  month(@Auth() a: AuthContext, @Query('month') month?: string, @Query('who') who?: string) {
+    return this.months.month(
+      a.userId,
+      month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined,
+      who === 'ready' ? 'ready' : 'all',
+    );
   }
 
   /** Research it now (the card is otherwise written once its prospectus is found, and again on its close day). */

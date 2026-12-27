@@ -1,4 +1,4 @@
-//! What the AI may ask for: a batch of steps, and what should happen after them (spec 0037).
+//! What the AI may ask for: a batch of steps, and what should happen after them (spec 0038).
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 

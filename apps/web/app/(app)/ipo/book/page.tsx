@@ -1,309 +1,282 @@
 'use client';
 
-import {
-  BOOK_FIELD_WORD,
-  BOOK_FIELDS,
-  BOOK_OUTCOMES,
-  type BookField,
-  type BookImportPreview,
-  type BookOutcome,
-  type BookQuery,
-  type BookRow,
-  type BookView,
-  formatMoney,
-} from '@orvyn/contracts';
-import { ArrowLeft, Download, Upload } from 'lucide-react';
+import type { BookQuery, BookRow, BookTotals, BookView } from '@orvyn/contracts';
+import { FileDown, FileUp } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, Glass, Sheet, SkeletonCards, useToast } from '@/components/ui/bits';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Act,
+  Card,
+  Chip,
+  Cols,
+  CompanyTile,
+  IpoFailed,
+  IpoLoading,
+  IpoPage,
+  IpoTabs,
+  Line,
+  Nothing,
+  PersonTile,
+  Stack,
+  Stats,
+  td,
+  th,
+} from '@/components/ipo/kit';
 import { MySaleSheet } from '@/components/my-sale';
-import { Button } from '@/components/ui/button';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { bookQuery, downloadBook, importLine, OUTCOME_WORD, sendSheet } from '@/lib/ipo-book';
+import { bookQuery, downloadBook, OUTCOME_WORD, sendSheet } from '@/lib/ipo-book';
+import { useDo, useIpo } from '@/lib/ipo-data';
+import { dayMonth, firstName, inr, today } from '@/lib/ipo-look';
+import { useSession } from '@/lib/session';
 
-const m = (n: number | null) => (n === null ? '—' : formatMoney(n));
-const day = (d: string | null) =>
-  d
-    ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: '2-digit',
-      })
-    : '—';
-const ACTION_WORD = { add: 'Add', same: 'Already here', skip: 'Skip' } as const;
+const STEP = 60;
 
-/** The Book (spec 0035 §10): every IPO, person, allotment, sale and profit; Excel in and out. */
-export default function IpoBookPage() {
-  const toast = useToast();
-  const [q, setQ] = useState<BookQuery>({});
-  const [b, setB] = useState<BookView | null>(null);
-  const [preview, setPreview] = useState<BookImportPreview | null>(null);
-  const [lastImport, setLastImport] = useState<{ id: string; added: number } | null>(null);
-  const [busy, setBusy] = useState(false);
+/** The Book (spec 0035 §10, §12): every IPO, person, sale and profit, and where the profit went. */
+function Book() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const me = useSession().me?.name || 'Me';
+  const [q, setQ] = useState<BookQuery>({ year: Number(today().slice(0, 4)), outcome: 'got' });
+  const { data, failed, load } = useIpo<BookView>(`/ipo/book${bookQuery(q)}`);
+  // the last answer stays up while a filter loads
+  const kept = useRef<BookView | null>(null);
+  if (data) kept.current = data;
+  const b = data ?? kept.current;
+  const totals = useIpo<BookView>(`/ipo/book${bookQuery({ year: q.year, person: q.person })}`);
+  const keptTotals = useRef<BookView | null>(null);
+  if (totals.data) keptTotals.current = totals.data;
+  const all = totals.data ?? keptTotals.current;
+  const { busy, run } = useDo();
+  const [find, setFind] = useState('');
+  const [many, setMany] = useState(STEP);
   const [sale, setSale] = useState<BookRow | null>(null);
   const file = useRef<HTMLInputElement>(null);
-
-  const load = useCallback(() => api<BookView>(`/ipo/book${bookQuery(q)}`).then(setB), [q]);
-  useEffect(() => void load().catch(() => undefined), [load]);
-
-  const fail = (e: unknown, fallback: string) =>
-    toast({ title: e instanceof ApiError ? e.message : fallback, tone: 'danger' });
-
-  const pick = async (f: File | undefined) => {
-    if (!f) return;
-    setBusy(true);
-    try {
-      setPreview(await sendSheet(f));
-    } catch (e) {
-      fail(e, 'The sheet couldn’t be read.');
-    } finally {
-      setBusy(false);
-      if (file.current) file.current.value = '';
-    }
+  const undo = params.get('undo');
+  const rows = useMemo(() => {
+    const t = find.trim().toLowerCase();
+    return (b?.rows ?? []).filter(
+      (r) =>
+        !t || `${r.ipo} ${r.mine ? 'me' : r.person} ${r.forName ?? ''} ${r.note}`.toLowerCase().includes(t),
+    );
+  }, [b, find]);
+  useEffect(() => setMany(STEP), [q, find]);
+  const again = () => {
+    void load();
+    void totals.load();
   };
-  const remap = async (column: string, field: BookField | null) => {
-    if (!preview) return;
-    try {
-      setPreview(
-        await api<BookImportPreview>(`/ipo/book/imports/${preview.id}/mapping`, {
-          method: 'PUT',
-          body: { mapping: { ...preview.mapping, [column]: field } },
-        }),
-      );
-    } catch (e) {
-      fail(e, 'That didn’t work.');
-    }
-  };
-  const confirm = async () => {
-    if (!preview) return;
-    setBusy(true);
-    try {
-      const r = await api<{ added: number }>(`/ipo/book/imports/${preview.id}/confirm`, { method: 'POST' });
-      setLastImport({ id: preview.id, added: r.added });
-      setPreview(null);
-      toast({ title: `${r.added} rows added to the Book`, tone: 'success' });
-      await load();
-    } catch (e) {
-      fail(e, 'That didn’t work.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const drop = async (id: string, after: () => void) => {
-    try {
-      await api(`/ipo/book/imports/${id}`, { method: 'DELETE' });
-      after();
-      await load();
-    } catch (e) {
-      fail(e, 'That didn’t work.');
-    }
-  };
-
-  const t = b?.totals;
+  const t = all?.totals;
+  const period = q.year ? String(q.year) : 'all years';
+  const pickOne =
+    'h-[34px] rounded-[10px] border border-orv-line-strong bg-orv-surface px-2.5 text-[13px] font-medium text-orv-text outline-none hover:bg-orv-raised focus-visible:outline-2 focus-visible:outline-orv-accent';
   return (
-    <div className="flex flex-col gap-4">
-      <Link
-        href="/ipo?tab=pool"
-        className="inline-flex items-center gap-1 px-1 text-[13px] text-orv-text2 hover:text-orv-text"
-      >
-        <ArrowLeft size={14} /> My Pool
-      </Link>
-      <header className="flex flex-wrap items-end justify-between gap-3 px-1">
-        <div>
-          <span className="text-small text-orv-text2">Every IPO, person, allotment, sale and profit</span>
-          <h1 className="text-title font-semibold">The Book</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            ref={file}
-            type="file"
-            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-            className="hidden"
-            aria-label="Excel file to import"
-            onChange={(e) => void pick(e.target.files?.[0])}
-          />
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => file.current?.click()}>
-            <Upload size={14} /> Import Excel
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void downloadBook(q).catch((e: unknown) => fail(e, 'The export didn’t work.'))}
-          >
-            <Download size={14} /> Export
-          </Button>
-        </div>
-      </header>
-
-      {lastImport ? (
-        <Glass level="pane" className="flex flex-wrap items-center gap-3 p-4 text-[13.5px]">
-          <span className="flex-1">
-            {lastImport.added} rows came in from your sheet. Balances with people didn’t change.
+    <IpoPage>
+      <IpoTabs tab="Book" onChanged={again} />
+      {failed && !b ? <IpoFailed onRetry={again} /> : null}
+      {(!b || !t) && !failed ? <IpoLoading of="minmax(0,1.9fr) minmax(0,1fr)" /> : null}
+      {undo ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] bg-orv-success-soft px-4 py-2.5"
+        >
+          <span className="flex-1 font-medium text-orv-success">
+            {params.get('added') ?? 'Your'} rows came in. Balances with people didn’t change.
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void drop(lastImport.id, () => setLastImport(null))}
+          <Act
+            size={32}
+            busy={busy === 'undo'}
+            onClick={() =>
+              void run(
+                'undo',
+                async () => {
+                  await api(`/ipo/book/imports/${undo}`, { method: 'DELETE' });
+                  router.replace('/ipo/book');
+                  again();
+                },
+                'The import is undone',
+              )
+            }
           >
-            Take it back
-          </Button>
-        </Glass>
+            Undo
+          </Act>
+        </div>
       ) : null}
-
-      <div className="flex flex-wrap items-center gap-2 px-1" role="group" aria-label="Filters">
-        <select
-          aria-label="Year"
-          value={q.year ?? ''}
-          onChange={(e) => setQ({ ...q, year: e.target.value ? Number(e.target.value) : undefined })}
-          className="h-9 rounded-orv-md field-ring px-2 text-[14px]"
-        >
-          <option value="">All years</option>
-          {b?.years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Person"
-          value={q.person ?? ''}
-          onChange={(e) => setQ({ ...q, person: e.target.value || undefined })}
-          className="h-9 rounded-orv-md field-ring px-2 text-[14px]"
-        >
-          <option value="">Everyone</option>
-          {b?.people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Outcome"
-          value={q.outcome ?? ''}
-          onChange={(e) => setQ({ ...q, outcome: (e.target.value || undefined) as BookOutcome | undefined })}
-          className="h-9 rounded-orv-md field-ring px-2 text-[14px]"
-        >
-          <option value="">Any outcome</option>
-          {BOOK_OUTCOMES.map((o) => (
-            <option key={o} value={o}>
-              {OUTCOME_WORD[o]}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {!b || !t ? (
-        <SkeletonCards count={2} label="Loading the Book" />
-      ) : (
+      {b && t ? (
         <>
-          <Glass
-            level="pane"
-            as="section"
-            aria-label="Totals"
-            className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-6"
+          <Stats
+            items={[
+              {
+                k: `Net to you, ${period}`,
+                v: inr(t.netMinor, t.netMinor > 0),
+                tone: t.netMinor > 0 ? 'good' : t.netMinor < 0 ? 'warn' : undefined,
+                sub: 'after every cost and share',
+              },
+              { k: 'Applied', v: t.rows, sub: `in ${t.ipos} IPO${t.ipos === 1 ? '' : 's'}` },
+              { k: 'Allotted', v: t.allotted, sub: `${Math.round(t.allottedPct)}%` },
+              { k: 'Gross gains', v: inr(t.grossMinor), sub: 'before costs' },
+              {
+                k: 'Costs',
+                v: inr(-(t.costsMinor + t.saleCostsMinor)),
+                tone: t.costsMinor + t.saleCostsMinor ? 'warn' : undefined,
+                sub: 'card cash, sale charges',
+              },
+              {
+                k: 'Shares',
+                v: inr(-t.sharesMinor),
+                tone: t.sharesMinor ? 'warn' : undefined,
+                sub: 'to partners',
+              },
+            ]}
           >
-            {(
-              [
-                ['Applied', formatMoney(t.appliedMinor), `${t.rows} applications`],
-                ['Allotted', `${t.allottedPct}%`, `${t.allotted} got shares`],
-                ['Gross gain', formatMoney(t.gainMinor), ''],
-                ['Costs', formatMoney(t.costsMinor), 'fees, card cash'],
-                ['Their shares', formatMoney(t.sharesMinor), ''],
-                ['My net', formatMoney(t.netMinor), ''],
-              ] as const
-            ).map(([k, v, s]) => (
-              <div key={k}>
-                <p className="text-[12px] text-orv-text2">{k}</p>
-                <p className="text-[18px] font-semibold tabular-nums">{v}</p>
-                <p className="text-[11.5px] text-orv-text2">{s}</p>
-              </div>
-            ))}
-          </Glass>
-          <Glass level="pane" as="section" aria-label="Book" className="overflow-x-auto p-2">
-            {b.rows.length ? (
-              <table className="w-full min-w-[760px] text-[13px]">
-                <thead>
-                  <tr className="text-left text-[12px] text-orv-text2">
-                    {[
-                      'IPO',
-                      'Person',
-                      'Applied',
-                      'Allotted',
-                      'Sold at',
-                      'Gain',
-                      'Their share',
-                      'My net',
-                      '',
-                    ].map((h) => (
-                      <th key={h} className="px-2 py-2 font-normal">
-                        {h}
-                      </th>
+            <span className="flex flex-wrap gap-2">
+              <input
+                ref={file}
+                type="file"
+                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                className="hidden"
+                aria-label="Excel file to import"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f)
+                    void run('import', async () => {
+                      const p = await sendSheet(f);
+                      router.push(`/ipo/book/import?id=${p.id}`);
+                    });
+                }}
+              />
+              <Act busy={busy === 'import'} onClick={() => file.current?.click()}>
+                <FileUp size={16} aria-hidden /> Import my sheet
+              </Act>
+              <Act busy={busy === 'export'} onClick={() => void run('export', () => downloadBook(q))}>
+                <FileDown size={16} aria-hidden /> Export
+              </Act>
+            </span>
+          </Stats>
+          <Cols of="minmax(0,1.9fr) minmax(0,1fr)">
+            <Card label="Book">
+              <div className="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+                <select
+                  aria-label="Year"
+                  value={q.year ?? ''}
+                  onChange={(e) => setQ({ ...q, year: e.target.value ? Number(e.target.value) : undefined })}
+                  className={pickOne}
+                >
+                  {[...new Set([...(q.year ? [q.year] : []), ...b.years])]
+                    .sort((x, y) => y - x)
+                    .map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.rows.map((r) => (
-                    <tr key={r.applicationId} className="border-t border-orv-line">
-                      <td className="px-2 py-2">
-                        <Link
-                          href={r.roundId ? `/ipo/pool/rounds/${r.roundId}` : `/ipo/${r.issueId}`}
-                          className="font-medium hover:underline"
-                        >
-                          {r.ipo}
-                        </Link>
-                        <span className="block text-[11.5px] text-orv-text2">{day(r.date)}</span>
-                      </td>
-                      <td className="px-2 py-2">{r.mine ? <strong>Me</strong> : r.person}</td>
-                      <td className="px-2 py-2 tabular-nums">
-                        {m(r.appliedMinor)}
-                        <span className="block text-[11.5px] text-orv-text2">
-                          {r.lots} lot{r.lots === 1 ? '' : 's'}
-                        </span>
-                      </td>
-                      <td className="px-2 py-2 tabular-nums">{r.allottedLots ?? '—'}</td>
-                      <td className="px-2 py-2 tabular-nums">
-                        {r.soldPrice === null ? '—' : `₹${r.soldPrice}`}
-                      </td>
-                      <td
-                        className={cn(
-                          'px-2 py-2 tabular-nums',
-                          (r.gainMinor ?? 0) > 0 && 'text-orv-success',
-                          (r.gainMinor ?? 0) < 0 && 'text-orv-danger',
-                        )}
-                      >
-                        {m(r.gainMinor)}
-                      </td>
-                      <td className="px-2 py-2 tabular-nums">{m(r.shareMinor)}</td>
-                      <td className="px-2 py-2 tabular-nums font-medium">{m(r.netMinor)}</td>
-                      <td className="px-2 py-2">
-                        <Badge tone={r.outcome === 'settled' ? 'success' : undefined}>
-                          {OUTCOME_WORD[r.outcome]}
-                        </Badge>
-                        {r.mine ? (
-                          <button
-                            type="button"
-                            className="ml-2 text-[12px] text-orv-accent hover:underline"
-                            onClick={() => setSale(r)}
-                          >
-                            {r.soldPrice === null ? 'Record sale' : 'Change'}
-                          </button>
-                        ) : null}
-                      </td>
-                    </tr>
+                  <option value="">All years</option>
+                </select>
+                <select
+                  aria-label="Person"
+                  value={q.person ?? ''}
+                  onChange={(e) =>
+                    setQ({ ...q, person: (e.target.value || undefined) as BookQuery['person'] })
+                  }
+                  className={cn(pickOne, 'max-w-[160px]')}
+                >
+                  <option value="">Everyone</option>
+                  {b.people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
                   ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="p-4 text-[13.5px] text-orv-text2">
-                Nothing here yet. Rounds you run show up once people apply, or bring your old sheet in with
-                Import Excel.
-              </p>
-            )}
-          </Glass>
+                </select>
+                <select
+                  aria-label="Outcome"
+                  value={q.outcome ?? ''}
+                  onChange={(e) =>
+                    setQ({ ...q, outcome: (e.target.value || undefined) as BookQuery['outcome'] })
+                  }
+                  className={pickOne}
+                >
+                  <option value="got">Allotted</option>
+                  <option value="">Any result</option>
+                  {(['waiting', 'not_allotted', 'sold', 'settled'] as const).map((o) => (
+                    <option key={o} value={o}>
+                      {OUTCOME_WORD[o]}
+                    </option>
+                  ))}
+                </select>
+                <span className="flex-1" />
+                <input
+                  type="search"
+                  aria-label="Search the Book"
+                  placeholder="Search"
+                  value={find}
+                  onChange={(e) => setFind(e.target.value)}
+                  className="field-ring h-[34px] w-[200px] rounded-[10px] px-3 text-[13px] outline-none placeholder:text-orv-text2"
+                />
+              </div>
+              {rows.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[660px]">
+                    <thead>
+                      <tr>
+                        {(
+                          ['IPO', 'Listed', 'Person', 'Sold at', 'Gain', 'Share', 'Mine', 'Money'] as const
+                        ).map((h, i) => (
+                          <th key={h} scope="col" className={cn(th, i >= 3 && i <= 6 && '!text-right')}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.slice(0, many).map((r) => (
+                        <Row key={r.applicationId} r={r} year={q.year} onSale={() => setSale(r)} />
+                      ))}
+                    </tbody>
+                  </table>
+                  {rows.length > many ? (
+                    <Act look="ghost" size={32} className="mt-2" onClick={() => setMany(many + STEP)}>
+                      {rows.length - many} more
+                    </Act>
+                  ) : null}
+                </div>
+              ) : (
+                <Nothing>
+                  {b.years.length
+                    ? 'Nothing matches. Try another year or “Any result”.'
+                    : 'Nothing here yet. IPOs show once you apply, or bring your old sheet in with Import my sheet.'}
+                </Nothing>
+              )}
+            </Card>
+            <Stack>
+              <Where t={t} />
+              <Card
+                title="By person"
+                sub={`Your net, ${q.year ? (String(q.year) === today().slice(0, 4) ? 'this year' : q.year) : 'all years'}`}
+              >
+                {all.byPerson.map((p) => (
+                  <Line
+                    key={p.id}
+                    lead={
+                      <PersonTile
+                        name={p.id === 'me' ? me : p.name}
+                        me={p.id === 'me'}
+                        quiet={p.quiet}
+                        size={30}
+                      />
+                    }
+                    title={p.id === 'me' ? 'Me' : p.name}
+                    sub={`allotted ${p.allotted} of ${p.rows}`}
+                    value={inr(p.netMinor, p.netMinor > 0)}
+                    tone={p.netMinor > 0 ? 'good' : p.netMinor < 0 ? 'warn' : 'dim'}
+                    onClick={() => setQ({ ...q, person: p.id as BookQuery['person'] })}
+                  />
+                ))}
+                {!all.byPerson.length ? <Nothing>Nobody yet.</Nothing> : null}
+              </Card>
+            </Stack>
+          </Cols>
         </>
-      )}
-
+      ) : null}
       {sale ? (
         <MySaleSheet
           issueId={sale.issueId}
@@ -311,101 +284,131 @@ export default function IpoBookPage() {
           lotSize={sale.lotSize}
           start={{ allottedLots: sale.allottedLots, soldPrice: sale.soldPrice }}
           onClose={() => setSale(null)}
-          onSaved={() => void load()}
+          onSaved={again}
         />
       ) : null}
-      {preview ? (
-        <Sheet
-          open
-          wide
-          title="Bring your sheet in"
-          subtitle={`${preview.fileName} · ${importLine(preview)} Nothing is saved until you confirm.`}
-          onClose={() => void drop(preview.id, () => setPreview(null))}
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => void drop(preview.id, () => setPreview(null))}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                loading={busy}
-                disabled={!preview.counts.add}
-                onClick={() => void confirm()}
-              >
-                Add {preview.counts.add} rows
-              </Button>
+    </IpoPage>
+  );
+}
+
+function Row({ r, year, onSale }: { r: BookRow; year?: number; onSale(): void }) {
+  const num = cn(td, 'tabular !text-right whitespace-nowrap');
+  const on = r.listingDate ?? r.date;
+  const mine = r.forName ? null : r.netMinor;
+  return (
+    <tr>
+      <th scope="row" className={cn(td, 'whitespace-nowrap font-medium')}>
+        <Link href={`/ipo/${r.issueId}`} className="flex items-center gap-2 hover:underline">
+          <CompanyTile name={r.ipo} logo={r.logo} size={24} />
+          {r.ipo}
+        </Link>
+      </th>
+      <td className={cn(td, 'tabular whitespace-nowrap text-[13px] text-orv-text2')}>
+        {on ? `${dayMonth(on)}${year ? '' : ` ${on.slice(0, 4)}`}` : '—'}
+      </td>
+      <td className={cn(td, 'whitespace-nowrap')}>
+        {r.mine ? (
+          <button
+            type="button"
+            className="hover:underline"
+            title="Record what you got and sold at"
+            onClick={onSale}
+          >
+            Me
+          </button>
+        ) : (
+          <Link href={`/ipo/people?id=${r.partnerId}`} className="hover:underline">
+            {r.forName ? `${firstName(r.person)}, for ${firstName(r.forName)}` : r.person}
+          </Link>
+        )}
+      </td>
+      <td className={num}>
+        {r.soldPrice !== null ? (
+          `₹${r.soldPrice.toLocaleString('en-IN')}`
+        ) : r.mine && r.outcome !== 'not_allotted' && r.outcome !== 'waiting' ? (
+          <Act size={28} onClick={onSale}>
+            Record sale
+          </Act>
+        ) : (
+          '—'
+        )}
+      </td>
+      <td className={cn(num, (r.gainMinor ?? 0) < 0 && 'text-orv-warning')}>
+        {r.gainMinor === null ? '—' : inr(r.gainMinor)}
+      </td>
+      <td className={cn(num, 'text-orv-text2')}>{r.shareMinor ? inr(-r.shareMinor) : '—'}</td>
+      <td
+        className={cn(
+          num,
+          'font-semibold',
+          mine !== null && mine > 0 && 'text-orv-success',
+          mine !== null && mine < 0 && 'text-orv-warning',
+        )}
+      >
+        {r.forName ? `${firstName(r.forName)}’s` : mine === null ? '—' : inr(mine, mine > 0)}
+      </td>
+      <td className={cn(td, 'whitespace-nowrap')}>
+        {r.money ? <Chip tone={r.money.tone}>{r.money.text}</Chip> : '—'}
+      </td>
+    </tr>
+  );
+}
+
+/** Gross gains, then what came off them, down to my net. */
+function Where({ t }: { t: BookTotals }) {
+  const top = Math.max(1, t.grossMinor);
+  let left = t.grossMinor;
+  const off = (k: string, v: number, c: string) => {
+    left -= v;
+    return { k, v: -v, at: Math.max(0, left), w: v, c };
+  };
+  const rows = [
+    { k: 'Gross gains', v: t.grossMinor, at: 0, w: t.grossMinor, c: '--orv-chart-gain' },
+    off('Card cash', t.costsMinor, '--orv-chart-cost'),
+    off('Sale charges', t.saleCostsMinor, '--orv-chart-cost'),
+    off('Partners’ shares', t.sharesMinor, '--orv-chart-over'),
+    { k: 'Net to you', v: t.netMinor, at: 0, w: Math.max(0, t.netMinor), c: '--orv-accent-fill' },
+  ];
+  return (
+    <Card title="Where the profit went">
+      {t.grossMinor > 0 ? (
+        <div className="flex flex-col gap-2.5">
+          {rows.map((r, i) => (
+            <div
+              key={r.k}
+              className={cn(
+                'grid grid-cols-[104px_minmax(0,1fr)_78px] items-center gap-2.5 text-[13px]',
+                i === rows.length - 1 && 'font-semibold',
+              )}
+            >
+              <span className={i === rows.length - 1 ? '' : 'text-orv-text2'}>{r.k}</span>
+              <span className="relative h-4 overflow-hidden rounded-[4px] bg-orv-sunken dark:bg-orv-line">
+                {r.w > 0 ? (
+                  <span
+                    className="absolute inset-y-0 min-w-[3px] rounded-[4px]"
+                    style={{
+                      left: `${(r.at / top) * 100}%`,
+                      width: `${Math.min(100, (r.w / top) * 100)}%`,
+                      background: `var(${r.c})`,
+                    }}
+                  />
+                ) : null}
+              </span>
+              <span className="tabular whitespace-nowrap text-right font-semibold">{inr(r.v)}</span>
             </div>
-          }
-        >
-          <div className="flex flex-col gap-4">
-            <section aria-label="Columns" className="flex flex-col gap-2">
-              <p className="text-[13px] text-orv-text2">
-                {preview.mappedBy === 'ai'
-                  ? 'The AI matched the columns from their names only. Check them:'
-                  : 'Columns matched by their names. Change any that are wrong:'}
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {preview.columns.map((c) => (
-                  <label key={c} className="flex items-center gap-2 text-[13px]">
-                    <span className="min-w-0 flex-1 truncate">{c}</span>
-                    <select
-                      aria-label={`Column ${c}`}
-                      value={preview.mapping[c] ?? ''}
-                      onChange={(e) => void remap(c, (e.target.value || null) as BookField | null)}
-                      className="h-8 rounded-orv-md field-ring px-2 text-[13px]"
-                    >
-                      <option value="">Not used</option>
-                      {BOOK_FIELDS.map((f) => (
-                        <option key={f} value={f}>
-                          {BOOK_FIELD_WORD[f]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-            </section>
-            <table className="w-full text-[13px]" aria-label="Rows">
-              <thead>
-                <tr className="text-left text-[12px] text-orv-text2">
-                  <th className="px-2 font-normal">#</th>
-                  <th className="px-2 font-normal">IPO</th>
-                  <th className="px-2 font-normal">Person</th>
-                  <th className="px-2 font-normal">Gain</th>
-                  <th className="px-2 font-normal" />
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((r) => (
-                  <tr
-                    key={r.n}
-                    className={cn('border-t border-orv-line', r.action !== 'add' && 'text-orv-text2')}
-                  >
-                    <td className="px-2 py-1.5">{r.n}</td>
-                    <td className="px-2 py-1.5">
-                      {r.ipo || '—'}
-                      {r.ipo && r.issue === 'new' ? (
-                        <span className="text-[11.5px] text-orv-text2"> · new</span>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-1.5">
-                      {r.person || '—'}
-                      {r.person && r.partner === 'new' ? (
-                        <span className="text-[11.5px] text-orv-text2"> · new</span>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-1.5 tabular-nums">{m(r.gainMinor)}</td>
-                    <td className="px-2 py-1.5">
-                      <Badge tone={r.action === 'add' ? 'success' : undefined}>{ACTION_WORD[r.action]}</Badge>
-                      {r.why ? <span className="block text-[11.5px] text-orv-text2">{r.why}</span> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Sheet>
-      ) : null}
-    </div>
+          ))}
+        </div>
+      ) : (
+        <Nothing>Shows after the first sale.</Nothing>
+      )}
+    </Card>
+  );
+}
+
+export default function BookPage() {
+  return (
+    <Suspense>
+      <Book />
+    </Suspense>
   );
 }

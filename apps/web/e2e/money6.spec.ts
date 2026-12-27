@@ -52,8 +52,11 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
   await importStatement(page, oct('quill-oct.pdf'));
   await expect(page.getByRole('heading', { name: /^Quill Current/ })).toBeVisible();
   await expect(page.getByText('to the rupee')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'New spending' }).getByText('Zephyr Mart')).toBeVisible();
-  const moved = page.getByRole('region', { name: 'Money moved' });
+  await expect(
+    page.getByRole('region', { name: 'Spending', exact: true }).getByText('Zephyr Mart'),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: /^Doesn’t count/ }).click();
+  const moved = page.getByRole('region', { name: 'Doesn’t count' });
   await expect(moved.getByText('Cash from an ATM: it moves to Cash')).toBeVisible();
   // the person says the ATM row is to be left out
   await moved.getByLabel('Cash withdrawal 4 Oct is').selectOption('leave');
@@ -85,11 +88,66 @@ test('Money v3: a PDF statement is read, grouped, brought in, and undone', async
     ),
   });
   await page.getByRole('button', { name: /^Bring in 1 payment/ }).click();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  // the toast's, not the ones under "Brought in before"
+  await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(page.getByText('Statement taken back')).toBeVisible();
   await page.goto('/money?view=spending');
   // searched across every month: gone
   await page.getByRole('button', { name: 'Search payments' }).click();
   await page.getByRole('textbox', { name: 'Search payments' }).fill('orbit books');
   await expect(page.getByText('Nothing matches')).toBeVisible();
+});
+
+/** Spec 0037: a raw bank file comes in clean, only spending counts, and one answer goes to every payment of that name. */
+test('Money: an import tidies names, keeps transfers out of the count, and remembers an answer', async ({
+  page,
+}) => {
+  await signInWithEmail(page, OWNER);
+  const csv = `Name :- ASHA RANI VERMA
+Statement of Axis Account No :- 921010012343391
+
+Tran Date,CHQNO,PARTICULARS,DR,CR,BAL,SOL
+01-09-2026,,UPI/P2M/432112341101/TINDALE NINE and /Sent u/YES BANK LIMITED YBS,40.00,,9960.00,1
+02-09-2026,,UPI/P2A/432112341102/MOHIT KUMAR SEN /Sent u/HDFC BANK,500.00,,9460.00,1
+03-09-2026,,UPI/P2M/432112341103/TINDALE NINE and /Paid v/YES BANK LIMITED YBS,60.00,,9400.00,1
+04-09-2026,,UPI/P2A/432112341104/ASHA RANI/HDFC/Sent fro/,,1000.00,10400.00,1
+05-09-2026,,UPI/P2M/432112341105/SWIGGY /Paid v/AXIS BANK,300.00,,10100.00,1
+`;
+  await importStatement(page, { name: 'axis-sep.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  // the bank and the digits are read from the file
+  await expect(page.getByRole('region', { name: 'Axis ··3391 is new here' })).toBeVisible();
+  const spending = page.getByRole('region', { name: 'Spending', exact: true });
+  await expect(spending.getByRole('row')).toHaveCount(4); // the heading and three payments
+  await expect(spending.getByLabel('Swiggy 5 Sept is')).toHaveValue(/^c:/);
+  const first = spending.getByLabel('Tindale Nine 1 Sept is');
+  await first.selectOption({ label: 'Groceries' });
+  await expect(spending.getByRole('status')).toContainText('And 1 more');
+  await expect(spending.getByLabel('Tindale Nine 3 Sept is')).toHaveValue(await first.inputValue());
+  await page.getByRole('tab', { name: /^Doesn’t count/ }).click();
+  const moved = page.getByRole('region', { name: 'Doesn’t count' });
+  await expect(moved.getByLabel('Mohit Kumar Sen 2 Sept is')).toHaveValue('person');
+  await expect(moved.getByLabel('Asha Rani 4 Sept is')).toHaveValue('transfer');
+  await page.getByRole('button', { name: /^Bring in 5 payments/ }).click();
+  await expect(page.getByText('5 brought in')).toBeVisible();
+
+  // Spending lists what counts; the rest is one choice away
+  await page.goto('/money?view=spending');
+  await page.getByLabel('Month', { exact: true }).selectOption('2026-09');
+  const list = page.getByRole('list', { name: 'Transactions' });
+  await expect(list.getByText('Tindale Nine')).toHaveCount(2);
+  await expect(list.getByText('Mohit Kumar Sen')).toHaveCount(0);
+  await page.getByLabel('Show payments').selectOption('moved');
+  await expect(list.getByText('Mohit Kumar Sen')).toBeVisible();
+  await expect(list.getByText('Tindale Nine')).toHaveCount(0);
+
+  // the next statement files the shop the same way
+  await importStatement(page, {
+    name: 'axis-sep-2.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      csv.split('01-09-2026')[0] +
+        '06-09-2026,,UPI/P2M/432112341106/TINDALE NINE and /Sent u/YES BANK LIMITED YBS,25.00,,10075.00,1\n',
+    ),
+  });
+  await expect(page.getByText('Like the times before')).toBeVisible();
 });

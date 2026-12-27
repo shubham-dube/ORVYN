@@ -51,11 +51,13 @@ ${today()},UPI-UBER INDIA-uber@axis-UTIB0000001-432112345690-UPI,000043211234569
 `;
   await importStatement(page, { name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   // the lunch typed by hand is the statement's first row; Uber is new spending
+  await page.getByRole('tab', { name: /^Already here/ }).click();
   await expect(
     page.getByRole('region', { name: 'Already here' }).getByText('Swiggy', { exact: true }),
   ).toBeVisible();
+  await page.getByRole('tab', { name: /^Spending/ }).click();
   await expect(
-    page.getByRole('region', { name: 'New spending' }).getByText('Uber', { exact: true }),
+    page.getByRole('region', { name: 'Spending', exact: true }).getByText('Uber', { exact: true }),
   ).toBeVisible();
   const which = page.getByLabel('Into account');
   if ((await which.inputValue()) === '') await page.getByLabel('New account name').fill('HDFC Savings');

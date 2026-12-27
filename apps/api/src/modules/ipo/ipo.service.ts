@@ -344,6 +344,7 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     withPool: boolean,
     decided?: { decision: IpoDecision; taskId: string | null } | null,
     held: Hold[] = [],
+    data?: Awaited<ReturnType<PoolService['everything']>>,
   ): Promise<IpoIssueView> {
     const h = held.filter((x) => x.issueId === i.id).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
     const price = i.priceMax;
@@ -360,15 +361,26 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     let pool: IpoIssueView['pool'] = null;
     let worthIt: IpoIssueView['worth'] = null;
     if (withPool && retail && price && i.lotSize && (i.status === 'open' || i.status === 'upcoming')) {
-      const r = await this.pool.readiness(ownerId, 'retail', retail.minAmount * 100);
+      const r = await this.pool.readiness(ownerId, 'retail', retail.minAmount * 100, data);
+      // me too, with my own money and no share to give, unless I said Skip
+      const withMe = (x: typeof r.all) =>
+        decided?.decision === 'skipped' || !r.accounts
+          ? x
+          : {
+              accounts: x.accounts + 1,
+              cardCost: x.cardCost,
+              rules: [{ kind: 'none' as const, value: 0 }, ...x.rules],
+              costs: [0, ...x.costs],
+            };
       worthIt = worth({
         chance: retail.chance,
         minShares: retail.minLots * i.lotSize,
         price,
         // before the first estimate is made (a typed-in IPO), the prior: 90% of the GMP
         gainPct: i.estimate?.gainPct ?? (gmp !== null ? PRIOR_GMP * (gmp / price) * 100 : null),
-        all: r.all,
-        ready: r.ready,
+        all: withMe(r.all),
+        ready: withMe(r.ready),
+        retail: i.subscription?.retail ?? null,
       });
       if (r.accounts > 0) {
         const p = retail.chance;
@@ -496,9 +508,13 @@ export class IpoService implements OnModuleInit, OnModuleDestroy {
     const starred = await this.stars(ownerId);
     const decided = await this.decisions(ownerId);
     const held = await this.held(ownerId);
+    // the Pool is read once for the whole list, not once per IPO
+    const data = when === 'current' && rows.length ? await this.pool.everything(ownerId) : undefined;
     const out: IpoIssueView[] = [];
     for (const r of rows)
-      out.push(await this.view(ownerId, r, starred.has(r.id), when === 'current', decided.get(r.id), held));
+      out.push(
+        await this.view(ownerId, r, starred.has(r.id), when === 'current', decided.get(r.id), held, data),
+      );
     return {
       show,
       issues: out,

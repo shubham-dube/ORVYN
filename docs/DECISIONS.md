@@ -2,6 +2,15 @@
 
 The founder's choices (newest first). Technical consequences are recorded as ADRs in `adr/`.
 
+## Decided — 2026-12-26 (tidy imports, spec 0037)
+
+| #        | Topic        | Decision                                                                                                          |
+| -------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| D-0037-1 | Cleaning     | ORVYN cleans a statement itself; raw text is never brought in as it is.                                           |
+| D-0037-2 | Transfers    | Money to me, from me to others and from others to me stays in ORVYN and never counts, unless I say so for a name. |
+| D-0037-3 | Default view | Payments list only what counts; the rest is one choice away.                                                      |
+| D-0037-4 | AI           | It may name and file shops the rules can't (ADR-0033, amends D-0034-4).                                           |
+
 ## Decided — 2026-12-24 (spec 0036, Apply)
 
 | #         | Topic            | Decision                                                                                                              |
@@ -17,15 +26,15 @@ The founder's choices (newest first). Technical consequences are recorded as ADR
 | D-0036-9  | What was written | Kept until the application is deleted (was 30 days): it is needed before an interview. Chosen for you; change any.    |
 | D-0036-10 | Google sign-in   | "Continue with Google" stays a tap of yours: its screens grant access to the Google account. Chosen for you.          |
 
-## Decided — 2026-12-25 (spec 0037, Pilot, by the founder)
+## Decided — 2026-12-25 (spec 0038, Pilot, by the founder)
 
 | #        | Topic     | Decision                                                                                                             |
 | -------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| D-0037-1 | Where     | The PC calls the AI itself, keys in Windows' credential store (ADR-0033, amends ADR-0010).                           |
-| D-0037-2 | Budget    | $3 a day for Pilot, apart from the $1 of D19.                                                                        |
-| D-0037-3 | Approvals | Asks before paying, sending, deleting, installing and changing security. Opening, clicking, typing and coding don't. |
-| D-0037-4 | Providers | Anthropic, Gemini and OpenRouter keys, tried in that order (as ADR-0030).                                            |
-| D-0037-5 | Apply     | Built apart from Apply, joined after it is on main. Left to Claude.                                                  |
+| D-0038-1 | Where     | The PC calls the AI itself, keys in Windows' credential store (ADR-0034, amends ADR-0010).                           |
+| D-0038-2 | Budget    | $3 a day for Pilot, apart from the $1 of D19.                                                                        |
+| D-0038-3 | Approvals | Asks before paying, sending, deleting, installing and changing security. Opening, clicking, typing and coding don't. |
+| D-0038-4 | Providers | Anthropic, Gemini and OpenRouter keys, tried in that order (as ADR-0030).                                            |
+| D-0038-5 | Apply     | Built apart from Apply, joined after it is on main. Left to Claude.                                                  |
 
 ## Decided — 2026-12-22 (spec 0034, Money v3, by the founder: "it's final")
 

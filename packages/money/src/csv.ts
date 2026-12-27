@@ -60,7 +60,9 @@ export function statementDate(s: string): string | null {
   const t = s.trim();
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
   if (m) return `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`;
-  m = /^(\d{1,2})[/.-](\d{1,2}|[A-Za-z]{3})[/.-](\d{2,4})/.exec(t);
+  m =
+    /^(\d{1,2})[/.-](\d{1,2}|[A-Za-z]{3})[/.-](\d{2,4})/.exec(t) ??
+    /^(\d{1,2}) ([A-Za-z]{3})[a-z]*,? (\d{4}|\d{2})\b/.exec(t);
   if (!m) return null;
   const mo = /^\d+$/.test(m[2]!) ? Number(m[2]) : MONTHS[m[2]!.toLowerCase()];
   if (!mo || mo > 12) return null;

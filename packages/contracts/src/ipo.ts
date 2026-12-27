@@ -204,22 +204,51 @@ export interface IpoWorthSide {
   costs: number;
   profit: number;
 }
+/** What N accounts would bring (₹): me first, then Ready, then Ask first. */
+export interface IpoWorthStep {
+  n: number;
+  allotments: number;
+  /** the chance of at least one, 0–1 */
+  atLeastOne: number;
+  /** after sale charges */
+  gain: number;
+  cardCost: number;
+  shares: number;
+  net: number;
+}
 export interface IpoWorth {
   verdict: IpoWorthVerdict;
   all: IpoWorthSide;
   ready: IpoWorthSide;
   why: string;
+  /** the gain it was worked out at, % */
+  gainPct: number;
+  /** the retail subscription it was worked out at, or null */
+  retail: number | null;
+  /** one per number of accounts, from 1 */
+  steps: IpoWorthStep[];
 }
 
 /** Plan the month (spec 0035 §8). Amounts in paise. */
 export interface IpoMonth {
   month: string;
+  /** the days it covers */
+  from: string;
+  to: string;
+  /** accounts that would apply, me included */
+  accounts: number;
   issues: {
     id: string;
     name: string;
+    logo: string | null;
     openDate: string;
+    closeDate: string | null;
     refundDate: string | null;
     listingDate: string | null;
+    /** the estimated listing gain, % */
+    gainPct: number | null;
+    /** bids are in already */
+    applied: boolean;
     verdict: IpoWorthVerdict;
     accounts: number;
     needMinor: number;
@@ -230,6 +259,18 @@ export interface IpoMonth {
   days: { day: string; outMinor: number }[];
   peakMinor: number;
   peakDay: string | null;
+  /** the last day at the peak */
+  peakTo: string | null;
+  /** what people hold of mine now, and my own free money on top of it */
+  peopleHoldMinor: number;
+  ownMinor: number;
+  /** the card to take it from, when it's back, and the IPOs whose refunds bring it back */
+  cardName: string | null;
+  cardBackBy: string | null;
+  cardBackFrom: string[];
+  /** worth applying to, and how many of those overlap on the busiest days */
+  worthIt: number;
+  overlap: { count: number; from: string; to: string } | null;
   /** what people hold of mine, plus my free money in Money */
   haveMinor: number;
   cardCashMinor: number;
@@ -308,6 +349,10 @@ export type ShareRule = z.infer<typeof ShareRule>;
 export const PARTNER_WAYS = ['ready', 'ask', 'quiet', 'archived'] as const;
 export type PartnerWay = (typeof PARTNER_WAYS)[number];
 
+/** What someone is in IPO (spec 0035 §1): applies for me, gives me money to apply for them, or is only checked. */
+export const PARTNER_ROLES = ['partner', 'backer', 'checked'] as const;
+export type PartnerRole = (typeof PARTNER_ROLES)[number];
+
 export const PartnerFields = z.object({
   name: z.string().trim().min(1).max(80),
   phone: z.string().trim().max(20).default(''),
@@ -318,6 +363,7 @@ export const PartnerFields = z.object({
   /** kept for older apps: false is Archived */
   active: z.boolean().default(true),
   way: z.enum(PARTNER_WAYS).optional(),
+  role: z.enum(PARTNER_ROLES).optional(),
   notes: z.string().max(1000).default(''),
 });
 export type PartnerFields = z.infer<typeof PartnerFields>;
@@ -325,7 +371,15 @@ export type PartnerFields = z.infer<typeof PartnerFields>;
 /** People picked from the phone's contacts or a .vcf file (spec 0035 §9). Someone already there (same phone) is skipped. */
 export const PartnersImport = z.object({
   people: z
-    .array(z.object({ name: z.string().trim().min(1).max(80), phone: z.string().trim().max(20).default('') }))
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(80),
+        phone: z.string().trim().max(20).default(''),
+        /** this one's own way or role, instead of the one for all */
+        way: z.enum(PARTNER_WAYS).optional(),
+        role: z.enum(PARTNER_ROLES).optional(),
+      }),
+    )
     .min(1)
     .max(500),
   way: z.enum(PARTNER_WAYS).default('ask'),
@@ -477,6 +531,10 @@ export const LEDGER_KINDS = ['fund', 'return', 'repay', 'cost', 'share', 'adjust
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 export const PARTY_KINDS = ['me', 'source', 'partner', 'outside'] as const;
 
+/** Applying for someone else: Neha's money, sent to Sana (spec 0035 §3). Null: it's mine again. */
+export const ApplicationForSet = z.object({ forPartnerId: z.string().uuid().nullable() });
+export type ApplicationForSet = z.infer<typeof ApplicationForSet>;
+
 /** One movement. `fund`: a source → a partner; `return`: a partner → you (or → a source); `repay`: you → a source;
  * `share`: a partner keeps their profit share; `cost`: money lost to fees; `adjust`: a correction. Amounts in ₹. */
 export const LedgerEntryInput = z.object({
@@ -588,6 +646,8 @@ export type ApplicationNoSet = z.infer<typeof ApplicationNoSet>;
  */
 export const CHECK_STATES = [
   'waiting',
+  /** the registrar wants its captcha typed: a person reads it */
+  'captcha',
   'found',
   'not_found',
   'failed',
@@ -605,6 +665,15 @@ export interface IpoCheckView {
   allottedShares: number | null;
   at: string | null;
 }
+
+export const CaptchaAnswer = z.object({
+  /** null: my own application */
+  applicationId: z.string().uuid().nullable(),
+  text: z.string().trim().min(1).max(20),
+});
+export type CaptchaAnswer = z.infer<typeof CaptchaAnswer>;
+export const CaptchaAsk = z.object({ applicationId: z.string().uuid().nullable() });
+export type CaptchaAsk = z.infer<typeof CaptchaAsk>;
 
 /** A round's checks, on its page. */
 export interface IpoRoundChecks {
@@ -632,6 +701,12 @@ export interface BookRow {
   ipo: string;
   /** the IPO's open date, else its listing date: what the year filter goes by */
   date: string | null;
+  listingDate: string | null;
+  logo: string | null;
+  /** done for someone else: the profit is theirs */
+  forName: string | null;
+  /** what's still open about its money: "Settled", "To pay Neha", "Ravi holds it"… */
+  money: { text: string; tone: 'good' | 'warn' | 'accent' | 'plain' } | null;
   /** null: me */
   partnerId: string | null;
   person: string;
@@ -645,6 +720,10 @@ export interface BookRow {
   shareMinor: number | null;
   /** this row's even part of the round's fees and card cash */
   costsMinor: number;
+  /** brokerage and charges at sale (the gain is after them) */
+  saleCostsMinor: number;
+  /** the sheet's own note, for a row brought in */
+  note: string;
   netMinor: number | null;
   settled: boolean;
   outcome: BookOutcome;
@@ -652,6 +731,11 @@ export interface BookRow {
 
 export interface BookTotals {
   rows: number;
+  /** IPOs in these rows */
+  ipos: number;
+  /** before sale charges, and the charges */
+  grossMinor: number;
+  saleCostsMinor: number;
   appliedMinor: number;
   allotted: number;
   /** allotted ÷ rows with a result, 0–100 */
@@ -667,13 +751,24 @@ export interface BookView {
   totals: BookTotals;
   years: number[];
   people: { id: string; name: string }[];
+  /** my net by person, over the year and outcome picked, most first */
+  byPerson: {
+    id: string;
+    name: string;
+    rows: number;
+    allotted: number;
+    netMinor: number;
+    /** kept at the bottom of People: shown grey */
+    quiet: boolean;
+  }[];
 }
 
 export const BookQuery = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
   /** a partner's id, or `me` */
   person: z.union([z.string().uuid(), z.literal('me')]).optional(),
-  outcome: z.enum(BOOK_OUTCOMES).optional(),
+  /** `got`: allotted, sold or settled */
+  outcome: z.enum([...BOOK_OUTCOMES, 'got']).optional(),
 });
 export type BookQuery = z.infer<typeof BookQuery>;
 
@@ -705,6 +800,8 @@ export const BOOK_FIELDS = [
   'gain',
   'share',
   'settled',
+  'shares',
+  'note',
 ] as const;
 export type BookField = (typeof BOOK_FIELDS)[number];
 export const BOOK_FIELD_WORD: Record<BookField, string> = {
@@ -720,6 +817,8 @@ export const BOOK_FIELD_WORD: Record<BookField, string> = {
   gain: 'Gain (₹)',
   share: 'Their share (₹)',
   settled: 'Settled',
+  shares: 'Shares',
+  note: 'Note',
 };
 /** column → field (or null: not used) */
 export type BookMapping = Record<string, BookField | null>;
@@ -729,10 +828,26 @@ export const BookMappingSet = z.object({
 });
 export type BookMappingSet = z.infer<typeof BookMappingSet>;
 
+/** What to do with a name in the sheet nobody has: add them, or it's this person. */
+export const BookPersonSet = z.object({
+  name: z.string().trim().min(1).max(120),
+  as: z.union([z.literal('add'), z.string().uuid()]),
+});
+export type BookPersonSet = z.infer<typeof BookPersonSet>;
+
 export interface BookImportRow {
   n: number;
   ipo: string;
   person: string;
+  /** the IPO and person ORVYN found, in its own words */
+  ipoFound: string | null;
+  ipoOn: string | null;
+  personFound: string | null;
+  note: string;
+  /** waits for me: who this is */
+  needs: 'person' | null;
+  /** the sheet's gain isn't what the sale price works out to */
+  differs: boolean;
   issue: 'found' | 'new';
   partner: 'found' | 'new';
   /** the row is my own application ("Me", "Myself"…) */
@@ -745,7 +860,7 @@ export interface BookImportRow {
   shareMinor: number | null;
   settled: boolean;
   /** what Confirm would do */
-  action: 'add' | 'same' | 'skip';
+  action: 'add' | 'same' | 'skip' | 'ask';
   why: string | null;
 }
 
@@ -756,7 +871,25 @@ export interface BookImportPreview {
   mapping: BookMapping;
   /** how the columns were mapped: by their names, or with help from the AI */
   mappedBy: 'headers' | 'ai';
+  /** how many of a column's values read as the field it is mapped to, 0–100 */
+  fits: Record<string, number>;
+  sheets: number;
   rows: BookImportRow[];
-  counts: { add: number; same: number; skip: number; newPeople: number; newIpos: number };
+  counts: {
+    add: number;
+    same: number;
+    skip: number;
+    /** waiting for me */
+    ask: number;
+    newPeople: number;
+    newIpos: number;
+    /** in the rows ready to come in */
+    ipos: number;
+    people: number;
+    differs: number;
+  };
+  /** the earliest IPO in it */
+  since: string | null;
+  partners: { id: string; name: string }[];
   state: 'preview' | 'confirmed' | 'discarded';
 }

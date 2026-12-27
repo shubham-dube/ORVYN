@@ -122,8 +122,8 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
               ),
             ),
             // the top band: paper behind the bell and the avatar, so scrolled content passes under it cleanly.
-            // Money draws its own header that scrolls away, so it has none.
-            if (!loc.startsWith('/money'))
+            // Money and IPO draw their own headers, so they have none.
+            if (!loc.startsWith('/money') && !loc.startsWith('/ipo'))
               Positioned(
                 top: 0,
                 left: 0,
