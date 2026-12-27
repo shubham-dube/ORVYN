@@ -49,7 +49,7 @@ void main() {
     );
     h.server.on('GET /files/0193f000-0000-7000-8000-000000000001', (_) => 'audio-bytes');
     await h.pump(tester);
-    await tapIt(tester, find.text('Drop').first);
+    await openPlace(tester, 'Drop');
 
     // record: the timer runs, then stop keeps it as a voice note
     await tester.enterText(find.byKey(const Key('drop-text')), 'remember the plumber’s number');

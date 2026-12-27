@@ -14,7 +14,7 @@ export interface GoCommand {
 }
 
 export const GO_COMMANDS: readonly GoCommand[] = [
-  { id: 'home', label: 'Home', path: '/', feature: null, words: ['home', 'dashboard'] },
+  { id: 'home', label: 'Home', path: '/', feature: null, words: ['home', 'dashboard', 'brief', 'briefing'] },
   { id: 'today', label: 'Today', path: '/today', feature: 'today', words: ['today', 'tasks', 'my day'] },
   {
     id: 'inbox',
@@ -47,7 +47,6 @@ export const GO_COMMANDS: readonly GoCommand[] = [
     feature: 'assistant',
     words: ['assistant', 'ai', 'chat with ai'],
   },
-  { id: 'brief', label: 'Brief', path: '/brief', feature: 'brief', words: ['brief', 'briefing'] },
   { id: 'mail', label: 'Mail', path: '/mail', feature: null, words: ['mail', 'email'] },
   { id: 'chat', label: 'Chat', path: '/chat', feature: 'chat', words: ['chat', 'messages'] },
   { id: 'split', label: 'Split', path: '/split', feature: 'split', words: ['split', 'splits'] },

@@ -66,3 +66,18 @@ export const homeSettings = pgTable('home_settings', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** A closed day (spec 0038 §3): what was picked for the next one. */
+export const homeDays = pgTable(
+  'home_days',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id').notNull(),
+    day: text('day').notNull(),
+    picks: jsonb('picks').$type<string[]>().notNull().default([]),
+    closedAt: timestamp('closed_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('home_days_owner_day_uq').on(t.ownerId, t.day)],
+);

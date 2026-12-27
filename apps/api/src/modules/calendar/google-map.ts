@@ -85,6 +85,15 @@ export function fromGoogle(
   };
 }
 
+/** Who else is coming, by name (spec 0038): not me, not a room, not someone who said no. */
+export function guestsOf(g: GEvent): string[] {
+  return (g.attendees ?? [])
+    .filter((a) => !a.self && !a.resource && a.responseStatus !== 'declined')
+    .map((a) => (a.displayName || (a.email ?? '').split('@')[0]!.replace(/[._-]+/g, ' ')).trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 50);
+}
+
 const MEET = /^https:\/\/meet\.google\.com\//;
 
 /** ORVYN → Google body for insert/patch. */

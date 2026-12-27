@@ -14,7 +14,6 @@ import '../features/ipo/people.dart';
 import '../features/ipo/settle.dart';
 import '../features/chat_screen.dart';
 import '../features/split_screen.dart';
-import '../features/brief_screen.dart';
 import '../features/mail_screen.dart';
 import '../features/day_screen.dart';
 import '../features/pc_screen.dart';
@@ -204,7 +203,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/brief',
-            pageBuilder: (_, _) => const NoTransitionPage(child: BackToHome(child: BriefScreen())),
+            // Home is the brief now (spec 0038); old notifications still point here
+            redirect: (_, _) => '/',
           ),
           GoRoute(
             path: '/assistant',

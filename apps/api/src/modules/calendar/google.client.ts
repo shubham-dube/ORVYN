@@ -28,6 +28,13 @@ export interface GEvent {
   location?: string;
   /** the Google Meet link, when the event has one */
   hangoutLink?: string;
+  attendees?: {
+    email?: string;
+    displayName?: string;
+    self?: boolean;
+    resource?: boolean;
+    responseStatus?: string;
+  }[];
   start?: GEventTime;
   end?: GEventTime;
   recurrence?: string[];

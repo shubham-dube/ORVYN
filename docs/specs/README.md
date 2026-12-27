@@ -22,3 +22,4 @@
 | [0035-ipo-v3](0035-ipo-v3/spec.md)                                     | IPO v3: people, money with people, allotment checks, month plan                      | Shipped (v0.2.18–v0.2.23)       |
 | [0036-apply](0036-apply/spec.md)                                       | Apply: job links filled in my own Chrome, sent by me or my rules                     | Approved; proof built           |
 | [0037-tidy-imports](0037-tidy-imports/spec.md)                         | Imports that clean names, file and leave transfers out by themselves                 | Built                           |
+| [0038-dashboard](0038-dashboard/spec.md)                               | One dashboard on the web and the phone; the Brief folded into it                     | Built                           |

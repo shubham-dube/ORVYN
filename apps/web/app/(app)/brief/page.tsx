@@ -1,19 +1,10 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
-import { BriefPageBody } from '@/components/brief';
-
-function Inner() {
-  const q = useSearchParams();
-  return <BriefPageBody openSettings={q.get('settings') === '1'} />;
-}
-
-/** The Brief (spec 0009): one calm look at the day. */
-export default function BriefPage() {
-  return (
-    <Suspense>
-      <Inner />
-    </Suspense>
-  );
+/** The Brief is part of Home (spec 0038); an old link or notification still arrives somewhere. */
+export default async function BriefPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect((await searchParams).settings ? '/settings#morning' : '/');
 }

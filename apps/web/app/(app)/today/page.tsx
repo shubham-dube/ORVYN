@@ -159,6 +159,17 @@ function TodayView() {
     const p = plan(day);
     if (p) setPlanned(p);
   };
+  // Home's links (spec 0038): a day of the week, or Plan my day
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || !ready) return;
+    asked.current = true;
+    const q = new URL(window.location.href).searchParams;
+    const d = q.get('day');
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setDay(d);
+    if (q.has('plan')) runPlan();
+    if (q.has('day') || q.has('plan')) window.history.replaceState(null, '', '/today');
+  });
   // search and filters narrow the List and the Board; from Calendar or Review, the search goes to the List
   const toList = () => {
     if (view !== 'list' && view !== 'board') pickView('list');

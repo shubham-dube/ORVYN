@@ -804,7 +804,7 @@ export class BriefService implements OnModuleInit, OnModuleDestroy {
         view.headline === 'A clear day' ? 'Good morning — a clear day' : `Good morning — ${view.headline}`,
       // the AI's first sentence when it wrote one (spec 0016 B2), else the rules' line
       body: view.story ? (/^.*?[.!?](\s|$)/.exec(view.story)?.[0]?.trim() ?? view.story) : view.line,
-      url: '/brief',
+      url: '/',
       dedupeKey: `brief:${today}`,
       priority: 'normal',
     });

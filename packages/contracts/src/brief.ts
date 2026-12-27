@@ -126,6 +126,8 @@ export interface BriefWeather {
   sunrise: string | null;
   sunset: string | null;
   advice: string | null;
+  /** today's hours with a real chance of rain (the dashboard, spec 0038) */
+  wetHours?: number[];
   /** tomorrow's forecast, when it was asked for (Home's evening, spec 0029) */
   tomorrow?: {
     high: number | null;

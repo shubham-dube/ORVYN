@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, ts, updatedAt } from '../../db/columns';
 
 /**
@@ -50,3 +50,18 @@ export const calendarSyncState = pgTable('calendar_sync_state', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** Who else is in an event (spec 0038): names only, for the faces on the dashboard. Removed with the calendar. */
+export const calendarGuests = pgTable(
+  'calendar_guests',
+  {
+    /** = today_events.id */
+    eventId: uuid('event_id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    calendarId: uuid('calendar_id').notNull(),
+    names: jsonb('names').$type<string[]>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('calendar_guests_owner_idx').on(t.ownerId)],
+);

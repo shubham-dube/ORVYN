@@ -145,6 +145,11 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:mimeType="*/*"/>
         </intent>
+        <!-- is there a UPI app for "Open UPI app" on Home (spec 0038) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="upi" android:host="pay"/>
+        </intent>
         <!-- is WhatsApp here, to share card details to it (CardShare.kt) -->
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />

@@ -279,6 +279,126 @@ export class ScreensService {
   // ---------------------------------------------------------------- the desk
 
   async desk(ownerId: string): Promise<IpoDesk> {
+    return (await this.deskData(ownerId)).desk;
+  }
+
+  /**
+   * What the dashboard shows of IPO (spec 0038): the desk's rows with one next step each, who said yes and hasn't
+   * applied, whose mandate waits on the closing day, and an allotment that came out today.
+   */
+  async home(ownerId: string) {
+    const today = this.today();
+    const { desk, d } = await this.deskData(ownerId);
+    const rows: {
+      id: string;
+      name: string;
+      sme: boolean;
+      status: 'open' | 'upcoming' | 'closed' | 'listed';
+      openDate: string | null;
+      closeDate: string | null;
+      allotmentDate: string | null;
+      listingDate: string | null;
+      gmpPct: number | null;
+      decision: string | null;
+      applied: number;
+      of: number;
+      allotted: number | null;
+      known: number;
+      skip: boolean;
+      action: 'allotment' | 'sell' | null;
+    }[] = [];
+    for (const i of desk.issues)
+      rows.push({
+        id: i.id,
+        name: i.name,
+        sme: i.type === 'sme',
+        status: i.status as 'open' | 'upcoming',
+        openDate: i.openDate,
+        closeDate: i.closeDate,
+        allotmentDate: i.allotmentDate,
+        listingDate: i.listingDate,
+        gmpPct: i.gmpPct,
+        decision: i.decision,
+        applied: i.round?.applied ?? (i.decision === 'applied' ? 1 : 0),
+        of: i.round ? i.round.people - i.round.out : 1,
+        allotted: null,
+        known: 0,
+        skip: i.worth?.verdict === 'skip' || (i.gmpPct !== null && i.gmpPct < 10),
+        action: null,
+      });
+    for (const a of desk.after) {
+      const i = d.issues.find((x) => x.id === a.issueId);
+      const mine = d.decisions.find((x) => x.issueId === a.issueId)?.decision;
+      const own = !!mine && ['applied', 'allotted', 'not_allotted'].includes(mine);
+      const apps = d.apps.filter((x) => x.roundId === a.roundId && APPLIED.includes(x.status) && !x.importId);
+      const gmp = i ? (i.gmpSources?.median ?? i.gmp) : null;
+      rows.push({
+        id: a.issueId,
+        name: a.name,
+        sme: i?.type === 'sme',
+        status: a.action === 'sell' ? 'listed' : 'closed',
+        openDate: i?.openDate ?? null,
+        closeDate: i?.closeDate ?? null,
+        allotmentDate: i?.allotmentDate ?? null,
+        listingDate: i?.listingDate ?? null,
+        gmpPct: gmp !== null && i?.priceMax ? (gmp / i.priceMax) * 100 : null,
+        decision: mine ?? null,
+        applied: apps.length + (own ? 1 : 0),
+        of: apps.length + (own ? 1 : 0),
+        allotted: apps.filter((x) => (x.allottedLots ?? 0) > 0).length + (own && mine === 'allotted' ? 1 : 0),
+        known: apps.filter((x) => x.allottedLots !== null).length + (own && mine !== 'applied' ? 1 : 0),
+        skip: false,
+        action: a.action,
+      });
+    }
+    const open = new Map(
+      desk.issues.filter((i) => i.status === 'open' && i.closeDate).map((i) => [i.id, i] as const),
+    );
+    const waiting: {
+      id: string;
+      kind: 'apply' | 'mandate';
+      name: string;
+      amountMinor: number;
+      issue: string;
+      issueId: string;
+      closeDate: string;
+      asked: boolean;
+    }[] = [];
+    for (const a of d.apps) {
+      const r = d.rounds.find((x) => x.id === a.roundId);
+      const i = r && open.get(r.issueId);
+      const p = d.partners.find((x) => x.id === a.partnerId);
+      if (!i || !p || a.importId || p.role === 'checked') continue;
+      const kind =
+        a.status === 'planned' || a.status === 'funded'
+          ? ('apply' as const)
+          : a.status === 'applied' && i.closeDate === today
+            ? ('mandate' as const)
+            : null;
+      if (kind)
+        waiting.push({
+          id: a.id,
+          kind,
+          name: first(p.name),
+          amountMinor: a.amountMinor,
+          issue: short(i.name),
+          issueId: i.id,
+          closeDate: i.closeDate!,
+          asked: a.status === 'funded',
+        });
+    }
+    const out = rows.find(
+      (r) => r.action && r.allotmentDate && r.allotmentDate <= today && r.allotmentDate >= add(today, -1),
+    );
+    return {
+      blockedMinor: desk.stats.blockedMinor,
+      rows,
+      waiting,
+      allotment: out ? await this.allotment(ownerId, out.id).catch(() => null) : null,
+    };
+  }
+
+  private async deskData(ownerId: string): Promise<{ desk: IpoDesk; d: Data }> {
     const today = this.today();
     const [d, current, closed, listed, asks, partners, book] = await Promise.all([
       this.pool.everything(ownerId),
@@ -326,7 +446,7 @@ export class ScreensService {
           (a.openDate ?? '9').localeCompare(b.openDate ?? '9'),
       );
 
-    return {
+    const desk: IpoDesk = {
       stats: {
         withPeopleMinor: holding.reduce((t, x) => t + x, 0),
         withPeople: holding.length,
@@ -349,6 +469,7 @@ export class ScreensService {
         .map((p) => ({ name: p.name, amountMinor: -bal.get(p.id)! })),
       feed: { name: current.feed.name, ready: current.feed.ready, credit: current.feed.credit },
     };
+    return { desk, d };
   }
 
   /** Bidding days so far (weekends don't count). */

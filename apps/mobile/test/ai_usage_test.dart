@@ -23,15 +23,13 @@ void main() {
       },
     );
     await h.pump(tester);
+    tester.view.physicalSize = const Size(1170, 4000);
+    await settle(tester);
     await tester.tap(find.bySemanticsLabel('Settings'));
     await settle(tester, 20);
     await tester.tap(find.bySemanticsLabel('AI'));
     await settle(tester, 20);
-    await tester.scrollUntilVisible(
-      find.textContaining('Today, everyone together'),
-      300,
-      scrollable: find.byType(Scrollable).last,
-    );
+    expect(find.textContaining('Today, everyone together'), findsOneWidget);
     expect(find.textContaining(r'$0.030 of $1.00'), findsOneWidget);
     expect(find.text('Sorting what you drop'), findsOneWidget);
     expect(find.text('14 calls · \$0.040'), findsOneWidget);

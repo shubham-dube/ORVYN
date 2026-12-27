@@ -23,8 +23,7 @@ Future<FakeSyncBackend> open(
   tester.view.physicalSize = const Size(1080, 4800);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tapIt(tester, find.text(module).first);
-  await settle(tester, 20);
+  await openPlace(tester, module);
   return b;
 }
 

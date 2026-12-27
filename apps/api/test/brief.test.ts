@@ -216,7 +216,7 @@ describe('the Brief (spec 0009)', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       title: 'Good morning — 2 meetings, 2 tasks, 3 overdue · first at 11:00',
-      url: '/brief',
+      url: '/',
     });
     expect(sent[0].body).toContain('Standup 11:00');
 

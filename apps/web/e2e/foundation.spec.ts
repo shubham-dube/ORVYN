@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { OWNER, signInWithEmail } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
+const API = `http://localhost:${process.env.E2E_API_PORT ?? '4100'}`;
 
 test('signed-out visitors are sent to sign in', async ({ page }) => {
   await page.goto('/settings');
@@ -15,7 +16,8 @@ test('the owner signs in with an email code and the session survives a reload', 
   await expect(page.getByRole('heading', { level: 1, name: /Good/ })).toBeVisible();
   // the owner sees every module and the People area
   await expect(page.getByRole('link', { name: 'IPO desk' }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'People' })).toBeVisible();
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'People' })).toBeVisible();
 });
 
 test('a notification arrives live and dismissing it clears it', async ({ page }) => {
@@ -58,20 +60,24 @@ test('an invited friend joins and sees only the modules they were given', async 
   await friend.goto(path);
   await expect(friend.getByText(/invited you/)).toBeVisible();
   await signInWithEmail(friend, 'friend@example.test', path);
-  await expect(friend.getByText('Tasks and calendar on one river of time')).toBeVisible();
+  const places = friend.getByRole('navigation', { name: 'Main' }).first();
+  await expect(places.getByRole('link', { name: 'Today' })).toBeVisible();
+  await expect(places.getByRole('link', { name: 'Chat' })).toHaveCount(0);
   await expect(friend.getByRole('link', { name: 'IPO', exact: true })).toHaveCount(0);
-  await expect(friend.getByRole('link', { name: 'People' })).toHaveCount(0);
+  await friend.getByRole('button', { name: /^Account/ }).click();
+  await expect(friend.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+  await expect(friend.getByRole('menuitem', { name: 'People' })).toHaveCount(0);
   // the server, not the UI, is the boundary: admin APIs refuse a member
-  const token = await friend.evaluate(async () => {
-    const r = await fetch('http://localhost:4100/auth/refresh', {
+  const token = await friend.evaluate(async (api) => {
+    const r = await fetch(`${api}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },
       body: '{}',
     });
     return ((await r.json()) as { accessToken: string }).accessToken;
-  });
-  const r = await friend.request.get('http://localhost:4100/admin/users', {
+  }, API);
+  const r = await friend.request.get(`${API}/admin/users`, {
     headers: { authorization: `Bearer ${token}` },
   });
   expect(r.status()).toBe(403);
@@ -82,5 +88,5 @@ test('an invited friend joins and sees only the modules they were given', async 
   const card = page.getByTestId('person-friend@example.test');
   await card.getByRole('switch', { name: 'Chat' }).click();
   // pushed over the socket: the friend's home gains Chat without a reload
-  await expect(friend.getByText('End-to-end encrypted conversations with friends')).toBeVisible();
+  await expect(places.getByRole('link', { name: 'Chat' })).toBeVisible();
 });

@@ -117,6 +117,14 @@ class FakePhoneChecks implements PhoneChecks {
   Future<void> allowBackground() async => asked.add('background');
 }
 
+/// Opens a place the way a person does: from the dock, or from Spaces.
+Future<void> openPlace(WidgetTester tester, String name) async {
+  await tester.tap(find.bySemanticsLabel('Spaces'));
+  await settle(tester);
+  await tester.tap(find.bySemanticsLabel('Open $name'));
+  await settle(tester, 20);
+}
+
 /// The whole app over a fake API + socket, a memory store and an in-memory database.
 class AppHarness {
   AppHarness() {

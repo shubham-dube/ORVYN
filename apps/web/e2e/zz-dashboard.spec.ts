@@ -1,40 +1,33 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, showList, signInWithEmail } from './helpers';
 
-test('Dashboard: the day at a glance, quick add for a task and an expense, and links into each module', async ({
-  page,
-}) => {
+test('Dashboard: the day from the real server; a task ticked here is done in Today too', async ({ page }) => {
   await signInWithEmail(page, OWNER);
+  await page.goto('/today');
+  await showList(page);
+  await page.getByLabel('New task', { exact: true }).fill('Dashboard check today');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Dashboard check').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Home' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: /Good/ })).toBeVisible();
-  await page.waitForLoadState('networkidle');
-
-  // a task straight from the dashboard shows up in "what's next" and the day's line
-  await page.getByLabel('Quick add text').fill('Dashboard check in 2 min'); // due soon, so it heads what's next even after other tests' tasks
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Added to Today')).toBeVisible();
-  const next = page.getByRole('list', { name: "What's next" });
-  await expect(next.getByText('Dashboard check', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('dash-line')).toContainText('to do');
-  await expect(page.getByRole('img', { name: /percent done/ })).toBeVisible();
-
-  // an expense typed in words, for yesterday
-  await page.getByRole('radio', { name: 'Expense' }).click();
-  await page.getByLabel('Quick add text').fill('spent 120 on chai');
-  await expect(page.getByText('₹120')).toBeVisible();
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Spent ₹120')).toBeVisible();
-  await expect(page.getByLabel('Spent this month')).toContainText('₹');
-  await expect(page.getByRole('img', { name: 'Spending each day this month' })).toBeVisible();
-
-  // the week and drop cards are there, and the module tiles lead somewhere
-  await expect(page.getByRole('img', { name: /^Tasks due:/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Drop' }).or(page.getByLabel('Drop').first())).toBeVisible();
-  await page.getByRole('link', { name: /^Today Tasks and calendar/ }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await page.getByRole('checkbox', { name: 'Complete Dashboard check' }).click();
-  await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: /Good/ })).toBeVisible();
-  await expect(next.getByText('Dashboard check', { exact: true })).toHaveCount(0);
+  // the first card is money, then what is next, the ring and the day
+  await expect(page.getByLabel(/^(Safe to spend|Spent today)$/)).toContainText('₹');
+  await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
+  const tick = page.getByRole('region', { name: 'Today', exact: true }).getByRole('checkbox', {
+    name: 'Complete Dashboard check',
+  });
+  // the change goes up first, then Home asks again
+  await expect(async () => {
+    await page.reload();
+    await expect(tick).toBeVisible({ timeout: 3000 });
+  }).toPass();
+  await tick.click();
+  await expect(tick).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('link', { name: 'Today' }).first().click();
+  await expect(page).toHaveURL(/\/today/);
+  await showList(page);
+  await expect(page.getByRole('checkbox', { name: 'Complete Dashboard check' })).toHaveCount(0);
 });
 
 test('Settings: what AI has used, today against the limit, and (owner) by person', async ({ page }) => {

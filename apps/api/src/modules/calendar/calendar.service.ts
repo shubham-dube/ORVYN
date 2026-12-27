@@ -19,7 +19,7 @@ import { type AuthContext } from '../auth/auth.decorators';
 import { NotifyService } from '../notify/notify.service';
 import { SERVER_DEVICE, serverOrigin, type SyncApplied, SyncService } from '../sync/sync.service';
 import { todayCalendars, todayEvents, todaySettings } from '../today/today.schema';
-import { calendarAccounts, calendarSyncState } from './calendar.schema';
+import { calendarAccounts, calendarGuests, calendarSyncState } from './calendar.schema';
 import {
   EtagMismatch,
   type GEvent,
@@ -29,7 +29,7 @@ import {
   SyncTokenGone,
   GMAIL_SCOPE,
 } from './google.client';
-import { eventIdFor, fromGoogle, instanceId, toGoogle } from './google-map';
+import { eventIdFor, fromGoogle, guestsOf, instanceId, toGoogle } from './google-map';
 import { TokenBox } from './token-box';
 import { type BankMail, type BankMailQuery } from '../connections/mailbox';
 
@@ -380,6 +380,9 @@ export class CalendarService implements OnModuleInit, OnModuleDestroy {
       { entity: TODAY_CALENDAR, entityId: calendarId, op: 'delete', fields: {} },
     ]);
     await this.db.delete(calendarSyncState).where(eq(calendarSyncState.calendarId, calendarId));
+    await this.db
+      .delete(calendarGuests)
+      .where(and(eq(calendarGuests.ownerId, ownerId), eq(calendarGuests.calendarId, calendarId)));
   }
 
   async disconnect(ownerId: string, accountId: string): Promise<boolean> {
@@ -589,6 +592,39 @@ export class CalendarService implements OnModuleInit, OnModuleDestroy {
       changes.push({ entity: TODAY_EVENT, entityId: id, op: 'upsert', fields: f as Record<string, unknown> });
     }
     await this.write(ownerId, changes);
+    await this.keepGuests(
+      ownerId,
+      calendarId,
+      ordered.map((g) => ({ id: idOf(g.id), names: g.status === 'cancelled' ? [] : guestsOf(g) })),
+    );
+  }
+
+  /** Names of who else is in each event (spec 0038); an event without anyone keeps no row. */
+  private async keepGuests(ownerId: string, calendarId: string, list: { id: string; names: string[] }[]) {
+    const none = list.filter((x) => !x.names.length).map((x) => x.id);
+    if (none.length)
+      await this.db
+        .delete(calendarGuests)
+        .where(and(eq(calendarGuests.ownerId, ownerId), inArray(calendarGuests.eventId, none)));
+    for (const x of list.filter((y) => y.names.length))
+      await this.db
+        .insert(calendarGuests)
+        .values({ eventId: x.id, ownerId, calendarId, names: x.names })
+        .onConflictDoUpdate({
+          target: calendarGuests.eventId,
+          set: { names: x.names, updatedAt: new Date() },
+          setWhere: eq(calendarGuests.ownerId, ownerId),
+        });
+  }
+
+  /** Names of who is in these events (spec 0038), by event id. */
+  async guests(ownerId: string, eventIds: string[]): Promise<Map<string, string[]>> {
+    if (!eventIds.length) return new Map();
+    const rows = await this.db
+      .select({ id: calendarGuests.eventId, names: calendarGuests.names })
+      .from(calendarGuests)
+      .where(and(eq(calendarGuests.ownerId, ownerId), inArray(calendarGuests.eventId, eventIds)));
+    return new Map(rows.map((r) => [r.id, r.names]));
   }
 
   private async ownerTz(ownerId: string): Promise<string | null> {

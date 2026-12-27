@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import 'vault.dart' show OpenItem;
+
 /// Vault helpers that run only on this phone (spec 0015 A, D-0015-6): live one-time codes (RFC 6238) and "paste
 /// anything" — recognising a card, a login, an API key, recovery codes or an otpauth link by their patterns. Nothing
 /// here leaves the phone or reaches the AI. Same rules as the web's lib/vault-smart.ts.
@@ -359,4 +361,24 @@ Guess? guess(String input) {
     'id' => pick('number', 'Number'),
     _ => pick('text', 'Note'),
   };
+}
+
+/// How healthy the passwords are, 0 to 100, for the dashboard (spec 0038 §4): the mean strength, a password used twice
+/// counting half. Null without one. Only ever worked out on this device; the same in the web's lib/vault-smart.ts.
+({int score, int reused, int weak})? vaultHealth(List<OpenItem> items) {
+  final all = [
+    for (final i in items)
+      if (i.kind == 'login' && (i.fields['password'] ?? '').isNotEmpty) i.fields['password']!,
+  ];
+  if (all.isEmpty) return null;
+  final times = <String, int>{};
+  for (final p in all) {
+    times[p] = (times[p] ?? 0) + 1;
+  }
+  final sum = all.fold<double>(0, (s, p) => s + strength(p).score * 25 * (times[p]! > 1 ? 0.5 : 1));
+  return (
+    score: (sum / all.length).round(),
+    reused: all.where((p) => times[p]! > 1).length,
+    weak: all.where((p) => strength(p).score <= 1).length,
+  );
 }

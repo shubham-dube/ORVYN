@@ -429,6 +429,14 @@ export class ChatService {
     );
   }
 
+  /** Unread messages and who they are from, for the dashboard (spec 0038): looking there marks nothing delivered. */
+  async unread(ownerId: string): Promise<{ unread: number; names: string[] }> {
+    const all = (await this.conversationViews(ownerId, await this.myConversationIds(ownerId)))
+      .filter((c) => c.unread > 0 && !c.muted)
+      .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
+    return { unread: all.reduce((n, c) => n + c.unread, 0), names: all.map((c) => c.title).slice(0, 3) };
+  }
+
   private async admin(ownerId: string, conversationId: string) {
     await this.member(ownerId, conversationId);
     const [c] = await this.db

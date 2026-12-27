@@ -148,6 +148,10 @@ export function weatherFrom(
   const wetAt = times.findIndex(
     (t, i) => t.slice(0, 10) === first && (probs[i] ?? 0) >= 50 && t.slice(11, 13) >= '06',
   );
+  const wetHours = times
+    .map((t, i) => ({ t, p: probs[i] ?? 0 }))
+    .filter((x) => x.t.slice(0, 10) === first && x.p >= 50)
+    .map((x) => Number(x.t.slice(11, 13)));
   const hour = wetAt >= 0 ? Number(times[wetAt]!.slice(11, 13)) : null;
   const when =
     hour === null
@@ -180,6 +184,7 @@ export function weatherFrom(
     sunrise: hhmm(d.sunrise?.[0]),
     sunset: hhmm(d.sunset?.[0]),
     advice,
+    wetHours,
     // the second day, when the forecast has one (Home's evening, spec 0029)
     tomorrow:
       (d.temperature_2m_max?.length ?? 0) > 1

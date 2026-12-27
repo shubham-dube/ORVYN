@@ -33,6 +33,6 @@ import { ScreensService } from './screens.service';
     },
   ],
   controllers: [IpoController, PartnerLinkController],
-  exports: [IpoService],
+  exports: [IpoService, PoolService, ScreensService],
 })
 export class IpoModule {}

@@ -107,33 +107,20 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('Mail that matters on Home; a mail becomes a task only after Save (spec 0017)', (tester) async {
+  testWidgets('Mail that matters; a mail becomes a task only after Save (spec 0017)', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     h.server.on('GET /connections', (_) => <dynamic>[]);
     h.server.on(
-      'GET /home',
+      'GET /inbox',
       (_) => {
-        'needsYou': [
-          {
-            'id': 'mail:m7',
-            'kind': 'mail',
-            'title': 'Raj needs a reply',
-            'line': 'Raj needs the invoice by Friday',
-            'urgency': 1,
-            'href': '/mail',
-            'url': null,
-            'act': {'label': 'Done', 'kind': 'done'},
-          },
+        'boxes': [
+          {'connectionId': 'z1', 'account': 'asha@zoho.test', 'provider': 'zoho', 'unread': 1},
         ],
-        'more': 0,
-        'brief': null,
-        'inbox': {
-          'important': 1,
-          'top': [_rajMail],
-          'catchUp': 'Raj is waiting on the invoice.',
-        },
-        'ipos': <dynamic>[],
-        'markets': <dynamic>[],
+        'important': [_rajMail],
+        'updates': <dynamic>[],
+        'rest': <dynamic>[],
+        'refreshedAt': '2026-11-16T09:00:00Z',
+        'catchUp': 'Raj is waiting on the invoice.',
       },
     );
     final asked = <dynamic>[];
@@ -150,8 +137,7 @@ void main() {
     await h.pump(tester);
     tester.view.physicalSize = const Size(1170, 4000);
     await settle(tester, 20);
-    // needs you, across modules; and the mail that matters, with its catch-up
-    expect(find.text('Raj needs a reply'), findsOneWidget);
+    await openPlace(tester, 'Mail');
     expect(find.text('Raj is waiting on the invoice.'), findsOneWidget);
     expect(find.text('Raj needs the invoice by Friday'), findsWidgets);
     await tapIt(tester, find.byTooltip('More for Re: Send the invoice by Friday'));
