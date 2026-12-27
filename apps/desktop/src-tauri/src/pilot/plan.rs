@@ -224,6 +224,26 @@ pub fn schema() -> Value {
     })
 }
 
+/// `Start-Process notepad` and nothing more is that app opened.
+pub fn opens(step: &Step) -> Option<Step> {
+    if step.act != Act::Run {
+        return None;
+    }
+    let line = step.text.as_deref()?.trim().trim_end_matches(';');
+    let what = match line.split_once(' ') {
+        Some((head, what)) if ["start-process", "start", "saps"].contains(&head.to_lowercase().as_str()) => what,
+        None if super::reflex::short(line.to_lowercase().trim_end_matches(".exe")).is_some() => line,
+        _ => return None,
+    };
+    let what = what.trim().trim_matches(['"', '\'']);
+    let plain = |c: char| c.is_alphanumeric() || matches!(c, '.' | '_');
+    (!what.is_empty() && what.chars().all(plain)).then(|| Step {
+        act: Act::Open,
+        text: Some(what.to_owned()),
+        ..step.clone()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

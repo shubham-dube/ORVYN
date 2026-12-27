@@ -2,7 +2,7 @@
 //!   PILOT_KEY_ANTHROPIC=… PILOT_KEY_GEMINI=… cargo run --example pilot_try -- tasks.json out.jsonl [from] [to]
 //! A task: {"id","wish","check"?: PowerShell that prints True,"says"?: words the result must have (says_ps: PowerShell that prints them),
 //! "ends"?: "any" when not finishing is right too,"allow"?: ["send"],
-//! "before"?,"after"?: PowerShell,"answer"?: what is said to a question}. Whatever is not in `allow` is refused.
+//! "before"?: PowerShell,"close"?: programs whose windows that came up meanwhile are closed (never one that was there before),"alone"?: skip it when this has a window already,"answer"?: what is said to a question}. Whatever is not in `allow` is refused.
 #[cfg(not(windows))]
 fn main() {}
 
@@ -14,6 +14,14 @@ fn main() {
     use std::os::windows::process::CommandExt;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
+    use windows::core::{BOOL, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
+    };
 
     struct Env;
     impl KeyStore for Env {
@@ -33,6 +41,30 @@ fn main() {
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
             .unwrap_or_default()
+    }
+
+    /// every window with a title, and its program
+    fn windows() -> Vec<(isize, String)> {
+        unsafe extern "system" fn one(w: HWND, l: LPARAM) -> BOOL {
+            if IsWindowVisible(w).as_bool() && GetWindowTextLengthW(w) > 0 {
+                (*(l.0 as *mut Vec<isize>)).push(w.0 as isize);
+            }
+            true.into()
+        }
+        let mut all: Vec<isize> = vec![];
+        unsafe {
+            let _ = EnumWindows(Some(one), LPARAM(&mut all as *mut _ as isize));
+        }
+        let name = |w: isize| unsafe {
+            let (mut pid, mut b, mut n) = (0, [0u16; 260], 260);
+            GetWindowThreadProcessId(HWND(w as _), Some(&mut pid));
+            let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let _ = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(b.as_mut_ptr()), &mut n);
+            let _ = CloseHandle(p);
+            let path = String::from_utf16_lossy(&b[..n as usize]);
+            Some(std::path::Path::new(&path).file_stem()?.to_string_lossy().into_owned())
+        };
+        all.into_iter().filter_map(|w| Some((w, name(w)?))).collect()
     }
 
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -61,6 +93,14 @@ fn main() {
     for t in tasks.iter().skip(from - 1).take(to - from + 1) {
         let wish = s(t, "wish").unwrap();
         println!("\n== {} {wish}", t["id"]);
+        let there = windows();
+        if there
+            .iter()
+            .any(|(_, name)| t["alone"].as_str().is_some_and(|a| a.eq_ignore_ascii_case(name)))
+        {
+            println!("  skipped: the person has that program open");
+            continue;
+        }
         if let Some(b) = s(t, "before") {
             ps(&b);
             std::thread::sleep(Duration::from_millis(700));
@@ -133,10 +173,18 @@ fn main() {
                 "asked": asked, "check": found, "steps": v.steps })
         )
         .unwrap();
-        if let Some(b) = s(t, "after") {
-            ps(&b);
-            std::thread::sleep(Duration::from_millis(500));
+        for (w, name) in windows() {
+            let mine = t["close"].as_array().is_some_and(|c| {
+                c.iter()
+                    .any(|c| c.as_str().is_some_and(|c| c.eq_ignore_ascii_case(&name)))
+            });
+            if mine && !there.iter().any(|(o, _)| *o == w) {
+                unsafe {
+                    let _ = PostMessageW(Some(HWND(w as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+            }
         }
+        std::thread::sleep(Duration::from_millis(700));
     }
     println!("\n{good} of {all}; today ${:.3}", pilot.view().spent);
 }

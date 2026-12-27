@@ -2,11 +2,38 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orvyn/chat/chat_crypto.dart' show b64, unb64;
 import 'package:orvyn/core/session_store.dart';
 import 'package:orvyn/pc/pc.dart';
 import 'package:orvyn/pc/pc_crypto.dart';
+import 'package:orvyn/pc/pc_video.dart';
+
+class FakeFilm implements PcFilm {
+  FakeFilm(this.offer, this.shown, this.gone);
+  final void Function(String) offer;
+  final void Function() shown;
+  final void Function() gone;
+  String? answered;
+  bool open = false;
+  bool closed = false;
+  final taps = <Map<String, dynamic>>[];
+  @override
+  void answer(String sdp) => answered = sdp;
+  @override
+  bool send(Map<String, dynamic> m) {
+    if (open) taps.add(m);
+    return open;
+  }
+
+  @override
+  double get aspect => 16 / 9;
+  @override
+  Widget view() => const SizedBox();
+  @override
+  void close() => closed = true;
+}
 
 /// A PC at the other end (the real one is apps/desktop/src-tauri/src/pc).
 class FakePc {
@@ -22,8 +49,10 @@ class FakePc {
       output: (id, text, reset) => out.add('$id:$text:$reset'),
       opened: (_) {},
       problem: (_) {},
+      filmed: ({required offer, required shown, required gone}) => film = FakeFilm(offer, shown, gone),
     );
   }
+  FakeFilm? film;
   static final pair = PcPairing(id: 'pair-aaaaaaaaaaa', key: unb64(b64(List.filled(32, 7))), name: 'PC');
   final wire = StreamController<Map<String, dynamic>>.broadcast(sync: true);
   final sent = <Map<String, dynamic>>[];
@@ -182,6 +211,53 @@ void main() {
     expect(t.link.status, PcStatus.idle);
     t.wire.add({'type': 'hello'});
     expect(t.link.status, PcStatus.idle);
+    t.link.dispose();
+  });
+
+  test('the screen comes as video when there is a way, and as pictures when not', () async {
+    final t = FakePc()..link.connect();
+    t.answer();
+    t.link.enterPin('x');
+    await t.asked();
+    await t.say({...hello, 'video': true});
+    t.link.live(true);
+    expect((await t.asked()).map((m) => m['t']), ['live']); // pictures at once
+    final film = t.film!..offer('OFFER');
+    expect(await t.asked(), [
+      {'t': 'video', 'sdp': 'OFFER', 'width': 1920},
+    ]);
+    await t.say({
+      't': 'video',
+      'sdp': 'ANSWER',
+      'area': [0, 0, 0.5, 1],
+    });
+    expect((film.answered, t.link.video), ('ANSWER', null));
+    film
+      ..open = true
+      ..shown();
+    expect((t.link.video, t.link.area.width), (film, 0.5));
+    t.link.input({'k': 'key', 'key': 'enter'});
+    expect(film.taps.length, 1);
+    expect(await t.asked(), isEmpty);
+    // it breaks: pictures from here on, and taps the old way
+    film.gone();
+    expect((film.closed, t.link.video, t.link.area.width), (true, null, 1.0));
+    t.link.input({'k': 'key', 'key': 'enter'});
+    expect((await t.asked()).map((m) => m['t']), ['live', 'input']);
+    t.film = null;
+    t.link.live(true, sharp: false);
+    expect(t.film, isNull); // not tried again in this session
+    t.link.dispose();
+  });
+
+  test('a PC that sends no video is not asked for it', () async {
+    final t = FakePc()..link.connect();
+    t.answer();
+    t.link.enterPin('x');
+    await t.asked();
+    await t.say(hello);
+    t.link.live(true);
+    expect(t.film, isNull);
     t.link.dispose();
   });
 

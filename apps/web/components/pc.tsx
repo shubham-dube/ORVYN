@@ -241,7 +241,7 @@ function PcTerminal({ pair, onLeave, onForget }: { pair: PcPairing; onLeave(): v
           ]}
         />
       ) : null}
-      {open && tab === 'pilot' && l ? <PilotPanel link={l} view={l.pilot} screen={l.remote.screen} /> : null}
+      {open && tab === 'pilot' && l ? <PilotPanel link={l} view={l.pilot} /> : null}
       {open && tab === 'deck' && l ? <PcDeckPanel link={l} deck={l.remote} /> : null}
       {open ? (
         <div className={tab === 'terminal' ? 'contents' : 'hidden'}>

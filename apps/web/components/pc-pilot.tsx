@@ -2,7 +2,7 @@
 
 import { Check, Loader, Mic, Play, Send, Square, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { useObjectUrl } from '@/components/pc-deck';
+import { PcPicture, PilotMark } from '@/components/pc-picture';
 import { Badge, Glass } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -23,19 +23,10 @@ const WORDS: Record<PcPilot['status'], string> = {
 const BUSY: PcPilot['status'][] = ['thinking', 'working', 'paused', 'allow', 'asking'];
 
 /** Pilot from here (spec 0038): say or write a wish; the PC does it, and asks before what can't be undone. */
-export function PilotPanel({
-  link,
-  view,
-  screen,
-}: {
-  link: PcLink;
-  view: PcPilot | null;
-  screen: Blob | null;
-}) {
+export function PilotPanel({ link, view }: { link: PcLink; view: PcPilot | null }) {
   const [text, setText] = useState('');
   const voice = useVoice({ onText: setText });
   const live = link.remote.live;
-  const picture = useObjectUrl(live ? screen : null);
   useEffect(() => () => link.live(false), [link]); // nothing streams unseen
 
   if (!view) return <p className="text-small text-orv-text2">Asking the PC…</p>;
@@ -162,12 +153,11 @@ export function PilotPanel({
         {live ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}
         {live ? 'Stop watching' : 'Watch the screen'}
       </Button>
-      {picture ? (
-        <img
-          src={picture}
-          alt="The PC’s screen, live"
-          className="w-full rounded-orv-md border border-orv-line"
-        />
+      {live ? (
+        <div className="relative shrink-0 overflow-hidden rounded-orv-md border border-orv-line">
+          <PcPicture deck={link.remote} className="block w-full" />
+          <PilotMark view={view} area={link.remote.area} />
+        </div>
       ) : null}
     </div>
   );

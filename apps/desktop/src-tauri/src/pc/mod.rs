@@ -5,10 +5,12 @@ pub mod deck;
 pub mod pairs;
 pub mod seal;
 pub mod term;
+#[cfg(windows)]
+pub mod video;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -159,6 +161,13 @@ enum Ask {
         #[serde(default = "live_quality")]
         quality: u8,
     },
+    /// the screen as video: an offer, or none to stop
+    Video {
+        #[serde(default)]
+        sdp: Option<String>,
+        #[serde(default = "video_width")]
+        width: u32,
+    },
     Input(deck::Input),
     Places,
     OpenFile {
@@ -191,6 +200,9 @@ struct Blob {
 
 fn live_width() -> u32 {
     1280
+}
+fn video_width() -> u32 {
+    1920
 }
 fn live_quality() -> u8 {
     55
@@ -238,6 +250,9 @@ struct Session {
     blob: Option<Blob>,
     blobs: u64,
     live: Option<Live>,
+    video: Option<Box<dyn std::any::Any + Send>>,
+    /// which video this is, so that what an older one says is not taken for it
+    videos: u64,
     put: Option<Put>,
     /// said once in the log per session
     controlled: bool,
@@ -251,6 +266,7 @@ struct Inner {
 }
 
 pub struct Remote {
+    me: Weak<Self>,
     inner: Mutex<Inner>,
     terms: Terms,
     wake: Arc<Notify>,
@@ -275,7 +291,8 @@ impl Remote {
     ) -> Arc<Self> {
         let wake = Arc::new(Notify::new());
         let w = wake.clone();
-        Arc::new(Self {
+        Arc::new_cyclic(|me| Self {
+            me: me.clone(),
             inner: Mutex::new(Inner {
                 pairs,
                 sessions: HashMap::new(),
@@ -453,6 +470,8 @@ impl Remote {
                 blob: None,
                 blobs: 0,
                 live: None,
+                video: None,
+                videos: 0,
                 put: None,
                 controlled: false,
                 pilot: false,
@@ -484,7 +503,7 @@ impl Remote {
                     i.pairs.used(&pair, &name, now);
                     x.ok = true;
                     x.active = now;
-                    let m = json!({ "t": "hello", "pc": self.pc_name, "shells": term::shells(), "terms": self.terms.list(), "pilot": self.agent.get().is_some() });
+                    let m = json!({ "t": "hello", "pc": self.pc_name, "shells": term::shells(), "terms": self.terms.list(), "pilot": self.agent.get().is_some(), "video": cfg!(windows) });
                     self.say(x, s, &m);
                     let n = i.sessions.values().filter(|x| x.ok).count();
                     drop(guard);
@@ -589,7 +608,7 @@ impl Remote {
             }
             Ask::Live { on, width, quality } => {
                 let who = i.pairs.name(&x.pair).unwrap_or_default();
-                let was = x.live.is_some();
+                let was = x.live.is_some() || x.video.is_some();
                 x.live = on.then_some(Live {
                     width: width.clamp(320, 2560),
                     quality: quality.clamp(20, 85),
@@ -597,7 +616,28 @@ impl Remote {
                     last: 0,
                     sent_at: 0,
                 });
+                let on = on || x.video.is_some();
                 if on != was {
+                    self.write_log(&format!("{who}: live screen {}", if on { "on" } else { "off" }));
+                    (self.tell)(Event::Watching(who, on));
+                }
+            }
+            Ask::Video { sdp, width } => {
+                let who = i.pairs.name(&x.pair).unwrap_or_default();
+                let was = x.live.is_some() || x.video.is_some();
+                x.video = None;
+                x.videos += 1;
+                let on = sdp.is_some();
+                if let Some(offer) = sdp.filter(|o| o.len() < 64 * 1024) {
+                    // it takes a moment, and the session goes on meanwhile
+                    let (me, s, n) = (self.me.clone(), s.to_owned(), x.videos);
+                    std::thread::spawn(move || {
+                        if let Some(me) = me.upgrade() {
+                            me.film(&s, n, &offer, width);
+                        }
+                    });
+                }
+                if (on || x.live.is_some()) != was {
                     self.write_log(&format!("{who}: live screen {}", if on { "on" } else { "off" }));
                     (self.tell)(Event::Watching(who, on));
                 }
@@ -614,17 +654,7 @@ impl Remote {
                 self.say(x, s, &json!({ "t": "pilot", "view": a.view() }));
             }
             Ask::Input(input) => {
-                if let Some(a) = self.agent.get() {
-                    a.touched();
-                }
-                if !x.controlled {
-                    x.controlled = true;
-                    let who = i.pairs.name(&x.pair).unwrap_or_default();
-                    self.write_log(&format!("{who}: used the mouse and keyboard"));
-                }
-                if let Err(e) = self.hands.input(&input) {
-                    self.say(x, s, &json!({ "t": "error", "text": e }));
-                }
+                self.touch(&i.pairs, x, s, &input);
                 // what the tap did, soon: the PC gets a moment to draw it, then a picture
                 if let Some(l) = x.live.as_mut() {
                     l.last_at = l.last_at.min((self.clock)() - LIVE_EVERY_MS + LIVE_AFTER_INPUT_MS);
@@ -690,6 +720,63 @@ impl Remote {
             }
         }
         self.wake.notify_one();
+    }
+
+    /// A finger on the phone, on this PC's mouse or keys.
+    fn touch(&self, pairs: &Pairs, x: &mut Session, s: &str, input: &deck::Input) {
+        if let Some(a) = self.agent.get() {
+            a.touched();
+        }
+        if !x.controlled {
+            x.controlled = true;
+            let who = pairs.name(&x.pair).unwrap_or_default();
+            self.write_log(&format!("{who}: used the mouse and keyboard"));
+        }
+        if let Err(e) = self.hands.input(input) {
+            self.say(x, s, &json!({ "t": "error", "text": e }));
+        }
+    }
+
+    /// Answers an offer of video, and hears of it from then on.
+    fn film(&self, s: &str, n: u64, offer: &str, width: u32) {
+        let (me, key) = (self.me.clone(), s.to_owned());
+        let said = move |what: deck::VideoSaid| {
+            let Some(me) = me.upgrade() else { return };
+            let mut guard = me.inner.lock().unwrap();
+            let i = &mut *guard;
+            let Some(x) = i.sessions.get_mut(&key).filter(|x| x.ok && x.videos == n) else {
+                return;
+            };
+            match what {
+                deck::VideoSaid::On => x.live = None, // pictures were only until now
+                deck::VideoSaid::Input(input) => {
+                    x.active = me.now();
+                    me.touch(&i.pairs, x, &key, &input);
+                }
+                deck::VideoSaid::Off => {
+                    x.video = None;
+                    me.say(x, &key, &json!({ "t": "video", "sdp": null }));
+                }
+            }
+        };
+        let made = self.hands.video(offer, width, Box::new(said));
+        let mut i = self.inner.lock().unwrap();
+        // gone meanwhile, or asked again: what was made ends here
+        let Some(x) = i.sessions.get_mut(s).filter(|x| x.ok && x.videos == n) else {
+            return;
+        };
+        let m = match made {
+            Ok(v) => {
+                self.write_log(&format!("video by {}", v.by));
+                x.video = Some(v.live);
+                json!({ "t": "video", "sdp": v.sdp, "area": v.area })
+            }
+            Err(e) => {
+                self.write_log(&format!("no video: {e}"));
+                json!({ "t": "video", "sdp": null })
+            }
+        };
+        self.say(x, s, &m);
     }
 
     /// The answer, and what the log says.
@@ -969,7 +1056,18 @@ mod tests {
         fn drives(&self) -> Vec<String> {
             vec!["C:\\".into()]
         }
+        fn video(&self, offer: &str, _: u32, said: Box<dyn Fn(deck::VideoSaid) + Send>) -> Result<deck::Video, String> {
+            FILMS.lock().unwrap().push((offer.into(), said));
+            Ok(deck::Video {
+                sdp: format!("answer to {offer}"),
+                area: [0.0, 0.0, 1.0, 1.0],
+                by: "test",
+                live: Box::new(()),
+            })
+        }
     }
+    type Said = Box<dyn Fn(deck::VideoSaid) + Send>;
+    static FILMS: Mutex<Vec<(String, Said)>> = Mutex::new(vec![]);
 
     struct Pc {
         remote: Arc<Remote>,
@@ -1356,7 +1454,7 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct FakeAgent(Mutex<Vec<(String, PilotAsk)>>);
+    struct FakeAgent(Mutex<Vec<(String, PilotAsk)>>, AtomicI64);
     impl Agent for FakeAgent {
         fn ask(&self, who: &str, a: PilotAsk) -> Result<(), String> {
             let busy = matches!(a, PilotAsk::Start { ref wish } if wish == "busy");
@@ -1370,7 +1468,67 @@ mod tests {
         fn view(&self) -> serde_json::Value {
             json!({ "status": "working" })
         }
-        fn touched(&self) {}
+        fn touched(&self) {
+            self.1.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    #[test]
+    fn video_only_with_the_pin_and_its_taps_count_as_a_hand() {
+        let film = |offer: &str, what: deck::VideoSaid| {
+            let f = FILMS.lock().unwrap();
+            f.iter().find(|(o, _)| o == offer).map(|(_, said)| said(what)).is_some()
+        };
+        let click = || deck::VideoSaid::Input(deck::Input::Key { key: "enter".into() });
+        let mut t = pc("video");
+        let agent = Arc::new(FakeAgent::default());
+        t.remote.set_agent(agent.clone());
+        let (id, key) = t.code();
+        let mut p = t.connect(&id, key, "session-video-0001");
+        t.ask(&mut p, json!({ "t": "video", "sdp": "no pin" }));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(!film("no pin", deck::VideoSaid::On));
+
+        while t.next().is_some() {}
+        let mut p = t.connect(&id, key, "session-video-0002");
+        t.ask(&mut p, json!({ "t": "auth", "pin": "826193", "name": "Pixel" }));
+        let answer = |t: &mut Pc, p: &mut Phone, offer: &str| {
+            let mut got = t.ask(p, json!({ "t": "video", "sdp": offer }));
+            for _ in 0..200 {
+                got.extend(t.read(p));
+                if let Some(a) = got.iter().find(|m| m["t"] == "video") {
+                    return a["sdp"].clone();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            panic!("no answer");
+        };
+        assert_eq!(answer(&mut t, &mut p, "one"), "answer to one");
+        assert!(film("one", deck::VideoSaid::On));
+        assert!(film("one", click()));
+        assert_eq!(agent.1.load(Ordering::Relaxed), 1, "Pilot stops for it");
+        let hands = |t: &Pc| {
+            t.remote
+                .last_log(99)
+                .iter()
+                .filter(|l| l.contains("mouse and keyboard"))
+                .count()
+        };
+        assert_eq!(hands(&t), 1);
+
+        // another one took its place: the first has nothing to say any more
+        answer(&mut t, &mut p, "two");
+        film("one", click());
+        film("one", deck::VideoSaid::Off);
+        assert_eq!(agent.1.load(Ordering::Relaxed), 1);
+        assert!(t.read(&mut p).is_empty());
+        // it broke: the phone is told, and goes on with pictures
+        film("two", deck::VideoSaid::Off);
+        assert_eq!(t.read(&mut p)[0], json!({ "t": "video", "sdp": null }));
+        // the session is over: nothing gets in
+        t.ask(&mut p, json!({ "t": "bye" }));
+        film("two", click());
+        assert_eq!(agent.1.load(Ordering::Relaxed), 1);
     }
 
     #[test]

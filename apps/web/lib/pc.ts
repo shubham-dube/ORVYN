@@ -1,5 +1,6 @@
 import type { ServerMessage } from '@orvyn/contracts';
 import { b64, PcChannel, pcNonce, type PcPairing, unb64 } from '@orvyn/vault-crypto';
+import { canVideo, PcVideo } from './pc-video';
 
 /**
  * A terminal session with my PC (spec 0021 step 3, ADR-0019). Everything but finding it is encrypted with the key the PC
@@ -31,6 +32,11 @@ export interface PcFiles {
   list: PcEntry[];
   cut: boolean;
 }
+export type PcArea = [x: number, y: number, w: number, h: number];
+/** From a part of all screens to a part of the one shown. */
+export function onPicture([x, y, w, h]: PcArea, [ax, ay, aw, ah]: PcArea): PcArea {
+  return [(x - ax) / aw, (y - ay) / ah, w / aw, h / ah];
+}
 /** What the remote deck knows (spec 0021 #11). */
 export interface PcDeck {
   sound: { volume: number; muted: boolean } | null;
@@ -43,6 +49,10 @@ export interface PcDeck {
   /** the live screen, its latest picture */
   screen: Blob | null;
   live: boolean;
+  /** the live screen as video, when there is a straight way to the PC; it wins over `screen` */
+  video: MediaStream | null;
+  /** the part of all its screens that the video shows: x, y, width, height, 0..1 */
+  area: PcArea;
   /** Desktop, Downloads… and the drives */
   places: PcEntry[];
   /** of a file going to the PC, 0..1 */
@@ -70,7 +80,7 @@ export type PcDeckAsk =
 export interface PcPilot {
   status: 'idle' | 'thinking' | 'working' | 'paused' | 'allow' | 'asking' | 'done' | 'failed' | 'stopped';
   wish: string;
-  steps: { text: string; ok: boolean | null }[];
+  steps: { text: string; ok: boolean | null; /** where, of all screens */ at?: PcArea }[];
   say: string;
   risk: string | null;
   spent: number;
@@ -89,7 +99,8 @@ export type PcStatus =
   'finding' | 'offline' | 'off' | 'locked' | 'pin' | 'open' | 'idle' | 'removed' | 'ended';
 
 type Told =
-  | { t: 'hello'; pc: string; shells: PcShell[]; terms: PcTerm[]; pilot?: boolean }
+  | { t: 'hello'; pc: string; shells: PcShell[]; terms: PcTerm[]; pilot?: boolean; video?: boolean }
+  | { t: 'video'; sdp: string | null; area?: PcArea }
   | { t: 'pilot'; view: PcPilot }
   | { t: 'badpin'; left: number }
   | { t: 'opened'; id: string; terms: PcTerm[] }
@@ -146,9 +157,14 @@ export class PcLink {
     progress: null,
     screen: null,
     live: false,
+    video: null,
+    area: [0, 0, 1, 1],
     places: [],
     sending: null,
   };
+  /** this PC can send its screen as video; not tried again in this session once it failed */
+  private canFilm = false;
+  private film: PcVideo | null = null;
   private outgoing: { name: string; bytes: Uint8Array; done(saved: string | null): void } | null = null;
   private coming: { id: number; name: string; size: number; parts: Uint8Array<ArrayBuffer>[] } | null = null;
   /** tries left after a wrong PIN */
@@ -190,6 +206,7 @@ export class PcLink {
     this.clear();
     this.chan = null;
     this.to = '';
+    this.unfilm();
     this.coming = null;
     this.outgoing?.done(null);
     this.outgoing = null;
@@ -207,6 +224,7 @@ export class PcLink {
   stop(): void {
     if (this.stopped) return;
     if (this.chan) this.ask({ t: 'bye' });
+    this.unfilm();
     this.stopped = true;
     this.pin = null;
     this.clear();
@@ -252,12 +270,30 @@ export class PcLink {
   /** The screen as it changes. Sharp sends more; fast is for a slow connection. */
   live(on: boolean, sharp = true): void {
     this.remote = { ...this.remote, live: on };
-    if (this.status === 'open')
+    const filmed = this.film !== null;
+    this.unfilm();
+    if (this.status === 'open') {
+      if (filmed && !on) this.ask({ t: 'video' });
+      // pictures at once; the PC stops them when the video is there
       this.ask({ t: 'live', on, width: sharp ? 1600 : 960, quality: sharp ? 65 : 45 });
+      if (on && this.canFilm && canVideo()) {
+        const film: PcVideo = new PcVideo({
+          offer: (sdp) => this.film === film && this.ask({ t: 'video', sdp, width: sharp ? 1920 : 1280 }),
+          shown: (video) => {
+            if (this.film !== film) return;
+            this.remote = { ...this.remote, video };
+            this.events.changed();
+          },
+          gone: () => this.film === film && this.unfilmed(),
+        });
+        this.film = film;
+      }
+    }
     this.events.changed();
   }
   input(i: PcInput): void {
-    if (this.status === 'open') this.ask({ t: 'input', ...i });
+    if (this.status !== 'open') return;
+    if (!this.film?.send(i)) this.ask({ t: 'input', ...i });
   }
   /** A file into the PC's Downloads; its path there, or null. */
   put(name: string, bytes: Uint8Array): Promise<string | null> {
@@ -282,6 +318,16 @@ export class PcLink {
   private set(s: PcStatus) {
     this.status = s;
     this.events.changed();
+  }
+  private unfilm() {
+    this.film?.close();
+    this.film = null;
+    if (this.remote.video) this.remote = { ...this.remote, video: null, area: [0, 0, 1, 1] };
+  }
+  /** No way through, or it broke: pictures from here on. */
+  private unfilmed() {
+    this.canFilm = false;
+    if (this.remote.live) this.live(true);
   }
   private later(ms: number, f: () => void) {
     this.timers.push(setTimeout(f, ms));
@@ -371,6 +417,7 @@ export class PcLink {
         this.shells = m.shells;
         this.terms = m.terms;
         this.hasPilot = m.pilot === true;
+        this.canFilm = m.video === true;
         if (!this.hasPilot) this.pilot = null;
         this.left = null;
         this.again = 0;
@@ -386,6 +433,13 @@ export class PcLink {
         this.pin = null;
         this.left = m.left;
         this.set('pin');
+        break;
+      case 'video':
+        if (!this.film) break;
+        if (m.sdp) {
+          this.remote = { ...this.remote, area: m.area ?? [0, 0, 1, 1] };
+          this.film.answer(m.sdp);
+        } else this.unfilmed();
         break;
       case 'pilot':
         this.pilot = m.view;

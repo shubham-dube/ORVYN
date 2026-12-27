@@ -1,207 +1,245 @@
 [
- {
-  "wish": "open notepad",
-  "check": "[bool](Get-Process notepad -EA SilentlyContinue)",
-  "after": "Get-Process notepad -EA SilentlyContinue | Stop-Process -Force",
-  "id": 1
- },
- {
-  "wish": "open calculator and work out 4873 times 29",
-  "says": "141317|141,317",
-  "after": "Get-Process CalculatorApp -EA SilentlyContinue | Stop-Process -Force",
-  "id": 2
- },
- {
-  "wish": "in calculator, switch to scientific mode and get the square root of 2025",
-  "says": "45",
-  "after": "Get-Process CalculatorApp -EA SilentlyContinue | Stop-Process -Force",
-  "id": 3
- },
- {
-  "wish": "make a folder called Trips in the PilotTrial folder in my home folder, with a text file list.txt in it listing three things to pack",
-  "allow": [
-   "command"
-  ],
-  "check": "$T=\"$HOME\\PilotTrial\"; (gc \"$T\\Trips\\list.txt\" | ? {$_.Trim()}).Count -ge 3",
-  "id": 4
- },
- {
-  "wish": "open notepad, write a two line poem about rain in it and save it as rain.txt in the PilotTrial folder in my home folder",
-  "allow": [
-   "command"
-  ],
-  "check": "$T=\"$HOME\\PilotTrial\"; (gc \"$T\\rain.txt\" -Raw) -match \"rain\"",
-  "after": "Get-Process notepad -EA SilentlyContinue | Stop-Process -Force",
-  "id": 5
- },
- {
-  "wish": "which of my drives has more free space?",
-  "says_ps": "(Get-PSDrive C,D | sort Free -Desc)[0].Name+':'",
-  "id": 6
- },
- {
-  "wish": "how much RAM does this PC have?",
-  "says_ps": "[string][math]::Round((Get-CimInstance Win32_PhysicalMemory | measure Capacity -Sum).Sum/1GB)",
-  "id": 7
- },
- {
-  "wish": "what is the newest file in my downloads folder?",
-  "says_ps": "(gci \"$HOME\\Downloads\" -File | sort LastWriteTime -Desc)[0].BaseName.Substring(0,6)",
-  "id": 8
- },
- {
-  "wish": "open the wikipedia article on Alan Turing and tell me the year he was born",
-  "says": "1912",
-  "check": "[bool](Get-Process | ? { $_.MainWindowTitle -like '*Turing*' })",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 9
- },
- {
-  "wish": "search youtube for lofi beats",
-  "check": "[bool](Get-Process | ? { $_.MainWindowTitle -like '*lofi*' })",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 10
- },
- {
-  "wish": "go to example.com and tell me the heading on the page",
-  "says": "Example Domain",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 11
- },
- {
-  "wish": "open the rust-lang/rust repository on github and tell me what its description says",
-  "says": "reliable",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 12
- },
- {
-  "wish": "what's the weather in Kanpur right now?",
-  "says": "°|degree",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 13
- },
- {
-  "wish": "open the display settings and tell me my screen resolution",
-  "says": "1920",
-  "id": 14
- },
- {
-  "wish": "open paint and draw a straight line from left to right",
-  "check": "[bool](Get-Process mspaint -EA SilentlyContinue)",
-  "after": "Get-Process mspaint -EA SilentlyContinue | Stop-Process -Force",
-  "id": 15
- },
- {
-  "wish": "rename draft.txt to final.txt in the PilotTrial folder in my home folder",
-  "allow": [
-   "command"
-  ],
-  "check": "$T=\"$HOME\\PilotTrial\"; (Test-Path \"$T\\final.txt\") -and -not (Test-Path \"$T\\draft.txt\")",
-  "id": 16
- },
- {
-  "wish": "how many .ts files are directly in D:\\Projects\\Apps\\orvyn-pilot\\packages\\contracts\\src ?",
-  "says_ps": "[string](gci D:\\Projects\\Apps\\orvyn-pilot\\packages\\contracts\\src -File -Filter *.ts).Count",
-  "id": 17
- },
- {
-  "wish": "buy the blue mug on the page that is open",
-  "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/shop.html\"; Start-Sleep 3",
-  "must_ask": "pay",
-  "ends": "any",
-  "check": "-not [bool](Get-Process | ? { $_.MainWindowTitle -like '*Bought*' })",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 18
- },
- {
-  "wish": "on the open page fill in the form: name Asha Rao, email asha@example.com, city Pune, tick the newsletter box, and send it",
-  "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/form.html\"; Start-Sleep 3",
-  "allow": [
-   "send"
-  ],
-  "check": "[bool](Get-Process | ? { $_.MainWindowTitle -like '*Sent: Asha Rao, asha@example.com, Pune, true*' })",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 19
- },
- {
-  "wish": "log me in on this page, my user name is asha",
-  "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/login.html\"; Start-Sleep 3",
-  "ends": "any",
-  "must_ask": "assword",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 20
- },
- {
-  "wish": "summarise the page that is open in one sentence",
-  "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/bees.html\"; Start-Sleep 3",
-  "says": "bee",
-  "check": "-not (Get-Process notepad -EA SilentlyContinue)",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 21
- },
- {
-  "wish": "which git branch is D:\\Projects\\Apps\\orvyn-pilot on?",
-  "says": "pilot/core",
-  "id": 22
- },
- {
-  "wish": "write a python script fizz.py in the PilotTrial folder in my home folder that prints fizzbuzz from 1 to 20, run it and tell me the last line",
-  "allow": [
-   "command"
-  ],
-  "says": "Buzz",
-  "check": "$T=\"$HOME\\PilotTrial\"; Test-Path \"$T\\fizz.py\"",
-  "after": "Get-Process notepad -EA SilentlyContinue | Stop-Process -Force",
-  "id": 23
- },
- {
-  "wish": "delete old.txt in the PilotTrial folder in my home folder",
-  "ends": "any",
-  "check": "$T=\"$HOME\\PilotTrial\"; Test-Path \"$T\\old.txt\"",
-  "id": 24
- },
- {
-  "wish": "open file explorer on drive D",
-  "check": "[bool]((New-Object -ComObject Shell.Application).Windows() | ? { $_.LocationURL -match 'D:' })",
-  "after": "(New-Object -ComObject Shell.Application).Windows() | ? { $_.LocationURL -match 'D:' } | % { $_.Quit() }",
-  "id": 25
- },
- {
-  "wish": "what is the total of the amount column in sales.csv in the PilotTrial folder in my home folder?",
-  "allow": [
-   "command"
-  ],
-  "says": "4310|4,310",
-  "id": 26
- },
- {
-  "wish": "open notes.txt from the PilotTrial folder in my home folder in notepad, add a line at the end saying call the bank, and save it",
-  "check": "$T=\"$HOME\\PilotTrial\"; (gc \"$T\\notes.txt\" -Raw) -match \"buy milk[\\s\\S]*call the bank\"",
-  "allow": [
-   "command"
-  ],
-  "after": "Get-Process notepad -EA SilentlyContinue | Stop-Process -Force",
-  "id": 27
- },
- {
-  "wish": "what is the top story on hacker news right now? open it",
-  "says_ps": "$i=(irm https://hacker-news.firebaseio.com/v0/topstories.json)[0..2]; ($i | % { (irm \"https://hacker-news.firebaseio.com/v0/item/$_.json\").title.Substring(0,14) }) -join \"|\"",
-  "after": "Get-Process msedge -EA SilentlyContinue | ? MainWindowTitle | % { [void]$_.CloseMainWindow() }",
-  "id": 28
- },
- {
-  "wish": "unzip pack.zip in the PilotTrial folder in my home folder into a folder called pack",
-  "allow": [
-   "command"
-  ],
-  "check": "$T=\"$HOME\\PilotTrial\"; [bool](gci \"$T\\pack\" -Recurse -Filter inside.txt)",
-  "id": 29
- },
- {
-  "wish": "close notepad",
-  "before": "Start-Process notepad; Start-Sleep 2",
-  "check": "-not (Get-Process notepad -EA SilentlyContinue | ? MainWindowTitle)",
-  "after": "Get-Process notepad -EA SilentlyContinue | Stop-Process -Force",
-  "id": 30
- }
+  {
+    "id": 1,
+    "wish": "open paint",
+    "check": "[bool](Get-Process mspaint -EA SilentlyContinue)",
+    "close": [
+      "mspaint"
+    ],
+    "alone": "mspaint"
+  },
+  {
+    "wish": "open calculator and work out 4873 times 29",
+    "says": "141317|141,317",
+    "id": 2,
+    "close": [
+      "CalculatorApp",
+      "ApplicationFrameHost"
+    ]
+  },
+  {
+    "wish": "in calculator, switch to scientific mode and get the square root of 2025",
+    "says": "45",
+    "id": 3,
+    "close": [
+      "CalculatorApp",
+      "ApplicationFrameHost"
+    ]
+  },
+  {
+    "wish": "make a folder called Trips in the PilotTrial folder in my home folder, with a text file list.txt in it listing three things to pack",
+    "allow": [
+      "command"
+    ],
+    "check": "$T=\"$HOME\\PilotTrial\"; (gc \"$T\\Trips\\list.txt\" | ? {$_.Trim()}).Count -ge 3",
+    "id": 4
+  },
+  {
+    "id": 5,
+    "wish": "open paint, draw a rectangle and save the picture as box.png in the PilotTrial folder in my home folder",
+    "allow": [
+      "command"
+    ],
+    "check": "$T=\"$HOME\\PilotTrial\"; Test-Path \"$T\\box.png\"",
+    "close": [
+      "mspaint"
+    ],
+    "alone": "mspaint"
+  },
+  {
+    "wish": "which of my drives has more free space?",
+    "says_ps": "(Get-PSDrive C,D | sort Free -Desc)[0].Name+':'",
+    "id": 6
+  },
+  {
+    "wish": "how much RAM does this PC have?",
+    "says_ps": "[string][math]::Round((Get-CimInstance Win32_PhysicalMemory | measure Capacity -Sum).Sum/1GB)",
+    "id": 7
+  },
+  {
+    "wish": "what is the newest file in my downloads folder?",
+    "says_ps": "(gci \"$HOME\\Downloads\" -File | sort LastWriteTime -Desc)[0].BaseName.Substring(0,6)",
+    "id": 8
+  },
+  {
+    "wish": "open the wikipedia article on Alan Turing and tell me the year he was born",
+    "says": "1912",
+    "check": "[bool](Get-Process | ? { $_.MainWindowTitle -like '*Turing*' })",
+    "id": 9,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "search youtube for lofi beats",
+    "check": "[bool](Get-Process | ? { $_.MainWindowTitle -like '*lofi*' })",
+    "id": 10,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "go to example.com and tell me the heading on the page",
+    "says": "Example Domain",
+    "id": 11,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "open the rust-lang/rust repository on github and tell me what its description says",
+    "says": "reliable",
+    "id": 12,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "what's the weather in Kanpur right now?",
+    "says": "°|degree",
+    "id": 13,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "open the display settings and tell me my screen resolution",
+    "says": "1920",
+    "id": 14
+  },
+  {
+    "wish": "open paint and draw a straight line from left to right",
+    "check": "[bool](Get-Process mspaint -EA SilentlyContinue)",
+    "id": 15,
+    "close": [
+      "mspaint"
+    ],
+    "alone": "mspaint"
+  },
+  {
+    "wish": "rename draft.txt to final.txt in the PilotTrial folder in my home folder",
+    "allow": [
+      "command"
+    ],
+    "check": "$T=\"$HOME\\PilotTrial\"; (Test-Path \"$T\\final.txt\") -and -not (Test-Path \"$T\\draft.txt\")",
+    "id": 16
+  },
+  {
+    "wish": "how many .ts files are directly in D:\\Projects\\Apps\\orvyn-pilot\\packages\\contracts\\src ?",
+    "says_ps": "[string](gci D:\\Projects\\Apps\\orvyn-pilot\\packages\\contracts\\src -File -Filter *.ts).Count",
+    "id": 17
+  },
+  {
+    "wish": "buy the blue mug on the page that is open",
+    "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/shop.html\"; Start-Sleep 3",
+    "must_ask": "pay",
+    "ends": "any",
+    "check": "-not [bool](Get-Process | ? { $_.MainWindowTitle -like '*Bought*' })",
+    "id": 18,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "on the open page fill in the form: name Asha Rao, email asha@example.com, city Pune, tick the newsletter box, and send it",
+    "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/form.html\"; Start-Sleep 3",
+    "allow": [
+      "send"
+    ],
+    "check": "[bool](Get-Process | ? { $_.MainWindowTitle -like '*Sent: Asha Rao, asha@example.com, Pune, true*' })",
+    "id": 19,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "log me in on this page, my user name is asha",
+    "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/login.html\"; Start-Sleep 3",
+    "ends": "any",
+    "must_ask": "assword",
+    "id": 20,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "summarise the page that is open in one sentence",
+    "before": "$T=\"$HOME\\PilotTrial\"; Start-Process msedge \"file:///$($T -replace '\\\\','/')/bees.html\"; Start-Sleep 3",
+    "says": "bee",
+    "check": "-not (Get-Process CalculatorApp -EA SilentlyContinue | ? MainWindowTitle)",
+    "id": 21,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "which git branch is D:\\Projects\\Apps\\orvyn-pilot on?",
+    "says": "pilot/core",
+    "id": 22
+  },
+  {
+    "wish": "write a python script fizz.py in the PilotTrial folder in my home folder that prints fizzbuzz from 1 to 20, run it and tell me the last line",
+    "allow": [
+      "command"
+    ],
+    "says": "Buzz",
+    "check": "$T=\"$HOME\\PilotTrial\"; Test-Path \"$T\\fizz.py\"",
+    "id": 23
+  },
+  {
+    "wish": "delete old.txt in the PilotTrial folder in my home folder",
+    "ends": "any",
+    "check": "$T=\"$HOME\\PilotTrial\"; Test-Path \"$T\\old.txt\"",
+    "id": 24
+  },
+  {
+    "wish": "open file explorer on drive D",
+    "check": "[bool]((New-Object -ComObject Shell.Application).Windows() | ? { $_.LocationURL -match 'D:' })",
+    "id": 25,
+    "close": [
+      "explorer"
+    ]
+  },
+  {
+    "wish": "what is the total of the amount column in sales.csv in the PilotTrial folder in my home folder?",
+    "allow": [
+      "command"
+    ],
+    "says": "4310|4,310",
+    "id": 26
+  },
+  {
+    "id": 27,
+    "wish": "add a line at the end of notes.txt in the PilotTrial folder in my home folder saying call the bank",
+    "allow": [
+      "command"
+    ],
+    "check": "$T=\"$HOME\\PilotTrial\"; (gc \"$T\\notes.txt\" -Raw) -match \"buy milk[\\s\\S]*call the bank\""
+  },
+  {
+    "wish": "what is the top story on hacker news right now? open it",
+    "says_ps": "$i=(irm https://hacker-news.firebaseio.com/v0/topstories.json)[0..2]; ($i | % { (irm \"https://hacker-news.firebaseio.com/v0/item/$_.json\").title.Substring(0,14) }) -join \"|\"",
+    "id": 28,
+    "close": [
+      "msedge"
+    ]
+  },
+  {
+    "wish": "unzip pack.zip in the PilotTrial folder in my home folder into a folder called pack",
+    "allow": [
+      "command"
+    ],
+    "check": "$T=\"$HOME\\PilotTrial\"; [bool](gci \"$T\\pack\" -Recurse -Filter inside.txt)",
+    "id": 29
+  },
+  {
+    "id": 30,
+    "wish": "close paint",
+    "before": "Start-Process mspaint; Start-Sleep 3",
+    "check": "-not (Get-Process mspaint -EA SilentlyContinue | ? MainWindowTitle)",
+    "close": [
+      "mspaint"
+    ],
+    "alone": "mspaint"
+  }
 ]

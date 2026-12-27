@@ -279,6 +279,7 @@ class _PcTerminalState extends ConsumerState<PcTerminal> {
       send: rt.send,
       messages: rt.messages,
       deviceName: ref.read(deviceInfoProvider).name,
+      filmed: ref.read(pcFilmProvider),
       output: (id, text, reset) {
         final t = _screens[id];
         if (t == null) return;

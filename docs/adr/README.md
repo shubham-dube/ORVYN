@@ -32,3 +32,4 @@
 | [0032](0032-application-mail.md)                   | Mail about my job applications is read, never acted on                                       | Accepted |
 | [0033](0033-ai-names-shops-on-statements.md)       | The AI may name shops on a statement, and nothing else                                       | Accepted |
 | [0034](0034-pilot-on-the-pc.md)                    | Pilot, an AI that works my PC, runs on the PC                                                | Accepted |
+| [0035](0035-live-screen-as-video.md)               | The live screen comes as video, straight from the PC                                         | Accepted |

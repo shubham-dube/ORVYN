@@ -30,7 +30,7 @@ pub trait World: Send + Sync {
     fn input(&self, i: &Input) -> Result<(), String>;
     fn apps(&self) -> Vec<String>;
     /// an app's name, a web address, or a path
-    fn open(&self, what: &str) -> Result<(), String>;
+    fn open(&self, what: &str, stopped: &dyn Fn() -> bool) -> Result<(), String>;
     fn focus(&self, title: &str) -> Result<(), String>;
     fn run(&self, line: &str, stopped: &dyn Fn() -> bool) -> Result<String, String>;
     fn volume(&self, to: u8) -> Result<(), String>;
@@ -161,6 +161,9 @@ pub struct Did {
     pub text: String,
     /// None while it is being done
     pub ok: Option<bool>,
+    /// where on all screens together: x, y, width, height, 0..1; drawn over the live screen
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 4]>,
 }
 
 /// What the PC's own window, the phone and the web show.
@@ -218,6 +221,8 @@ struct Task {
     frame: Option<(Frame, String)>,
     /// into the line that Enter would send
     typed: String,
+    /// all it wrote in this task: that much is its own to replace
+    wrote: String,
     done: Vec<String>,
 }
 
@@ -344,7 +349,9 @@ impl Pilot {
 
     fn go(&self, wish: &str, ctl: &Arc<Ctl>) -> End {
         let mut t = Task::default();
-        if let Ok(scene) = self.world.look() {
+        {
+            // an empty desktop has no window in front, and an app can be opened from it all the same
+            let scene = self.world.look().unwrap_or_default();
             if let Some(step) = reflex::reflex(wish, &scene, &self.world.apps()) {
                 t.seen = scene;
                 match self.step(&step, &mut t, ctl) {
@@ -408,6 +415,7 @@ impl Pilot {
                 }
             };
             self.purse.lock().unwrap().spend(said.usd);
+            self.show(|v| v.by = b.name()); // it may have gone on with its faster model
             let m: Move = match said.answer {
                 Ok(m) => m,
                 Err(e) => {
@@ -528,12 +536,15 @@ impl Pilot {
             v.steps.push(Did {
                 text: step.say(None),
                 ok: None,
+                at: None,
             });
             if v.steps.len() > SHOWN {
                 v.steps.remove(0);
             }
         });
-        let r = self.really(step, t, ctl);
+        // an app started by a command is an app opened, with that rule and that wait
+        let opened = plan::opens(step);
+        let r = self.really(opened.as_ref().unwrap_or(step), t, ctl);
         let words = self
             .view
             .lock()
@@ -608,13 +619,32 @@ impl Pilot {
             (t.seen.clone(), None, None)
         };
         let words = step.say(on.as_ref().map(|c| c.name.as_str()).filter(|n| !n.is_empty()));
+        let place = at.map(|(x, y)| {
+            let r = on.as_ref().map(|c| c.rect).filter(|r| r.holds((x, y)));
+            let r = r.unwrap_or(eyes::Rect {
+                x: x - 12,
+                y: y - 12,
+                w: 24,
+                h: 24,
+            });
+            let (a, b) = (self.world.part((r.x, r.y)), self.world.part((r.x + r.w, r.y + r.h)));
+            [a.0, a.1, b.0 - a.0, b.1 - a.1]
+        });
         self.show(|v| {
             if let Some(d) = v.steps.last_mut() {
+                d.at = place;
                 d.text.clone_from(&words);
             }
         });
 
-        if let Some(risk) = guard::risk(step, &scene, on.as_ref(), &t.typed) {
+        // a document that was there before: replacing it loses the person's own words
+        let theirs = || {
+            let c = on.as_ref().or_else(|| scene.focused())?;
+            let has = c.value.trim();
+            let lost = step.act == Act::Type && step.clear && c.role == "document";
+            (lost && !has.is_empty() && !t.wrote.contains(has)).then_some(Risk::Delete)
+        };
+        if let Some(risk) = guard::risk(step, &scene, on.as_ref(), &t.typed).or_else(theirs) {
             let place = if on_screen {
                 format!(" in “{}”", plan::short(&scene.title, 60))
             } else {
@@ -658,16 +688,7 @@ impl Pilot {
                 if text.is_empty() {
                     return because("Open what?");
                 }
-                let before = self.world.look().map(|s| (s.title, s.program)).ok();
-                self.world.open(text).map_err(Fail::Because)?;
-                // in front, or 10 s
-                let until = Instant::now() + Duration::from_secs(10);
-                while step.until.is_none() && Instant::now() < until && !ctl.stopped() {
-                    std::thread::sleep(Duration::from_millis(80));
-                    if self.world.look().map(|s| (s.title, s.program)).ok() != before {
-                        break;
-                    }
-                }
+                self.world.open(text, &|| ctl.stopped()).map_err(Fail::Because)?;
             }
             Act::Focus => self.world.focus(text).map_err(Fail::Because)?,
             Act::Click | Act::DoubleClick | Act::RightClick => {
@@ -738,6 +759,7 @@ impl Pilot {
                         text: part.iter().collect(),
                     })?;
                 }
+                t.wrote += text;
                 if step.enter {
                     hand(Input::Key { key: "enter".into() })?;
                 }

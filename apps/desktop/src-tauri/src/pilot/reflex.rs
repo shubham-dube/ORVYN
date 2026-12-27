@@ -86,18 +86,37 @@ pub fn reflex(wish: &str, scene: &Scene, apps: &[String]) -> Option<Step> {
     None
 }
 
+/// What Windows' own apps are called in a command, by people and AIs alike.
+pub fn short(n: &str) -> Option<&'static str> {
+    Some(match n {
+        "calc" => "calculator",
+        "notepad" => "notepad",
+        "mspaint" => "paint",
+        "msedge" => "microsoft edge",
+        "explorer" => "file explorer",
+        "taskmgr" => "task manager",
+        "winword" => "word",
+        "powerpnt" => "powerpoint",
+        "wt" => "terminal",
+        "code" | "vscode" | "vs code" => "visual studio code",
+        _ => return None,
+    })
+}
+
 /// The one installed app with this name: "chrome" is "Google Chrome".
 pub fn app<'a>(name: &str, apps: &'a [String]) -> Option<&'a String> {
     let n = fold(name);
     if n.is_empty() {
         return None;
     }
+    let n = n.strip_suffix(".exe").unwrap_or(&n);
+    let n = short(n).unwrap_or(n);
     if let Some(a) = apps.iter().find(|a| fold(a) == n) {
         return Some(a);
     }
     let mut hits = apps.iter().filter(|a| {
         let f = fold(a);
-        f.strip_suffix(&n).is_some_and(|x| x.ends_with(' ')) || f.strip_prefix(&n).is_some_and(|x| x.starts_with(' '))
+        f.strip_suffix(n).is_some_and(|x| x.ends_with(' ')) || f.strip_prefix(n).is_some_and(|x| x.starts_with(' '))
     });
     match (hits.next(), hits.next()) {
         (Some(a), None) => Some(a),

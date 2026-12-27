@@ -39,6 +39,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { PcPicture, pictureSize } from '@/components/pc-picture';
 import { Glass, Segmented, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
@@ -133,8 +134,8 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
   const [control, setControl] = useState(true);
   const [text, setText] = useState('');
   const box = useRef<HTMLDivElement>(null);
-  const img = useRef<HTMLImageElement>(null);
-  const href = useObjectUrl(deck.screen);
+  const img = useRef<HTMLElement>(null);
+  const shown = deck.video ?? deck.screen;
   const press = useRef<{ x: number; y: number; at: number; dragging: boolean; timer?: number } | null>(null);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -147,17 +148,20 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
   const at = (e: { clientX: number; clientY: number }) => {
     const el = img.current!;
     const r = el.getBoundingClientRect();
-    const scale = Math.min(r.width / (el.naturalWidth || r.width), r.height / (el.naturalHeight || r.height));
-    const w = (el.naturalWidth || r.width) * scale;
-    const h = (el.naturalHeight || r.height) * scale;
+    const [pw, ph] = pictureSize(el).map((n, i) => n || (i ? r.height : r.width)) as [number, number];
+    const scale = Math.min(r.width / pw, r.height / ph);
+    const w = pw * scale;
+    const h = ph * scale;
     const left = r.left + (r.width - w) / 2;
     const top = r.top + (r.height - h) / 2;
+    // the video is of one screen, the PC counts all of them together
+    const [ax, ay, aw, ah] = deck.video ? deck.area : [0, 0, 1, 1];
     return {
-      x: Math.min(1, Math.max(0, (e.clientX - left) / w)),
-      y: Math.min(1, Math.max(0, (e.clientY - top) / h)),
+      x: ax + aw * Math.min(1, Math.max(0, (e.clientX - left) / w)),
+      y: ay + ah * Math.min(1, Math.max(0, (e.clientY - top) / h)),
     };
   };
-  const down = (e: PointerEvent<HTMLImageElement>) => {
+  const down = (e: PointerEvent<HTMLElement>) => {
     if (!control || e.button > 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = {
@@ -176,7 +180,7 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
     }, 550);
     press.current = p;
   };
-  const move = (e: PointerEvent<HTMLImageElement>) => {
+  const move = (e: PointerEvent<HTMLElement>) => {
     const p = press.current;
     if (!p) return;
     if (!p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) {
@@ -186,7 +190,7 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
     }
     if (p.dragging) link.input({ k: 'move', ...at(e) });
   };
-  const up = (e: PointerEvent<HTMLImageElement>) => {
+  const up = (e: PointerEvent<HTMLElement>) => {
     const p = press.current;
     press.current = null;
     if (!p) return;
@@ -270,7 +274,7 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
         <Button
           size="sm"
           aria-label="Full screen"
-          disabled={!href}
+          disabled={!shown}
           onClick={() => {
             void box.current?.requestFullscreen?.();
             box.current?.focus();
@@ -289,12 +293,10 @@ function Screen({ link, deck }: { link: PcLink; deck: PcDeck }) {
           full && 'h-dvh w-dvw rounded-none border-0',
         )}
       >
-        {href ? (
-          <img
+        {shown ? (
+          <PcPicture
+            deck={deck}
             ref={img}
-            src={href}
-            alt="The PC’s screen, live"
-            draggable={false}
             onPointerDown={down}
             onPointerMove={move}
             onPointerUp={up}

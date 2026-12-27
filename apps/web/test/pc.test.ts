@@ -1,7 +1,7 @@
 import type { ServerMessage } from '@orvyn/contracts';
 import { b64, chatReady, PcChannel } from '@orvyn/vault-crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PcLink } from '../lib/pc';
+import { onPicture, PcLink } from '../lib/pc';
 
 /** A PC at the other end (the real one is apps/desktop/src-tauri/src/pc). */
 const key = new Uint8Array(32).fill(7);
@@ -181,6 +181,70 @@ describe('the terminal link to my PC', () => {
     t.link.pilotAsk({ do: 'yes', n: view.steps.length });
     expect(t.pc.asked()).toEqual([{ t: 'pilot', do: 'yes', n: 1 }]);
     t.link.stop();
+  });
+
+  it('shows the screen as video when there is a way, and as pictures when not', async () => {
+    class Rtc extends EventTarget {
+      static last: Rtc;
+      iceGatheringState = 'complete';
+      connectionState = 'new';
+      localDescription = { sdp: 'OFFER' };
+      onconnectionstatechange: () => void = () => undefined;
+      ontrack: (e: unknown) => void = () => undefined;
+      taps = { readyState: 'connecting', send: vi.fn() };
+      closed = false;
+      remote?: { sdp: string };
+      constructor() {
+        super();
+        Rtc.last = this;
+      }
+      createDataChannel = () => this.taps;
+      addTransceiver = () => ({ receiver: {} });
+      createOffer = () => Promise.resolve({});
+      setLocalDescription = () => Promise.resolve();
+      setRemoteDescription = (d: { sdp: string }) => Promise.resolve(void (this.remote = d));
+      close = () => (this.closed = true);
+    }
+    vi.stubGlobal('RTCPeerConnection', Rtc);
+    const t = setup();
+    await t.link.connect();
+    t.pc.answer();
+    t.link.enterPin('x');
+    t.pc.asked();
+    t.pc.say({ ...hello, video: true });
+    t.link.live(true);
+    expect(t.pc.asked().map((m) => m.t)).toEqual(['live']); // pictures at once
+    await vi.advanceTimersByTimeAsync(10);
+    expect(t.pc.asked()).toEqual([{ t: 'video', sdp: 'OFFER', width: 1920 }]);
+    t.pc.say({ t: 'video', sdp: 'ANSWER', area: [0, 0, 0.5, 1] });
+    const rtc = Rtc.last;
+    expect(rtc.remote?.sdp).toBe('ANSWER');
+    const stream = {} as MediaStream;
+    rtc.taps.readyState = 'open';
+    rtc.connectionState = 'connected';
+    rtc.onconnectionstatechange();
+    rtc.ontrack({ track: { muted: false }, streams: [stream] });
+    expect(t.link.remote).toMatchObject({ area: [0, 0, 0.5, 1] });
+    expect(t.link.remote.video).toBe(stream);
+    t.link.input({ k: 'key', key: 'enter' });
+    expect(rtc.taps.send).toHaveBeenCalledWith('{"k":"key","key":"enter"}');
+    expect(t.pc.asked()).toEqual([]);
+    // it breaks: pictures from here on, and taps the old way
+    rtc.connectionState = 'failed';
+    rtc.onconnectionstatechange();
+    expect(rtc.closed).toBe(true);
+    expect(t.link.remote).toMatchObject({ video: null, live: true, area: [0, 0, 1, 1] });
+    t.link.input({ k: 'key', key: 'enter' });
+    expect(t.pc.asked().map((m) => m.t)).toEqual(['live', 'input']);
+    t.link.live(true, false);
+    expect(Rtc.last).toBe(rtc); // not tried again in this session
+    t.link.stop();
+    vi.unstubAllGlobals();
+  });
+
+  it('finds the place on the one screen shown', () => {
+    // the right one of two equal screens
+    expect(onPicture([0.75, 0.5, 0.1, 0.1], [0.5, 0, 0.5, 1])).toEqual([0.5, 0.5, 0.2, 0.1]);
   });
 
   it('says when nobody answers, and drops what a terminal answers by itself', async () => {

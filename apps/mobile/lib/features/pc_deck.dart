@@ -116,10 +116,35 @@ const _keyList = [
 
 /// The picture that clicks: a tap clicks at once (two taps are a double-click to Windows), a hold is a right
 /// click, and in drag mode one finger drags. A ring shows where the tap went while the PC answers.
-class _Picture extends StatefulWidget {
-  const _Picture({required this.link, required this.screen, required this.drag, this.fill = false});
+/// What is on the PC now: its video when there is a straight way, else the last picture.
+class PcPicture extends StatelessWidget {
+  const PcPicture({super.key, required this.link, this.fill = false});
   final PcLink link;
-  final Uint8List screen;
+
+  /// inside a box that sizes it
+  final bool fill;
+
+  static bool any(PcLink link) => link.video != null || link.screen != null;
+
+  @override
+  Widget build(BuildContext context) {
+    const label = 'The PC’s screen, live';
+    if (link.video case final v?) {
+      final film = Semantics(label: label, image: true, child: v.view());
+      return fill
+          ? SizedBox(width: 1080 * v.aspect, height: 1080, child: film)
+          : AspectRatio(aspectRatio: v.aspect, child: film);
+    }
+    if (link.screen case final s?) {
+      return Image.memory(s, gaplessPlayback: true, semanticLabel: label, width: fill ? null : double.infinity);
+    }
+    return const SizedBox();
+  }
+}
+
+class _Picture extends StatefulWidget {
+  const _Picture({required this.link, required this.drag, this.fill = false});
+  final PcLink link;
   final bool drag;
 
   /// as big as the space allows (full screen), not just as wide
@@ -136,7 +161,12 @@ class _PictureState extends State<_Picture> {
   /// Where on the PC's screens, 0..1.
   ({double x, double y}) _at(Offset local) {
     final box = _box.currentContext!.findRenderObject()! as RenderBox;
-    return (x: (local.dx / box.size.width).clamp(0, 1), y: (local.dy / box.size.height).clamp(0, 1));
+    // the video is of one screen, the PC counts all of them together
+    final a = widget.link.area;
+    return (
+      x: a.left + a.width * (local.dx / box.size.width).clamp(0, 1),
+      y: a.top + a.height * (local.dy / box.size.height).clamp(0, 1),
+    );
   }
 
   void _send(String k, Offset local, [Map<String, dynamic> more = const {}]) {
@@ -173,12 +203,7 @@ class _PictureState extends State<_Picture> {
       onPanEnd: widget.drag ? (_) => widget.link.input({'k': 'up', 'x': -1, 'y': -1}) : null,
       child: Stack(
         children: [
-          Image.memory(
-            widget.screen,
-            gaplessPlayback: true,
-            semanticLabel: 'The PC’s screen, live',
-            width: widget.fill ? null : double.infinity,
-          ),
+          PcPicture(link: widget.link, fill: widget.fill),
           if (_mark != null)
             Positioned(
               left: _mark!.dx - 14,
@@ -237,7 +262,7 @@ class _ScreenState extends State<_Screen> {
   Widget build(BuildContext context) {
     final l = context.orv;
     final link = widget.link;
-    final screen = link.screen;
+    final shown = PcPicture.any(link);
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       children: [
@@ -254,7 +279,7 @@ class _ScreenState extends State<_Screen> {
                     variant: ButtonVariant.primary,
                     onPressed: () => link.live(true, sharp: _sharp),
                   ),
-            if (link.liveOn && screen != null)
+            if (link.liveOn && shown)
               OrvButton(label: 'Full screen', small: true, icon: LucideIcons.maximize, onPressed: _full),
             OrvButton(
               label: _drag ? 'Drag mode' : 'Tap mode',
@@ -273,7 +298,7 @@ class _ScreenState extends State<_Screen> {
           ],
         ),
         const SizedBox(height: 10),
-        if (screen == null)
+        if (!shown)
           Container(
             height: 200,
             alignment: Alignment.center,
@@ -289,7 +314,7 @@ class _ScreenState extends State<_Screen> {
         else
           ClipRRect(
             borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-            child: _Picture(link: link, screen: screen, drag: _drag),
+            child: _Picture(link: link, drag: _drag),
           ),
         if (link.liveOn) ...[
           const SizedBox(height: 10),
@@ -435,13 +460,13 @@ class _FullScreenState extends State<_FullScreen> {
   Widget build(BuildContext context) {
     final l = context.orv;
     final link = widget.link;
-    final screen = link.screen;
+    final shown = PcPicture.any(link);
     return Scaffold(
       backgroundColor: OrvTokens.light.text, // the darkest ink: around a screen, nothing else
       body: Stack(
         children: [
           Positioned.fill(
-            child: screen == null ? const SizedBox() : _Picture(link: link, screen: screen, drag: _drag, fill: true),
+            child: !shown ? const SizedBox() : _Picture(link: link, drag: _drag, fill: true),
           ),
           // off screen: it only brings up the keyboard and hears it
           Positioned(

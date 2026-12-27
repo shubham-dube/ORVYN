@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::sync::atomic::{AtomicI32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI32, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -398,6 +398,46 @@ fn shell(what: &str) -> Result<(), String> {
     }
 }
 
+/// Opens it and sees it to the front. Windows leaves the window of a program that a phone started behind the others, and
+/// what is typed next must not land in whatever was in front before.
+fn come(what: &str, name: &str, stopped: &dyn Fn() -> bool) -> Result<(), String> {
+    let there = named(&tops());
+    let was = unsafe { GetForegroundWindow() };
+    let titles: Vec<String> = there.iter().map(|w| title(*w)).collect();
+    shell(what)?;
+    let from = Instant::now();
+    while from.elapsed() < Duration::from_secs(12) && !stopped() {
+        std::thread::sleep(Duration::from_millis(40));
+        let now = named(&tops());
+        let w = unsafe { GetForegroundWindow() };
+        // another one came to the front by itself, or the one there took up what was opened, as a browser does with a page
+        let took = |w: &HWND| {
+            there
+                .iter()
+                .position(|o| o == w)
+                .is_some_and(|i| titles[i] != title(*w))
+        };
+        if now.contains(&w) && (w != was || took(&w)) {
+            return Ok(());
+        }
+        let new = now.iter().find(|w| !there.contains(w));
+        // it was open already: Windows only makes its button blink
+        let known = || {
+            let late = from.elapsed() > Duration::from_millis(700);
+            let is = |w: &&HWND| took(w) || (!name.is_empty() && fold(&title(**w)).contains(&fold(name)));
+            now.iter().find(is).filter(|_| late)
+        };
+        if let Some(w) = new.or_else(known) {
+            let _ = raise(*w);
+            std::thread::sleep(Duration::from_millis(60));
+            if unsafe { GetForegroundWindow() } == *w {
+                return Ok(()); // Windows says yes at times and does not do it
+            }
+        }
+    }
+    Err("It was opened, but its window did not come to the front".into())
+}
+
 /// The size a picture is sent at: what every model reads without shrinking it again.
 fn fitted(w: i32, h: i32) -> (u32, u32) {
     let (w, h) = (f64::from(w.max(1)), f64::from(h.max(1)));
@@ -492,20 +532,21 @@ impl World for Windows {
         self.list().into_iter().map(|a| a.0).collect()
     }
 
-    fn open(&self, what: &str) -> Result<(), String> {
+    fn open(&self, what: &str, stopped: &dyn Fn() -> bool) -> Result<(), String> {
         let what = what.trim().trim_matches('"');
         if what.contains("://") {
-            return shell(&deck::web_link(what)?);
+            return come(&deck::web_link(what)?, "", stopped);
         }
         let list = self.list();
         let names: Vec<String> = list.iter().map(|a| a.0.clone()).collect();
         if let Some(n) = reflex::app(what, &names) {
             let id = &list.iter().find(|a| a.0 == *n).expect("from this list").1;
-            return shell(&format!("shell:AppsFolder\\{id}"));
+            return come(&format!("shell:AppsFolder\\{id}"), n, stopped);
         }
         let p = Path::new(what);
         if p.is_absolute() && p.exists() {
-            return shell(what);
+            let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            return come(what, &name, stopped);
         }
         let f = fold(what);
         let near: Vec<_> = names.iter().filter(|n| fold(n).contains(&f)).take(5).cloned().collect();
@@ -597,6 +638,8 @@ impl World for Windows {
 
 static WATCHED: Mutex<Option<Arc<Ctl>>> = Mutex::new(None);
 static MOVED: AtomicI32 = AtomicI32::new(0);
+/// when that began; a sensor that trembles all day is not a hand either
+static SINCE: AtomicU32 = AtomicU32::new(0);
 
 fn touched(esc: bool) {
     if let Some(c) = WATCHED.lock().unwrap().as_ref() {
@@ -624,6 +667,10 @@ unsafe extern "system" fn on_mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                 let _ = GetCursorPos(&mut p);
                 let d = (m.pt.x - p.x).abs() + (m.pt.y - p.y).abs();
                 // a bumped table is not a hand
+                if m.time.wrapping_sub(SINCE.load(Relaxed)) > 500 {
+                    SINCE.store(m.time, Relaxed);
+                    MOVED.store(0, Relaxed);
+                }
                 far = MOVED.fetch_add(d, Relaxed) + d > 60;
             }
             if far {
@@ -708,7 +755,7 @@ mod tests {
     fn sees_the_real_window() {
         let w = Windows::default();
         assert!(!w.apps().is_empty());
-        assert!(w.open("no such app at all").is_err());
+        assert!(w.open("no such app at all", &|| false).is_err());
         let t = Instant::now();
         if let Ok(s) = w.look() {
             // counts only: what is on my screen stays off the test's output

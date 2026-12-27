@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import '../app/state.dart';
 import '../chat/chat_crypto.dart' show b64, unb64;
 import '../core/session_store.dart';
 import 'pc_crypto.dart';
+import 'pc_video.dart';
 
 /// The PCs this phone is paired with. Kept in Android's encrypted storage; gone when signing out. The PIN is never kept.
 const pcPairingsKey = 'orvyn.pcs';
@@ -34,6 +36,12 @@ class PcPairings {
     await _store.write(pcPairingsKey, rest.isEmpty ? null : jsonEncode(rest));
   }
 }
+
+/// How the PC's screen comes as video; a test puts its own here.
+final pcFilmProvider = Provider<PcFilmMaker?>(
+  (_) =>
+      ({required offer, required shown, required gone}) => PcVideo(offer: offer, shown: shown, gone: gone),
+);
 
 final pcPairingsProvider = Provider((ref) => PcPairings(ref.watch(storeProvider)));
 
@@ -76,7 +84,7 @@ class PcPilot {
       hasKey = (j['keys'] as List? ?? const []).isNotEmpty,
       steps = [
         for (final s in (j['steps'] as List? ?? const []).cast<Map<String, dynamic>>())
-          (text: s['text'] as String, ok: s['ok'] as bool?),
+          (text: s['text'] as String, ok: s['ok'] as bool?, at: pcArea(s['at'])),
       ];
 
   /// idle, thinking, working, paused, allow, asking, done, failed, stopped
@@ -86,8 +94,17 @@ class PcPilot {
   final double spent;
   final double cap;
   final bool hasKey;
-  final List<({String text, bool? ok})> steps;
+
+  /// `at`: where it is at work, of all screens together, 0..1
+  final List<({String text, bool? ok, Rect? at})> steps;
   bool get busy => const {'thinking', 'working', 'paused', 'allow', 'asking'}.contains(status);
+}
+
+/// x, y, width, height, 0..1
+Rect? pcArea(Object? j) {
+  if (j is! List || j.length != 4) return null;
+  final [x, y, w, h] = [for (final n in j) (n as num).toDouble()];
+  return Rect.fromLTWH(x, y, w, h);
 }
 
 enum PcStatus { finding, offline, off, locked, pin, open, idle, removed, ended }
@@ -106,6 +123,7 @@ class PcLink extends ChangeNotifier {
     this.did,
     this.clip,
     this.file,
+    this.filmed,
   }) {
     _sub = messages.listen(_heard);
   }
@@ -134,6 +152,21 @@ class PcLink extends ChangeNotifier {
   Uint8List? screen;
   bool liveOn = false;
   bool _sharp = true;
+
+  /// Makes the video; none in tests and where there is none.
+  final PcFilmMaker? filmed;
+
+  /// This PC can send its screen as video; not tried again in this session once it failed.
+  bool _canFilm = false;
+  PcFilm? _film;
+
+  /// The live screen as video, when there is a straight way to the PC; it wins over [screen].
+  PcFilm? video;
+
+  /// The part of all its screens that is shown.
+  Rect get area => video == null ? _all : _area;
+  static const _all = Rect.fromLTWH(0, 0, 1, 1);
+  Rect _area = _all;
 
   /// Desktop, Downloads… and the drives.
   List<PcEntry> places = [];
@@ -177,6 +210,7 @@ class PcLink extends ChangeNotifier {
     _clear();
     _chan = null;
     _to = '';
+    _unfilm();
     _coming = null;
     progress = null;
     _outgoing?.done.complete(null);
@@ -193,6 +227,7 @@ class PcLink extends ChangeNotifier {
   @override
   void dispose() {
     _ask({'t': 'bye'});
+    _unfilm();
     _stopped = true;
     _pin = null;
     _clear();
@@ -236,15 +271,51 @@ class PcLink extends ChangeNotifier {
     if (!on && !liveOn) return;
     liveOn = on;
     _sharp = sharp ?? _sharp;
+    final was = _film != null;
+    _unfilm();
     if (status == PcStatus.open) {
+      if (was && !on) _ask({'t': 'video'});
+      // pictures at once; the PC stops them when the video is there
       _ask({'t': 'live', 'on': on, 'width': _sharp ? 1600 : 960, 'quality': _sharp ? 65 : 45});
+      if (on && _canFilm) _roll();
     }
     if (!_stopped && !quiet) notifyListeners();
   }
 
   /// A mouse or a key on the PC; x and y are 0..1 of all its screens together.
   void input(Map<String, dynamic> i) {
-    if (status == PcStatus.open) _ask({'t': 'input', ...i});
+    if (status != PcStatus.open) return;
+    if (!(_film?.send(i) ?? false)) _ask({'t': 'input', ...i});
+  }
+
+  void _roll() {
+    late final PcFilm film;
+    film = filmed!(
+      offer: (sdp) {
+        if (identical(film, _film)) _ask({'t': 'video', 'sdp': sdp, 'width': _sharp ? 1920 : 1280});
+      },
+      shown: () {
+        if (!identical(film, _film)) return;
+        video = film;
+        notifyListeners();
+      },
+      gone: () {
+        if (identical(film, _film)) _unfilmed();
+      },
+    );
+    _film = film;
+  }
+
+  void _unfilm() {
+    _film?.close();
+    _film = video = null;
+    _area = _all;
+  }
+
+  /// No way through, or it broke: pictures from here on.
+  void _unfilmed() {
+    _canFilm = false;
+    if (liveOn) live(true);
   }
 
   /// A file into the PC's Downloads; its path there, or null.
@@ -410,6 +481,7 @@ class PcLink extends ChangeNotifier {
         _again = 0;
         hasPilot = m['pilot'] == true;
         if (!hasPilot) pilot = null;
+        _canFilm = m['video'] == true && filmed != null;
         _set(PcStatus.open);
         pilotAsk('view');
         // back after a drop: the live screen goes on
@@ -426,6 +498,14 @@ class PcLink extends ChangeNotifier {
         _pin = null;
         left = (m['left'] as num).toInt();
         _set(PcStatus.pin);
+      case 'video':
+        if (_film == null) break;
+        if (m['sdp'] case final String sdp) {
+          _area = pcArea(m['area']) ?? _all;
+          _film!.answer(sdp);
+        } else {
+          _unfilmed();
+        }
       case 'pilot':
         pilot = PcPilot.fromJson(m['view'] as Map<String, dynamic>);
         notifyListeners();

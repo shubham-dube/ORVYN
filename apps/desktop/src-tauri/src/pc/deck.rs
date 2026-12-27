@@ -32,6 +32,26 @@ pub trait Hands: Send + Sync {
     fn open_file(&self, path: &Path) -> Result<(), String>;
     /// the drives, for the files view
     fn drives(&self) -> Vec<String>;
+    /// the screen as video, straight to the other side; lasts as long as what is returned
+    fn video(&self, _offer: &str, _wide: u32, _said: Box<dyn Fn(VideoSaid) + Send>) -> Result<Video, String> {
+        Err("No video from this PC".into())
+    }
+}
+
+pub struct Video {
+    /// the answer to the offer
+    pub sdp: String,
+    /// the part of all screens together that is shown: x, y, width, height, 0..1
+    pub area: [f64; 4],
+    /// who makes the pictures small, for the log
+    pub by: &'static str,
+    pub live: Box<dyn std::any::Any + Send>,
+}
+/// What happens to a video, told to the session it belongs to.
+pub enum VideoSaid {
+    On,
+    Input(Input),
+    Off,
 }
 
 /// From a tap or a key on the phone. x and y are 0..1 of all screens together.
@@ -401,6 +421,35 @@ mod win {
 
         fn input(&self, i: &Input) -> Result<(), String> {
             send(i)
+        }
+
+        fn video(&self, offer: &str, wide: u32, said: Box<dyn Fn(VideoSaid) + Send>) -> Result<Video, String> {
+            use super::super::video;
+            let area = |r: windows::Win32::Foundation::RECT| unsafe {
+                // real pixels, as the picture has them
+                let _ = windows::Win32::UI::HiDpi::SetThreadDpiAwarenessContext(
+                    windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+                );
+                let (x, y, w, h) = (
+                    f64::from(GetSystemMetrics(SM_XVIRTUALSCREEN)),
+                    f64::from(GetSystemMetrics(SM_YVIRTUALSCREEN)),
+                    f64::from(GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1)),
+                    f64::from(GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1)),
+                );
+                [
+                    (f64::from(r.left) - x) / w,
+                    (f64::from(r.top) - y) / h,
+                    f64::from(r.right - r.left) / w,
+                    f64::from(r.bottom - r.top) / h,
+                ]
+            };
+            let (a, live) = video::start(offer, wide, area, said)?;
+            Ok(Video {
+                sdp: a.sdp,
+                area: a.area,
+                by: a.by,
+                live: Box::new(live),
+            })
         }
 
         fn open_file(&self, path: &Path) -> Result<(), String> {

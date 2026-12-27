@@ -49,7 +49,7 @@ impl World for Pc {
     fn apps(&self) -> Vec<String> {
         vec!["Notepad".into()]
     }
-    fn open(&self, what: &str) -> Result<(), String> {
+    fn open(&self, what: &str, _: &dyn Fn() -> bool) -> Result<(), String> {
         self.did.lock().unwrap().push(format!("open {what}"));
         self.scene.lock().unwrap().title = what.into();
         Ok(())
@@ -372,4 +372,53 @@ fn a_question_is_answered_in_words() {
     assert!(r.pilot.answer(Answer::Text("the blue one".into()), None));
     assert_eq!(r.end().say, "ok");
     assert!(r.minds.told.lock().unwrap()[1].contains("The person answered: the blue one"));
+}
+
+#[test]
+fn words_that_were_there_before_are_not_replaced_unasked() {
+    let write = || {
+        Ok(
+            json!({ "steps": [{ "act": "type", "id": 1, "text": "a poem", "clear": true }], "then": "done", "say": "ok" }),
+        )
+    };
+    let mut doc = control(1, "document", "Text editor");
+    doc.value = "my own list".into();
+    let r = rig(
+        "theirs",
+        scene("notepad.exe", "list.txt - Notepad", vec![doc]),
+        vec![write()],
+    );
+    r.pilot.start("write a poem", "me").unwrap();
+    let v = r.until(|v| v.status == Status::Allow);
+    assert_eq!(v.risk, Some(Risk::Delete));
+    assert!(r.did().is_empty());
+    r.pilot.stop();
+    // an empty one is free to write in
+    let r = rig(
+        "blank",
+        scene("notepad.exe", "Untitled", vec![control(1, "document", "Text editor")]),
+        vec![write()],
+    );
+    r.pilot.start("write a poem", "me").unwrap();
+    assert_eq!(r.end().status, Status::Done);
+}
+
+#[test]
+fn an_app_started_by_a_command_is_an_app_opened() {
+    let run = |line: &str| plan::opens(&Step::new(Act::Run).text(line)).map(|s| (s.act, s.text.unwrap()));
+    assert_eq!(run("Start-Process calc.exe"), Some((Act::Open, "calc.exe".into())));
+    assert_eq!(run("calc"), Some((Act::Open, "calc".into())));
+    assert_eq!(run("start 'notepad'"), Some((Act::Open, "notepad".into())));
+    for no in [
+        "Start-Process setup.exe /S",
+        "Start-Process calc; del x",
+        "start C:\\x\\setup.exe",
+        "setup",
+        "Start-Process -Verb RunAs cmd",
+    ] {
+        assert_eq!(run(no), None, "{no}");
+    }
+    let apps = ["Calculator".to_owned(), "Paint".to_owned()];
+    assert_eq!(reflex::app("calc.exe", &apps), Some(&apps[0]));
+    assert_eq!(reflex::app("mspaint", &apps), Some(&apps[1]));
 }

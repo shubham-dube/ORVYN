@@ -1,6 +1,6 @@
 # 0038 — Pilot: say it, and the PC does it
 
-Status: **Approved** 2026-12-25 · step 1 building · Builds on spec 0021 step 3, ADR-0019 and ADR-0034
+Status: **Approved** 2026-12-25 · steps 1 and 2 building · Builds on spec 0021 step 3, ADR-0019, ADR-0034 and ADR-0035
 
 ## Goal
 
@@ -22,6 +22,7 @@ Asking the AI is slow (seconds); clicking is instant (milliseconds). So ask as r
 
 ## Rules
 
+- **My own words stay:** replacing a document that was there before asks first, like deleting.
 - **Without asking:** open, click, type, read, scroll, harmless commands, building and testing code.
 - **Asks first, each time:** pay, send or submit, delete, install, change security, and any command not on the harmless list.
 - **Never:** type a password, look at a password manager or the Vault, get around a no.
@@ -51,6 +52,15 @@ Apply is the better hand for job forms. Pilot doesn't copy it and doesn't wait f
 - [x] AC7 The daily limit stops it before the next question to the AI (test).
 - [x] AC8 From a phone: start, see each step, approve, stop, only inside a session with the PIN (test).
 - [ ] AC9 At least 24 of 30 of my real tasks work (measured with real keys).
+
+## Acceptance criteria (step 2)
+
+- [x] B1 The offer and answer travel only inside the sealed session, after the PIN (test).
+- [x] B2 Pictures show at once; the video takes over; without a way, or when it breaks, the pictures go on (test, web and phone).
+- [ ] B3 At least 30 new pictures a second at 1080p while something moves; a tap is on the PC within 50 ms on the same network.
+- [x] B4 A tap on the video pauses Pilot and is logged, as before.
+- [x] B5 The control Pilot is working on is marked on the picture.
+- [ ] B6 Seen on a real phone.
 
 ## As built (step 1)
 

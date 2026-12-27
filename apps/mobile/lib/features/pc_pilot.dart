@@ -6,6 +6,7 @@ import '../design/controls.dart';
 import '../design/theme.dart';
 import '../drop/drop.dart' show speechProvider;
 import '../pc/pc.dart';
+import 'pc_deck.dart' show PcPicture;
 
 const _words = {
   'idle': 'Ready',
@@ -79,7 +80,6 @@ class _PcPilotViewState extends ConsumerState<PcPilotView> {
     final v = link.pilot;
     if (v == null) return Center(child: Text('Asking the PC…', style: OrvText.muted(l)));
     final asking = v.status == 'asking';
-    final screen = link.screen;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -190,14 +190,54 @@ class _PcPilotViewState extends ConsumerState<PcPilotView> {
           icon: link.liveOn ? LucideIcons.square : LucideIcons.play,
           onPressed: () => link.live(!link.liveOn),
         ),
-        if (link.liveOn && screen != null) ...[
+        if (link.liveOn && PcPicture.any(link)) ...[
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(OrvTokens.radiusMd),
-            child: Image.memory(screen, gaplessPlayback: true, semanticLabel: 'The PC’s screen, live'),
+            child: Stack(
+              children: [
+                PcPicture(link: link),
+                Positioned.fill(child: _Mark(link: link)),
+              ],
+            ),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Where Pilot is at work, over the picture; nothing when that is on a screen not shown.
+class _Mark extends StatelessWidget {
+  const _Mark({required this.link});
+  final PcLink link;
+  @override
+  Widget build(BuildContext context) {
+    final v = link.pilot;
+    final at = v != null && v.busy ? v.steps.lastOrNull?.at : null;
+    if (at == null || !at.overlaps(link.area)) return const SizedBox();
+    final a = link.area;
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (_, box) => Stack(
+          children: [
+            AnimatedPositioned(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+              left: (at.left - a.left) / a.width * box.maxWidth,
+              top: (at.top - a.top) / a.height * box.maxHeight,
+              width: at.width / a.width * box.maxWidth,
+              height: at.height / a.height * box.maxHeight,
+              child: DecoratedBox(
+                key: const Key('pilot-mark'),
+                decoration: BoxDecoration(
+                  border: Border.all(color: context.orv.accent, width: 2),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
