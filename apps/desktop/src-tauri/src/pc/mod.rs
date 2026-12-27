@@ -68,6 +68,8 @@ pub enum PilotAsk {
     },
     Stop,
     Continue,
+    /// it did it from memory, and not right
+    Wrong,
     /// `n`: how many steps were shown with the question
     Yes {
         n: usize,

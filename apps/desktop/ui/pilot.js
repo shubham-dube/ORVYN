@@ -52,6 +52,7 @@
     $('go-on').hidden = s !== 'paused';
     $('stop').hidden = !BUSY.includes(s);
     $('again').hidden = BUSY.includes(s);
+    $('wrong').hidden = BUSY.includes(s) || !view.skill;
     $('steps').replaceChildren(
       ...view.steps.map((d) => {
         const li = document.createElement('li');
@@ -94,6 +95,7 @@
   $('stop').addEventListener('click', () => run('pilot_do', { what: 'stop' }));
   $('go-on').addEventListener('click', () => run('pilot_do', { what: 'continue' }));
   $('again').addEventListener('click', () => run('pilot_do', { what: 'again' }));
+  $('wrong').addEventListener('click', () => run('pilot_do', { what: 'wrong' }));
   $('yes').addEventListener('click', () => run('pilot_answer', { yes: true, n: view.steps.length }));
   $('no').addEventListener('click', () => run('pilot_answer', { yes: false }));
   $('answer-form').addEventListener('submit', async (e) => {
@@ -101,8 +103,31 @@
     if ((await run('pilot_answer', { text: $('answer').value })) !== undefined) $('answer').value = '';
   });
 
+  async function learned(forget) {
+    const all = (await run('pilot_learned', forget || {})) || [];
+    $('learned').hidden = !all.length;
+    $('skills').replaceChildren(
+      ...all.map((wish) => {
+        const li = document.createElement('li');
+        li.className = 'row';
+        const t = document.createElement('span');
+        t.textContent = wish.replace('{}', '…');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ghost small';
+        b.textContent = 'Forget';
+        b.setAttribute('aria-label', `Forget ${t.textContent}`);
+        b.addEventListener('click', () => learned({ forget: wish }));
+        li.append(t, b);
+        return li;
+      }),
+    );
+  }
+  $('forget-all').addEventListener('click', () => learned({ all: true }));
+
   $('settings-open').addEventListener('click', () => {
     place = 'settings';
+    void learned();
     draw();
   });
   $('settings-close').addEventListener('click', () => {

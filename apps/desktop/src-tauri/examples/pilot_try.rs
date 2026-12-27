@@ -9,7 +9,7 @@ fn main() {}
 #[cfg(windows)]
 fn main() {
     use orvyn_desktop::pc::pairs::KeyStore;
-    use orvyn_desktop::pilot::{minds::Real, purse::Purse, win::Windows, Answer, Pilot, Status};
+    use orvyn_desktop::pilot::{minds::Real, purse::Purse, skills::Skills, win::Windows, Answer, Pilot, Status};
     use std::io::Write;
     use std::os::windows::process::CommandExt;
     use std::sync::Arc;
@@ -85,6 +85,8 @@ fn main() {
         world,
         Arc::new(Real::new(Box::new(Env))),
         Purse::load(ledger),
+        // from nothing each time: here the AI is tried
+        Skills::load(std::path::Path::new(&a[1]).with_extension(format!("skills{}", std::process::id()))),
         Box::new(|| {}),
         Box::new(|l| println!("    log: {l}")),
     );

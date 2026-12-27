@@ -75,6 +75,8 @@ struct Fake {
     told: Arc<Mutex<Vec<String>>>,
     out: Mutex<Vec<Provider>>,
     opened: Mutex<Vec<(Provider, Tier)>>,
+    /// the busy ones come back
+    back: std::sync::atomic::AtomicBool,
 }
 struct One(Script, Arc<Mutex<Vec<String>>>);
 impl Brain for One {
@@ -103,6 +105,13 @@ impl Minds for Fake {
         let out = self.out.lock().unwrap();
         self.keys().into_iter().filter(|p| !out.contains(p)).collect()
     }
+    fn soon(&self) -> Option<Duration> {
+        let yes = self.back.load(std::sync::atomic::Ordering::Relaxed);
+        yes.then(|| {
+            self.out.lock().unwrap().clear();
+            Duration::from_millis(100)
+        })
+    }
     fn open(&self, p: Provider, t: Tier) -> Option<Box<dyn Brain>> {
         self.opened.lock().unwrap().push((p, t));
         Some(Box::new(One(self.script.clone(), self.told.clone())))
@@ -127,13 +136,16 @@ fn rig(name: &str, s: Scene, script: Vec<Result<serde_json::Value, Lost>>) -> Ri
         told: Arc::default(),
         out: Mutex::default(),
         opened: Mutex::default(),
+        back: false.into(),
     });
     let path = std::env::temp_dir().join(format!("orvyn-pilot-{name}-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("skills"));
     let pilot = Pilot::new(
         pc.clone(),
         minds.clone(),
-        Purse::load(path),
+        Purse::load(path.clone()),
+        Skills::load(path.with_extension("skills")),
         Box::new(|| {}),
         Box::new(|_| {}),
     );
@@ -409,6 +421,11 @@ fn an_app_started_by_a_command_is_an_app_opened() {
     assert_eq!(run("Start-Process calc.exe"), Some((Act::Open, "calc.exe".into())));
     assert_eq!(run("calc"), Some((Act::Open, "calc".into())));
     assert_eq!(run("start 'notepad'"), Some((Act::Open, "notepad".into())));
+    assert_eq!(
+        run("start ms-settings:display"),
+        Some((Act::Open, "ms-settings:display".into()))
+    );
+    assert_eq!(run("start ms-settings:display?x=1&calc"), None);
     for no in [
         "Start-Process setup.exe /S",
         "Start-Process calc; del x",
@@ -421,4 +438,182 @@ fn an_app_started_by_a_command_is_an_app_opened() {
     let apps = ["Calculator".to_owned(), "Paint".to_owned()];
     assert_eq!(reflex::app("calc.exe", &apps), Some(&apps[0]));
     assert_eq!(reflex::app("mspaint", &apps), Some(&apps[1]));
+}
+
+#[test]
+fn when_all_are_busy_it_waits_and_goes_on() {
+    let done = || Ok(json!({ "steps": [], "then": "done", "say": "ok" }));
+    let r = rig("busy", window(), vec![Err(Lost::Busy), Err(Lost::Busy), done()]);
+    r.minds.back.store(true, std::sync::atomic::Ordering::Relaxed);
+    r.pilot.start("think about it", "me").unwrap();
+    r.until(|v| v.say.contains("busy"));
+    assert_eq!(r.end().say, "ok");
+    // and not for ever
+    let r = rig("busy2", window(), (0..20).map(|_| Err(Lost::Busy)).collect());
+    r.minds.back.store(true, std::sync::atomic::Ordering::Relaxed);
+    r.pilot.start("think about it", "me").unwrap();
+    assert_eq!(r.end().status, Status::Failed);
+}
+
+#[test]
+fn what_worked_is_done_again_without_an_ai_and_repaired_when_it_gets_stuck() {
+    let first = json!({ "steps": [{ "act": "click", "id": 2 }, { "act": "key", "text": "ctrl+w" }], "then": "done", "say": "Saved and closed", "again": true });
+    let repaired = json!({ "steps": [{ "act": "click", "id": 1 }], "then": "done", "say": "Kept it", "again": true });
+    let r = rig("skill", window(), vec![Ok(first), Ok(repaired)]);
+    let wish = "save this and close it";
+    r.pilot.start(wish, "me").unwrap();
+    assert!(!r.end().skill);
+    assert_eq!(r.pilot.learned(), [wish]);
+
+    let asked = || r.minds.told.lock().unwrap().len();
+    r.pilot.start("Save this and close it.", "me").unwrap();
+    let v = r.end();
+    assert_eq!((v.say.as_str(), v.skill, asked()), ("Saved and closed", true, 1));
+    assert_eq!(r.did(), ["click 60,70", "key ctrl+w", "click 60,70", "key ctrl+w"]);
+
+    // the app changed: no Save any more
+    *r.pc.scene.lock().unwrap() = scene("app.exe", "App", vec![control(1, "button", "Keep")]);
+    r.pilot.start(wish, "me").unwrap();
+    let v = r.end();
+    assert_eq!((v.say.as_str(), v.skill, asked()), ("Kept it", false, 2));
+    assert!(r.minds.told.lock().unwrap()[1].contains("done from memory and got stuck"));
+    r.pilot.start(wish, "me").unwrap();
+    assert_eq!((r.end().say.as_str(), asked()), ("Kept it", 2));
+
+    // not right after all: forgotten, and the AI is asked
+    r.pilot.wrong("me").unwrap();
+    r.until(|_| asked() == 3);
+    assert!(r.pilot.learned().is_empty());
+    r.pilot.stop();
+}
+
+#[test]
+fn memory_never_skips_a_yes_and_answers_are_not_remembered() {
+    let send = json!({ "steps": [{ "act": "click", "id": 3 }], "then": "done", "say": "Sent", "again": true });
+    let r = rig("skill-yes", window(), vec![Ok(send)]);
+    for _ in 0..2 {
+        r.pilot.start("send the message written there", "me").unwrap();
+        r.until(|v| v.status == Status::Allow);
+        assert!(r.pilot.answer(Answer::Yes, None));
+        assert_eq!(r.end().status, Status::Done);
+    }
+    assert_eq!(r.minds.told.lock().unwrap().len(), 1);
+
+    let read = json!({ "steps": [{ "act": "run", "text": "git status" }], "then": "done", "say": "Two files changed", "again": true });
+    let r = rig(
+        "skill-read",
+        window(),
+        vec![
+            Ok(read),
+            Ok(json!({ "steps": [], "then": "done", "say": "Two files", "again": true })),
+        ],
+    );
+    r.pilot.start("what changed in this project", "me").unwrap();
+    r.end();
+    assert!(r.pilot.learned().is_empty());
+}
+
+#[test]
+fn job_links_go_to_apply_after_one_yes() {
+    let wish = "apply to these: https://jobs.example.com/1 https://jobs.example.com/2";
+    let r = rig("jobs", window(), vec![]);
+    let got: Arc<Mutex<Vec<String>>> = Arc::default();
+    let g = got.clone();
+    r.pilot.set_apply(Box::new(move |t| {
+        g.lock().unwrap().push(t.into());
+        Ok("2 jobs handed to Apply.".into())
+    }));
+    r.pilot.start(wish, "me").unwrap();
+    let v = r.until(|v| v.status == Status::Allow);
+    assert!(v.say.contains("these 2 jobs"));
+    assert!(got.lock().unwrap().is_empty());
+    r.pilot.answer(Answer::No, None);
+    assert_eq!(r.end().say, "Left alone.");
+    r.pilot.start(wish, "me").unwrap();
+    r.until(|v| v.status == Status::Allow);
+    r.pilot.answer(Answer::Yes, None);
+    assert_eq!(r.end().say, "2 jobs handed to Apply.");
+    assert_eq!(*got.lock().unwrap(), [wish]);
+    assert!(r.did().is_empty());
+    assert_eq!(reflex::job_links("open https://jobs.example.com/apply"), 0);
+}
+
+#[test]
+fn a_number_nobody_saw_is_looked_at_first() {
+    let r = rig(
+        "unseen",
+        window(),
+        vec![
+            Ok(json!({ "steps": [{ "act": "click", "id": 2 }], "then": "done", "say": "It is 1,234" })),
+            Ok(json!({ "steps": [], "then": "done", "say": "It is 1,235" })),
+        ],
+    );
+    r.pilot.start("save it and say the sum", "me").unwrap();
+    assert_eq!(r.end().say, "It is 1,235");
+    assert!(r.minds.told.lock().unwrap()[1].contains("Read the result on the screen"));
+    // one that was in the wish needs no look
+    let r = rig(
+        "seen",
+        window(),
+        vec![Ok(
+            json!({ "steps": [{ "act": "click", "id": 2 }], "then": "done", "say": "Set to 4500" }),
+        )],
+    );
+    r.pilot.start("set it to 4,500 and save", "me").unwrap();
+    assert_eq!(r.end().say, "Set to 4500");
+}
+
+#[test]
+fn an_answer_written_before_the_output_was_read_does_not_count() {
+    let r = rig(
+        "guess",
+        window(),
+        vec![
+            Ok(
+                json!({ "steps": [{ "act": "run", "text": "Get-PSDrive" }], "then": "done", "say": "It is {put output here}" }),
+            ),
+            Ok(json!({ "steps": [], "then": "done", "say": "It is fine" })),
+        ],
+    );
+    r.pilot.start("which drive has more space?", "me").unwrap();
+    assert_eq!(r.end().say, "It is fine");
+    assert!(r.minds.told.lock().unwrap()[1].contains("<output>"));
+}
+
+#[test]
+fn an_address_goes_into_a_tab_of_its_own() {
+    let r = rig(
+        "tab",
+        scene(
+            "chrome.exe",
+            "My form - Google Chrome",
+            vec![control(1, "edit", "Address and search bar")],
+        ),
+        vec![Ok(
+            json!({ "steps": [{ "act": "click", "id": 1 }, { "act": "type", "id": 1, "text": "example.com", "enter": true }], "then": "done", "say": "ok" }),
+        )],
+    );
+    r.pilot.start("go to example dot com", "me").unwrap();
+    assert_eq!(r.end().status, Status::Done);
+    assert_eq!(r.did()[1..], ["key ctrl+t", "type example.com", "key enter"]);
+}
+
+#[test]
+fn it_closes_only_what_i_named() {
+    let close = || {
+        vec![Ok(
+            json!({ "steps": [{ "act": "key", "text": "alt+f4" }], "then": "done", "say": "Closed" }),
+        )]
+    };
+    let r = rig(
+        "close-other",
+        scene("chrome.exe", "My form - Google Chrome", vec![]),
+        close(),
+    );
+    r.pilot.start("close the paint app", "me").unwrap();
+    assert_eq!(r.until(|v| v.status == Status::Allow).risk, Some(Risk::Delete));
+    r.pilot.stop();
+    let r = rig("close-it", scene("mspaint.exe", "Untitled - Paint", vec![]), close());
+    r.pilot.start("close the paint app", "me").unwrap();
+    assert_eq!(r.end().status, Status::Done);
 }

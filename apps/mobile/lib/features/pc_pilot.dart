@@ -165,6 +165,14 @@ class _PcPilotViewState extends ConsumerState<PcPilotView> {
             ],
           ),
         ],
+        if (v.skill && !v.busy) ...[
+          const SizedBox(height: 8),
+          Text('Done from memory, without AI.', style: OrvText.muted(l)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OrvButton(label: 'Not right: ask the AI', small: true, onPressed: () => link.pilotAsk('wrong')),
+          ),
+        ],
         const SizedBox(height: 12),
         for (final s in v.steps)
           Padding(

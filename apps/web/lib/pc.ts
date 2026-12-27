@@ -87,9 +87,11 @@ export interface PcPilot {
   cap: number;
   /** which AI has a key on the PC */
   keys: string[];
+  /** done from memory, without an AI; `wrong` forgets that and asks one */
+  skill?: boolean;
 }
 export type PcPilotAsk =
-  | { do: 'view' | 'stop' | 'continue' | 'no' }
+  | { do: 'view' | 'stop' | 'continue' | 'no' | 'wrong' }
   | { do: 'start'; wish: string }
   /** `n`: how many steps were shown with the question, so a late yes is not taken for the next one */
   | { do: 'yes'; n: number }

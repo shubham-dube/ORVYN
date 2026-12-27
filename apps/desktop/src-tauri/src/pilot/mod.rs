@@ -2,10 +2,12 @@
 //! model, which answers with a batch of steps. Each step is checked here against the real screen just before it is done.
 pub mod eyes;
 pub mod guard;
+mod looks;
 pub mod minds;
 pub mod plan;
 pub mod purse;
 pub mod reflex;
+pub mod skills;
 #[cfg(windows)]
 pub mod win;
 
@@ -19,6 +21,7 @@ use eyes::{Control, Frame, Scene};
 use minds::{Brain, Lost, Minds, Provider, Tier, Told};
 use plan::{Act, Move, Risk, Step, Then};
 use purse::Purse;
+use skills::{Skill, Skills};
 
 /// The PC as Pilot uses it; another one in tests.
 pub trait World: Send + Sync {
@@ -182,6 +185,8 @@ pub struct View {
     pub keys: Vec<Provider>,
     /// the AI that works on it
     pub by: String,
+    /// done as it was done before, without an AI: `wrong` forgets that and lets the AI do it
+    pub skill: bool,
 }
 const SHOWN: usize = 60;
 
@@ -204,10 +209,15 @@ enum End {
     Stopped,
 }
 
+/// Hands job links to Apply; what came of it, in words.
+pub type ToApply = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
+
 pub struct Pilot {
+    apply: std::sync::OnceLock<ToApply>,
     world: Arc<dyn World>,
     minds: Arc<dyn Minds>,
     purse: Mutex<Purse>,
+    skills: Mutex<Skills>,
     view: Mutex<View>,
     ctl: Mutex<Arc<Ctl>>,
     changed: Box<dyn Fn() + Send + Sync>,
@@ -217,6 +227,7 @@ pub struct Pilot {
 /// What a task has done so far, for the next step and for the next AI.
 #[derive(Default)]
 struct Task {
+    wish: String,
     seen: Scene,
     frame: Option<(Frame, String)>,
     /// into the line that Enter would send
@@ -224,6 +235,16 @@ struct Task {
     /// all it wrote in this task: that much is its own to replace
     wrote: String,
     done: Vec<String>,
+    /// the steps that worked, as they can be done another day; None once one of them can't be
+    kept: Option<Vec<Step>>,
+    /// the AI said they would do again
+    again: bool,
+    /// all the AI was shown or told
+    shown: String,
+    /// the browser tab in front is one it opened itself
+    own_tab: bool,
+    /// it was asked once to look before it names a number
+    checked: bool,
 }
 
 impl Pilot {
@@ -231,13 +252,16 @@ impl Pilot {
         world: Arc<dyn World>,
         minds: Arc<dyn Minds>,
         purse: Purse,
+        skills: Skills,
         changed: Box<dyn Fn() + Send + Sync>,
         log: Box<dyn Fn(&str) + Send + Sync>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            apply: std::sync::OnceLock::new(),
             world,
             minds,
             purse: Mutex::new(purse),
+            skills: Mutex::new(skills),
             view: Mutex::default(),
             ctl: Mutex::default(),
             changed,
@@ -269,6 +293,29 @@ impl Pilot {
     }
 
     // ------------------------------------------------------------ from the person
+
+    /// Its memory of this task was wrong: forgotten, and an AI does it.
+    pub fn wrong(self: &Arc<Self>, who: &str) -> Result<(), String> {
+        let v = self.view.lock().unwrap().clone();
+        if v.status.busy() || !v.skill {
+            return Err("Nothing to take back".into());
+        }
+        let mut s = self.skills.lock().unwrap();
+        while let Some((k, _)) = s.find(&v.wish) {
+            s.forget(Some(&k.wish));
+        }
+        drop(s);
+        self.start(&v.wish, who)
+    }
+    pub fn set_apply(&self, f: ToApply) {
+        let _ = self.apply.set(f);
+    }
+    pub fn learned(&self) -> Vec<String> {
+        self.skills.lock().unwrap().names()
+    }
+    pub fn forget(&self, wish: Option<&str>) {
+        self.skills.lock().unwrap().forget(wish);
+    }
 
     pub fn start(self: &Arc<Self>, wish: &str, who: &str) -> Result<(), String> {
         let wish = wish.trim().to_owned();
@@ -348,7 +395,11 @@ impl Pilot {
     // ------------------------------------------------------------ one task
 
     fn go(&self, wish: &str, ctl: &Arc<Ctl>) -> End {
-        let mut t = Task::default();
+        let mut t = Task {
+            wish: wish.to_owned(),
+            kept: Some(vec![]),
+            ..Task::default()
+        };
         {
             // an empty desktop has no window in front, and an app can be opened from it all the same
             let scene = self.world.look().unwrap_or_default();
@@ -362,12 +413,87 @@ impl Pilot {
                 }
             }
         }
-        self.think(wish, t, ctl)
+        let jobs = reflex::job_links(wish);
+        if let Some(apply) = self.apply.get().filter(|_| jobs > 0) {
+            // one yes for all of them, as Start is in Apply's own panel; sending stays with me or my rules there
+            let links = if jobs == 1 {
+                "this job".into()
+            } else {
+                format!("these {jobs} jobs")
+            };
+            let q =
+                format!("Hand {links} to Apply? It may sign in and make accounts there. Sending stays by your rules.");
+            self.show(|v| (v.status, v.say, v.risk) = (Status::Allow, q, Some(Risk::Security)));
+            let a = ctl.ask();
+            self.show(|v| (v.status, v.risk) = (Status::Working, None));
+            self.show(|v| v.say.clear());
+            return match a {
+                Some(Answer::Yes) => match apply(wish) {
+                    Ok(said) => End::Done(said),
+                    Err(e) => End::Failed(e),
+                },
+                Some(_) => End::Done("Left alone.".into()),
+                None => End::Stopped,
+            };
+        }
+        let known = self.skills.lock().unwrap().find(wish);
+        if let Some((skill, steps)) = known {
+            self.show(|v| v.skill = true);
+            match self.replay(&skill, &steps, &mut t, ctl) {
+                Ok(()) => return End::Done(skill.say),
+                Err(Fail::Stopped) => return End::Stopped,
+                Err(Fail::Because(e)) => {
+                    // the AI goes on from there, and what it does then is kept in its place
+                    self.show(|v| v.skill = false);
+                    self.skills.lock().unwrap().forget(Some(&skill.wish));
+                    t.done.push(format!("That was done from memory and got stuck: {e}"));
+                }
+            }
+        }
+        let end = self.think(wish, &mut t, ctl);
+        if let (End::Done(say), true, Some(steps)) = (&end, t.again, t.kept.take()) {
+            // one step that needed an AI to be understood is worth keeping too
+            if !steps.is_empty() {
+                let front = self.world.look().map(|s| s.program).unwrap_or_default();
+                let k = Skill::new(wish, steps, front, say.clone());
+                let say = if k.wish.contains("{}") { String::new() } else { k.say };
+                self.skills.lock().unwrap().keep(Skill { say, ..k });
+            }
+        }
+        end
     }
 
-    fn think(&self, wish: &str, mut t: Task, ctl: &Arc<Ctl>) -> End {
+    fn replay(&self, skill: &Skill, steps: &[Step], t: &mut Task, ctl: &Arc<Ctl>) -> Out<()> {
+        for s in steps {
+            self.step(s, t, ctl)?;
+        }
+        // the last step may still be opening its window
+        let until = Instant::now() + Duration::from_secs(3);
+        loop {
+            let front = self.world.look().map(|s| s.program).unwrap_or_default();
+            if skill.end.is_empty() || front == skill.end {
+                return Ok(());
+            }
+            if ctl.stopped() {
+                return Err(Fail::Stopped);
+            }
+            if Instant::now() > until {
+                return because(format!("{front} is in front now, not {} as last time", skill.end));
+            }
+            std::thread::sleep(Duration::from_millis(80));
+        }
+    }
+
+    fn think(&self, wish: &str, t: &mut Task, ctl: &Arc<Ctl>) -> End {
         let mut tier = if small(wish) { Tier::Cheap } else { Tier::Strong };
+        let mut waits = 0;
         let mut ready = self.minds.ready();
+        if ready.is_empty() && self.wait_for_ai(&mut waits, ctl) {
+            ready = self.minds.ready();
+        }
+        if ctl.stopped() {
+            return End::Stopped;
+        }
         if ready.is_empty() {
             return End::Failed(if self.minds.keys().is_empty() {
                 "This needs an AI key. Add one in Pilot’s settings on the PC.".into()
@@ -396,7 +522,7 @@ impl Pilot {
                 };
                 self.show(|v| v.by = b.name());
                 brain = Some((p, b));
-                told = self.first(wish, &mut t);
+                told = self.first(wish, t);
             }
             let (p, b) = brain.as_mut().unwrap();
             let said = match b.next(&told, ctl) {
@@ -408,6 +534,12 @@ impl Pilot {
                     self.minds.rest(p, &lost);
                     ready.retain(|x| *x != p);
                     brain = None;
+                    if ready.is_empty() && self.wait_for_ai(&mut waits, ctl) {
+                        ready = self.minds.ready();
+                    }
+                    if ctl.stopped() {
+                        return End::Stopped;
+                    }
                     if ready.is_empty() {
                         return End::Failed(lost.say(p));
                     }
@@ -427,13 +559,16 @@ impl Pilot {
                     continue;
                 }
             };
+            t.shown += &told.text;
             let mut report = String::new();
-            let mut all = true;
+            let (mut all, mut read) = (true, false);
             for (n, step) in m.steps.iter().enumerate() {
-                match self.step(step, &mut t, ctl) {
+                match self.step(step, t, ctl) {
                     Ok(out) => {
                         report += &format!("{}. worked\n", n + 1);
                         if let Some(o) = out {
+                            // a command that only reads was run for what it prints
+                            read |= guard::harmless(step.text.as_deref().unwrap_or("")) && !o.trim().is_empty();
                             report += &format!("<output>\n{}\n</output>\n", untag(&o));
                         }
                     }
@@ -457,9 +592,21 @@ impl Pilot {
                 continue;
             }
             match m.then {
-                Then::Done if all => return End::Done(m.say),
+                // an answer written before what it is about was read is a guess
+                Then::Done if all && read => {
+                    report += "Now that you see the output, answer from it.\n";
+                }
+                Then::Done if all && !t.checked && !m.steps.is_empty() && (asks(wish) || unseen(&m.say, wish, t)) => {
+                    t.checked = true;
+                    report += "Read the result on the screen now, and answer from it. Correct what is wrong.\n";
+                }
+                Then::Done if all => {
+                    t.again = m.again;
+                    return End::Done(m.say);
+                }
                 Then::Give if all => return End::Failed(m.say),
                 Then::Ask if all => {
+                    t.kept = None; // the answer may be another one next time
                     self.show(|v| (v.status, v.say) = (Status::Asking, m.say.clone()));
                     let a = ctl.ask();
                     self.show(|v| v.say.clear());
@@ -473,9 +620,29 @@ impl Pilot {
                 }
                 _ => {}
             }
-            told = self.screen(report, m.then == Then::Picture, &mut t);
+            told = self.screen(report, m.then == Then::Picture, t);
         }
         End::Failed("That took too many steps. What was done stays done.".into())
+    }
+
+    /// All that could answer are busy: a short wait is better than giving the task up. False: no use, or long enough.
+    fn wait_for_ai(&self, waits: &mut u8, ctl: &Arc<Ctl>) -> bool {
+        let Some(wait) = self.minds.soon().filter(|w| *w < Duration::from_secs(70) && *waits < 4) else {
+            return false;
+        };
+        *waits += 1;
+        self.show(|v| {
+            (v.status, v.say) = (
+                Status::Thinking,
+                format!("The AI is busy. Going on in {} seconds.", wait.as_secs() + 1),
+            );
+        });
+        let until = Instant::now() + wait + Duration::from_millis(100);
+        while Instant::now() < until && !ctl.stopped() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        self.show(|v| v.say.clear());
+        true
     }
 
     fn first(&self, wish: &str, t: &mut Task) -> Told {
@@ -639,6 +806,9 @@ impl Pilot {
 
         // a document that was there before: replacing it loses the person's own words
         let theirs = || {
+            if closes(step, on.as_ref()) && !named(&t.wish, &scene) {
+                return Some(Risk::Delete); // a window nobody spoke of
+            }
             let c = on.as_ref().or_else(|| scene.focused())?;
             let has = c.value.trim();
             let lost = step.act == Act::Type && step.clear && c.role == "document";
@@ -680,6 +850,7 @@ impl Pilot {
             return Err(Fail::Stopped);
         }
 
+        let keep = skills::portable(step, on.as_ref(), &scene);
         let hand = |i: Input| self.world.input(&i).map_err(Fail::Because);
         let xy = at.map(|p| self.world.part(p));
         let mut out = None;
@@ -689,6 +860,7 @@ impl Pilot {
                     return because("Open what?");
                 }
                 self.world.open(text, &|| ctl.stopped()).map_err(Fail::Because)?;
+                t.own_tab |= text.contains("://");
             }
             Act::Focus => self.world.focus(text).map_err(Fail::Because)?,
             Act::Click | Act::DoubleClick | Act::RightClick => {
@@ -731,7 +903,13 @@ impl Pilot {
                 if field.is_some_and(|c| c.secret) {
                     return because(secret);
                 }
-                if let Some((x, y)) = xy {
+                // another address in the tab in front would take away what the person has there
+                let own_tab = !t.own_tab && field.is_some_and(|c| address_bar(&c.name));
+                if own_tab {
+                    hand(Input::Key { key: "ctrl+t".into() })?;
+                    std::thread::sleep(Duration::from_millis(250));
+                    t.own_tab = true;
+                } else if let Some((x, y)) = xy {
                     hand(Input::Click {
                         x,
                         y,
@@ -821,6 +999,10 @@ impl Pilot {
                 std::thread::sleep(Duration::from_millis(80));
             }
         }
+        match (t.kept.as_mut(), keep) {
+            (Some(k), Some(s)) => k.push(s),
+            _ => t.kept = None,
+        }
         Ok(out)
     }
 }
@@ -833,6 +1015,7 @@ impl crate::pc::Agent for Arc<Pilot> {
             View => {}
             Start { wish } => return self.start(&wish, who),
             Stop => self.stop(),
+            Wrong => return self.wrong(who),
             Continue => self.go_on(),
             Yes { n } => return self.answer(Answer::Yes, Some(n)).then_some(()).ok_or_else(late),
             No => return self.answer(Answer::No, None).then_some(()).ok_or_else(late),
@@ -877,6 +1060,87 @@ fn untag(s: &str) -> String {
 }
 
 /// One short thing to do: the cheap model tries first.
+/// Would take away the window or tab in front.
+fn closes(step: &Step, on: Option<&Control>) -> bool {
+    let k = eyes::fold(step.text.as_deref().unwrap_or("")).replace(' ', "");
+    match step.act {
+        Act::Key => matches!(
+            k.as_str(),
+            "alt+f4" | "ctrl+w" | "ctrl+f4" | "ctrl+shift+w" | "ctrl+q" | "ctrl+shift+q"
+        ),
+        Act::Click => {
+            on.is_some_and(|c| matches!(eyes::fold(&c.name).as_str(), "close" | "close window" | "close tab"))
+        }
+        _ => false,
+    }
+}
+/// The wish is about closing, and about this window.
+fn named(wish: &str, scene: &Scene) -> bool {
+    let w = eyes::fold(wish);
+    let has = |x: &str| w.split_whitespace().any(|y| y == x);
+    if !["close", "quit", "exit", "shut", "end"].iter().any(|x| has(x)) {
+        return false;
+    }
+    let program = scene.program.to_lowercase();
+    let stem = program.trim_end_matches(".exe");
+    has("this")
+        || has(stem)
+        || reflex::short(stem).is_some_and(|n| w.contains(n))
+        || eyes::fold(&scene.title)
+            .split_whitespace()
+            .any(|t| t.chars().count() >= 4 && has(t))
+}
+
+/// Where a browser's address goes.
+fn address_bar(name: &str) -> bool {
+    let n = eyes::fold(name);
+    [
+        "address and search bar",
+        "address bar",
+        "search or enter address",
+        "search with google or enter address",
+    ]
+    .iter()
+    .any(|x| n.starts_with(x))
+}
+
+/// The person wants to know something, not only to have it done.
+fn asks(wish: &str) -> bool {
+    let w = format!(" {} ", eyes::fold(wish));
+    wish.trim_end().ends_with('?')
+        || [
+            " what ",
+            " what's ",
+            " which ",
+            " how many ",
+            " how much ",
+            " who ",
+            " when ",
+            " where ",
+            " why ",
+            " tell me ",
+            " summarise ",
+            " summarize ",
+            " read ",
+            " is there ",
+            " work out ",
+            " find out ",
+            " get the ",
+            " count ",
+        ]
+        .iter()
+        .any(|x| w.contains(x))
+}
+
+/// A number in the answer that was in nothing the AI has read or written itself: it was worked out in its head, or made up.
+fn unseen(say: &str, wish: &str, t: &Task) -> bool {
+    let plain = |s: &str| s.replace([',', '\u{a0}'], "");
+    let known = plain(&format!("{wish} {} {}", t.shown, t.wrote));
+    plain(say)
+        .split(|c: char| !c.is_ascii_digit())
+        .any(|n| n.len() >= 2 && !known.contains(n))
+}
+
 fn small(wish: &str) -> bool {
     let w = wish.to_lowercase();
     w.split_whitespace().count() <= 9 && ![" and ", " then ", ",", ";", "\n"].iter().any(|x| w.contains(x))

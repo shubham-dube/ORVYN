@@ -295,13 +295,6 @@ pub fn harmless(line: &str) -> bool {
     if l.is_empty() {
         return true;
     }
-    // no variables, sub-commands, redirections, blocks, other computers, or a second line
-    if l.contains(['$', '`', '(', ')', '{', '}', '<', '>', '&', '@', '%', '\n', '\r', '\0'])
-        || l.contains("\\\\")
-        || l.contains("//")
-    {
-        return false;
-    }
     let low = l.to_lowercase();
     // what must not be read to an AI
     if [
@@ -326,8 +319,21 @@ pub fn harmless(line: &str) -> bool {
     {
         return false;
     }
-    low.split([';', '|']).all(|part| {
-        let w: Vec<_> = part.split_whitespace().collect();
+    // no redirections, other programs, other computers, or a second line
+    if l.contains(['`', '<', '>', '&', '\n', '\r', '\0']) || l.contains("\\\\") || l.contains("//") {
+        return false;
+    }
+    // nor variables and blocks, unless they are only for counting
+    if l.contains(['$', '(', ')', '{', '}', '@', '%', '?', '[']) {
+        return super::looks::only_looks(l);
+    }
+    low.split([';', '|'])
+        .all(|part| known(&part.split_whitespace().collect::<Vec<_>>()))
+}
+
+/// One command, in small letters, that only looks, builds or tests.
+pub fn known(w: &[&str]) -> bool {
+    {
         match w.first().copied() {
             None => false,
             Some(
@@ -389,7 +395,7 @@ pub fn harmless(line: &str) -> bool {
             Some("code" | "antigravity" | "cursor") => w[1..].iter().all(|x| !x.starts_with('-')),
             _ => false,
         }
-    })
+    }
 }
 fn script(s: &str) -> bool {
     let first = s.split(':').next().unwrap_or("");

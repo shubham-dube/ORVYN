@@ -81,6 +81,7 @@ class PcPilot {
       say = j['say'] as String? ?? '',
       spent = (j['spent'] as num? ?? 0).toDouble(),
       cap = (j['cap'] as num? ?? 0).toDouble(),
+      skill = j['skill'] == true,
       hasKey = (j['keys'] as List? ?? const []).isNotEmpty,
       steps = [
         for (final s in (j['steps'] as List? ?? const []).cast<Map<String, dynamic>>())
@@ -94,6 +95,9 @@ class PcPilot {
   final double spent;
   final double cap;
   final bool hasKey;
+
+  /// done from memory, without an AI
+  final bool skill;
 
   /// `at`: where it is at work, of all screens together, 0..1
   final List<({String text, bool? ok, Rect? at})> steps;

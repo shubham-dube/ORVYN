@@ -148,7 +148,8 @@ pub fn run() {
             pilot_do,
             pilot_answer,
             pilot_key,
-            pilot_cap
+            pilot_cap,
+            pilot_learned
         ])
         .setup(|app| {
             let store: Arc<dyn TokenStore> = match KeyringStore::new(PROFILE) {
@@ -308,6 +309,12 @@ pub fn run() {
                 prefs_path,
             });
             app.manage(state.clone());
+            if let Some(p) = &state.pilot {
+                let client = state.client.clone();
+                p.it.set_apply(Box::new(move |links| {
+                    tauri::async_runtime::block_on(to_apply(&client, links))
+                }));
+            }
             tauri::async_runtime::spawn(record(state.clone(), looks));
             tauri::async_runtime::spawn(remote.run());
             let (pc_app, pc_state) = (app.handle().clone(), state.clone());
@@ -1110,6 +1117,35 @@ const PILOT_SHORTCUT: &str = "Ctrl+Alt+P";
 const PILOT_ASK: (f64, f64) = (600.0, 250.0);
 const PILOT_WORK: (f64, f64) = (380.0, 250.0);
 
+/// Job links from a wish go to Apply's queue (spec 0036); my Chrome does the rest.
+async fn to_apply(client: &Client, links: &str) -> Result<String, String> {
+    #[derive(serde::Deserialize)]
+    struct Reply {
+        added: u32,
+        already: u32,
+    }
+    let body = serde_json::json!({ "text": links, "signIn": true });
+    let r: Result<Reply, ApiError> = client.call(reqwest::Method::POST, "/apply/batches", Some(body)).await;
+    match r {
+        Ok(r) if r.added + r.already == 0 => Err("No job link in that".into()),
+        Ok(r) => {
+            let old = if r.already > 0 {
+                format!(" {} were there already.", r.already)
+            } else {
+                String::new()
+            };
+            Ok(format!(
+                "{} handed to Apply.{old} It works through them in Chrome, with the ORVYN panel open.",
+                r.added
+            ))
+        }
+        Err(ApiError::SignedOut) => Err("Connect this PC to ORVYN first".into()),
+        Err(ApiError::Offline) => Err("ORVYN can’t be reached now".into()),
+        Err(ApiError::Http { status: 403, .. }) => Err("Apply is not on for your account".into()),
+        Err(e) => Err(format!("Apply didn’t take them ({e})")),
+    }
+}
+
 #[cfg(windows)]
 fn pilot_here(dir: &std::path::Path, changed: mpsc::UnboundedSender<()>, remote: &Arc<Remote>) -> Option<PilotHere> {
     let minds = Arc::new(crate::pilot::minds::Real::new(Box::new(KeyringKeys("pilot"))));
@@ -1120,6 +1156,7 @@ fn pilot_here(dir: &std::path::Path, changed: mpsc::UnboundedSender<()>, remote:
         world,
         minds.clone(),
         crate::pilot::purse::Purse::load(dir.join("pilot.json")),
+        crate::pilot::skills::Skills::load(dir.join("pilot-skills.bin")),
         Box::new(move || {
             let _ = changed.send(());
         }),
@@ -1236,6 +1273,7 @@ fn pilot_do(w: tauri::WebviewWindow, what: String) -> Result<(), String> {
             hands().input(&crate::pc::deck::Input::Key { key: "win+h".into() })?;
         }
         "again" => show_pilot(w.app_handle(), true),
+        "wrong" => return p.wrong("Here"),
         "hide" => {
             let _ = w.hide();
         }
@@ -1273,6 +1311,19 @@ fn pilot_key(w: tauri::WebviewWindow, provider: Provider, key: String) -> Result
     p.minds.set_key(provider, Some(&key))?;
     p.it.told();
     Ok(p.it.view())
+}
+
+/// What it does from memory; `forget` one of them, or `all`.
+#[tauri::command]
+fn pilot_learned(w: tauri::WebviewWindow, forget: Option<String>, all: Option<bool>) -> Result<Vec<String>, String> {
+    let s = from_pilot(&w)?;
+    let p = &s.pilot.as_ref().unwrap().it;
+    if all == Some(true) {
+        p.forget(None);
+    } else if let Some(one) = forget {
+        p.forget(Some(&one));
+    }
+    Ok(p.learned())
 }
 
 #[tauri::command]

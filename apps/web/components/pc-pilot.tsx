@@ -132,6 +132,14 @@ export function PilotPanel({ link, view }: { link: PcLink; view: PcPilot | null 
             </Button>
           </div>
         ) : null}
+        {view.skill && !busy ? (
+          <p className="flex flex-wrap items-center gap-2 text-small text-orv-text2">
+            Done from memory, without AI.
+            <Button size="sm" variant="ghost" onClick={() => link.pilotAsk({ do: 'wrong' })}>
+              Not right: ask the AI
+            </Button>
+          </p>
+        ) : null}
         {view.steps.length ? (
           <ol aria-label="Steps" className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             {view.steps.map((s, i) => (

@@ -158,6 +158,9 @@ pub struct Move {
     pub then: Then,
     #[serde(default)]
     pub say: String,
+    /// the same steps would do for the same words another day
+    #[serde(default)]
+    pub again: bool,
 }
 
 impl Move {
@@ -219,6 +222,7 @@ pub fn schema() -> Value {
                 }
             },
             "then": { "type": "string", "enum": ["look", "picture", "done", "ask", "give"], "description": "After the steps. look: see the controls. picture: and a picture. done: the wish is fulfilled if the steps work. ask: say is a question for the person. give: it can't be done, say why" },
+            "again": b("With done: true when the very same steps would fulfil the very same words on another day, and say holds nothing you read on the screen or in an output. They are then done again without you"),
             "say": s("done: the answer or result in one or two plain sentences. ask: the question. Otherwise empty")
         }
     })
@@ -237,11 +241,17 @@ pub fn opens(step: &Step) -> Option<Step> {
     };
     let what = what.trim().trim_matches(['"', '\'']);
     let plain = |c: char| c.is_alphanumeric() || matches!(c, '.' | '_');
-    (!what.is_empty() && what.chars().all(plain)).then(|| Step {
+    (!what.is_empty() && (what.chars().all(plain) || settings_page(what))).then(|| Step {
         act: Act::Open,
         text: Some(what.to_owned()),
         ..step.clone()
     })
+}
+
+/// A page of Windows' own Settings, such as `ms-settings:display`: opening one changes nothing.
+pub fn settings_page(what: &str) -> bool {
+    what.strip_prefix("ms-settings:")
+        .is_some_and(|p| p.chars().all(|c| c.is_ascii_lowercase() || c == '-'))
 }
 
 #[cfg(test)]

@@ -343,8 +343,14 @@ impl Windows {
     fn list(&self) -> Vec<(String, String)> {
         let mut a = self.apps.lock().unwrap();
         if a.as_ref().is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(300)) {
-            let l = uia(|_| unsafe { installed() }).unwrap_or_default();
-            *a = Some((Instant::now(), l));
+            // at a busy moment Windows gives none: the old list is better, and the next wish asks again
+            for _ in 0..3 {
+                if let Some(l) = uia(|_| unsafe { installed() }).ok().filter(|l| !l.is_empty()) {
+                    *a = Some((Instant::now(), l));
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(150));
+            }
         }
         a.as_ref().map(|x| x.1.clone()).unwrap_or_default()
     }
@@ -536,6 +542,9 @@ impl World for Windows {
         let what = what.trim().trim_matches('"');
         if what.contains("://") {
             return come(&deck::web_link(what)?, "", stopped);
+        }
+        if super::plan::settings_page(what) {
+            return come(what, "Settings", stopped);
         }
         let list = self.list();
         let names: Vec<String> = list.iter().map(|a| a.0.clone()).collect();
@@ -835,7 +844,8 @@ mod tests {
         let pilot = super::super::Pilot::new(
             world.clone(),
             Arc::new(None0),
-            super::super::purse::Purse::load(path),
+            super::super::purse::Purse::load(path.clone()),
+            super::super::skills::Skills::load(path.with_extension("skills")),
             Box::new(|| {}),
             Box::new(|_| {}),
         );

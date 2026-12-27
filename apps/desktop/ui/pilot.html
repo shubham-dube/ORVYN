@@ -36,6 +36,7 @@
         <div class="row">
           <h2 id="title"></h2>
           <span class="row start">
+            <button id="wrong" class="small" title="Forget how it did this, and ask the AI">Not right</button>
             <button id="again" class="small">New</button>
             <button id="go-on" class="primary small">Continue</button>
             <button id="stop" class="danger small">Stop</button>
@@ -76,6 +77,11 @@
           <input id="cap" type="number" min="0" max="100" step="0.5" required />
           <button type="submit" class="small">Save</button>
         </form>
+        <details id="learned">
+          <summary>What it can do again without AI</summary>
+          <ul id="skills"></ul>
+          <button type="button" id="forget-all" class="danger small">Forget all</button>
+        </details>
         <p class="muted">
           Kept in Windows’ credential store. The AI gets the text of the window in front, and pictures of it.
           On a free Gemini key, Google may use what it gets.

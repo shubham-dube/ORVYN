@@ -86,6 +86,24 @@ pub fn reflex(wish: &str, scene: &Scene, apps: &[String]) -> Option<Step> {
     None
 }
 
+/// "apply to these jobs: https://…": Apply's work (spec 0036), not Pilot's. Only for links in my own words.
+pub fn job_links(wish: &str) -> usize {
+    let words: Vec<_> = wish.split_whitespace().collect();
+    let apply = words.iter().take(12).any(|w| {
+        let w = fold(w);
+        w == "apply" || w == "apply:"
+    });
+    let link = |w: &&&str| {
+        let w = w.to_lowercase();
+        w.contains("https://") || w.contains("http://")
+    };
+    if apply {
+        words.iter().filter(link).count()
+    } else {
+        0
+    }
+}
+
 /// What Windows' own apps are called in a command, by people and AIs alike.
 pub fn short(n: &str) -> Option<&'static str> {
     Some(match n {
