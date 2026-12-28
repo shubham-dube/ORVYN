@@ -71,6 +71,7 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
           spent: 0.02,
           cap: 3,
           keys: ['gemini'],
+          later: m.do === 'yes' ? [{ id: 'l1', wish: 'open mail', when: 'every day at 09:00' }] : [],
         },
       });
     } else if (m.t === 'new') say({ t: 'opened', id: 't1', terms: (terms = [term]) });
@@ -121,6 +122,10 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
     { do: 'start', wish: 'send the note' },
     { do: 'yes', n: 1 },
   ]);
+  await expect(page.getByText('every day at 09:00')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove: open mail' }).click();
+  await expect.poll(() => wishes.at(-1)).toMatchObject({ t: 'pilot', do: 'drop', id: 'l1' });
+  await expect(page.getByText('every day at 09:00')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('pilot.png') });
   await page
     .getByRole('radio', { name: 'Terminal' })
@@ -146,7 +151,7 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
     r.fulfill({
       json: { command: 'Get-Date', why: 'Shows the time', careful: false },
       headers: {
-        'access-control-allow-origin': 'http://localhost:3100',
+        'access-control-allow-origin': new URL(page.url()).origin,
         'access-control-allow-credentials': 'true',
       },
     }),
