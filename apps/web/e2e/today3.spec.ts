@@ -136,9 +136,10 @@ test('a meeting shows its link, and Join opens it', async ({ page }) => {
     'https://meet.google.com/abc-defg-hij',
   );
   await expect(row.getByText('meet.google.com/abc-defg-hij')).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'Your day' }).getByRole('link', { name: 'Join meeting' }),
-  ).toBeVisible();
+  // a task running right now comes first in the middle of the arc, so pick the meeting
+  const day = page.getByRole('region', { name: 'Your day' });
+  await day.getByRole('button', { name: /^Design sync,/ }).press('Enter');
+  await expect(day.getByRole('link', { name: 'Join meeting' })).toBeVisible();
 });
 
 test('nothing runs off the side: every view, wide and narrow, and the task panel', async ({ page }) => {

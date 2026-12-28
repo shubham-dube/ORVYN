@@ -24,10 +24,16 @@ export function useTicks(t: HomeDash['tasks'], reload: () => Promise<unknown>) {
   }, [t]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // the server's answer can be on screen before the tasks themselves are here: a tick made then waits for its task
+  const waiting = useRef(new Map<string, { r: DashTask; done: boolean }>());
   const toggle = async (r: DashTask, done: boolean) => {
     setSet((s) => ({ ...s, [r.id]: !done }));
     const mine = tasks.find((x) => x.id === r.id);
-    if (!mine) return;
+    if (!mine) {
+      // ticked and unticked while waiting is no change at all
+      if (!waiting.current.delete(r.id)) waiting.current.set(r.id, { r, done });
+      return;
+    }
     const undo = done ? await reopen(mine) : await finish(mine);
     if (!done)
       toast({
@@ -45,6 +51,14 @@ export function useTicks(t: HomeDash['tasks'], reload: () => Promise<unknown>) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void reload(), 2_500);
   };
+  useEffect(() => {
+    for (const [id, w] of [...waiting.current]) {
+      if (!tasks.some((x) => x.id === id)) continue;
+      waiting.current.delete(id);
+      void toggle(w.r, w.done);
+    }
+    // only the tasks arriving can free a waiting tick
+  }, [tasks]);
   const rows = (t?.rows ?? []).map((r) => ({ ...r, done: set[r.id] ?? r.done }));
   const more = rows.filter((r, i) => r.done && !t!.rows[i]!.done).length;
   const less = rows.filter((r, i) => !r.done && t!.rows[i]!.done).length;
