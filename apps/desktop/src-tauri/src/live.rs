@@ -117,6 +117,19 @@ pub async fn run(client: Arc<Client>, tx: mpsc::Sender<LiveEvent>, out: Outgoing
     }
 }
 
+type Socket = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+async fn open(url: &str) -> Option<Socket> {
+    // Anthropic's client brings a second encryption library, and rustls panics rather than pick one itself
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let connect = tokio_tungstenite::connect_async(url);
+    let (ws, _) = tokio::time::timeout(Duration::from_secs(20), connect)
+        .await
+        .ok()?
+        .ok()?;
+    Some(ws)
+}
+
 async fn session(
     client: &Client,
     token: &str,
@@ -124,10 +137,7 @@ async fn session(
     out: &Outgoing,
     attempt: &mut u32,
 ) -> Option<u16> {
-    let connect = tokio_tungstenite::connect_async(ws_url(&client.api_url));
-    let Ok(Ok((ws, _))) = tokio::time::timeout(Duration::from_secs(20), connect).await else {
-        return None;
-    };
+    let ws = open(&ws_url(&client.api_url)).await?;
     let (mut write, mut read) = ws.split();
     if write
         .send(Message::Text(
@@ -191,6 +201,22 @@ async fn backoff(attempt: &mut u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two encryption libraries in one build make rustls panic on the first secure connection unless one is chosen:
+    /// 0.2.32 never went live because of it. Nothing here speaks TLS back, so an error is right and a panic is not.
+    #[tokio::test]
+    async fn a_secure_connection_can_be_tried() {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("wss://{}/ws", l.local_addr().unwrap());
+        tokio::spawn(async move { drop(l.accept().await) });
+        assert!(open(&url).await.is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs the internet"]
+    async fn the_real_server_opens() {
+        assert!(open(&ws_url("https://api.orvyn.dubey.app")).await.is_some());
+    }
 
     #[test]
     fn parses_server_messages_and_ignores_unknown_ones() {
