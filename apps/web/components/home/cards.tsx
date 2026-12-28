@@ -52,11 +52,6 @@ export function Top({ v }: { v: HomeView }) {
         </div>
         <h1>{d.hello}</h1>
       </div>
-      <button type="button" className="hd-box hd-find" onClick={shell.openCommand}>
-        <Ic name="search" />
-        <span className="flex-1">Add, ask or find</span>
-        <kbd>⌘K</kbd>
-      </button>
       {w && warm !== null ? (
         <span
           className="hd-box gap-2 px-3 font-medium max-md:rounded-full"
@@ -82,7 +77,7 @@ export function Top({ v }: { v: HomeView }) {
       >
         <Ic name={mode === 'dark' ? 'sun' : 'moon'} size={17} width={1.75} />
       </button>
-      <div ref={box} className="relative">
+      <div ref={box} className="relative md:hidden">
         <button
           type="button"
           aria-label={shell.unread ? `Account, ${shell.unread} unread` : 'Account'}
@@ -143,8 +138,8 @@ export function Safe({ s, month }: { s: NonNullable<HomeDash['safe']>; month: nu
   return (
     <section className="hd-c hd-s3 hd-stat" data-module="money" aria-label="Safe to spend">
       <Head k={s.allowMinor === null ? 'Spent today' : 'Safe to spend today'}>
-        <Link href="/money" aria-label="Open Money" className="hd-tile hd-wide !size-[26px] !rounded-[8px]">
-          <Ic name="money" size={14} />
+        <Link href="/money" aria-label="Open Money" className="hd-tile hd-wide -my-1.5 !size-[30px]">
+          <Ic name="money" size={15} />
         </Link>
       </Head>
       <div className="hd-big">{inr(s.allowMinor === null ? s.spentMinor : Math.max(0, s.allowMinor))}</div>
@@ -303,7 +298,7 @@ export function Tasks({ done, total, overdue }: { done: number; total: number; o
           {!total ? 'None due' : n ? `${n} to go` : 'All done'}
         </div>
         {overdue ? (
-          <div className="text-[12px] text-orv-warning">{overdue} overdue</div>
+          <div className="text-[13px] text-orv-warning">{overdue} overdue</div>
         ) : (
           <div className="hd-k">{total ? 'on time' : 'a clear day'}</div>
         )}
@@ -444,7 +439,7 @@ export function DayLine({
     s.endMin > from && s.startMin < from + len;
   const free = l.meets.length + l.focus.length === 0;
   return (
-    <section className="hd-c px-[18px] pb-3 pt-3.5 max-md:px-3.5" aria-label="Your day">
+    <section className="hd-c px-5 pb-3.5 pt-4 max-md:px-3.5" aria-label="Your day">
       <div className="mb-2.5 flex items-center gap-3.5">
         <h2 className="hd-h">Your day</h2>
         <span className="hd-k max-md:ml-auto">
@@ -467,9 +462,12 @@ export function DayLine({
         {hours.map((h) => (
           <span key={h}>
             <span className="hd-tick" style={{ left: `${x(h)}%` }} />
-            <span className="hd-hour" style={{ left: `${x(h)}%` }}>
-              {String((h / 60) % 24).padStart(2, '0')}
-            </span>
+            {/* an hour under the time now would only peek out from behind it */}
+            {at > 0 && at < 100 && Math.abs(x(h) - at) < 4 ? null : (
+              <span className="hd-hour" style={{ left: `${x(h)}%` }}>
+                {String((h / 60) % 24).padStart(2, '0')}
+              </span>
+            )}
           </span>
         ))}
         {l.meets.filter(seen).map((s) => block(s, false))}
@@ -775,14 +773,14 @@ export function Money({ m, onDate }: { m: NonNullable<HomeDash['money']>; onDate
           <span className="hd-k">about as usual</span>
         ) : null}
       </div>
-      <div className="mb-3 mt-2.5 flex min-h-14 flex-1 items-end gap-4 min-[981px]:flex-col min-[981px]:items-stretch min-[981px]:gap-2">
-        <div className="flex-none min-[981px]:flex min-[981px]:items-baseline min-[981px]:gap-2">
+      <div className="mb-3 mt-2.5 flex min-h-14 flex-1 items-end gap-4 @min-[900px]:flex-col @min-[900px]:items-stretch @min-[900px]:gap-2">
+        <div className="flex-none @min-[900px]:flex @min-[900px]:items-baseline @min-[900px]:gap-2">
           <div className="text-[24px] font-semibold tracking-[-0.02em] max-md:text-[22px]">
             {inr(m.inHandMinor ?? m.spentMinor)}
           </div>
           <div className="hd-k">{m.inHandMinor === null ? 'spent so far' : 'in hand'}</div>
           {m.inHandMinor !== null && m.spentMinor ? (
-            <div className="hd-k ml-auto max-[980px]:hidden">
+            <div className="hd-k ml-auto @max-[900px]:hidden">
               <b className="font-medium text-orv-text">{short(m.spentMinor)}</b> spent
             </div>
           ) : null}
@@ -908,7 +906,7 @@ export function Desk({
                 {r.name}
                 {r.sme ? ' · SME' : ''}
               </span>
-              <span className="hd-cut block text-[12px] text-orv-text2" data-tone={r.tone}>
+              <span className="hd-cut block text-[13px] text-orv-text2" data-tone={r.tone}>
                 <span className="hd-meta1">{r.state}</span>
                 <span className="hd-meta2">{r.short}</span>
               </span>

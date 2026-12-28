@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hhmm, inr, left, minuteNow, phoneMeta, short, span } from '../components/home/words';
+import { hhmm, inr, left, phoneMeta, short, span } from '../components/home/words';
 import { vaultHealth } from '../lib/vault-smart';
 
 const need = (n: object) =>

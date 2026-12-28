@@ -15,9 +15,24 @@ test('the owner signs in with an email code and the session survives a reload', 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: /Good/ })).toBeVisible();
   // the owner sees every module and the People area
-  await expect(page.getByRole('link', { name: 'IPO desk' }).first()).toBeVisible();
-  await page.getByRole('button', { name: /^Account/ }).click();
-  await expect(page.getByRole('menuitem', { name: 'People' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'IPO', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'People' })).toBeVisible();
+});
+
+test('the sidebar is the same on every page, folds to its icons, and stays folded', async ({ page }) => {
+  await signInWithEmail(page, OWNER);
+  const side = page.getByRole('complementary', { name: 'Sidebar' });
+  const rail = page.getByRole('complementary', { name: 'Rail' });
+  await expect(side).toBeVisible();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(side).toBeHidden();
+  await expect(rail.getByRole('link', { name: 'Home' })).toBeVisible();
+  await page.goto('/settings');
+  await expect(rail).toBeVisible();
+  await expect(side).toBeHidden();
+  await page.keyboard.press('Control+b');
+  await expect(side).toBeVisible();
+  await expect(rail).toBeHidden();
 });
 
 test('a notification arrives live and dismissing it clears it', async ({ page }) => {
@@ -64,9 +79,7 @@ test('an invited friend joins and sees only the modules they were given', async 
   await expect(places.getByRole('link', { name: 'Today' })).toBeVisible();
   await expect(places.getByRole('link', { name: 'Chat' })).toHaveCount(0);
   await expect(friend.getByRole('link', { name: 'IPO', exact: true })).toHaveCount(0);
-  await friend.getByRole('button', { name: /^Account/ }).click();
-  await expect(friend.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(friend.getByRole('menuitem', { name: 'People' })).toHaveCount(0);
+  await expect(friend.getByRole('link', { name: 'People' })).toHaveCount(0);
   // the server, not the UI, is the boundary: admin APIs refuse a member
   const token = await friend.evaluate(async (api) => {
     const r = await fetch(`${api}/auth/refresh`, {

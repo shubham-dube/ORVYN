@@ -14,6 +14,8 @@ import {
   LayoutGrid,
   Mail,
   MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Receipt,
   Search,
@@ -27,10 +29,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type CaptureSeed, CommandBar } from '@/components/command-bar';
 import { MeetingHost } from '@/components/connections';
-import { Ic, type IconName } from '@/components/home/icons';
 import { InkMark } from '@/components/logo';
 import { NotificationCenter } from '@/components/notification-center';
 import { Avatar, Sheet } from '@/components/ui/bits';
@@ -169,6 +170,7 @@ const PLACES: Place[] = [
 ];
 const GROUPS: Group[] = ['Daily', 'Money', 'Keep', 'Devices'];
 
+const SLIM = 'orvyn.sidebar.slim';
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -183,16 +185,22 @@ function Shell({ children }: { children: ReactNode }) {
   const [dragging, setDragging] = useState(false);
   const [bell, setBell] = useState(false);
   const [spaces, setSpaces] = useState(false);
-  // Home (spec 0038) has a slim rail of its own, and its header carries the search and the account
+  // on a phone Home draws its own top row (spec 0038)
   const home = pathname === '/';
-  const [dots, putDots] = useState<string[]>([]);
-  const setDots = useCallback((d: string[]) => putDots(d), []);
+  // the sidebar folds to the icon rail and stays as it was left (this only runs once signed in, in the browser)
+  const [slim, setSlim] = useState(() => localStorage.getItem(SLIM) === '1');
+  useEffect(() => localStorage.setItem(SLIM, slim ? '1' : '0'), [slim]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommand((v) => !v);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'b' && !isTyping(e.target)) {
+        e.preventDefault();
+        setSlim((v) => !v);
         return;
       }
       // C = Capture, unless typing or a page took the key first (Today uses C for a new task)
@@ -277,29 +285,27 @@ function Shell({ children }: { children: ReactNode }) {
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
   const shell = {
-    openCommand: () => setCommand(true),
     openBell: () => setBell(true),
     unread: n.unread,
-    more: places.filter((p) => p.href !== '/' && !RAIL.some((r) => r.href === p.href)),
+    more: places.filter((p) => p.group === 'You'),
     has,
-    setDots,
   };
 
   return (
     <ShellContext.Provider value={shell}>
       <div className="flex min-h-dvh">
-        {home ? <HomeRail has={has} dots={dots} /> : null}
-        {/* ≥ 1024: the 280 px sidebar */}
+        {/* ≥ 1024: the 280 px sidebar, unless it is folded to the rail */}
         <aside
           aria-label="Sidebar"
           className={cn(
             'sticky top-0 hidden h-dvh w-orv-sidebar shrink-0 flex-col gap-4 border-r border-orv-line bg-orv-bg px-4 py-5',
-            !home && 'lg:flex',
+            !slim && 'lg:flex',
           )}
         >
           <div className="flex shrink-0 items-center gap-2.5 px-2">
             <InkMark size={30} />
             <span className="flex-1 text-[16px] font-semibold tracking-[0.06em]">ORVYN</span>
+            <FoldButton slim={false} onClick={() => setSlim(true)} />
             <BellButton count={n.unread} onClick={() => setBell(true)} />
           </div>
           <div className="flex shrink-0 flex-col gap-2">
@@ -350,15 +356,16 @@ function Shell({ children }: { children: ReactNode }) {
           <Account />
         </aside>
 
-        {/* 768–1023: a 72 px icon rail */}
+        {/* 768–1023, or folded: a 72 px icon rail */}
         <aside
           aria-label="Rail"
           className={cn(
-            'sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col items-center gap-2 border-r border-orv-line bg-orv-bg py-4 lg:hidden',
-            !home && 'md:flex',
+            'sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col items-center gap-2 border-r border-orv-line bg-orv-bg py-4 md:flex',
+            !slim && 'lg:hidden',
           )}
         >
           <InkMark size={30} className="mb-1" />
+          <FoldButton slim onClick={() => setSlim(false)} className="max-lg:hidden" />
           <button
             type="button"
             aria-label="Search or ask"
@@ -402,12 +409,10 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <main
             className={cn(
-              'mx-auto w-full min-w-0 flex-1 px-4 pb-32',
-              home
-                ? 'max-w-[1336px] pt-[max(1.125rem,env(safe-area-inset-top))] md:px-7 md:pb-8 md:pt-5'
-                : 'pt-3 md:px-8 md:pb-10 md:pt-8 xl:px-10',
+              'mx-auto w-full min-w-0 flex-1 px-4 pb-32 md:px-8 md:pb-10 md:pt-8 xl:px-10',
+              home ? 'pt-[max(1.125rem,env(safe-area-inset-top))]' : 'pt-3',
               // Today uses the whole screen (spec 0033)
-              pathname !== '/today' && !home && 'max-w-[1320px]',
+              pathname !== '/today' && 'max-w-[1320px]',
             )}
           >
             {children}
@@ -461,61 +466,6 @@ function Shell({ children }: { children: ReactNode }) {
         <NotificationCenter open={bell} onClose={() => setBell(false)} />
       </div>
     </ShellContext.Provider>
-  );
-}
-
-/** Home's rail, as drawn (spec 0038): eleven places, a dot where something is new. */
-const RAIL: { href: string; label: string; icon: IconName }[] = [
-  { href: '/', label: 'Home', icon: 'home' },
-  { href: '/today', label: 'Today', icon: 'today' },
-  { href: '/mail', label: 'Mail', icon: 'mail' },
-  { href: '/chat', label: 'Chat', icon: 'chat' },
-  { href: '/assistant', label: 'Assistant', icon: 'spark' },
-  { href: '/money', label: 'Money', icon: 'money' },
-  { href: '/split', label: 'Split', icon: 'split' },
-  { href: '/ipo', label: 'IPO desk', icon: 'ipo' },
-  { href: '/library', label: 'Library', icon: 'library' },
-  { href: '/vault', label: 'Vault', icon: 'vault' },
-  { href: '/pc', label: 'My PC', icon: 'pc' },
-];
-
-function HomeRail({ has, dots }: { has(href: string): boolean; dots: string[] }) {
-  return (
-    <div className="hidden w-16 shrink-0 border-r border-orv-line md:block">
-      <nav
-        aria-label="Main"
-        className="sticky top-0 flex h-dvh flex-col items-center gap-1.5 overflow-y-auto py-4 [scrollbar-width:none]"
-      >
-        <span
-          aria-hidden
-          className="mb-3.5 grid size-[34px] flex-none place-items-center rounded-[11px] bg-orv-inverse font-semibold text-orv-on-inverse"
-        >
-          O
-        </span>
-        {RAIL.filter((p) => has(p.href)).map((p) => (
-          <Link
-            key={p.href}
-            href={p.href}
-            aria-label={p.label}
-            title={p.label}
-            aria-current={p.href === '/' ? 'page' : undefined}
-            className={cn(
-              'relative grid size-10 flex-none place-items-center rounded-[12px] transition-colors',
-              p.href === '/'
-                ? 'bg-orv-accent-soft text-orv-accent-ink'
-                : 'text-orv-text3 hover:bg-orv-fill hover:text-orv-text',
-            )}
-          >
-            <Ic name={p.icon} size={19} width={1.75} />
-            {dots.includes(p.href) ? (
-              <span className="absolute right-1.5 top-1.5 size-[11px] rounded-full border-2 border-orv-bg bg-orv-danger">
-                <span className="sr-only">new</span>
-              </span>
-            ) : null}
-          </Link>
-        ))}
-      </nav>
-    </div>
   );
 }
 
@@ -634,6 +584,26 @@ function Account() {
         </span>
       </span>
     </Link>
+  );
+}
+
+/** Folds the sidebar to its icons, and back. */
+function FoldButton({ slim, onClick, className }: { slim: boolean; onClick(): void; className?: string }) {
+  const Icon = slim ? PanelLeftOpen : PanelLeftClose;
+  const label = slim ? 'Expand sidebar' : 'Collapse sidebar';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={`${label} (Ctrl B)`}
+      className={cn(
+        'grid size-[34px] shrink-0 place-items-center rounded-orv-sm text-orv-text2 transition-colors hover:bg-orv-fill hover:text-orv-text',
+        className,
+      )}
+    >
+      <Icon size={17} strokeWidth={1.9} aria-hidden />
+    </button>
   );
 }
 

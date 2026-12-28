@@ -1,5 +1,6 @@
-/* The dashboard (spec 0038), sizes as on its canvas. Colours only from the tokens; a place's own colour is
-   --orv-accent of the nearest [data-module]. */
+/* The dashboard (spec 0038): its canvas's layout in the app's own clothes, so type, cards, buttons and icons are those
+   of every other page. Colours only from the tokens; a place's own colour is --orv-accent of the nearest
+   [data-module]. The columns follow the room beside the sidebar, not the window. */
 .hd {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -17,26 +18,27 @@
   min-width: 0;
   background: var(--orv-surface);
   border: 1px solid var(--orv-line);
-  border-radius: 20px;
-  box-shadow: var(--orv-shadow);
+  border-radius: var(--orv-radius-lg);
 }
 .hd-stat {
-  padding: 16px;
+  padding: 16px 18px;
   min-height: 142px;
 }
 .hd-pad {
-  padding: 14px 16px;
+  padding: 16px 20px;
 }
 .hd-h {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--orv-type-heading-size);
+  font-weight: var(--orv-type-heading-weight);
+  letter-spacing: var(--orv-type-heading-tracking);
+  line-height: var(--orv-type-heading-line);
 }
 .hd-k {
-  font-size: 12px;
-  color: var(--orv-text3);
+  font-size: 13px;
+  color: var(--orv-text2);
 }
 .hd-note {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .hd-big {
@@ -64,13 +66,13 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  height: 28px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 13px;
   border: 1px solid var(--orv-line-strong);
-  border-radius: 9px;
+  border-radius: var(--orv-radius-sm);
   background: var(--orv-surface);
   color: var(--orv-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   transition:
@@ -100,7 +102,7 @@
   filter: brightness(1.12);
 }
 .hd-pill.t {
-  background: color-mix(in srgb, var(--orv-accent) 13%, transparent);
+  background: color-mix(in srgb, var(--orv-accent) var(--orv-tile-mix), transparent);
   border-color: transparent;
   color: var(--orv-accent);
 }
@@ -108,9 +110,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--orv-radius-sm);
   color: var(--orv-text3);
 }
 .hd-ib:hover {
@@ -128,13 +130,13 @@
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: 10px;
+  border-radius: var(--orv-radius-sm);
   color: var(--orv-accent);
-  background: color-mix(in srgb, var(--orv-accent) 13%, transparent);
+  background: color-mix(in srgb, var(--orv-accent) var(--orv-tile-mix), transparent);
 }
 .hd-tile.warn {
   color: var(--orv-warning);
-  background: color-mix(in srgb, var(--orv-warning) 13%, transparent);
+  background: color-mix(in srgb, var(--orv-warning) var(--orv-tile-mix), transparent);
 }
 .hd-face {
   display: grid;
@@ -168,9 +170,10 @@
 }
 .hd-top h1 {
   margin-top: 2px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: var(--orv-type-title-size);
+  font-weight: var(--orv-type-title-weight);
+  letter-spacing: var(--orv-type-title-tracking);
+  line-height: var(--orv-type-title-line);
 }
 .hd-box {
   display: flex;
@@ -178,31 +181,12 @@
   flex: none;
   height: 40px;
   border: 1px solid var(--orv-line);
-  border-radius: 12px;
+  border-radius: var(--orv-radius-md);
   background: var(--orv-surface);
 }
 .hd-box:is(button, a):hover {
   border-color: var(--orv-line-strong);
 }
-.hd-find {
-  flex: 0 1 380px;
-  gap: 10px;
-  padding: 0 12px;
-  border-color: var(--orv-line-strong);
-  color: var(--orv-text3);
-  text-align: left;
-}
-.hd-find:hover {
-  color: var(--orv-text2);
-}
-.hd-find kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--orv-line-strong);
-  border-radius: 6px;
-  font: inherit;
-  font-size: 11px;
-}
-
 /* your day */
 .hd-line {
   position: relative;
@@ -300,21 +284,21 @@
 .hd-needs {
   display: flex;
   flex-direction: column;
-  padding: 14px 10px 10px;
+  padding: 16px 12px 12px;
 }
 .hd-segs {
   display: flex;
   gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
+  padding: 3px;
+  border-radius: 12px;
   background: var(--orv-sunken);
 }
 .hd-segs button {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
   color: var(--orv-text2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -436,7 +420,7 @@
 .hd-odd > .hd-s3:last-child {
   grid-column: span 12;
 }
-@media (min-width: 981px) {
+@container (min-width: 900px) {
   .hd .hd-stats > .hd-s3,
   .hd > .hd-sp {
     grid-column: span var(--span);
@@ -450,9 +434,6 @@
     min-height: 118px;
     padding: 14px;
   }
-  .hd-h {
-    font-size: 14px;
-  }
   .hd-big {
     font-size: 24px;
   }
@@ -462,11 +443,9 @@
   .hd-pill {
     height: 34px;
     padding: 0 12px;
-    border-radius: 10px;
-    font-size: 13px;
   }
   .hd-top h1 {
-    font-size: 24px;
+    font-size: 26px;
   }
   .hd-top .hd-box {
     border-radius: 99px;
@@ -478,7 +457,6 @@
     order: 1;
     flex: 1 0 100%;
   }
-  .hd-find,
   .hd-look,
   .hd-wide {
     display: none !important;

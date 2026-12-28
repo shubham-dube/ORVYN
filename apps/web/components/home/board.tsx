@@ -82,15 +82,6 @@ function Page({
   const now = minuteNow(v, clock);
   const e = d.evening;
 
-  const { setDots } = shell;
-  const chats = d.glance.chats?.unread ?? 0;
-  const mail = v.badges.mail ?? 0;
-  const ipo = d.needs.concat(d.first ?? []).some((n) => n.group === 'ipo');
-  useEffect(
-    () => setDots([...(mail ? ['/mail'] : []), ...(chats ? ['/chat'] : []), ...(ipo ? ['/ipo'] : [])]),
-    [setDots, mail, chats, ipo],
-  );
-
   const onDesk = async (r: DashIpoRow) => {
     if (r.act.kind === 'open') return router.push(r.act.href ?? `/ipo/${r.id}`);
     try {
@@ -163,43 +154,45 @@ function Page({
   const [a = 0, b = 0, c = 0] = share[row] ?? [];
 
   return (
-    <div className="hd">
-      <Top v={{ ...v, dash: { ...d, nowMin: now } }} />
-      {stats.length ? (
-        <div className={stats.length % 2 ? 'hd-stats hd-odd' : 'hd-stats'} style={cols(12 / stats.length)}>
-          {stats}
-        </div>
-      ) : null}
-      {d.line && !e ? <DayLine l={d.line} now={now} narrow={narrow} /> : null}
-      {e ? (
-        <>
-          <CloseDay e={e} tomorrowMinor={d.safe?.tomorrowMinor ?? null} span={7} reload={reload} />
-          <div className="hd-sp flex flex-col gap-4 max-md:gap-3" style={cols(5)}>
-            {e.allotment ? <Allotment a={e.allotment} /> : null}
-            <Tomorrow t={e.tomorrow} />
+    <div className="@container">
+      <div className="hd">
+        <Top v={{ ...v, dash: { ...d, nowMin: now } }} />
+        {stats.length ? (
+          <div className={stats.length % 2 ? 'hd-stats hd-odd' : 'hd-stats'} style={cols(12 / stats.length)}>
+            {stats}
           </div>
-        </>
-      ) : null}
-      <Needs d={d} api={needs} span={few ? each : side.length ? 7 : 12} />
-      {few ? (
-        side.map((x, i) => (
-          <div key={i} className="hd-sp flex flex-col [&>*]:flex-1" style={cols(each)}>
-            {x}
-          </div>
-        ))
-      ) : side.length ? (
-        <div className="hd-sp flex flex-col gap-4 max-md:gap-3" style={cols(5)}>
-          {side.map((x, i) => (
-            <div key={i} className={i || side.length === 1 ? 'flex flex-1 flex-col [&>*]:flex-1' : ''}>
+        ) : null}
+        {d.line && !e ? <DayLine l={d.line} now={now} narrow={narrow} /> : null}
+        {e ? (
+          <>
+            <CloseDay e={e} tomorrowMinor={d.safe?.tomorrowMinor ?? null} span={7} reload={reload} />
+            <div className="hd-sp flex flex-col gap-4 max-md:gap-3" style={cols(5)}>
+              {e.allotment ? <Allotment a={e.allotment} /> : null}
+              <Tomorrow t={e.tomorrow} />
+            </div>
+          </>
+        ) : null}
+        <Needs d={d} api={needs} span={few ? each : side.length ? 7 : 12} />
+        {few ? (
+          side.map((x, i) => (
+            <div key={i} className="hd-sp flex flex-col [&>*]:flex-1" style={cols(each)}>
               {x}
             </div>
-          ))}
-        </div>
-      ) : null}
-      {d.desk ? <Desk d={d.desk} span={a} onAct={(r) => void onDesk(r)} /> : null}
-      {d.week ? <Week w={d.week} today={v.today} span={b} /> : null}
-      {d.people ? <People p={d.people} span={c} /> : null}
-      <Glance g={d.glance} vault={shell.has('/vault')} />
+          ))
+        ) : side.length ? (
+          <div className="hd-sp flex flex-col gap-4 max-md:gap-3" style={cols(5)}>
+            {side.map((x, i) => (
+              <div key={i} className={i || side.length === 1 ? 'flex flex-1 flex-col [&>*]:flex-1' : ''}>
+                {x}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {d.desk ? <Desk d={d.desk} span={a} onAct={(r) => void onDesk(r)} /> : null}
+        {d.week ? <Week w={d.week} today={v.today} span={b} /> : null}
+        {d.people ? <People p={d.people} span={c} /> : null}
+        <Glance g={d.glance} vault={shell.has('/vault')} />
+      </div>
     </div>
   );
 }
@@ -216,15 +209,17 @@ function Waiting({ failed, retry }: { failed: boolean; retry(): void }) {
       </div>
     );
   return (
-    <div className="hd" role="status" aria-label="Loading your day">
-      <div className="skeleton h-11 !w-56 rounded-orv-md" />
-      {[3, 3, 3, 3, 12, 7, 5].map((s, i) => (
-        <div
-          key={i}
-          className={`skeleton hd-sp rounded-[20px] ${i < 4 ? 'hd-s3 h-[142px]' : i === 4 ? 'h-[138px]' : 'h-[420px]'}`}
-          style={cols(s)}
-        />
-      ))}
+    <div className="@container">
+      <div className="hd" role="status" aria-label="Loading your day">
+        <div className="skeleton h-11 !w-56 rounded-orv-md" />
+        {[3, 3, 3, 3, 12, 7, 5].map((s, i) => (
+          <div
+            key={i}
+            className={`skeleton hd-sp rounded-[20px] ${i < 4 ? 'hd-s3 h-[142px]' : i === 4 ? 'h-[138px]' : 'h-[420px]'}`}
+            style={cols(s)}
+          />
+        ))}
+      </div>
     </div>
   );
 }
