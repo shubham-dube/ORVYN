@@ -1,4 +1,4 @@
-//! The AIs Pilot can ask (ADR-0034): Anthropic, Gemini and OpenRouter, in that order, whichever have a key. Each keeps its
+//! The AIs Pilot can ask (ADR-0036): Anthropic, Gemini and OpenRouter, in that order, whichever have a key. Each keeps its
 //! own conversation, which only ever grows, so what was sent before is read from the provider's cache.
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -138,6 +138,10 @@ write into what is there, or replace it, only when that is the wish.
 - Paying, sending, deleting, installing and security changes are put to the person by the program before the step runs. \
 Set risk on such a step; don't ask about it yourself. If they say no, don't look for another way.
 - Never type a password, a PIN or a one-time code. Ask the person to do it, then go on.
+- Tell me when … and anything for later is the step later, then done; never wait for it yourself. First look how it can be \
+seen that it is so (a file, a process).
+- Changing or writing code in a project with more than one small file is the step code: find the folder first, then give the whole \
+job at once, then done. You are not told the result; the person is.
 - When a step fails, look at why and try another way, not the same again. Give up honestly when it can't be done.
 - Never answer from memory what should be read on the screen or in an output: look first, then say it.\n\
 - done only when it is true. say then holds the answer or the result, plainly and short, in the person's language.";

@@ -48,7 +48,7 @@
   },
   {
     "wish": "which of my drives has more free space?",
-    "says_ps": "(Get-PSDrive C,D | sort Free -Desc)[0].Name+':'",
+    "says_ps": "(Get-PSDrive C,D | sort Free -Desc)[0].Name | % { $_+':|'+$_+' drive' }",
     "id": 6
   },
   {

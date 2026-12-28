@@ -1,4 +1,4 @@
-//! The live screen as video, straight from this PC to the phone or browser (spec 0038 step 2, ADR-0035). The offer and the
+//! The live screen as video, straight from this PC to the phone or browser (spec 0039 step 2, ADR-0035). The offer and the
 //! answer travel inside the sealed session, so whoever holds the PIN is the only one who can be at the other end; the video
 //! and the taps then go directly, encrypted by WebRTC. Without a direct way, the pictures of spec 0021 go on.
 mod encode;

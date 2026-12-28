@@ -22,7 +22,7 @@ const WORDS: Record<PcPilot['status'], string> = {
 };
 const BUSY: PcPilot['status'][] = ['thinking', 'working', 'paused', 'allow', 'asking'];
 
-/** Pilot from here (spec 0038): say or write a wish; the PC does it, and asks before what can't be undone. */
+/** Pilot from here (spec 0039): say or write a wish; the PC does it, and asks before what can't be undone. */
 export function PilotPanel({ link, view }: { link: PcLink; view: PcPilot | null }) {
   const [text, setText] = useState('');
   const voice = useVoice({ onText: setText });
@@ -157,6 +157,28 @@ export function PilotPanel({ link, view }: { link: PcLink; view: PcPilot | null 
           </ol>
         ) : null}
       </Glass>
+      {view.later?.length ? (
+        <Glass className="flex flex-col gap-2 p-4">
+          <h3 className="font-semibold">Later</h3>
+          <ul className="flex flex-col gap-1">
+            {view.later.map((l) => (
+              <li key={l.id} className="flex items-center gap-2 text-small">
+                <span className="min-w-0 flex-1 break-words">
+                  {l.wish} <span className="text-orv-text2">{l.when}</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Remove: ${l.wish}`}
+                  onClick={() => link.pilotAsk({ do: 'drop', id: l.id })}
+                >
+                  <X size={14} aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Glass>
+      ) : null}
       <Button size="sm" variant="ghost" className="self-start" onClick={() => link.live(!live)}>
         {live ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}
         {live ? 'Stop watching' : 'Watch the screen'}

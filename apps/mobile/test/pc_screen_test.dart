@@ -76,6 +76,9 @@ void main() {
                 'spent': 0.02,
                 'cap': 3.0,
                 'keys': ['gemini'],
+                'later': [
+                  if (done) {'id': 'l1', 'wish': 'open mail', 'when': 'every day at 09:00'},
+                ],
               },
             });
           case 'new':
@@ -147,7 +150,7 @@ void main() {
     await tester.tap(find.text('Open'));
     await wait();
     expect(find.text('Live · encrypted'), findsOneWidget);
-    // Pilot first: spoken words, then a yes for what it asks about (spec 0038)
+    // Pilot first: spoken words, then a yes for what it asks about (spec 0039)
     h.spoken = 'send the note';
     await tester.tap(find.byTooltip('Speak'));
     await wait();
@@ -156,6 +159,14 @@ void main() {
     await wait();
     expect(pilot.last, {'t': 'pilot', 'do': 'yes', 'n': 1});
     expect(find.text('Sent.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byTooltip('Remove: open mail'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('Remove: open mail'));
+    await wait();
+    expect(pilot.last, {'t': 'pilot', 'do': 'drop', 'id': 'l1'});
     await tester.tap(find.text('Terminal'));
     await wait();
     await tester.tap(find.text('PowerShell'));

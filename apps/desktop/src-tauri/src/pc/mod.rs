@@ -57,7 +57,7 @@ pub enum Event {
     Sessions(usize),
 }
 
-/// Pilot (spec 0038), as a session reaches it.
+/// Pilot (spec 0039), as a session reaches it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "do", rename_all = "lowercase")]
 pub enum PilotAsk {
@@ -70,6 +70,10 @@ pub enum PilotAsk {
     Continue,
     /// it did it from memory, and not right
     Wrong,
+    /// not later either
+    Drop {
+        id: String,
+    },
     /// `n`: how many steps were shown with the question
     Yes {
         n: usize,
@@ -401,6 +405,13 @@ impl Remote {
     }
 
     /// From Pilot, into the same log.
+    /// A coding agent on one job, in a terminal that my phone can look into.
+    pub fn code(&self, job: &str, dir: &std::path::Path) -> Result<String, String> {
+        self.terms.code(job, dir, chrono::Utc::now().timestamp_millis())?;
+        self.tell_terms(&mut self.inner.lock().unwrap());
+        self.write_log("Pilot: started Claude Code");
+        Ok("Claude Code is at work in a terminal of My PC. You hear when it ends.".into())
+    }
     pub fn note(&self, what: &str) {
         self.write_log(what);
     }

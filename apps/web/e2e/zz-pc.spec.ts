@@ -112,7 +112,7 @@ test('My PC: pair by link, PIN, a live terminal, back after the PC drops', async
   await page.getByLabel('PIN').fill(PIN);
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByText('Live · encrypted')).toBeVisible();
-  // Pilot first: words, then a yes for what it asks about (spec 0038)
+  // Pilot first: words, then a yes for what it asks about (spec 0039)
   await page.getByLabel('What should the PC do?').fill('send the note');
   await page.getByRole('button', { name: 'Go', exact: true }).click();
   await page.getByRole('button', { name: 'Allow once' }).click();

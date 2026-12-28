@@ -1,5 +1,5 @@
 //! What waits for a person's yes. Decided here by rules over the real control, window and command; the AI's own warning
-//! can only add to it (ADR-0034).
+//! can only add to it (ADR-0036).
 use super::eyes::{fold, Control, Scene};
 use super::plan::{Act, Risk, Step};
 
@@ -235,6 +235,13 @@ pub fn risk(step: &Step, scene: &Scene, on: Option<&Control>, typed: &str) -> Op
             .or_else(|| on.is_none().then(|| step.name.as_deref().and_then(risk_in)).flatten()),
         Act::Drag => says(scene.title.as_str(), &["recycle bin"]).then_some(Risk::Delete),
         Act::Run => (!harmless(step.text.as_deref().unwrap_or(""))).then_some(Risk::Command),
+        // words that would be done later as if I had said them
+        Act::Later => step
+            .text
+            .as_deref()
+            .is_some_and(|t| !t.trim().is_empty())
+            .then_some(Risk::Command),
+        Act::Code => Some(Risk::Command),
         Act::Open => open(step.text.as_deref().unwrap_or("")),
         Act::Type => {
             let text = step.text.as_deref().unwrap_or("");
@@ -365,7 +372,10 @@ pub fn known(w: &[&str]) -> bool {
                             | "commit"
                             | "switch"
                     )
-                ) || w[1..] == ["branch"];
+                ) || (w.get(1) == Some(&"branch")
+                    && w[2..]
+                        .iter()
+                        .all(|x| matches!(*x, "--show-current" | "--list" | "--all" | "-a" | "-r" | "-v" | "-vv")));
                 safe && !w.iter().any(|x| {
                     x.starts_with("--output")
                         || x.starts_with("--ext")

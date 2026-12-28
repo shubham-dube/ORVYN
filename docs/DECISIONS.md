@@ -26,16 +26,18 @@ The founder's choices (newest first). Technical consequences are recorded as ADR
 | D-0036-9  | What was written | Kept until the application is deleted (was 30 days): it is needed before an interview. Chosen for you; change any.    |
 | D-0036-10 | Google sign-in   | "Continue with Google" stays a tap of yours: its screens grant access to the Google account. Chosen for you.          |
 
-## Decided — 2026-12-25 (spec 0038, Pilot, by the founder)
+## Decided — 2026-12-25 (spec 0039, Pilot, by the founder)
 
 | #        | Topic     | Decision                                                                                                             |
 | -------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| D-0038-1 | Where     | The PC calls the AI itself, keys in Windows' credential store (ADR-0034, amends ADR-0010).                           |
-| D-0038-2 | Budget    | $3 a day for Pilot, apart from the $1 of D19.                                                                        |
-| D-0038-3 | Approvals | Asks before paying, sending, deleting, installing and changing security. Opening, clicking, typing and coding don't. |
-| D-0038-4 | Providers | Anthropic, Gemini and OpenRouter keys, tried in that order (as ADR-0030).                                            |
-| D-0038-5 | Apply     | Built apart from Apply, joined after it is on main. Left to Claude.                                                  |
-| D-0038-6 | Live view | Video straight from the PC (ADR-0035); no relay until one is needed. Left to Claude.                                 |
+| D-0039-1 | Where     | The PC calls the AI itself, keys in Windows' credential store (ADR-0036, amends ADR-0010).                           |
+| D-0039-2 | Budget    | $3 a day for Pilot, apart from the $1 of D19.                                                                        |
+| D-0039-3 | Approvals | Asks before paying, sending, deleting, installing and changing security. Opening, clicking, typing and coding don't. |
+| D-0039-4 | Providers | Anthropic, Gemini and OpenRouter keys, tried in that order (as ADR-0030).                                            |
+| D-0039-5 | Apply     | Built apart from Apply, joined after it is on main. Left to Claude.                                                  |
+| D-0039-7 | Coding    | A coding job for Claude Code asks once: it then changes files with nobody there. Left to Claude.                     |
+| D-0039-8 | Web pages | Pilot reads and works web pages through Windows, not through Apply's extension: 9 of 9 web tasks worked. Left to Claude. |
+| D-0039-6 | Live view | Video straight from the PC (ADR-0035); no relay until one is needed. Left to Claude.                                 |
 
 ## Decided — 2026-12-22 (spec 0034, Money v3, by the founder: "it's final")
 

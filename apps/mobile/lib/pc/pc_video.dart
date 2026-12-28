@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-/// The PC's screen as video, straight from it (spec 0038 step 2, ADR-0035), like apps/web/lib/pc-video.ts. The offer and
+/// The PC's screen as video, straight from it (spec 0039 step 2, ADR-0035), like apps/web/lib/pc-video.ts. The offer and
 /// the answer go through the sealed session, so only the PC of that key can be at the other end.
 abstract class PcFilm {
   void answer(String sdp);

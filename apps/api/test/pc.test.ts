@@ -27,6 +27,10 @@ describe('around the terminal', () => {
     const list = (await call(h, 'GET', '/notifications', { token: phone.accessToken })).body;
     const mine = (list.items ?? list).filter((n: any) => n.kind === 'done');
     expect(mine.map((n: any) => n.title)).toEqual(['Finished on STUDY']);
+    const asks = { id: '0198d000-0000-7000-8000-000000000002', pc: 'STUDY', what: 'asks' };
+    expect((await call(h, 'POST', '/pc/done', { token: pc.accessToken, body: asks })).status).toBe(200);
+    const now = (await call(h, 'GET', '/notifications', { token: phone.accessToken })).body;
+    expect((now.items ?? now).map((n: any) => n.title)).toContain('Pilot needs you on STUDY');
     const extra = { ...body, output: 'secret' };
     expect((await call(h, 'POST', '/pc/done', { token: pc.accessToken, body: extra })).status).toBe(400);
   });

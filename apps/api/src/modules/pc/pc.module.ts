@@ -10,6 +10,15 @@ import { NotifyService } from '../notify/notify.service';
  * Around the terminal (spec 0021 #12, #13). Nothing here can reach a terminal: a suggestion is only text, and what ran
  * or what it printed never comes to the server (ADR-0019).
  */
+const DONE: Record<PcDone['what'], [string, string]> = {
+  terminal: ['Finished on', 'What you were waiting for in the terminal has ended.'],
+  now: ['It is so on', 'What you asked Pilot to watch for has happened.'],
+  done: ['Pilot is done on', 'Open My PC to see the result.'],
+  failed: ['Pilot couldn’t do it on', 'Open My PC to see why.'],
+  asks: ['Pilot needs you on', 'It waits 15 minutes for your answer. Open My PC.'],
+  missed: ['Pilot missed a planned task on', 'The PC was off, locked or busy at that time.'],
+};
+
 @Controller('pc')
 @RequireEntitlement('pc')
 export class PcController {
@@ -26,8 +35,8 @@ export class PcController {
       module: 'pc',
       kind: 'done',
       type: 'pc.done',
-      title: `Finished on ${b.pc}`,
-      body: 'What you were waiting for in the terminal has ended.',
+      title: `${DONE[b.what][0]} ${b.pc}`,
+      body: DONE[b.what][1],
       url: '/pc',
       dedupeKey: `pc:done:${b.id}`,
       ref: `pc:${a.deviceId}`,

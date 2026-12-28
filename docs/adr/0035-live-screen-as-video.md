@@ -2,7 +2,7 @@
 
 - Status: Accepted (the founder approved the plan, 2026-12-25; details left to Claude)
 - Date: 2026-12-28
-- Related: spec 0038 step 2; extends ADR-0019 and spec 0021
+- Related: spec 0039 step 2; extends ADR-0019 and spec 0021
 
 ## Context
 

@@ -20,8 +20,17 @@ export const PcFrame = z
   .refine((f) => f.to !== undefined || f.d.length <= PC_FIND_MAX, 'to is needed');
 export type PcFrame = z.infer<typeof PcFrame>;
 
-/** A terminal I was waiting for has ended (spec 0021 #13). What ran and what it printed stay out of it. */
-export const PcDone = z.object({ id: z.string().uuid(), pc: z.string().min(1).max(60) }).strict();
+/**
+ * Something on the PC ended or waits for me: a terminal (spec 0021 #13) or Pilot (spec 0039). Which kind only; what ran,
+ * what was asked and what came of it stay out of it.
+ */
+export const PcDone = z
+  .object({
+    id: z.string().uuid(),
+    pc: z.string().min(1).max(60),
+    what: z.enum(['terminal', 'now', 'done', 'failed', 'asks', 'missed']).default('terminal'),
+  })
+  .strict();
 export type PcDone = z.infer<typeof PcDone>;
 
 /** Say it, run it (#12): only the wish goes to the server, and what comes back is only text. */

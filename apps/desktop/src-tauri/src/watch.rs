@@ -14,7 +14,7 @@ impl Watcher {
 }
 
 #[cfg(windows)]
-pub use win::Watcher;
+pub use win::{quiet, Watcher};
 
 #[cfg(windows)]
 mod win {
@@ -41,6 +41,14 @@ mod win {
     static KEYS: AtomicU32 = AtomicU32::new(0);
     static CLICKS: AtomicU32 = AtomicU32::new(0);
     static SCROLLS: AtomicU32 = AtomicU32::new(0);
+
+    /// How long nobody has touched this PC; None while it is locked.
+    pub fn quiet() -> Option<std::time::Duration> {
+        unsafe {
+            let locked = program(GetForegroundWindow()).eq_ignore_ascii_case("LockApp.exe") || secure_desktop();
+            (!locked).then(|| std::time::Duration::from_millis(idle_ms().max(0) as u64))
+        }
+    }
 
     unsafe extern "system" fn on_key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         if code >= 0 && matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN) {

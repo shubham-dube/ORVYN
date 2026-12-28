@@ -73,7 +73,7 @@ class PcEntry {
   final int? modified;
 }
 
-/// Pilot on the PC (spec 0038): what it was asked, what it does, and what it waits for.
+/// Pilot on the PC (spec 0039): what it was asked, what it does, and what it waits for.
 class PcPilot {
   PcPilot.fromJson(Map<String, dynamic> j)
     : status = j['status'] as String,
@@ -83,6 +83,10 @@ class PcPilot {
       cap = (j['cap'] as num? ?? 0).toDouble(),
       skill = j['skill'] == true,
       hasKey = (j['keys'] as List? ?? const []).isNotEmpty,
+      later = [
+        for (final l in (j['later'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (id: l['id'] as String, wish: l['wish'] as String, when: l['when'] as String),
+      ],
       steps = [
         for (final s in (j['steps'] as List? ?? const []).cast<Map<String, dynamic>>())
           (text: s['text'] as String, ok: s['ok'] as bool?, at: pcArea(s['at'])),
@@ -98,6 +102,9 @@ class PcPilot {
 
   /// done from memory, without an AI
   final bool skill;
+
+  /// what waits for its time; `when` in words
+  final List<({String id, String wish, String when})> later;
 
   /// `at`: where it is at work, of all screens together, 0..1
   final List<({String text, bool? ok, Rect? at})> steps;

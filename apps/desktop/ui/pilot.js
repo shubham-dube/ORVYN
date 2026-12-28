@@ -1,4 +1,4 @@
-// Pilot's box (spec 0038): a wish goes in, then the steps, the questions and the result are shown. Everything it shows is
+// Pilot's box (spec 0039): a wish goes in, then the steps, the questions and the result are shown. Everything it shows is
 // set as text: names on the screen come from other programs.
 (() => {
   const { invoke } = window.__TAURI__.core;
@@ -33,6 +33,21 @@
     }
   };
 
+  function entry(text, act, go) {
+    const li = document.createElement('li');
+    li.className = 'row';
+    const t = document.createElement('span');
+    t.textContent = text;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost small';
+    b.textContent = act;
+    b.setAttribute('aria-label', `${act} ${text}`);
+    b.addEventListener('click', go);
+    li.append(t, b);
+    return li;
+  }
+
   function draw() {
     if (!view) return;
     const s = view.status;
@@ -60,6 +75,11 @@
         li.className = d.ok === true ? 'ok' : d.ok === false ? 'bad' : 'now';
         return li;
       }),
+    );
+    const later = view.later || [];
+    $('later').hidden = !later.length;
+    $('laters').replaceChildren(
+      ...later.map((l) => entry(`${l.wish}: ${l.when}`, 'Remove', () => run('pilot_drop', { id: l.id }))),
     );
     $('steps').scrollTop = $('steps').scrollHeight;
   }
@@ -107,20 +127,7 @@
     const all = (await run('pilot_learned', forget || {})) || [];
     $('learned').hidden = !all.length;
     $('skills').replaceChildren(
-      ...all.map((wish) => {
-        const li = document.createElement('li');
-        li.className = 'row';
-        const t = document.createElement('span');
-        t.textContent = wish.replace('{}', '…');
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'ghost small';
-        b.textContent = 'Forget';
-        b.setAttribute('aria-label', `Forget ${t.textContent}`);
-        b.addEventListener('click', () => learned({ forget: wish }));
-        li.append(t, b);
-        return li;
-      }),
+      ...all.map((wish) => entry(wish.replace('{}', '…'), 'Forget', () => learned({ forget: wish }))),
     );
   }
   $('forget-all').addEventListener('click', () => learned({ all: true }));

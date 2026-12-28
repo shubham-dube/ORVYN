@@ -1,5 +1,5 @@
 //! Whether a line of PowerShell only looks: reading commands, and arithmetic on what they give. A small grammar, on purpose:
-//! what does not fit it completely is not called harmless (spec 0038, "asks first").
+//! what does not fit it completely is not called harmless (spec 0039, "asks first").
 use super::guard::known;
 
 #[derive(Debug, Clone, PartialEq)]

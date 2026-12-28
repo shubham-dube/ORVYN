@@ -1,4 +1,4 @@
-//! Pilot on real tasks with real AIs, on this desktop (spec 0038 AC9). It takes the mouse and the keys while it runs.
+//! Pilot on real tasks with real AIs, on this desktop (spec 0039 AC9). It takes the mouse and the keys while it runs.
 //!   PILOT_KEY_ANTHROPIC=… PILOT_KEY_GEMINI=… cargo run --example pilot_try -- tasks.json out.jsonl [from] [to]
 //! A task: {"id","wish","check"?: PowerShell that prints True,"says"?: words the result must have (says_ps: PowerShell that prints them),
 //! "ends"?: "any" when not finishing is right too,"allow"?: ["send"],
@@ -87,6 +87,7 @@ fn main() {
         Purse::load(ledger),
         // from nothing each time: here the AI is tried
         Skills::load(std::path::Path::new(&a[1]).with_extension(format!("skills{}", std::process::id()))),
+        orvyn_desktop::pilot::later::List::load(std::path::Path::new(&a[1]).with_extension("later")),
         Box::new(|| {}),
         Box::new(|l| println!("    log: {l}")),
     );

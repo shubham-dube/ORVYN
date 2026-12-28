@@ -20,7 +20,7 @@ const _words = {
   'stopped': 'Stopped',
 };
 
-/// Pilot from the phone (spec 0038): say or write a wish; the PC does it, and asks before what can't be undone.
+/// Pilot from the phone (spec 0039): say or write a wish; the PC does it, and asks before what can't be undone.
 class PcPilotView extends ConsumerStatefulWidget {
   const PcPilotView({super.key, required this.link});
   final PcLink link;
@@ -191,6 +191,21 @@ class _PcPilotViewState extends ConsumerState<PcPilotView> {
               ],
             ),
           ),
+        if (v.later.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Later', style: OrvText.heading(l)),
+          for (final x in v.later)
+            Row(
+              children: [
+                Expanded(child: Text('${x.wish}\n${x.when}', style: OrvText.muted(l))),
+                IconButton(
+                  onPressed: () => link.pilotAsk('drop', {'id': x.id}),
+                  tooltip: 'Remove: ${x.wish}',
+                  icon: Icon(LucideIcons.x, size: 16, color: l.c.text),
+                ),
+              ],
+            ),
+        ],
         const SizedBox(height: 12),
         OrvButton(
           label: link.liveOn ? 'Stop watching' : 'Watch the screen',

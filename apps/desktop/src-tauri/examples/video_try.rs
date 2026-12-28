@@ -1,4 +1,4 @@
-//! Answers one browser on this PC with the live screen, to measure it (spec 0038 step 2).
+//! Answers one browser on this PC with the live screen, to measure it (spec 0039 step 2).
 //! `video_try <port>`: POST an offer to it, get `{sdp, area, by}`; only the pointer is moved, nothing pressed.
 #[cfg(windows)]
 fn main() {

@@ -76,7 +76,7 @@ export type PcDeckAsk =
   | { t: 'places' }
   | { t: 'openfile'; path: string };
 
-/** Pilot on the PC (spec 0038): what it was asked, what it does, and what it waits for. */
+/** Pilot on the PC (spec 0039): what it was asked, what it does, and what it waits for. */
 export interface PcPilot {
   status: 'idle' | 'thinking' | 'working' | 'paused' | 'allow' | 'asking' | 'done' | 'failed' | 'stopped';
   wish: string;
@@ -89,10 +89,13 @@ export interface PcPilot {
   keys: string[];
   /** done from memory, without an AI; `wrong` forgets that and asks one */
   skill?: boolean;
+  /** what waits for its time; `when` in words */
+  later?: { id: string; wish: string; when: string }[];
 }
 export type PcPilotAsk =
   | { do: 'view' | 'stop' | 'continue' | 'no' | 'wrong' }
   | { do: 'start'; wish: string }
+  | { do: 'drop'; id: string }
   /** `n`: how many steps were shown with the question, so a late yes is not taken for the next one */
   | { do: 'yes'; n: number }
   | { do: 'say'; text: string };

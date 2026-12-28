@@ -1,4 +1,4 @@
-//! What Pilot's AI has cost today, and the most it may (D-0038-2). On this PC only.
+//! What Pilot's AI has cost today, and the most it may (D-0039-2). On this PC only.
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};

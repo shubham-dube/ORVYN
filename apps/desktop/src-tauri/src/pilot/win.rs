@@ -1,4 +1,4 @@
-//! Pilot's eyes and hands on Windows (spec 0038). What is in a window comes from UI Automation, all of it in one call.
+//! Pilot's eyes and hands on Windows (spec 0039). What is in a window comes from UI Automation, all of it in one call.
 use std::cell::RefCell;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
@@ -566,6 +566,10 @@ impl World for Windows {
         })
     }
 
+    fn quiet(&self) -> Option<Duration> {
+        crate::watch::quiet()
+    }
+
     fn focus(&self, t: &str) -> Result<(), String> {
         let want = fold(t);
         let w = named(&tops())
@@ -846,6 +850,7 @@ mod tests {
             Arc::new(None0),
             super::super::purse::Purse::load(path.clone()),
             super::super::skills::Skills::load(path.with_extension("skills")),
+            super::super::later::List::load(path.with_extension("later")),
             Box::new(|| {}),
             Box::new(|_| {}),
         );

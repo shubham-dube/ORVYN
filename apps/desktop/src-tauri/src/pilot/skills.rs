@@ -1,4 +1,4 @@
-//! Tasks that worked, kept to be done again without asking an AI (spec 0038 step 3). A skill is the steps in a form that
+//! Tasks that worked, kept to be done again without asking an AI (spec 0039 step 3). A skill is the steps in a form that
 //! doesn't depend on that day's screen. Each step is still checked, and still asks for a yes, when it is done again.
 use std::path::PathBuf;
 
@@ -31,7 +31,7 @@ pub fn portable(step: &Step, on: Option<&Control>, scene: &Scene) -> Option<Step
     match step.act {
         // what it prints was the point of it, and that changes
         Act::Run if guard::harmless(step.text.as_deref().unwrap_or("")) => return None,
-        Act::Drag => return None,
+        Act::Drag | Act::Later | Act::Code => return None,
         _ => {}
     }
     if step.has_target() {
@@ -195,24 +195,11 @@ pub struct Skills {
 }
 impl Skills {
     pub fn load(path: PathBuf) -> Self {
-        let all = std::fs::read(&path)
-            .ok()
-            .and_then(|b| sealed(&b, false))
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+        let all = read_file(&path).unwrap_or_default();
         Self { path, all }
     }
     fn save(&self) {
-        let Some(b) = serde_json::to_vec(&self.all).ok().and_then(|b| sealed(&b, true)) else {
-            return;
-        };
-        if let Some(d) = self.path.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let new = self.path.with_extension("new");
-        if std::fs::write(&new, b).is_ok() {
-            let _ = std::fs::rename(new, &self.path);
-        }
+        write_file(&self.path, &self.all);
     }
     /// The exact one before one with a slot.
     pub fn find(&mut self, wish: &str) -> Option<(Skill, Vec<Step>)> {
@@ -246,6 +233,24 @@ impl Skills {
     }
     pub fn names(&self) -> Vec<String> {
         self.all.iter().rev().map(|s| s.wish.clone()).collect()
+    }
+}
+
+pub fn read_file<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Option<T> {
+    let b = std::fs::read(path).ok()?;
+    serde_json::from_slice(&sealed(&b, false)?).ok()
+}
+/// Only this Windows user can read it again.
+pub fn write_file<T: Serialize>(path: &std::path::Path, what: &T) {
+    let Some(b) = serde_json::to_vec(what).ok().and_then(|b| sealed(&b, true)) else {
+        return;
+    };
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let new = path.with_extension("new");
+    if std::fs::write(&new, b).is_ok() {
+        let _ = std::fs::rename(new, path);
     }
 }
 

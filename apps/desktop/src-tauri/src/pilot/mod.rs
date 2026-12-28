@@ -1,7 +1,8 @@
-//! Pilot (spec 0038, ADR-0034): I say what I want, and this PC does it. A wish either needs no AI (`reflex`) or goes to a
+//! Pilot (spec 0039, ADR-0036): I say what I want, and this PC does it. A wish either needs no AI (`reflex`) or goes to a
 //! model, which answers with a batch of steps. Each step is checked here against the real screen just before it is done.
 pub mod eyes;
 pub mod guard;
+pub mod later;
 mod looks;
 pub mod minds;
 pub mod plan;
@@ -37,6 +38,10 @@ pub trait World: Send + Sync {
     fn focus(&self, title: &str) -> Result<(), String>;
     fn run(&self, line: &str, stopped: &dyn Fn() -> bool) -> Result<String, String>;
     fn volume(&self, to: u8) -> Result<(), String>;
+    /// how long nobody has touched this PC; None while it is locked
+    fn quiet(&self) -> Option<Duration> {
+        Some(Duration::MAX)
+    }
     /// While this lives, a real mouse or key (not Pilot's own) is told to `ctl`.
     fn watch(&self, ctl: Arc<Ctl>) -> Box<dyn std::any::Any>;
 }
@@ -47,6 +52,8 @@ const UNTIL_WAIT: Duration = Duration::from_secs(12);
 const ANSWER_WAIT: Duration = Duration::from_secs(15 * 60);
 /// after Start or Continue my hand is still on the mouse
 const GRACE: Duration = Duration::from_millis(1500);
+/// who asks when it is the one at this PC
+pub const HERE: &str = "Here";
 const WISH_MAX: usize = 4000;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -187,6 +194,8 @@ pub struct View {
     pub by: String,
     /// done as it was done before, without an AI: `wrong` forgets that and lets the AI do it
     pub skill: bool,
+    /// what waits for its time
+    pub later: Vec<later::Shown>,
 }
 const SHOWN: usize = 60;
 
@@ -212,7 +221,31 @@ enum End {
 /// Hands job links to Apply; what came of it, in words.
 pub type ToApply = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
+/// Starts a coding agent on a job in a folder; what came of it, in words.
+pub type ToCode = Box<dyn Fn(&str, &std::path::Path) -> Result<String, String> + Send + Sync>;
+
+/// What I hear about when I am not looking. Never what the task was: this goes through the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum News {
+    /// what I waited for is so
+    Now,
+    Done,
+    Failed,
+    /// it waits for my yes or my words
+    Asks,
+    /// the PC was off or locked at that time
+    Missed,
+}
+/// a task from afar that took this long is worth telling about
+const LONG: Duration = Duration::from_secs(60);
+
 pub struct Pilot {
+    later: Mutex<later::List>,
+    code: std::sync::OnceLock<ToCode>,
+    tell: std::sync::OnceLock<Box<dyn Fn(News) + Send + Sync>>,
+    /// since when, and whether I should hear about it however short it is
+    far: Mutex<Option<(Instant, bool)>>,
     apply: std::sync::OnceLock<ToApply>,
     world: Arc<dyn World>,
     minds: Arc<dyn Minds>,
@@ -243,6 +276,8 @@ struct Task {
     shown: String,
     /// the browser tab in front is one it opened itself
     own_tab: bool,
+    /// it was told once that the password is missing
+    asked_in: bool,
     /// it was asked once to look before it names a number
     checked: bool,
 }
@@ -253,10 +288,15 @@ impl Pilot {
         minds: Arc<dyn Minds>,
         purse: Purse,
         skills: Skills,
+        later: later::List,
         changed: Box<dyn Fn() + Send + Sync>,
         log: Box<dyn Fn(&str) + Send + Sync>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            later: Mutex::new(later),
+            code: std::sync::OnceLock::new(),
+            tell: std::sync::OnceLock::new(),
+            far: Mutex::default(),
             apply: std::sync::OnceLock::new(),
             world,
             minds,
@@ -273,6 +313,7 @@ impl Pilot {
         let mut v = self.view.lock().unwrap().clone();
         let mut p = self.purse.lock().unwrap();
         (v.spent, v.cap, v.keys) = (p.today(), p.cap(), self.minds.keys());
+        v.later = self.later.lock().unwrap().shown(chrono::Local::now());
         v
     }
     pub fn set_cap(&self, usd: f64) -> Result<(), String> {
@@ -310,6 +351,123 @@ impl Pilot {
     pub fn set_apply(&self, f: ToApply) {
         let _ = self.apply.set(f);
     }
+    pub fn set_code(&self, f: ToCode) {
+        let _ = self.code.set(f);
+    }
+    pub fn set_tell(&self, f: Box<dyn Fn(News) + Send + Sync>) {
+        let _ = self.tell.set(f);
+    }
+    fn tell(&self, n: News) {
+        if let Some(f) = self.tell.get() {
+            f(n);
+        }
+    }
+    /// Only for a task whose person may be elsewhere.
+    fn news(&self, n: News) {
+        let far = *self.far.lock().unwrap();
+        if far.is_some_and(|(since, always)| always || since.elapsed() > LONG) {
+            self.tell(n);
+        }
+    }
+    /// Waits for a yes, a no or words, and says so where I am.
+    fn ask(&self, ctl: &Ctl) -> Option<Answer> {
+        self.news(News::Asks);
+        ctl.ask()
+    }
+
+    // ------------------------------------------------------------ later
+
+    /// Something is no longer to be done later.
+    pub fn drop_later(&self, id: &str) -> Result<(), String> {
+        if !self.later.lock().unwrap().remove(id) {
+            return Err("That is not waiting any more".into());
+        }
+        (self.changed)();
+        Ok(())
+    }
+    /// Signed out: nothing goes on for the one who left.
+    pub fn leave(&self) {
+        self.stop();
+        self.later.lock().unwrap().clear();
+        (self.changed)();
+    }
+    fn put_off(
+        &self,
+        wish: &str,
+        at: chrono::DateTime<chrono::Local>,
+        every: later::Every,
+        when: Option<String>,
+    ) -> Result<String, String> {
+        let now = chrono::Local::now();
+        let said = match &when {
+            Some(_) if wish.is_empty() => "I’ll tell you when it is so.".to_owned(),
+            Some(_) => "I’ll do it once that is so.".into(),
+            None if wish.is_empty() => format!("I’ll tell you {}.", later::words(at.timestamp_millis(), every, now)),
+            None => format!("I’ll do that {}.", later::words(at.timestamp_millis(), every, now)),
+        };
+        self.later.lock().unwrap().add(later::Later {
+            id: uuid::Uuid::now_v7().to_string(),
+            wish: wish.to_owned(),
+            at: at.timestamp_millis(),
+            every,
+            when,
+            since: now.timestamp_millis(),
+        })?;
+        (self.log)("Pilot: put something off");
+        Ok(said)
+    }
+    /// Every few seconds: does what is due, one thing at a time.
+    pub fn tick(self: &Arc<Self>, now: chrono::DateTime<chrono::Local>) {
+        let ms = now.timestamp_millis();
+        let due = self.later.lock().unwrap().due(ms);
+        for l in due {
+            if let Some(line) = &l.when {
+                // read again each time: the rule may be stricter than on the day it was taken
+                let so = guard::harmless(line)
+                    && self.world.run(line, &|| false).is_ok_and(|o| {
+                        o.trim()
+                            .lines()
+                            .last()
+                            .is_some_and(|l| l.trim().eq_ignore_ascii_case("true"))
+                    });
+                if !so {
+                    if ms - l.since > later::LOOK_FOR {
+                        self.later.lock().unwrap().remove(&l.id);
+                        self.tell(News::Failed);
+                        (self.changed)();
+                    } else {
+                        self.later.lock().unwrap().again(&l.id, ms + later::LOOK_EVERY);
+                    }
+                    continue;
+                }
+            }
+            if l.wish.is_empty() {
+                self.later.lock().unwrap().passed(&l.id, now);
+                self.tell(News::Now);
+                (self.changed)();
+                continue;
+            }
+            let quiet = self.world.quiet();
+            let late = ms - l.at;
+            // in the middle of a word is no moment to take the keyboard; after two minutes it is done all the same
+            let soon = quiet.is_some_and(|q| q >= Duration::from_secs(4) || late > 120_000);
+            if soon && !self.view.lock().unwrap().status.busy() {
+                self.later.lock().unwrap().passed(&l.id, now);
+                if let Err(e) = self.begin(&l.wish, "Planned", true) {
+                    (self.log)(&format!("Pilot: a planned task could not start: {e}"));
+                    self.tell(News::Failed);
+                }
+                return;
+            }
+            if late > later::LATE {
+                self.later.lock().unwrap().passed(&l.id, now);
+                (self.log)("Pilot: a planned task was missed");
+                self.tell(News::Missed);
+                (self.changed)();
+            }
+        }
+    }
+
     pub fn learned(&self) -> Vec<String> {
         self.skills.lock().unwrap().names()
     }
@@ -318,6 +476,9 @@ impl Pilot {
     }
 
     pub fn start(self: &Arc<Self>, wish: &str, who: &str) -> Result<(), String> {
+        self.begin(wish, who, false)
+    }
+    fn begin(self: &Arc<Self>, wish: &str, who: &str, planned: bool) -> Result<(), String> {
         let wish = wish.trim().to_owned();
         if wish.is_empty() {
             return Err("Say what to do".into());
@@ -338,6 +499,7 @@ impl Pilot {
             };
             ctl.now.lock().unwrap().grace = Some(Instant::now());
             *self.ctl.lock().unwrap() = ctl.clone();
+            *self.far.lock().unwrap() = (planned || who != HERE).then(|| (Instant::now(), planned));
         }
         (self.changed)();
         (self.log)(&format!("{who}: gave Pilot a task"));
@@ -347,7 +509,7 @@ impl Pilot {
             .spawn(move || {
                 let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let _watch = me.world.watch(ctl.clone());
-                    me.go(&wish, &ctl)
+                    me.go(&wish, planned, &ctl)
                 }))
                 .unwrap_or_else(|_| End::Failed("Something broke inside Pilot".into()));
                 let (status, say) = match end {
@@ -362,6 +524,11 @@ impl Pilot {
                         d.ok = Some(false);
                     }
                 });
+                match status {
+                    Status::Done => me.news(News::Done),
+                    Status::Failed => me.news(News::Failed),
+                    _ => {}
+                }
             })
             .map(|_| ())
             .map_err(|_| "Pilot couldn’t start".into())
@@ -394,7 +561,14 @@ impl Pilot {
 
     // ------------------------------------------------------------ one task
 
-    fn go(&self, wish: &str, ctl: &Arc<Ctl>) -> End {
+    fn go(&self, wish: &str, planned: bool, ctl: &Arc<Ctl>) -> End {
+        if let Some((at, every, rest)) = later::read(wish, chrono::Local::now()).filter(|l| !planned && !l.2.is_empty())
+        {
+            return match self.put_off(rest, at, every, None) {
+                Ok(s) => End::Done(s),
+                Err(e) => End::Failed(e),
+            };
+        }
         let mut t = Task {
             wish: wish.to_owned(),
             kept: Some(vec![]),
@@ -424,7 +598,7 @@ impl Pilot {
             let q =
                 format!("Hand {links} to Apply? It may sign in and make accounts there. Sending stays by your rules.");
             self.show(|v| (v.status, v.say, v.risk) = (Status::Allow, q, Some(Risk::Security)));
-            let a = ctl.ask();
+            let a = self.ask(ctl);
             self.show(|v| (v.status, v.risk) = (Status::Working, None));
             self.show(|v| v.say.clear());
             return match a {
@@ -568,7 +742,9 @@ impl Pilot {
                         report += &format!("{}. worked\n", n + 1);
                         if let Some(o) = out {
                             // a command that only reads was run for what it prints
-                            read |= guard::harmless(step.text.as_deref().unwrap_or("")) && !o.trim().is_empty();
+                            read |= step.act == Act::Run
+                                && guard::harmless(step.text.as_deref().unwrap_or(""))
+                                && !o.trim().is_empty();
                             report += &format!("<output>\n{}\n</output>\n", untag(&o));
                         }
                     }
@@ -596,7 +772,25 @@ impl Pilot {
                 Then::Done if all && read => {
                     report += "Now that you see the output, answer from it.\n";
                 }
-                Then::Done if all && !t.checked && !m.steps.is_empty() && (asks(wish) || unseen(&m.say, wish, t)) => {
+                Then::Done if all && !t.asked_in && self.password_left(wish) => {
+                    t.asked_in = true;
+                    t.kept = None;
+                    report += "The password field is still empty, so they are not signed in. Ask them to type the \
+                               password and to tell you when it is done.\n";
+                }
+                // what was saved, and where, shows only after it
+                Then::Done if all && !t.checked && m.steps.iter().any(saves) => {
+                    t.checked = true;
+                    report += "Look whether it was really saved: no window asking or complaining may be left. Correct \
+                               what is wrong.\n";
+                }
+                Then::Done
+                    if all
+                        && !t.checked
+                        && !m.steps.is_empty()
+                        && !m.steps.iter().any(|s| matches!(s.act, Act::Later | Act::Code))
+                        && (asks(wish) || unseen(&m.say, wish, t)) =>
+                {
                     t.checked = true;
                     report += "Read the result on the screen now, and answer from it. Correct what is wrong.\n";
                 }
@@ -608,7 +802,7 @@ impl Pilot {
                 Then::Ask if all => {
                     t.kept = None; // the answer may be another one next time
                     self.show(|v| (v.status, v.say) = (Status::Asking, m.say.clone()));
-                    let a = ctl.ask();
+                    let a = self.ask(ctl);
                     self.show(|v| v.say.clear());
                     match a {
                         Some(Answer::Text(a)) => {
@@ -623,6 +817,17 @@ impl Pilot {
             told = self.screen(report, m.then == Then::Picture, t);
         }
         End::Failed("That took too many steps. What was done stays done.".into())
+    }
+
+    /// The wish is to be signed in, and that can't be so yet.
+    fn password_left(&self, wish: &str) -> bool {
+        let w = format!(" {} ", eyes::fold(wish));
+        let about = [" log in", " log me in", " login", " sign in", " sign me in"];
+        about.iter().any(|x| w.contains(x))
+            && self
+                .world
+                .look()
+                .is_ok_and(|s| s.controls.iter().any(|c| c.secret && c.value.trim().is_empty()))
     }
 
     /// All that could answer are busy: a short wait is better than giving the task up. False: no use, or long enough.
@@ -646,7 +851,11 @@ impl Pilot {
     }
 
     fn first(&self, wish: &str, t: &mut Task) -> Told {
-        let mut s = format!("What the person wants: {wish}\n");
+        let mut s = format!(
+            "What the person wants: {wish}\n\nTheir home folder: {}. Now: {}.\n",
+            crate::pc::deck::home().display(),
+            chrono::Local::now().format("%A %-d %B %Y, %H:%M")
+        );
         if !t.done.is_empty() {
             let from = t.done.len().saturating_sub(40);
             s += &format!("\nAlready done for it:\n{}\n", t.done[from..].join("\n"));
@@ -776,9 +985,29 @@ impl Pilot {
 
     fn really(&self, step: &Step, t: &mut Task, ctl: &Arc<Ctl>) -> Out<Option<String>> {
         let text = step.text.as_deref().unwrap_or("");
-        let on_screen = !matches!(step.act, Act::Open | Act::Focus | Act::Wait | Act::Run | Act::Volume);
+        let on_screen = !matches!(
+            step.act,
+            Act::Open | Act::Focus | Act::Wait | Act::Run | Act::Volume | Act::Later | Act::Code
+        );
         if on_screen && !step.has_target() && !matches!(step.act, Act::Type | Act::Key | Act::Scroll) {
             return because("Which control? Give its number");
+        }
+        // what can't be is said before anyone is asked for a yes
+        let time = match (step.act, step.at.as_deref(), step.when.as_deref()) {
+            (Act::Later, Some(at), None) => match later::read(at, chrono::Local::now()) {
+                Some((at, every, "")) => Some((at, every, None)),
+                _ => return because("at is not a time it knows. Write it like one of the examples"),
+            },
+            (Act::Later, None, Some(w)) if !w.trim().is_empty() && guard::harmless(w) => {
+                Some((chrono::Local::now(), later::Every::Once, Some(w.trim().to_owned())))
+            }
+            (Act::Later, None, Some(_)) => return because("when must be a command that only reads"),
+            (Act::Later, ..) => return because("later needs either at or when"),
+            _ => None,
+        };
+        let folder = std::path::PathBuf::from(step.folder.as_deref().unwrap_or(""));
+        if step.act == Act::Code && (!folder.is_absolute() || !folder.is_dir() || text.trim().is_empty()) {
+            return because("code needs the job in text and the full path of a folder that exists");
         }
         let (mut scene, mut on, mut at) = if on_screen {
             self.aim(step, t, ctl)?
@@ -821,7 +1050,7 @@ impl Pilot {
                 String::new()
             };
             self.show(|v| (v.status, v.say, v.risk) = (Status::Allow, format!("{words}{place}?"), Some(risk)));
-            let a = ctl.ask();
+            let a = self.ask(ctl);
             self.show(|v| {
                 (v.status, v.risk) = (Status::Working, None);
                 v.say.clear();
@@ -982,6 +1211,16 @@ impl Pilot {
                 (self.log)(&format!("Pilot ran: {}", plan::short(text, 500)));
                 out = Some(self.world.run(text, &|| ctl.stopped()).map_err(Fail::Because)?);
             }
+            Act::Later => {
+                let (at, every, when) = time.expect("read above");
+                out = Some(self.put_off(text.trim(), at, every, when).map_err(Fail::Because)?);
+            }
+            Act::Code => {
+                let Some(code) = self.code.get() else {
+                    return because("No coding agent can be started here");
+                };
+                out = Some(code(text.trim(), &folder).map_err(Fail::Because)?);
+            }
             Act::Volume => self.world.volume(text.parse().unwrap_or(50)).map_err(Fail::Because)?,
         }
         if ctl.stopped() {
@@ -1016,6 +1255,7 @@ impl crate::pc::Agent for Arc<Pilot> {
             Start { wish } => return self.start(&wish, who),
             Stop => self.stop(),
             Wrong => return self.wrong(who),
+            Drop { id } => return self.drop_later(&id),
             Continue => self.go_on(),
             Yes { n } => return self.answer(Answer::Yes, Some(n)).then_some(()).ok_or_else(late),
             No => return self.answer(Answer::No, None).then_some(()).ok_or_else(late),
@@ -1059,7 +1299,10 @@ fn untag(s: &str) -> String {
     s.replace("</screen", "< /screen").replace("</output", "< /output")
 }
 
-/// One short thing to do: the cheap model tries first.
+fn saves(step: &Step) -> bool {
+    let k = eyes::fold(step.text.as_deref().unwrap_or("")).replace(' ', "");
+    step.act == Act::Key && matches!(k.as_str(), "ctrl+s" | "ctrl+shift+s" | "f12")
+}
 /// Would take away the window or tab in front.
 fn closes(step: &Step, on: Option<&Control>) -> bool {
     let k = eyes::fold(step.text.as_deref().unwrap_or("")).replace(' ', "");
@@ -1141,6 +1384,7 @@ fn unseen(say: &str, wish: &str, t: &Task) -> bool {
         .any(|n| n.len() >= 2 && !known.contains(n))
 }
 
+/// One short thing to do: the cheap model tries first.
 fn small(wish: &str) -> bool {
     let w = wish.to_lowercase();
     w.split_whitespace().count() <= 9 && ![" and ", " then ", ",", ";", "\n"].iter().any(|x| w.contains(x))

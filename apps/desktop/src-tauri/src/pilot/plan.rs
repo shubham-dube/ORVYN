@@ -1,4 +1,4 @@
-//! What the AI may ask for: a batch of steps, and what should happen after them (spec 0038).
+//! What the AI may ask for: a batch of steps, and what should happen after them (spec 0039).
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -21,6 +21,10 @@ pub enum Act {
     Run,
     /// the sound, 0 to 100; only from a reflex
     Volume,
+    /// at a time, or once something is so
+    Later,
+    /// a coding agent in a terminal
+    Code,
 }
 
 /// What a step would do that needs a person's yes.
@@ -68,6 +72,15 @@ pub struct Step {
     pub until: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub risk: Option<Risk>,
+    /// later: a time, as `later::read` knows it
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    /// later: a command that only looks, and prints True once it is so
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<String>,
+    /// code: where
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 impl Step {
@@ -87,6 +100,9 @@ impl Step {
             times: None,
             until: None,
             risk: None,
+            at: None,
+            when: None,
+            folder: None,
         }
     }
     pub fn text(mut self, t: impl Into<String>) -> Self {
@@ -121,6 +137,24 @@ impl Step {
             Act::Wait => format!("Wait for “{}”", short(self.until.as_deref().unwrap_or(&t), 60)),
             Act::Run => format!("Run {}", short(self.text.as_deref().unwrap_or(""), 300)),
             Act::Volume => format!("Volume {t}"),
+            Act::Later => {
+                let when = match (&self.at, &self.when) {
+                    (Some(at), _) => short(at, 60),
+                    (_, Some(w)) => format!("once this is true: {}", short(w, 200)),
+                    _ => String::new(),
+                };
+                let what = short(self.text.as_deref().unwrap_or(""), 500);
+                if what.is_empty() {
+                    format!("Tell you {when}")
+                } else {
+                    format!("Later, {when}, do “{what}”")
+                }
+            }
+            Act::Code => format!(
+                "Let Claude Code work in {}: {}",
+                self.folder.as_deref().unwrap_or("?"),
+                short(self.text.as_deref().unwrap_or(""), 1000)
+            ),
         }
     }
 }
@@ -204,7 +238,7 @@ pub fn schema() -> Value {
                     "additionalProperties": false,
                     "required": ["act"],
                     "properties": {
-                        "act": { "type": "string", "enum": ["open", "focus", "click", "right_click", "double_click", "hover", "drag", "type", "key", "scroll", "wait", "run"] },
+                        "act": { "type": "string", "enum": ["open", "focus", "click", "right_click", "double_click", "hover", "drag", "type", "key", "scroll", "wait", "run", "later", "code"] },
                         "id": n("The control's number in the newest list. Only for what is in that list"),
                         "name": s("The control's name, for one that will appear only after an earlier step"),
                         "role": s("Its kind, when several share the name: button, link, edit, tab…"),
@@ -212,11 +246,14 @@ pub fn schema() -> Value {
                         "y": n("See x"),
                         "to_x": n("Where a drag ends"),
                         "to_y": n("Where a drag ends"),
-                        "text": s("open: an app's name, a web address or a path. focus: part of a window's title. type: the text. key: like ctrl+s, enter, alt+tab. scroll: up or down. run: one PowerShell line"),
+                        "text": s("open: an app's name, a web address or a path. focus: part of a window's title. type: the text. key: like ctrl+s, enter, alt+tab. scroll: up or down. run: one PowerShell line. later: what to do then, in the person's words; leave it out to only tell them. code: the whole job, for a coding agent that knows nothing of this talk"),
                         "clear": b("type: replace what is in the field"),
                         "enter": b("type: press Enter after it"),
                         "times": n("key and scroll: how many times"),
                         "until": s("Words that must be on the screen after this step; it waits for them. Use it when the next step needs a new page or window"),
+                        "at": s("later: a time, exactly like: in 20 minutes, at 9pm, tomorrow at 7:30, on friday at 10am, every day at 9:00, every weekday at 18:00, every monday and friday at 10am, every 2 hours"),
+                        "when": s("later: instead of at, one PowerShell line that only reads and prints True once it is so. It is run every 20 seconds, for a day at most"),
+                        "folder": s("code: the project's folder, the full path"),
                         "risk": { "type": "string", "enum": ["pay", "send", "delete", "install", "security"], "description": "Set it when the step does one of these; the person is asked first" }
                     }
                 }

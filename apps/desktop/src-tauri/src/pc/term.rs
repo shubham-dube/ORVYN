@@ -2,6 +2,7 @@
 //! device that comes back goes on where it was.
 use std::collections::VecDeque;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
@@ -229,6 +230,39 @@ fn size(cols: u16, rows: u16) -> PtySize {
     }
 }
 
+/// What it may run without anyone there to ask.
+const CODE_MAY: &str = "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),\
+Bash(npm test:*),Bash(npm run test:*),Bash(npm run build:*),Bash(npm run lint:*),Bash(pnpm test:*),Bash(pnpm build:*),\
+Bash(pnpm lint:*),Bash(cargo test:*),Bash(cargo build:*),Bash(cargo check:*),Bash(cargo clippy:*),Bash(pytest:*),\
+Bash(python -m pytest:*),Bash(go test:*),Bash(go build:*),Bash(flutter test:*),Bash(flutter analyze:*),Bash(tsc:*)";
+
+/// Its own program, or the one an editor's extension brings along; the newest. Never a .cmd: a job is free text, and
+/// what a batch file does with that is not safe.
+fn claude() -> Option<PathBuf> {
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let home = PathBuf::from(std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?);
+    let exe = if cfg!(windows) { "claude.exe" } else { "claude" };
+    if let Some(p) = std::env::split_paths(&paths)
+        .filter(|p| p.is_absolute())
+        .chain([home.join(".local").join("bin")])
+        .map(|p| p.join(exe))
+        .find(|p| p.is_file())
+    {
+        return Some(p);
+    }
+    let dirs = |p: PathBuf| std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path());
+    dirs(home)
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
+        .flat_map(|p| dirs(p.join("extensions")))
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("anthropic.claude-code-"))
+        })
+        .map(|p| p.join("resources").join("native-binary").join(exe))
+        .filter(|p| p.is_file())
+        .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
+}
+
 pub struct Terms {
     list: Mutex<Vec<Arc<Term>>>,
     /// something new to send
@@ -252,24 +286,46 @@ impl Terms {
     }
 
     pub fn start(&self, shell: Option<&str>, cols: u16, rows: u16, now: i64) -> Result<Arc<Term>, String> {
-        let mut list = self.list.lock().unwrap();
-        if list.iter().filter(|t| t.exit().is_none()).count() >= TERMS_MAX {
-            return Err(format!("{TERMS_MAX} terminals are open. Close one first."));
-        }
-        list.retain(|t| t.exit().is_none());
         let all = shells();
         let sh = match shell {
             Some(id) => all.iter().find(|s| s.id == id),
             None => all.first(),
         }
         .ok_or("That shell isn’t on this PC")?;
-        let fail = |_| "Windows wouldn’t start the shell".to_owned();
+        let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME"));
+        let args: Vec<String> = sh.args.iter().map(|a| (*a).to_string()).collect();
+        self.launch(
+            sh.name,
+            sh.path.as_ref(),
+            &args,
+            home.ok().as_deref().map(Path::new),
+            (cols, rows),
+            now,
+        )
+    }
+
+    /// Any program, in a terminal of its own that can be looked into from afar.
+    pub fn launch(
+        &self,
+        name: &str,
+        path: &Path,
+        args: &[String],
+        dir: Option<&Path>,
+        (cols, rows): (u16, u16),
+        now: i64,
+    ) -> Result<Arc<Term>, String> {
+        let mut list = self.list.lock().unwrap();
+        if list.iter().filter(|t| t.exit().is_none()).count() >= TERMS_MAX {
+            return Err(format!("{TERMS_MAX} terminals are open. Close one first."));
+        }
+        list.retain(|t| t.exit().is_none());
+        let fail = |_| "Windows wouldn’t start it".to_owned();
         let pair = native_pty_system().openpty(size(cols, rows)).map_err(fail)?;
-        let mut cmd = CommandBuilder::new(&sh.path);
-        cmd.args(sh.args);
+        let mut cmd = CommandBuilder::new(path);
+        cmd.args(args);
         cmd.env("TERM", "xterm-256color");
-        if let Ok(home) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
-            cmd.cwd(home);
+        if let Some(d) = dir {
+            cmd.cwd(d);
         }
         let mut child = pair.slave.spawn_command(cmd).map_err(fail)?;
         drop(pair.slave);
@@ -278,7 +334,7 @@ impl Terms {
         let (input, typed) = mpsc::channel::<Vec<u8>>();
         let term = Arc::new(Term {
             id: uuid::Uuid::now_v7().to_string(),
-            name: sh.name.into(),
+            name: name.into(),
             since: now,
             ring: Mutex::default(),
             exit: Mutex::new(None),
@@ -329,6 +385,26 @@ impl Terms {
         });
         list.push(term.clone());
         Ok(term)
+    }
+
+    /// Claude Code on one job, by itself: it may read and change files there and build and test, nothing more.
+    pub fn code(&self, job: &str, dir: &Path, now: i64) -> Result<Arc<Term>, String> {
+        let exe = claude().ok_or("Claude Code isn’t on this PC. Install it, sign in once, and ask again.")?;
+        let name = dir.file_name().unwrap_or_default().to_string_lossy();
+        let name = format!("Claude Code · {name}");
+        let args = [
+            "-p",
+            "--permission-mode",
+            "acceptEdits",
+            "--allowedTools",
+            CODE_MAY,
+            "--",
+            job,
+        ]
+        .map(str::to_owned);
+        let t = self.launch(&name, &exe, &args, Some(dir), (120, 40), now)?;
+        t.set_watch(true);
+        Ok(t)
     }
 
     /// Those that were watched and have ended, each once.
@@ -433,5 +509,31 @@ mod tests {
         assert_eq!(t.exit(), Some(7), "{text:?}");
         terms.close_all();
         assert!(terms.list().is_empty());
+    }
+
+    /// Uses this person's own Claude Code, for one very small job.
+    #[test]
+    #[ignore = "needs Claude Code, signed in"]
+    fn a_real_coding_job() {
+        let dir = std::env::temp_dir().join(format!("orvyn-code-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("sum.py"), "def total(a, b):\n    return a - b\n").unwrap();
+        let terms = Terms::new(Arc::new(|| {}));
+        let job = "--In sum.py, total must add; correct that \"one\" line & nothing else.";
+        let t = terms.code(job, &dir, 0).unwrap();
+        let from = std::time::Instant::now();
+        while terms.ended().is_empty() && from.elapsed() < Duration::from_secs(100) {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let now = std::fs::read_to_string(dir.join("sum.py")).unwrap();
+        println!(
+            "{:?} {:?}\n{}",
+            t.exit(),
+            from.elapsed(),
+            t.ring.lock().unwrap().read(0, 4000).0
+        );
+        terms.close_all();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(now.contains("a + b") || now.contains("b + a"), "{now}");
     }
 }

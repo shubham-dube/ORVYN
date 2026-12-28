@@ -1,5 +1,5 @@
 /**
- * The PC's screen as video, straight from it (spec 0038 step 2, ADR-0035). The offer and the answer go through the sealed
+ * The PC's screen as video, straight from it (spec 0039 step 2, ADR-0035). The offer and the answer go through the sealed
  * session, so only the PC of that key can be at the other end. No way through: `gone`, and the pictures go on.
  */
 export interface PcVideoEvents {

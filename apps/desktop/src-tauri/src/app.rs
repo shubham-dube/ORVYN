@@ -149,6 +149,7 @@ pub fn run() {
             pilot_answer,
             pilot_key,
             pilot_cap,
+            pilot_drop,
             pilot_learned
         ])
         .setup(|app| {
@@ -311,6 +312,18 @@ pub fn run() {
             app.manage(state.clone());
             if let Some(p) = &state.pilot {
                 let client = state.client.clone();
+                let coder = remote.clone();
+                p.it.set_code(Box::new(move |job, dir| coder.code(job, dir)));
+                let teller = state.clone();
+                p.it.set_tell(Box::new(move |n| {
+                    let what = serde_json::to_value(n).unwrap_or_default();
+                    tauri::async_runtime::spawn(pc_done(teller.clone(), what));
+                }));
+                let clock = p.it.clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(Duration::from_secs(3));
+                    clock.tick(chrono::Local::now());
+                });
                 p.it.set_apply(Box::new(move |links| {
                     tauri::async_runtime::block_on(to_apply(&client, links))
                 }));
@@ -991,22 +1004,7 @@ fn pc_event(app: &AppHandle, s: &Arc<State>, e: PcEvent) {
         }
         PcEvent::Received(name) => say(format!("{name} arrived from your phone"), "It is in Downloads."),
         PcEvent::Done(_) => {
-            let (s, body) = (
-                s.clone(),
-                serde_json::json!({ "id": uuid::Uuid::now_v7(), "pc": s.remote.pc_name }),
-            );
-            tauri::async_runtime::spawn(async move {
-                for wait in [0, 5, 30, 120] {
-                    tokio::time::sleep(Duration::from_secs(wait)).await;
-                    let sent = s
-                        .client
-                        .call::<serde_json::Value>(reqwest::Method::POST, "/pc/done", Some(body.clone()))
-                        .await;
-                    if !matches!(sent, Err(ApiError::Offline)) {
-                        break; // the id makes a repeat count once
-                    }
-                }
-            });
+            tauri::async_runtime::spawn(pc_done(s.clone(), "terminal".into()));
         }
         PcEvent::Sessions(n) => {
             let _ = s.items.end.set_enabled(n > 0);
@@ -1110,12 +1108,27 @@ fn pc_end(w: tauri::WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-// ---------------------------------------------------------------- Pilot (spec 0038, ADR-0034)
+// ---------------------------------------------------------------- Pilot (spec 0039, ADR-0036)
 
 const PILOT_SHORTCUT: &str = "Ctrl+Alt+P";
 /// the box I write in, and the small one that shows how it goes
 const PILOT_ASK: (f64, f64) = (600.0, 250.0);
 const PILOT_WORK: (f64, f64) = (380.0, 250.0);
+
+/// My devices hear that something ended or waits for me: which kind of thing, never what it was.
+async fn pc_done(s: Arc<State>, what: serde_json::Value) {
+    let body = serde_json::json!({ "id": uuid::Uuid::now_v7(), "pc": s.remote.pc_name, "what": what });
+    for wait in [0, 5, 30, 120] {
+        tokio::time::sleep(Duration::from_secs(wait)).await;
+        let sent = s
+            .client
+            .call::<serde_json::Value>(reqwest::Method::POST, "/pc/done", Some(body.clone()))
+            .await;
+        if !matches!(sent, Err(ApiError::Offline)) {
+            break; // the id makes a repeat count once
+        }
+    }
+}
 
 /// Job links from a wish go to Apply's queue (spec 0036); my Chrome does the rest.
 async fn to_apply(client: &Client, links: &str) -> Result<String, String> {
@@ -1157,6 +1170,7 @@ fn pilot_here(dir: &std::path::Path, changed: mpsc::UnboundedSender<()>, remote:
         minds.clone(),
         crate::pilot::purse::Purse::load(dir.join("pilot.json")),
         crate::pilot::skills::Skills::load(dir.join("pilot-skills.bin")),
+        crate::pilot::later::List::load(dir.join("pilot-later.bin")),
         Box::new(move || {
             let _ = changed.send(());
         }),
@@ -1255,7 +1269,7 @@ fn pilot_start(w: tauri::WebviewWindow, wish: String) -> Result<(), String> {
     if is_admin() {
         return Err("ORVYN is running as administrator. Start it normally first.".into());
     }
-    s.pilot.as_ref().unwrap().it.start(&wish, "Here")?;
+    s.pilot.as_ref().unwrap().it.start(&wish, crate::pilot::HERE)?;
     show_pilot(w.app_handle(), false);
     Ok(())
 }
@@ -1273,7 +1287,7 @@ fn pilot_do(w: tauri::WebviewWindow, what: String) -> Result<(), String> {
             hands().input(&crate::pc::deck::Input::Key { key: "win+h".into() })?;
         }
         "again" => show_pilot(w.app_handle(), true),
-        "wrong" => return p.wrong("Here"),
+        "wrong" => return p.wrong(crate::pilot::HERE),
         "hide" => {
             let _ = w.hide();
         }
@@ -1324,6 +1338,12 @@ fn pilot_learned(w: tauri::WebviewWindow, forget: Option<String>, all: Option<bo
         p.forget(Some(&one));
     }
     Ok(p.learned())
+}
+
+/// Something is no longer to be done later.
+#[tauri::command]
+fn pilot_drop(w: tauri::WebviewWindow, id: String) -> Result<(), String> {
+    from_pilot(&w)?.pilot.as_ref().unwrap().it.drop_later(&id)
 }
 
 #[tauri::command]
@@ -1398,7 +1418,7 @@ async fn flush(s: &State) -> Result<(), ApiError> {
 async fn leave(s: &State) {
     stop_tracking(s);
     if let Some(p) = &s.pilot {
-        p.it.stop();
+        p.it.leave();
     }
     s.remote.leave();
     s.waiting.lock().await.clear();
