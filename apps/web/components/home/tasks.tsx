@@ -1,6 +1,6 @@
 'use client';
 
-import type { DashTask, HomeDash } from '@orvyn/contracts';
+import { type DashTask, type HomeDash, REOPEN_FIELDS } from '@orvyn/contracts';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useTaskActions } from '@/components/task-row';
@@ -11,7 +11,7 @@ import { hhmm } from './words';
 
 /** Ticks made here and not yet in the server's answer: the ring and the list move at once. */
 export function useTicks(t: HomeDash['tasks'], reload: () => Promise<unknown>) {
-  const { tasks } = useToday();
+  const { tasks, updateTask } = useToday();
   const { finish, reopen } = useTaskActions({ quiet: true });
   const toast = useToast();
   const [set, setSet] = useState<Record<string, boolean>>({});
@@ -24,17 +24,19 @@ export function useTicks(t: HomeDash['tasks'], reload: () => Promise<unknown>) {
   }, [t]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  // the server's answer can be on screen before the tasks themselves are here: a tick made then waits for its task
-  const waiting = useRef(new Map<string, { r: DashTask; done: boolean }>());
   const toggle = async (r: DashTask, done: boolean) => {
     setSet((s) => ({ ...s, [r.id]: !done }));
     const mine = tasks.find((x) => x.id === r.id);
-    if (!mine) {
-      // ticked and unticked while waiting is no change at all
-      if (!waiting.current.delete(r.id)) waiting.current.set(r.id, { r, done });
-      return;
-    }
-    const undo = done ? await reopen(mine) : await finish(mine);
+    // the server's answer can be on screen before the tasks themselves are here; the tick is saved by its id then
+    const undo = mine
+      ? done
+        ? await reopen(mine)
+        : await finish(mine)
+      : (await updateTask(
+          r.id,
+          done ? REOPEN_FIELDS : { ...REOPEN_FIELDS, completedAt: new Date().toISOString() },
+        ),
+        () => void updateTask(r.id, REOPEN_FIELDS));
     if (!done)
       toast({
         title: 'Done',
@@ -51,14 +53,6 @@ export function useTicks(t: HomeDash['tasks'], reload: () => Promise<unknown>) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void reload(), 2_500);
   };
-  useEffect(() => {
-    for (const [id, w] of [...waiting.current]) {
-      if (!tasks.some((x) => x.id === id)) continue;
-      waiting.current.delete(id);
-      void toggle(w.r, w.done);
-    }
-    // only the tasks arriving can free a waiting tick
-  }, [tasks]);
   const rows = (t?.rows ?? []).map((r) => ({ ...r, done: set[r.id] ?? r.done }));
   const more = rows.filter((r, i) => r.done && !t!.rows[i]!.done).length;
   const less = rows.filter((r, i) => !r.done && t!.rows[i]!.done).length;

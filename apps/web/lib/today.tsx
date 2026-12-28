@@ -74,7 +74,8 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     setEvents(ev.map((e) => ({ ...EVENT_DEFAULTS, ...e })));
     setCalendars(cal);
     setSettings(st);
-    setTasks(t.map((x) => ({ ...TASK_DEFAULTS, ...x })));
+    // a task ticked before it was ever loaded has no title until the server's copy arrives
+    setTasks(t.filter((x) => x.title).map((x) => ({ ...TASK_DEFAULTS, ...x })));
     setProjects(p);
     setReady(true);
   }, [client, me]);

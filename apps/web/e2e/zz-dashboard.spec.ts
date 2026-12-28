@@ -1,5 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, showList, signInWithEmail } from './helpers';
+import { API, OWNER, session, showList, signInWithEmail } from './helpers';
+
+// Home is another page in the evening: for these it starts as late as it can, whatever the clock says
+const eveningAt = async (at: string) => {
+  const { accessToken } = await session(OWNER);
+  const headers = { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
+  const now = await (await fetch(`${API}/home/settings`, { headers })).json();
+  const r = await fetch(`${API}/home/settings`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ ...now, eveningAt: at }),
+  });
+  expect(r.ok).toBe(true);
+};
+test.beforeAll(() => eveningAt('23:59'));
+test.afterAll(() => eveningAt('18:00'));
 
 test('Dashboard: the day from the real server; a task ticked here is done in Today too', async ({ page }) => {
   await signInWithEmail(page, OWNER);
@@ -31,7 +46,9 @@ test('Dashboard: the day from the real server; a task ticked here is done in Tod
   await expect(page.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
 });
 
-test('Dashboard: a tick made before the tasks have loaded is still saved', async ({ page }) => {
+test('Dashboard: a tick made before the tasks have loaded is saved, even when leaving Home at once', async ({
+  page,
+}) => {
   // a new browser has no tasks of its own until this first answer
   let open = () => {};
   const held = new Promise<void>((r) => (open = r));
@@ -46,12 +63,16 @@ test('Dashboard: a tick made before the tasks have loaded is still saved', async
   const name = (await first.getAttribute('aria-label'))!;
   await first.click();
   await expect(today.getByRole('checkbox', { name, exact: true }).first()).toBeChecked();
-  const saved = page.waitForResponse((r) => r.url().includes('/sync/push') && r.ok());
+  await page.getByRole('link', { name: 'Today' }).first().click();
+  await expect(page).toHaveURL(/\/today/);
+  await showList(page);
   open();
-  await saved;
+  await expect(page.getByText('Dashboard check').first()).toBeVisible();
+  await expect(page.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
+  // and the server has it too
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
-  await expect(today.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
+  await expect(page.getByText('Dashboard check').first()).toBeVisible();
+  await expect(page.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
 });
 
 test('Settings: what AI has used, today against the limit, and (owner) by person', async ({ page }) => {
