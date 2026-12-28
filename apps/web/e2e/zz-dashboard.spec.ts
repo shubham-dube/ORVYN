@@ -31,6 +31,29 @@ test('Dashboard: the day from the real server; a task ticked here is done in Tod
   await expect(page.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
 });
 
+test('Dashboard: a tick made before the tasks have loaded is still saved', async ({ page }) => {
+  // a new browser has no tasks of its own until this first answer
+  let open = () => {};
+  const held = new Promise<void>((r) => (open = r));
+  await page.route(/\/sync\/pull/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signInWithEmail(page, OWNER);
+  const today = page.getByRole('region', { name: 'Today', exact: true });
+  const first = today.getByRole('checkbox', { checked: false }).first();
+  await expect(first).toBeVisible();
+  const name = (await first.getAttribute('aria-label'))!;
+  await first.click();
+  await expect(today.getByRole('checkbox', { name, exact: true }).first()).toBeChecked();
+  const saved = page.waitForResponse((r) => r.url().includes('/sync/push') && r.ok());
+  open();
+  await saved;
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
+  await expect(today.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
+});
+
 test('Settings: what AI has used, today against the limit, and (owner) by person', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/settings');
