@@ -28,6 +28,7 @@ import {
   neverClaim,
   opensWeak,
   openUrl,
+  postingApi,
   platformOf,
   readProfile,
   relevant,
@@ -72,6 +73,14 @@ describe('links', () => {
       'https://apply.workable.com/acme/j/AB12',
     );
     expect(openUrl('https://acme.com/careers/apply')).toBe('https://acme.com/careers/apply');
+    expect(openUrl('https://acme.com/jobs/search?gh_jid=8138044')).toBe(
+      'https://boards.greenhouse.io/embed/job_app?token=8138044',
+    );
+    expect(openUrl('https://boards.greenhouse.io/acme/jobs/8420352?gh_jid=8420352')).toContain('/acme/jobs/');
+    expect(postingApi('https://job-boards.greenhouse.io/embed/job_app?for=acme&token=8138044')).toBe(
+      'https://boards-api.greenhouse.io/v1/boards/acme/jobs/8138044',
+    );
+    expect(postingApi('https://evil.example/embed/job_app?for=acme&token=8138044')).toBeNull();
   });
   it('knows the platforms', () => {
     expect(platformOf('https://cisco.wd5.myworkdayjobs.com/x')).toBe('workday');
@@ -129,6 +138,29 @@ describe('questions', () => {
       ),
     ).toHaveProperty('decline');
   });
+  it('answers about the country the question names, not always the job’s', () => {
+    const at = (country: string) => ({
+      ...known,
+      facts: { ...known.facts, country: 'India' },
+      job: { ...known.job, country },
+    });
+    const here = 'Do you require visa sponsorship to work in the country you’re currently based?';
+    expect(v(byRules(f(here, YN), at('PH')))).toBe('No');
+    expect(v(byRules(f('Do you require visa sponsorship to work here?', YN), at('PH')))).toBe('Yes');
+    expect(v(byRules(f('Are you authorized to work in the United States?', YN), at('IN')))).toBe('No');
+    const there = 'Are you legally authorized to work in the country where this position is located?';
+    expect(v(byRules(f(there, YN), at('US')))).toBe('No');
+    expect(v(byRules(f('Wat is jouw salarisrange (EUR bruto per jaar)?'), at('IN')))).toBe('₹18 lakh a year');
+  });
+  it('says where I would work by the job, and lets the page search a long list', () => {
+    const us = { ...known, job: { ...known.job, country: 'US' } };
+    const q = 'Please select the country or countries you anticipate working in for this role';
+    expect(v(byRules(f(q, { type: 'multi', options: ['Australia', 'India', 'US'] }), us))).toBe('US');
+    const school = { ...known, facts: { ...known.facts, university: 'Example Institute' } };
+    const list = { type: 'select', widget: 'combo', options: ['Aalborg University', 'Aalto University'] };
+    expect(v(byRules(f('School', list), school))).toBe('Example Institute');
+    expect(byRules(f('School', { ...list, widget: 'native' }), school)).toBeNull();
+  });
   it('does not answer what it does not know', () => {
     expect(byRules(f('Name of your manager'), known)).toBeNull();
     expect(byRules(f('Do you have relatives working for Kestrel Pay?', YN), known)).toBeNull();
@@ -149,6 +181,12 @@ describe('questions', () => {
     expect(legalKind(f('I have read the privacy notice', { type: 'checkbox' }))).toBe('privacy');
     expect(legalKind(f('Do you consent to a background check?', YN))).toBe('background');
     expect(legalKind(f('Do you have experience with data protection?', YN))).toBeNull();
+    expect(
+      isPromise({
+        label: 'Which of the following best describes how you use AI tools today?',
+        options: ['I do not use AI tools for my work but I am not against it.', 'I use them daily'],
+      }),
+    ).toBe(false);
     expect(isPromise(f('I confirm that I did not use AI to write these answers', { type: 'checkbox' }))).toBe(
       true,
     );

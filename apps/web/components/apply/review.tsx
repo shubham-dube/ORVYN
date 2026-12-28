@@ -9,6 +9,7 @@ import {
   FileText,
   Hand,
   History,
+  Lightbulb,
   type LucideIcon,
   Minus,
   Pencil,
@@ -53,6 +54,7 @@ const FROM: Record<ApplySource, LucideIcon> = {
   learned: History,
   resume: FileText,
   ai: Sparkles,
+  assumed: Lightbulb,
   rule: SlidersHorizontal,
   page: ExternalLink,
 };
@@ -448,7 +450,9 @@ function Rest({ a, v, canEdit, setData }: One) {
     });
   return (
     <div className="grid gap-1 border-t border-orv-line py-3 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[2fr_3fr] sm:gap-4">
-      <dt className="text-callout text-orv-text2 [overflow-wrap:anywhere]">{a.label}</dt>
+      <dt className="text-callout text-orv-text2 [overflow-wrap:anywhere]">
+        {a.label} {a.source === 'assumed' ? <Badge tone="warning">Assumed</Badge> : null}
+      </dt>
       <dd className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1">
           {draft === null ? (

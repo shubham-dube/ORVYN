@@ -35,7 +35,7 @@ function manifest(mode: string, t: { api: string; web: string }): Plugin {
         manifest_version: 3,
         name: ['production', 'store', 'own'].includes(mode) ? 'ORVYN' : `ORVYN (${mode})`,
         description: 'Keep, fill, find and remember anything on the web, and see where your day went.',
-        version: '0.3.0',
+        version: '0.4.0',
         minimum_chrome_version: '127',
         action: { default_popup: 'popup.html', default_title: 'ORVYN', default_icon: icons() },
         icons: icons(),

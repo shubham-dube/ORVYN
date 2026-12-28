@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type ApplyChangedRequest,
   type ApplyFill,
@@ -14,6 +14,8 @@ import {
   type ApplyPlan,
   type ApplySentRequest,
   type ApplySettings,
+  type ApplyStep,
+  type ApplyStepRequest,
   type ApplyStopRequest,
   type ApplyWay,
 } from '@orvyn/contracts';
@@ -21,14 +23,17 @@ import {
   asksNoAi,
   cut,
   isPromise,
+  isoOf,
   legalKind,
   mayAuto,
   mayNever,
   norm,
   openUrl,
+  postingApi,
   sameValue,
   type SendFacts,
   sendRules,
+  workedYears,
 } from '@orvyn/apply';
 import { wallIn } from '@orvyn/today-parse';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
@@ -38,6 +43,7 @@ import { AiService } from '../ai/ai.service';
 import { FillService } from '../fill/fill.service';
 import { NotifyService } from '../notify/notify.service';
 import { todaySettings } from '../today/today.schema';
+import { allow, look, type Step } from './apply.pilot';
 import { ApplyResolver, type Ctx, keyed } from './apply.resolver';
 import { applyApplications, applySettings } from './apply.schema';
 import { type App, ApplyStore, type Blob, logLine } from './apply.store';
@@ -70,10 +76,11 @@ const roundSig = (p: ApplyPage) => `${p.url.split(/[?#]/)[0]}|${p.step}|${p.head
 /** The extension's half (spec 0036): what to do next, what goes in each field, and the one permit that lets it send. */
 @Injectable()
 export class ApplyWork {
+  private readonly log = new Logger('apply');
   now: () => number = Date.now;
   answerMs = ANSWER_MS;
   /** Pages being thought about. Lost with the process: the extension sends the page again and it starts over. */
-  private readonly plans = new Map<string, { at: number; p: Promise<ApplyPlan> }>();
+  private readonly plans = new Map<string, { at: number; p: Promise<unknown> }>();
 
   constructor(
     private readonly store: ApplyStore,
@@ -150,6 +157,7 @@ export class ApplyWork {
       promise: blob.noAi || Object.values(blob.answers).some((a) => isPromise(a)),
       duplicate: blob.duplicate,
       certain: !!blob.last?.submit,
+      guess: !!blob.last?.guess,
       aiShort: answers.filter((a) => a.ai && !(a.ai === 'wrote' && a.long)).length,
       aiLong: answers.filter((a) => a.ai === 'wrote' && a.long).length,
       streak: (await this.streaks(app.ownerId)).get(app.platform) ?? 0,
@@ -270,6 +278,7 @@ export class ApplyWork {
       work: {
         id: app.id,
         url: openUrl(app.url),
+        link: app.url,
         platform: app.platform,
         state: app.state,
         signIn: app.signIn,
@@ -437,11 +446,15 @@ export class ApplyWork {
       .update(applyApplications)
       .set({ leaseUntil: this.until() })
       .where(and(eq(applyApplications.id, id), eq(applyApplications.ownerId, ownerId)));
+    return this.think(`${id}|${page.kind}|${pageSig(page)}`, () => this.plan(ownerId, deviceId, id, page));
+  }
+
+  /** Chrome cannot wait long for one answer: it is told to ask again, and the thinking goes on meanwhile. */
+  private async think<T extends { pending: boolean }>(key: string, start: () => Promise<T>) {
     for (const [k, v] of this.plans) if (this.now() - v.at > 5 * 60_000) this.plans.delete(k);
-    const key = `${id}|${page.kind}|${pageSig(page)}`;
-    let run = this.plans.get(key);
+    let run = this.plans.get(key) as { at: number; p: Promise<T> } | undefined;
     if (!run) {
-      run = { at: this.now(), p: this.plan(ownerId, deviceId, id, page) };
+      run = { at: this.now(), p: start() };
       run.p.catch(() => undefined);
       this.plans.set(key, run);
     }
@@ -449,10 +462,12 @@ export class ApplyWork {
     try {
       const r = await Promise.race([
         run.p,
-        new Promise<ApplyPlan>((ok) => (timer = setTimeout(() => ok({ pending: true }), this.answerMs))),
+        new Promise<{ pending: true }>(
+          (ok) => (timer = setTimeout(() => ok({ pending: true }), this.answerMs)),
+        ),
       ]);
       if (!r.pending) this.plans.delete(key);
-      return r;
+      return r as T;
     } catch (e) {
       this.plans.delete(key);
       throw e;
@@ -462,27 +477,64 @@ export class ApplyWork {
   }
 
   async context(ownerId: string, app: App, blob: Blob): Promise<Ctx> {
-    const [settings, profile, fill, bank] = await Promise.all([
+    const [settings, profile, fill, bank, clock, sent] = await Promise.all([
       this.store.settings(ownerId),
       this.store.profile(ownerId),
       this.fill.profile(ownerId),
       this.store.bank(ownerId),
+      this.clock(ownerId),
+      this.db
+        .selectDistinct({ company: applyApplications.company })
+        .from(applyApplications)
+        .where(
+          and(
+            eq(applyApplications.ownerId, ownerId),
+            eq(applyApplications.state, 'submitted'),
+            ne(applyApplications.id, app.id),
+          ),
+        )
+        .limit(500),
     ]);
+    const fact = (k: string) => fill.facts.find((f) => f.key === k)?.value ?? '';
+    const sections = this.store.sections(profile);
+    const years = workedYears(sections, clock.day);
+    const notice = /immediate|\bnow\b|\b0 days/i.test(profile.prefs.notice)
+      ? 0
+      : /(\d+)\s*(day|week|month)/i.exec(profile.prefs.notice || fact('notice_period'));
     return {
       ownerId,
       app,
       blob,
       settings,
       profile,
-      sections: this.store.sections(profile),
+      sections,
       facts: fill.facts,
       bank,
+      life: {
+        home: isoOf(fact('country')) || isoOf(fact('nationality')),
+        lands: profile.prefs.workCountries,
+        job: { country: app.country, company: app.company },
+        born: fact('date_of_birth'),
+        grown: years !== null || !!fact('graduation_year') || !!fact('highest_degree'),
+        years,
+        applied: sent.map((x) => x.company).filter(Boolean),
+        employers: profile.employers,
+        name: fact('full_name') || [fact('first_name'), fact('last_name')].filter(Boolean).join(' '),
+        notice:
+          typeof notice === 'number'
+            ? notice
+            : notice
+              ? Number(notice[1]) * { d: 1, w: 7, m: 30 }[notice[2]![0]!.toLowerCase() as 'd' | 'w' | 'm']
+              : null,
+        today: clock.day,
+      },
     };
   }
 
   private async plan(ownerId: string, deviceId: string, id: string, page: ApplyPage): Promise<ApplyPlan> {
     const from = new Date();
     // 1. the job itself, read once
+    const posting = page.kind === 'form' ? await this.posting(ownerId, id, page.url) : '';
     let { app, blob } = await this.store.change(
       ownerId,
       id,
@@ -490,6 +542,7 @@ export class ApplyWork {
         this.held(a, deviceId);
         if (!b.job.read && page.text && !b.job.text.includes(page.text.slice(0, 400)))
           b.job.text = `${b.job.text}\n\n${page.text}`.trim().slice(0, 24_000);
+        if (posting && !b.job.read) b.job.text = `${posting}\n\n${b.job.text}`.slice(0, 24_000);
         if (/^(form|job)$/.test(page.kind) && (asksNoAi(page.text) || page.fields.some((f) => isPromise(f))))
           b.noAi = true;
         const sig = roundSig(page);
@@ -565,6 +618,39 @@ export class ApplyWork {
     return { pending: false, stop: null, fills };
   }
 
+  /** A bare Greenhouse form: its public posting, so the answers follow the job. Only the job's number is sent. */
+  private async posting(ownerId: string, id: string, url: string): Promise<string> {
+    const api = postingApi(url);
+    if (!api || (await this.store.read(ownerId, id)).blob.job.read) return '';
+    try {
+      const r = await fetch(api, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+      if (!r.ok) return '';
+      const j = z
+        .object({
+          title: z.string().default(''),
+          company_name: z.string().nullish(),
+          location: z.object({ name: z.string().nullish() }).nullish(),
+          content: z.string().default(''),
+        })
+        .parse(await r.json());
+      const plain = j.content
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&(amp;)?(nbsp|#160);/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&rsquo;/g, "'")
+        .replace(/\s+/g, ' ');
+      return `${j.title}${j.company_name ? ` at ${j.company_name}` : ''}\nLocation: ${j.location?.name ?? 'not said'}\n${plain}`.slice(
+        0,
+        16_000,
+      );
+    } catch {
+      return '';
+    }
+  }
+
   private async applied(ownerId: string, id: string, company: string, role: string): Promise<string | null> {
     if (!company || !role) return null;
     const rows = await this.db
@@ -608,6 +694,7 @@ export class ApplyWork {
       // a question the page no longer has, or that is answered there, is no question
       for (const k of Object.keys(b.open)) if (!here.get(k) || here.get(k)!.value) delete b.open[k];
       let more = false;
+      const pilot: NonNullable<ApplyGo['pilot']> = [];
       const looked = new Set(req.results.map((x) => x.key));
       for (const { key, f } of on) {
         if (!f.required && !f.value && looked.has(key) && b.answers[key]?.value && !OWN_BOX.test(f.type)) {
@@ -626,9 +713,17 @@ export class ApplyWork {
         const a = b.answers[key];
         // some pages take a file and draw a new, empty box
         if (a?.done && f.type === 'file') continue;
+        // the pilot saw it on the page, though the hand cannot read it there
+        if (a?.done && b.piloted?.includes(key)) continue;
         const tried = b.tries[key] ?? 0;
         if (b.round.n < MAX_ROUNDS && tried < 2 && (!a?.done || !looked.has(key))) {
           more = true;
+          continue;
+        }
+        // the page would not take it from the hand: once by looking, with mouse and keyboard
+        if (a?.value && !a.file && !b.piloted?.includes(key) && pilot.length < 6) {
+          b.piloted = [...(b.piloted ?? []), key];
+          pilot.push({ key, label: f.label, value: a.value });
           continue;
         }
         const legal = legalKind(f);
@@ -643,6 +738,8 @@ export class ApplyWork {
         };
       }
       if (more) return { set: { leaseUntil: this.until() }, out: { go: false, more: true, ask: false } };
+      if (pilot.length)
+        return { set: { leaseUntil: this.until() }, out: { go: false, more: true, pilot, ask: false } };
       const open = Object.values(b.open);
       if (!open.length)
         return { set: { leaseUntil: this.until() }, out: { go: true, more: false, ask: false } };
@@ -667,7 +764,7 @@ export class ApplyWork {
       };
     });
     if (r.out.ask) await this.needs(r.app);
-    return { go: r.out.go, more: r.out.more };
+    return { go: r.out.go, more: r.out.more, ...(r.out.pilot ? { pilot: r.out.pilot } : {}) };
   }
 
   /** The last page is reached: ready for me, or counting down to be sent by my rules. */
@@ -682,14 +779,23 @@ export class ApplyWork {
     const empty = keyed(req.page.fields).filter((x) => x.f.required && !x.f.value);
     const r = await this.store.change<{ auto: boolean; rules: string }>(ownerId, id, async (app, b) => {
       this.held(app, deviceId);
-      b.last = { sig: pageSig(req.page), submit: req.submit };
+      b.last = { sig: pageSig(req.page), submit: req.submit, guess: req.guess };
       b.edits = [];
+      const said = b.approved;
+      b.approved = null;
       const missing = empty.filter((x) => !(x.f.type === 'file' && b.answers[x.key]?.done));
       const { rules } = await this.rules(app, b, s);
-      const auto = !errors && !missing.length && !app.permitAt && mayAuto(rules, s);
+      // I (or my rules) said Submit already and the site refused it: what it marked is put right, so it goes again
+      const again = !!said && s.mode !== 'paused' && !!req.submit;
+      const auto = !errors && !missing.length && !app.permitAt && (again || mayAuto(rules, s));
+      const by = again ? said : ('rules' as const);
       logLine(
         b,
-        auto ? `Every rule passed; it is sent in ${s.waitSec} s` : 'Ready: it waits for your Submit',
+        auto
+          ? again
+            ? `The site’s complaint is put right; it is sent again in ${s.waitSec} s`
+            : `Every rule passed; it is sent in ${s.waitSec} s`
+          : 'Ready: it waits for your Submit',
       );
       return {
         set: {
@@ -701,7 +807,7 @@ export class ApplyWork {
               : app.permitAt
                 ? 'Submit was pressed once already: press it yourself in the tab'
                 : '',
-          sentBy: auto ? 'rules' : null,
+          sentBy: auto ? by : null,
           sendAt: auto ? new Date(this.now() + s.waitSec * 1000) : null,
           leaseBy: null,
           leaseUntil: null,
@@ -800,6 +906,23 @@ export class ApplyWork {
         };
       }
       b.says = req.says;
+      // still the form, with what is wrong shown on it: it was not taken, so nothing can be sent twice
+      if (!req.confirmed && req.refused && (b.refused ?? 0) < 2) {
+        b.refused = (b.refused ?? 0) + 1;
+        b.approved = app.sentBy ?? 'me';
+        b.round = { sig: '', n: 0 };
+        logLine(b, `The site did not take it: ${req.says || 'it marks something'}. It is put right`);
+        return {
+          set: {
+            ...free,
+            state: 'queued',
+            need: null,
+            permitAt: null,
+            reason: 'Putting right what the site marked',
+          },
+          out: '',
+        };
+      }
       if (!req.confirmed) {
         logLine(b, 'Submit was pressed; the site did not confirm');
         return {
@@ -841,13 +964,23 @@ export class ApplyWork {
       logLine(b, req.reason);
       const free = { leaseBy: null, leaseUntil: null, sendAt: null };
       if (req.skipped) return { set: { ...free, state: 'skipped', need: null, reason: req.reason } };
-      const need = app.permitAt && app.state === 'sending' ? 'unconfirmed' : (req.need ?? 'stuck');
+      const open = Object.values(b.open);
+      const asks = open.length > 0 && ['stuck', 'unknown'].includes(req.need ?? 'stuck');
+      const need =
+        app.permitAt && app.state === 'sending' ? 'unconfirmed' : asks ? 'question' : (req.need ?? 'stuck');
       return {
         set: {
           ...free,
           state: 'needs_me',
           need,
-          reason: need === 'unconfirmed' ? UNSURE : req.reason,
+          reason:
+            need === 'unconfirmed'
+              ? UNSURE
+              : asks
+                ? open.length === 1
+                  ? `“${cut(open[0]!.label, 120)}”`
+                  : `${open.length} questions`
+                : req.reason,
           stops: [...app.stops, need],
         },
       };
@@ -911,6 +1044,81 @@ export class ApplyWork {
   }
 
   // ------------------------------------------------------------------ a page nobody wrote a rule for
+
+  /** One look at the page, one step (the pilot). */
+  async step(ownerId: string, deviceId: string, id: string, req: ApplyStepRequest): Promise<ApplyStep> {
+    const { app } = await this.store.read(ownerId, id);
+    this.held(app, deviceId, ['filling', 'sending']);
+    if (app.state === 'filling')
+      await this.db
+        .update(applyApplications)
+        .set({ leaseUntil: this.until() })
+        .where(and(eq(applyApplications.id, id), eq(applyApplications.ownerId, ownerId)));
+    return this.think(`${id}|step|${req.turn}`, () => this.pilot(ownerId, app, req));
+  }
+  private async pilot(ownerId: string, app: App, req: ApplyStepRequest): Promise<ApplyStep> {
+    const from = new Date();
+    const { blob } = await this.store.read(ownerId, app.id);
+    const c = await this.context(ownerId, app, blob);
+    let r: Step;
+    try {
+      // a busy model is asked once more: giving up costs far more than a second look
+      const l = await look(this.ai, ownerId, req, app).catch((e: Error) => {
+        if (/^Ai(Paused|Off)$/.test(e.constructor.name)) throw e;
+        this.log.warn(`pilot, again: ${e.name} ${e.message.slice(0, 200)}`);
+        return look(this.ai, ownerId, req, app);
+      });
+      r = await allow(l, req, c.settings, async (question, type, options) => {
+        const f = {
+          id: 'pilot',
+          label: question.slice(0, 600),
+          type,
+          widget: type === 'text' ? 'text' : 'native',
+          options,
+          required: true,
+          invalid: false,
+          max: 0,
+          value: '',
+        };
+        const got = await this.resolver.resolve(c, [f]);
+        const [key, a] = Object.entries(got.answers)[0] ?? [];
+        if (!key || !a?.value || a.file) {
+          // told apart from being stuck: this one waits for my answer
+          if (Object.keys(got.open).length)
+            await this.store.change(ownerId, app.id, (_x, b) => {
+              Object.assign(b.open, got.open);
+              return {};
+            });
+          return null;
+        }
+        await this.store.change(ownerId, app.id, (_x, b) => {
+          b.answers[key] = { ...a, done: true };
+          b.piloted = [...new Set([...(b.piloted ?? []), key])];
+          delete b.open[key];
+          return {};
+        });
+        return a.value;
+      });
+      if (l.see && !['wait', 'scroll'].includes(r.act))
+        await this.store.change(ownerId, app.id, (_x, b) => {
+          const did =
+            r.act === 'press' || r.act === 'type' || r.act === 'send'
+              ? `${r.act} “${cut(req.things.find((t) => t.n === (r as { n: number }).n)?.text ?? '', 50)}”`
+              : r.act === 'no'
+                ? `not done: ${r.why}`
+                : r.act;
+          logLine(b, `Looked at the page (${cut(l.see, 120)}): ${did}`);
+          return {};
+        });
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      this.log.warn(`pilot: ${(e as Error).name} ${(e as Error).message.slice(0, 200)}`);
+      r = { pending: false, act: 'stuck', why: 'AI could not look at the page just now' };
+    }
+    const cost = await this.ai.cost(ownerId, 'apply.', from);
+    if (cost) await this.store.change(ownerId, app.id, (a) => ({ set: { aiUsd: a.aiUsd + cost } }));
+    return r;
+  }
 
   async way(ownerId: string, deviceId: string, id: string, page: ApplyPage): Promise<ApplyWay> {
     const { app } = await this.store.read(ownerId, id);

@@ -172,7 +172,8 @@ export function readProfile(md: string): ReadProfile {
       .split('\n')
       .map((l) => l.trim())
       .find((l) => /^\*\*[^:]+\*\*$/.test(l));
-    if (first) add('university', 'University', 'education', plain(first));
+    const named = /\*\*(?:university|college|school|institut\w*)[^:*]*:\*\*\s*(.+)/i.exec(edu.text)?.[1];
+    if (first ?? named) add('university', 'University', 'education', plain((first ?? named)!));
     const deg = /\*\*Degree[^:*]*:\*\*\s*(.+)/i.exec(edu.text)?.[1];
     if (deg) {
       const d = plain(deg);

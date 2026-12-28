@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { ApplyField, ApplyQuestionView, ApplyScope, ApplySettings, FillFact } from '@orvyn/contracts';
 import {
+  aboutMe,
   asksMyself,
   answerKey,
   bestOption,
@@ -8,12 +9,20 @@ import {
   choose,
   claimsNever,
   declineIn,
+  degreeWords,
   factKeyFor,
   fieldKey,
   forWriting,
   groundProblems,
   isLong,
   isPromise,
+  aboutRight,
+  datePart,
+  lastJob,
+  type Life,
+  obvious,
+  onlyMe,
+  sayIn,
   type Known,
   legalKind,
   norm,
@@ -30,6 +39,18 @@ import {
 import { z } from 'zod';
 import { AiBadAnswer, AiOff, AiPaused, AiService, ModelHttpError } from '../ai/ai.service';
 import type { Ans, App, Blob, Learned, Profile } from './apply.store';
+
+/** Details with one true value: "N/A" or a guess in the address helps nobody. Asked once, then kept. */
+const mineToTell = (label: string) =>
+  /^(address_line1|postal_code|date_of_birth|nationality|phone|email)$/.test(factKeyFor(label) ?? '');
+/** "+91" of "+91 98…": lists of country codes often show only that. */
+const dialOf = (phone = '') => /^\+\d{1,3}(?=[\s(-])/.exec(phone.trim())?.slice(0, 1);
+const JOB_BOX = /^\W*(current |most recent )?(company|employer|title|job title)( name)?\W*$/i;
+const SCHOOL_BOX = /^\W*(school|university|college|degree|discipline|field of study)( name)?\W*$/i;
+const MONTHS = 'January February March April May June July August September October November December'.split(
+  ' ',
+);
+const NOTHING = /^(n ?\/? ?a|not applicable|none|-+)\.?$/i;
 
 /** Questions whose answer is a fact about me that only I know: AI may find an earlier answer, never make one up. */
 const ONLY_ME =
@@ -68,6 +89,8 @@ export interface Ctx {
   sections: Section[];
   facts: FillFact[];
   bank: Learned[];
+  /** what the rules need to answer the obvious */
+  life: Life;
 }
 export interface Resolved {
   answers: Record<string, Ans>;
@@ -102,6 +125,20 @@ const Wrote = z.object({
     )
     .max(60),
 });
+const Sure = z.object({
+  items: z
+    .array(
+      z.object({
+        i: z.number().int(),
+        kind: z.enum(['would', 'fact', 'tie', 'skill', 'none', 'ask']).catch('ask'),
+        answer: z
+          .union([z.string(), z.number(), z.array(z.string())])
+          .nullish()
+          .transform((v) => (Array.isArray(v) ? v.join(' | ') : String(v ?? ''))),
+      }),
+    )
+    .max(60),
+});
 export const JobRead = z.object({
   company: z.string().max(200).default(''),
   role: z.string().max(200).default(''),
@@ -118,6 +155,11 @@ interface Item {
   f: ApplyField;
   options: string[];
 }
+/** A language of people that the profile does not name; English is what the profile is written in. */
+const TONGUE =
+  /\b(dutch|german|french|spanish|italian|portuguese|japanese|mandarin|chinese|cantonese|korean|arabic|russian|polish|swedish|danish|norwegian|finnish|turkish|hebrew|thai|vietnamese|indonesian|malay|hindi|tamil|telugu|kannada|marathi|bengali|gujarati|punjabi|malayalam|urdu)\b/gi;
+const foreignTongue = (said: string, mine: string) =>
+  (said.match(TONGUE) ?? []).some((t) => !new RegExp(`\\b${t}\\b`, 'i').test(mine));
 const HEARD = [
   'Career Site',
   'Careers page',
@@ -181,6 +223,22 @@ needs is [] when the page is only a form and does not describe the job; what the
     );
   }
 
+  /** A month or a year of the job or the school the fields above it are about; null = the profile does not say. */
+  private partOf(c: Ctx, p: { end: boolean; year: boolean }, above: string[]): string | null {
+    const near = above.reverse().find((l) => JOB_BOX.test(l) || SCHOOL_BOX.test(l)) ?? '';
+    if (JOB_BOX.test(near)) {
+      const j = lastJob(c.sections);
+      if (!j) return null;
+      const [m, y] = p.end
+        ? // it goes on: until now
+          (j.to ?? [MONTHS[Number(c.life.today.slice(5, 7)) - 1]!, c.life.today.slice(0, 4)])
+        : j.from;
+      return (p.year ? y : m) || null;
+    }
+    const left = c.facts.find((f) => f.key === 'graduation_year')?.value;
+    return p.end && p.year ? (/\b(19|20)\d\d\b/.exec(left ?? '')?.[0] ?? null) : null;
+  }
+
   known(c: Ctx): Known {
     return {
       facts: Object.fromEntries(c.facts.map((f) => [f.key, f.value])),
@@ -236,7 +294,7 @@ needs is [] when the page is only a form and does not describe the job; what the
       };
     };
 
-    for (const { key, f: raw, dup } of all) {
+    for (const [at, { key, f: raw, dup }] of all.entries()) {
       const before = c.blob.answers[key];
       const options = raw.options.length ? raw.options : (c.blob.options[key] ?? []);
       const f = { ...raw, options };
@@ -281,19 +339,39 @@ needs is [] when the page is only a form and does not describe the job; what the
           );
         continue;
       }
-      const legal = legalKind(f);
+      // "Start date month": of my job or of my school, whichever is asked for right above
+      const part = datePart(f.label);
+      if (part && !f.value) {
+        const said = this.partOf(
+          c,
+          part,
+          all.slice(0, at).map((x) => x.f.label),
+        );
+        if (said) give({ value: said, source: 'fact', from: 'The dates in your profile' });
+        else if (f.required) ask(key, f, options, 'Your profile does not say this date');
+        continue;
+      }
+      // what only I may say is never settled by a standing answer; a question about me is no agreement
+      const sure = c.settings.obvious === 'answer';
+      const mine = onlyMe(f.label);
+      const legal = mine || aboutMe(f.label) ? null : legalKind(f);
       if (legal) {
-        const mine = c.settings.legal[legal] === 'agree';
+        const agreed = c.settings.legal[legal] === 'agree';
         const yes = f.type === 'checkbox' ? 'yes' : yesIn(options);
         if (f.value) continue;
-        if (mine && yes && (f.required || legal !== 'marketing'))
+        // a list that was not opened yet: its choices are read first
+        if (agreed && !yes && f.type === 'select' && !options.length && !(key in c.blob.options)) {
+          out.look.push(key);
+          continue;
+        }
+        if (agreed && yes && (f.required || legal !== 'marketing'))
           give({ value: yes, source: 'pref', from: `Your standing answer: ${legal}` });
         else if (f.required)
           ask(
             key,
             f,
             options,
-            mine ? 'It is not plain which choice agrees' : 'A legal agreement you answer yourself',
+            agreed ? 'It is not plain which choice agrees' : 'A legal agreement you answer yourself',
             legal,
           );
         continue;
@@ -311,7 +389,13 @@ needs is [] when the page is only a form and does not describe the job; what the
           also:
             /hear|learn|find|to know|source|referral/i.test(f.label) && by.value === c.profile.prefs.heard
               ? HEARD
-              : undefined,
+              : factKeyFor(f.label) === 'phone_country'
+                ? dialOf(known.facts.phone)
+                : factKeyFor(f.label) === 'highest_degree'
+                  ? degreeWords(by.value)
+                  : factKeyFor(f.label) === 'university'
+                    ? ['Other', 'Not listed', 'Other - School Not Listed']
+                    : undefined,
           from: by.from,
           hint: ['city', 'university', 'state'].includes(factKeyFor(f.label) ?? '')
             ? [known.facts.state, known.facts.country].filter(Boolean).join('|')
@@ -346,6 +430,12 @@ needs is [] when the page is only a form and does not describe the job; what the
         if (f.required) give({ value: f.value, source: 'page', from: 'It was already there', done: true });
         continue;
       }
+      // 4. what anybody who wants this job would say
+      const o = sure && !mine && (f.required || f.type !== 'checkbox') ? obvious(f, c.life) : null;
+      if (o) {
+        give({ value: o.value, source: 'assumed', from: o.from });
+        continue;
+      }
       if (by && 'ask' in by) {
         ask(key, f, options, by.ask);
         continue;
@@ -355,22 +445,26 @@ needs is [] when the page is only a form and does not describe the job; what the
     }
     if (!left.length) return out;
 
-    // 4. the same question in other words: AI sees labels and names, never a value
+    // 5. the same question in other words: AI sees labels and names, never a value
     const rest = await this.match(c, left, out, base);
-    // 5. an answer written or chosen for this job
+    // 6. an answer written or chosen for this job
     const writes = c.settings.aiWrites === 'always' && !c.blob.noAi && c.sections.length > 0;
     const may = writes
       ? rest.filter(
           (x) =>
             !ONLY_ME.test(x.f.label) &&
             !asksMyself(x.f.label) &&
+            !mineToTell(x.f.label) &&
+            !aboutRight({ label: x.f.label, options: x.options }) &&
             x.f.type !== 'number' &&
             x.f.type !== 'date',
         )
       : [];
     const wrote = may.length ? await this.write(c, may) : {};
+    const still: { x: Item; why?: string }[] = [];
     for (const x of rest) {
       const w = wrote[x.key];
+      if (w && 'value' in w && !x.f.required && NOTHING.test(w.value.trim())) continue; // empty says it better
       if (w && 'value' in w)
         out.answers[x.key] = {
           key: x.key,
@@ -381,22 +475,189 @@ needs is [] when the page is only a form and does not describe the job; what the
           ai: x.options.length ? 'picked' : 'wrote',
           refs: w.refs,
         };
-      else if (x.f.required)
+      else if (x.f.required) still.push({ x, why: w?.why });
+    }
+    // 7. what is left and must be answered: the sensible answer, marked as assumed; me only for what nobody else can know
+    const can =
+      c.settings.obvious === 'answer' && !c.blob.noAi
+        ? still
+            .map((s) => s.x)
+            .filter(
+              (x) =>
+                !onlyMe(x.f.label) &&
+                !mineToTell(x.f.label) &&
+                !aboutRight({ label: x.f.label, options: x.options }) &&
+                !asksMyself(x.f.label) &&
+                !isPromise(x.f),
+            )
+        : [];
+    const sure = can.length ? await this.assume(c, can) : {};
+    for (const { x, why } of still) {
+      const a = sure[x.key];
+      if (a)
+        out.answers[x.key] = {
+          key: x.key,
+          ...base(x.f, x.options),
+          value: a.value,
+          source: 'assumed',
+          from: a.from,
+          ai: x.options.length || !isLong(x.f) ? 'picked' : 'wrote',
+        };
+      else
         ask(
           x.key,
           x.f,
           x.options,
-          w?.why ??
+          why ??
             (c.blob.noAi
               ? 'This form does not want AI, so nothing is drafted'
               : asksMyself(x.f.label)
                 ? 'They ask you to write this one yourself, so nothing is drafted'
-                : ONLY_ME.test(x.f.label)
+                : ONLY_ME.test(x.f.label) ||
+                    onlyMe(x.f.label) ||
+                    mineToTell(x.f.label) ||
+                    aboutRight({ label: x.f.label, options: x.options })
                   ? 'Only you know this; you are asked once'
                   : 'Nothing in your profile answers this'),
         );
     }
     return out;
+  }
+
+  /**
+   * Required questions the profile does not answer outright: what would a serious candidate say? AI proposes, code refuses
+   * what would claim a skill, a right or a number that is not mine.
+   */
+  private async assume(c: Ctx, items: Item[]): Promise<Record<string, { value: string; from: string }>> {
+    const out: Record<string, { value: string; from: string }> = {};
+    const l = c.life;
+    const facts = c.facts
+      .filter((f) => /city|state|country|degree|field|university|graduation|current_|gpa|notice/i.test(f.key))
+      .map((f) => `${f.label}: ${f.value}`);
+    const sections = relevant(c.sections, items.map((x) => x.f.label).join('\n'), 9000);
+    const r = await this.ask(() =>
+      this.ai.complete({
+        ownerId: c.ownerId,
+        task: 'apply.sure',
+        system: `A person applies for a job and WANTS it. These required questions have no ready answer. Give the answer a serious, honest candidate
+would give, so that the person need not be asked. For each: {"i","kind","answer"}.
+kind "would": willingness, consent, preference, availability, how they feel about the role: the answer that keeps them in the running.
+kind "tie": a rare personal circumstance (relatives there, conflicts, restrictions, earlier contact): the usual answer, "No" or none.
+kind "fact": settled by the PERSON part or simple sums from it. Years with one skill: count only the time the PERSON shows it was used, 0 when it is
+not shown. Where they live, whether they may work somewhere: only what PERSON says; in a country that is not theirs they need sponsorship.
+kind "skill": do they have a skill, language, certificate or kind of experience: "Yes" only when PERSON shows exactly that, else the honest "No", the
+lowest level, or the "none" choice.
+kind "none": the question does not apply to them: "N/A", "None", "Other" or "Prefer not to say", whichever fits.
+kind "ask": ONLY a private number, date, document or event that nobody could work out (today's pay, an ID number, a manager's phone). Nothing else.
+With "options": the answer is exactly one of them, word for word (type "multi": a list of them). type "number": digits only.
+Text answers are short, plain, first person, true to PERSON. Answer {"items":[…]}.`,
+        data: [
+          {
+            type: 'text',
+            text: `JOB: ${c.app.role} at ${c.app.company}${c.app.location ? `, ${c.app.location}` : ''}${c.app.country ? ` (${c.app.country})` : ''}\n${c.blob.job.text.slice(0, 4000)}`,
+          },
+          {
+            type: 'text',
+            text: `PERSON\nToday: ${l.today}\nLives in: ${l.home || 'not said'}\nMay work without a sponsor in: ${(l.lands.length ? l.lands : [l.home]).join(', ') || 'not said'}\nYears worked: ${l.years ?? 'not said'}\nCan start in: ${l.notice === null ? 'about 30' : l.notice} days\nRelocating: ${c.profile.prefs.relocate || 'yes'}\nWay of working: ${c.profile.prefs.workMode || 'any'}\n${facts.join('\n')}\n\n${sections.map((s) => `${s.title}\n${forWriting(s.text).slice(0, 2500)}`).join('\n\n')}`,
+          },
+          {
+            type: 'text',
+            text: `QUESTIONS\n${JSON.stringify(items.map((x, i) => ({ i, question: x.f.label, type: x.f.type, ...(x.options.length ? { options: x.options.slice(0, 80) } : {}), ...(x.f.max ? { max: x.f.max } : {}) })))}`,
+          },
+        ],
+        schema: Sure,
+        maxTokens: Math.min(4000, 400 + items.length * 150),
+        cache: false,
+      }),
+    );
+    const ground = {
+      mine: [
+        ...c.sections.filter((s) => !s.careful).map((s) => `${s.title}\n${s.text}`),
+        ...c.facts.map((f) => f.value),
+        ...c.bank.map((b) => b.a),
+        `${l.years ?? ''} ${l.today}`,
+      ].join('\n'),
+      job: c.blob.job.text,
+      company: c.app.company,
+      role: c.app.role,
+    };
+    for (const a of r?.items ?? []) {
+      const x = items[a.i];
+      if (!x || out[x.key] || a.kind === 'ask' || !a.answer.trim()) continue;
+      const v = this.sane(x, a.kind, a.answer.trim(), ground, c.profile.never, l);
+      if (v) out[x.key] = v;
+    }
+    return out;
+  }
+
+  private sane(
+    x: Item,
+    kind: z.infer<typeof Sure>['items'][number]['kind'],
+    answer: string,
+    ground: Parameters<typeof groundProblems>[1],
+    never: string[],
+    life: Life,
+  ): { value: string; from: string } | null {
+    const from =
+      kind === 'would'
+        ? 'Assumed: you want this job'
+        : kind === 'tie'
+          ? 'Assumed: the usual answer'
+          : kind === 'none'
+            ? 'Assumed: it does not apply to you'
+            : 'Assumed from your profile';
+    const label = x.f.label;
+    /** a claim about what I can do, whatever AI called it */
+    const claims = (said: string) =>
+      foreignTongue(said, ground.mine) ||
+      [
+        ...claimsNever(said, never),
+        ...groundProblems(said, { ...ground, job: `${ground.job}\n${label}` }),
+      ].some((p) => !p.startsWith('“'));
+    const skill =
+      kind === 'skill' ||
+      (/experience|fluen|proficien|knowledge|familiar|certif|skill|speak|licen[sc]e/i.test(label) &&
+        kind !== 'none');
+    if (x.options.length) {
+      const picks = (x.f.type === 'multi' ? answer.split(' | ') : [answer]).map((a) =>
+        bestOption(a, x.options),
+      );
+      if (!picks.length || picks.some((p) => !p)) return null;
+      const value = picks.join(' | ');
+      if (
+        skill &&
+        // the lowest step of a scale that has no "none" claims nothing
+        !/^(no|none|never|other|not)\b|\b(beginner|basic|novice|elementary proficiency|no knowledge)\b/i.test(
+          value,
+        ) &&
+        claims(`I ${/^yes\b/i.test(value) ? label : value}`)
+      ) {
+        const no = sayIn({ type: x.f.type, options: x.options }, false);
+        return no ? { value: no, from: 'Your profile does not show it' } : null;
+      }
+      return { value, from };
+    }
+    if (x.f.type === 'checkbox')
+      return /^(yes|true)$/i.test(answer) && !skill ? { value: 'yes', from } : null;
+    if (x.f.type === 'date') return /^\d{4}-\d\d-\d\d$/.test(answer) ? { value: answer, from } : null;
+    const years = /years?/i.test(label);
+    if (x.f.type === 'number' || (years && /^\d+(\.\d+)?\D{0,8}$/.test(answer))) {
+      const n = Number(/\d+(\.\d+)?/.exec(answer)?.[0] ?? NaN);
+      if (Number.isNaN(n)) return null;
+      // never more years with one thing than there are years at work; no other number is made up
+      if (years && claims(`I used ${label}`)) return { value: '0', from: 'Your profile does not show it' };
+      if (years)
+        return {
+          value: String(Math.min(n, Math.round(life.years ?? 0))),
+          from: 'Counted from your work dates',
+        };
+      return n === 0 || new RegExp(`\\b${n}\\b`).test(ground.mine) ? { value: String(n), from } : null;
+    }
+    const value = answer.replace(/\s*—\s*/g, ', ');
+    if (x.f.max && value.length > x.f.max) return null;
+    return claims(value) || /as an ai\b|language model|\[(your|name|insert)/i.test(value)
+      ? null
+      : { value, from };
   }
 
   private exact(c: Ctx, f: ApplyField): { value: string; row: Learned } | null {
@@ -571,7 +832,7 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
     let ask = items;
     let notes = '';
     let by = task;
-    for (let round = 0; round < 2 && ask.length; round++) {
+    for (let round = 0; round < 3 && ask.length; round++) {
       const run = (by: typeof task) =>
         this.ask(() =>
           this.ai.complete({
@@ -608,14 +869,15 @@ ${c.profile.prefs.voice ? `How the person likes to sound: ${c.profile.prefs.voic
           out[x.key] = { value: v.value, refs: refs.map((id) => sections.find((s) => s.id === id)!.title) };
         else {
           out[x.key] = { why: v.why };
-          if (v.retry) {
+          // a required box in words must be filled: once more, closer to what the profile says
+          if (v.retry || (x.f.required && isLong(x.f) && round === 0)) {
             bad.push(`Question ${again.length}: ${v.why}`);
             again.push(x);
           }
         }
       });
       ask = again;
-      notes = `\n\nYour earlier answers were refused by a check. Write them again without these:\n${bad.join('\n')}`;
+      notes = `\n\nYour earlier answers were refused by a check. Write them again without these:\n${bad.join('\n')}${round ? '\nThis is the last try: use only sentences the PROFILE itself supports word for word, with no number or name that is not in it. A required question is never left empty: say the closest true thing.' : ''}`;
     }
     return out;
   }

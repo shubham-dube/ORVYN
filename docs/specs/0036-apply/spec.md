@@ -99,7 +99,8 @@ and goes to `needs_me`. It never loops.
 4. **AI match**: sees the label, the options and the _names_ of my facts, not their values (as Magic fill does today).
 5. **AI answer**, written for this job: it reads the job description, finds what they want, and picks the parts of my
    profile that show it best.
-6. **Ask me.** Once. The answer goes to the bank.
+6. **What anybody who wants this job would say** ("Obvious answers", below).
+7. **Ask me.** Once, and only for a fact nobody but me can know. The answer goes to the bank.
 
 **An AI answer argues my case; it does not change my facts.** Every claim points at the line of my profile it came from,
 and code refuses a number, employer, date or skill that is not there. An answer that would need one becomes a question.
@@ -109,11 +110,31 @@ everywhere; an answer about one employer ("Why us?", "worked here before?") is a
 When I change an AI answer, the change is kept as an example of how I want to sound. One place shows, edits and deletes
 all of it.
 
-**Always mine:** arbitration, background checks and non-competes, unless I set a standing answer per kind; and anything
-without a source.
+### Obvious answers (the founder, 2026-12-28)
+
+Applying already says a lot. ORVYN answers these by itself, marks each one **Assumed**, and I can change it on the application,
+which teaches it for next time. A preference or an earlier answer of mine always goes first. One switch in Settings turns it
+off ("Ask me").
+
+| Kind                                                                                                             | Answer                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Willing: on-site, hybrid, relocate, travel, shifts, start, the pay range shown                                   | Yes                                                                                                                 |
+| 18 or over                                                                                                       | Yes, from my date of birth or my degree                                                                             |
+| May I work there, do I need sponsorship                                                                          | From my countries, else the country I live in: my own country yes / no; another country no / yes. Never a false yes |
+| Consent the application needs: privacy, terms, true information, background check, being contacted               | Yes                                                                                                                 |
+| Rare ties: relatives there, worked or applied there before, a non-compete, a conflict of interest, public office | No, after a look at my work history and what I sent                                                                 |
+| Years of experience                                                                                              | Counted from the dates in my profile; for one skill never more than that                                            |
+| "If yes, explain", a referrer's name                                                                             | "N/A", or left empty                                                                                                |
+| Do you have skill X, and my profile does not show it                                                             | No. A skill is never claimed because the job wants it                                                               |
+
+**Still asked, once:** a number or a document only I have (today's pay, an ID number), a criminal record, a waiver of the right
+to go to court (arbitration), and a promise that no AI helped. Everything else is answered.
 
 A form may ask me to promise that the words are my own, or that no AI was used (Canonical does). That promise is never
 given for me, and nothing is drafted on that form. One question that says "write it yourself" is left to me on its own.
+
+A required question in words always gets an answer: when two tries are refused by the checks, the third is written only from what
+the profile says, plainly.
 
 An answer never opens with what I lack. An optional question my profile has no good answer to stays empty, and "Yes" to "Have
 you done …?" is chosen only when that very thing is written in my profile. When the better writer is busy, the other one
@@ -132,10 +153,40 @@ Each step is tried only if the read-back shows the one before did not work:
    debugging" bar while it is on.
 4. `needs_me`.
 
-A page nobody wrote a rule for: AI sees the words of its visible buttons and may choose **one number** as "opens the form" or
-"goes on". Code refuses a choice whose words could send, buy, delete or sign out. No screenshots are taken.
-
 Resumes are put into the file field from the server's copy; the choice of resume follows my rules per role.
+
+## The pilot: any site, by looking (2026-12-28)
+
+The hand reads a page by its structure, which is quick and nearly free. Where that is not enough, on any site, the **pilot** takes
+over for that step, the way a person would: it looks at the page, and uses the mouse and the keyboard.
+
+- **It sees** a picture of the tab and a numbered list of everything that can be pressed or typed in, whatever it is made of
+  (a `div`, an icon, inside an embedded frame or a closed part of the page).
+- **It answers with one step:** press number _n_, type the answer to question _q_ in _n_, scroll, wait, "this one sends it",
+  "it is sent", "the job is closed", or "only a person can go on". It looks again after each step. At most 12 steps on one page and
+  40 for one application.
+- **The mouse and keyboard are real** (`chrome.debugger`, my own build): the pointer goes to the middle of the thing, code checks
+  that it is that thing which lies there, and presses. In the build without that permission it presses by script.
+- **Code stays in charge.** The pilot names a question; the resolver above gives the answer. A press on words that could send, buy,
+  delete or sign out is refused. "This one sends it" only marks the button; pressing it takes the permit, like any Submit.
+- **No picture is taken** of a page with a password or one-time-code box. A picture is used for that one step and not kept.
+
+**When it is called:** no way on is found (Next, Submit, Apply); Next does nothing; a control does not take its answer after both
+tries; Submit stays off; a page of no known kind; after Submit, to see whether the site took it.
+
+**Finding Submit.** Not by one word: every button is scored by its words (in the languages of the sites I use), its type, whether
+it belongs to the form that was filled and where it stands. The same button twice, at the top and the foot, is one Submit. When
+two different ones are left, or none, the pilot decides.
+
+**Being stuck is not a question for me.** In order: the pilot; the page loaded again; the link opened again from the start. Each
+is tried once per application. Only then does it say what it needs. If the site refuses an application after Submit and shows why, that is
+fixed and sent again under a new permit, twice at most; a Submit whose result is unclear is never pressed again.
+
+**A check that a human is here** (Turnstile, hCaptcha) is mine alone. When everything is filled in and only that check keeps Submit
+off, ORVYN waits a moment for it to pass by itself, then says so in those words, and goes on after I clicked it.
+
+**The strong model has a small daily limit.** When it is used up, the cheap one answers under the same checks, so a limit never
+turns into questions for me (ADR-0030).
 
 ## My details: the master .md
 
@@ -184,7 +235,7 @@ switch, off.
 
 **The one way to send.** The server gives a permit for one application and one page, valid once and for two minutes. Only
 the send command takes it; every other click still refuses a Submit. AI has neither. If the site does not confirm, it asks
-me and **never presses twice**.
+me and **never presses twice** (a site that visibly refused it is the one exception, see the pilot).
 
 **I always know what was written.** Each application, sent or not, keeps every question, its answer, its source, and AI's
 answers marked, with the page as it was sent. A daily summary lists what went out.
@@ -193,14 +244,14 @@ answers marked, with the page as it was sent. A daily summary lists what went ou
 
 All in one screen, web and phone, and in force from the next page filled:
 
-| Group   | Settings                                                                                           |
-| ------- | -------------------------------------------------------------------------------------------------- |
-| Submit  | Mode, wait before sending, AI answers allowed, trust number, on or off per platform                |
-| Answers | AI writes: _always_, _only when asked_, _never_; tone and length; standing answers for legal kinds |
-| Asking  | Ask before opening the tab again, or keep going with other links; which device is told             |
-| Pace    | Per day, per employer, my hours, tabs at once, LinkedIn per day                                    |
-| Account | New accounts always or ask                                                                         |
-| Resume  | Which one for which role                                                                           |
+| Group   | Settings                                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Submit  | Mode, wait before sending, AI answers allowed, trust number, on or off per platform                                                       |
+| Answers | AI writes: _always_, _only when asked_, _never_; tone and length; obvious answers: _answer_ or _ask me_; standing answers for legal kinds |
+| Asking  | Ask before opening the tab again, or keep going with other links; which device is told                                                    |
+| Pace    | Per day, per employer, my hours, tabs at once, LinkedIn per day                                                                           |
+| Account | New accounts always or ask                                                                                                                |
+| Resume  | Which one for which role                                                                                                                  |
 
 ## Measuring
 
@@ -306,6 +357,10 @@ drawn and approved before they are built.
 - [x] AC11 An interview mail is matched to its application and told once; a time that is not in the mail is never shown (test).
 - [x] AC12 A mail's text cannot make ORVYN do anything (test).
 
+- [x] AC13 The pilot never presses a button that could send, and no picture is taken while a password or code box is shown (test).
+- [x] AC14 A form whose Submit is a `div`, is there twice, or is inside a closed part of the page reaches `ready` (test).
+- [x] AC15 Each kind of obvious answer is given, marked, and can be turned off; a skill my profile lacks is never claimed (test).
+
 AC1 and AC7 wait for my own links. AC7's number is a target. Tests: `packages/apply/test`, `apps/api/test/apply.test.ts`,
 `apps/extension/test/apply.test.ts`, `apps/web/e2e/apply.spec.ts` and `zzzz-apply.spec.ts`, `apps/mobile/test/apply_test.dart`.
 
@@ -345,4 +400,6 @@ The founder ran it in their own Chrome: it worked, and stopped for questions the
   shows me what it wrote.
 - **Q7** The extension of step 0 is a prototype; the real one is designed properly.
 - **Q8** Mail (2026-12-25): it also checks my mail for interviews and the rest, carefully.
+- **Q10** (2026-12-28) It must work on any site, use the mouse, the keyboard and a picture of the page where needed, get itself
+  unstuck, and answer by itself what must be true of anyone who wants the job.
 - **Q9** The screens (canvas "ORVYN Apply") are approved, 2026-12-25; long AI answers wait to be read by default.

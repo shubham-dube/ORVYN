@@ -32,9 +32,14 @@ export class FakeModel implements Model {
             ? libraryRead(text, o.parts)
             : o.task === 'apply.answer' || o.task === 'apply.pick'
               ? applyWrite(text)
-              : o.task === 'mail.task'
-                ? { title: (/^Subject: (.*)$/m.exec(text)?.[1] ?? 'Mail').slice(0, 80), dueDate: null }
-                : { ok: true };
+              : o.task === 'apply.step'
+                ? applyStep(
+                    text,
+                    o.parts.some((p) => p.type === 'image'),
+                  )
+                : o.task === 'mail.task'
+                  ? { title: (/^Subject: (.*)$/m.exec(text)?.[1] ?? 'Mail').slice(0, 80), dueDate: null }
+                  : { ok: true };
     return {
       text: typeof answer === 'string' ? answer : JSON.stringify(answer),
       inputTokens: Math.ceil(text.length / 4),
@@ -44,6 +49,21 @@ export class FakeModel implements Model {
   }
 }
 
+/** The pilot (spec 0036): what it looks for on the made-up pages carries ▶. */
+function applyStep(text: string, picture: boolean): unknown {
+  const drop = /^(\d+): \S+ "Drop or select a file/m.exec(text)?.[1];
+  if (drop && /^GOAL: The questions/.test(text))
+    return { see: 'an upload area', act: 'press', n: Number(drop) };
+  const n = /^(\d+): [^\n]*(?:▶|Submit application"$)/m.exec(text)?.[1];
+  if (/^GOAL: Submit was pressed/.test(text)) return { see: 'still working', act: 'wait' };
+  if (!n || /^GOAL: Put THE ANSWER/.test(text))
+    return { see: 'nothing I know', act: 'stuck', why: 'no way on' };
+  return {
+    see: `a way on, ${picture ? 'with' : 'without'} a picture`,
+    act: /^GOAL: Get from/.test(text) ? 'press' : 'send',
+    n: Number(n),
+  };
+}
 /** An application's words: the first thing done that the profile names, or nothing (spec 0036). */
 function applyWrite(text: string): unknown {
   const did = /^\[(s\d+)\][^\n]*\n(?:(?!\[s\d).*\n)*?\s*- (.+)$/m.exec(text);

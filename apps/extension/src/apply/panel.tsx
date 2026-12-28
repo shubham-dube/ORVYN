@@ -30,11 +30,14 @@ export function ApplyTab() {
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [old, setOld] = useState(false);
   const id = pick ?? p?.here ?? null;
 
   const load = useCallback(async () => {
     try {
-      const next = await get<ApplyPanel>({ type: 'apply' });
+      const next = await get<ApplyPanel | undefined>({ type: 'apply' });
+      // new files were put in the folder while Chrome still runs the old background, which knows no Apply
+      if (!next) return setOld(true);
       setP(next);
       const on = pick ?? next.here;
       setV(on ? await get<ApplyView>({ type: 'applyView', id: on }) : null);
@@ -69,6 +72,15 @@ export function ApplyTab() {
         : `${r.added} added${r.already ? `, ${r.already} already there` : ''}`;
     });
 
+  if (old)
+    return (
+      <Card label="Apply">
+        <p className="mb-3 text-callout">
+          ORVYN has new files, but Chrome still runs the older version. Reload it, then open ORVYN again.
+        </p>
+        <Btn onClick={() => chrome.runtime.reload()}>Reload ORVYN</Btn>
+      </Card>
+    );
   if (!p)
     return error ? (
       <Card label="Apply">

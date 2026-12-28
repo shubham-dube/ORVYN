@@ -87,6 +87,61 @@ ${['Yes', 'No'].map((o) => `<button type=button aria-pressed=false onclick="setT
 for(const d of dr.children)d.onmousedown=()=>{kept=loc.value=d.textContent;dr.innerHTML=''}},300));loc.addEventListener('blur',()=>setTimeout(()=>{if(loc.value!==kept)loc.value=kept},50));</script>`,
     '<button>Submit application</button>',
   ),
+  // a job page with a chat's hidden upload box: "Apply now" opens the form, it does not send one
+  '/chatty': `<!doctype html><title>Job</title><h1>Engineer</h1><p>We build.</p><input type=file style="display:none"><button onclick="location='/plain?from=chatty'">APPLY NOW</button>`,
+  // one big box with a heading; each label is only words before its field. Submit wakes up on real keys, and the upload
+  // area has no file box until it is pressed
+  '/stiff': `<!doctype html><title>Job</title><h1>Engineer</h1><form action=/submitted method=post><fieldset class=fieldset><h3>Personal details</h3><p>We need these to be able to contact you.</p>
+<div><div>First name <b>*</b></div><div><input id=a></div></div><div><div>Last name <b>*</b></div><div><input id=b></div></div><div><div>Town <b>*</b></div><div><input id=c></div></div>
+<div><div>Resume <b>*</b></div><div id=drop style="cursor:pointer;height:60px;width:300px">Drop or select a file</div></div></fieldset><button id=s disabled>Submit application</button></form><script>
+let keys=new Set(),got=0;const ok=()=>s.disabled=!(got&&keys.size==3);for(const i of [a,b,c])i.addEventListener('input',e=>{if(e.isTrusted)keys.add(i.id);ok()});
+drop.onclick=()=>{const f=document.createElement('input');f.type='file';f.onchange=()=>{got=1;drop.textContent=f.files[0].name;ok()};f.click()}</script>`,
+  // Submit at the top and at the foot, and a newsletter with a Submit of its own
+  '/twice': `<!doctype html><title>Job</title><h1>Engineer</h1><button form=f>Submit application</button><form id=f action=/submitted method=post>
+<label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required><button>Submit application</button></form>
+<form action=/newsletter><input aria-label="Your mail for news"><button>Submit</button></form>`,
+  // no button at all: a plain element that shows a hand
+  '/plainbox': form(
+    '',
+    `<div style="cursor:pointer;width:200px" onclick="this.closest('form').submit()">Send application</div>`,
+  ),
+  // everything inside a closed component
+  '/sealed': `<!doctype html><title>Job</title><h1>Engineer</h1><job-form></job-form><script>
+customElements.define('job-form',class extends HTMLElement{connectedCallback(){this.attachShadow({mode:'closed'}).innerHTML=\`<form action=/submitted method=post>
+<label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required><button>Submit application</button></form>\`}})</script>`,
+  // words nobody wrote a rule for, on the way in and on the way out
+  '/oddwords': `<!doctype html><title>Job</title><h1>Engineer</h1><div id=m><div style="cursor:pointer;width:200px" onclick="m.hidden=true;f.hidden=false">Hop aboard ▶</div></div>
+<form id=f hidden action=/submitted method=post><label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required>
+<label for=hp>▶ honeypot</label><input type=checkbox id=hp onchange="document.title='robot'"><div style="cursor:pointer;width:200px" onclick="this.closest('form').submit()">Off it goes ▶</div></form>`,
+  // polite words that say nothing was sent and nothing is closed
+  '/polite': `<!doctype html><title>Job</title><h1>Engineer</h1><p>Thank you for your interest. If you apply for this role, you hear from us. Once your application is received we read it. We take applications until the position is filled.</p><div onclick="location='/plain?from=polite'" style="cursor:pointer;width:200px">Hop aboard ▶</div>`,
+  '/gone': `<!doctype html><title>Job</title><h1>Senior Designer</h1><p>This position is no longer active. Either the position was filled, or the ad has expired.</p><button>Log in</button>`,
+  // the country code is called "Search", the town keeps only what is chosen from a list drawn elsewhere on the page,
+  // which comes late, and Apply stays off until all is there
+  '/latelist': `<!doctype html><title>Job</title><style>.row{margin:8px}#pop{position:absolute;background:#fff}#pop>div,#pop2>div{padding:4px}</style><h1>Engineer</h1><form action=/submitted method=post>
+<div class=row><div>First name *</div><input id=a></div><div class=row><div>Last name *</div><input id=b></div>
+<div class=row><div>Phone number *</div><div><div class=cc><span class="single-value">+1 US</span><input role=combobox aria-expanded=false aria-label=Search id=cc size=2></div><input id=ph type=tel></div></div>
+<div class=row><div>Location *</div><input id=loc></div><button id=s disabled>Apply</button></form><script>
+let kept='';const ok=()=>s.disabled=!(a.value&&b.value&&ph.value&&kept);for(const i of [a,b,ph])i.addEventListener('input',ok);
+loc.addEventListener('input',()=>{kept='';ok();document.getElementById('pop')?.remove();if(loc.value.length<3)return;setTimeout(()=>{document.getElementById('pop')?.remove();const r=loc.getBoundingClientRect(),p=document.createElement('div');p.id='pop';p.style.left=r.left+'px';p.style.top=(r.bottom+scrollY)+'px';
+for(const t of ['Bagalur, Karnataka, India','Bengaluru, Karnataka, India']){const o=document.createElement('div');o.setAttribute('role','option');o.textContent=t;o.onclick=()=>{kept=loc.value=t;p.remove();ok()};p.append(o)}document.body.append(p)},700)});
+cc.addEventListener('click',()=>{if(document.getElementById('pop2'))return;const p=document.createElement('div');p.id='pop2';p.setAttribute('role','listbox');for(const t of ['+1 US','+44 GB','+91 IN']){const o=document.createElement('div');o.setAttribute('role','option');o.textContent=t;o.onclick=()=>{document.querySelector('.single-value').textContent=t;p.remove()};p.append(o)}cc.after(p)})</script>`,
+  // the same odd words next to a box for a one-time code: no picture may be taken
+  '/codebox': `<!doctype html><title>Job</title><h1>Engineer</h1><form action=/submitted method=post><label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required>
+<label for=o>One-time code from our letter (optional)</label><input id=o autocomplete=one-time-code><div style="cursor:pointer;width:200px" onclick="this.closest('form').submit()">Off it goes ▶</div></form>`,
+  // the first time it says no, and why
+  '/picky': `<!doctype html><title>Job</title><h1>Engineer</h1><form onsubmit="event.preventDefault();if(window.k){location='/submitted'}else{k=1;e.innerHTML='<div role=alert>Something is wrong with your name</div>'}">
+<div id=e></div><label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required><button>Submit application ▶</button></form>`,
+  // the star is only drawn by a style, the lists say neither what they are nor open for a made-up press
+  '/starred': `<!doctype html><title>Job</title><style>.l--required::after{content:' *'}.x__option{padding:4px}</style><h1>Engineer</h1><form action=/submitted method=post>
+<div><label class="l--required" for=a>First name</label><input id=a></div><div><label class="l--required" for=b>Last name</label><input id=b></div>
+<div class=pad><label class="l--required">Country</label><div class=x-container><div class=x__control><div class=x__placeholder>Country</div><input role=combobox aria-expanded=false id=c></div></div></div>
+<button>Submit application</button></form><script>
+const ctl=document.querySelector('.x__control');ctl.addEventListener('mousedown',e=>{if(!e.isTrusted||document.querySelector('.x__menu'))return;const m=document.createElement('div');m.className='x__menu';
+for(const t of ['France','India','Japan']){const o=document.createElement('div');o.className='x__option';o.textContent=t;o.onclick=()=>{ctl.querySelector('.x__placeholder,.x__single-value').outerHTML='<div class="x__single-value">'+t+'</div>';m.remove()};m.append(o)}ctl.after(m)})</script>`,
+  // Submit stays off until the site's own check for a human has passed
+  '/guarded': `<!doctype html><title>Job</title><h1>Engineer</h1><form action=/submitted method=post><label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required>
+<input type=hidden name=cf-turnstile-response id=t><div id=box style="width:200px;height:60px">I am human</div><button id=s disabled>Submit application</button></form><script>box.onclick=()=>{t.value='ok';s.disabled=false}</script>`,
   // refuses to say whether it has it
   '/silent': `<!doctype html><title>Job</title><h1>Engineer</h1><form onsubmit="event.preventDefault();fetch('/submitted',{method:'POST'})">
 <label for=a>First name*</label><input id=a required><label for=b>Last name*</label><input id=b required><button>Submit application</button></form>`,
@@ -100,7 +155,7 @@ for(const d of dr.children)d.onmousedown=()=>{kept=loc.value=d.textContent;dr.in
 export async function site(port: number) {
   const s = { submitted: 0, url: `http://localhost:${port}`, close: () => void server.close() };
   const server = createServer((q, r) => {
-    r.setHeader('content-type', 'text/html');
+    r.setHeader('content-type', 'text/html; charset=utf-8');
     if (q.url!.startsWith('/submitted')) {
       s.submitted++;
       return r.end('<title>Done</title><h1>Thank you for applying</h1>');

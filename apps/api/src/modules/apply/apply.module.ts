@@ -32,6 +32,7 @@ import {
   type ApplySettings,
   ApplySettingsPatch,
   ApplySettleRequest,
+  ApplyStepRequest,
   ApplyStopRequest,
   ApplyWayRequest,
 } from '@orvyn/contracts';
@@ -289,6 +290,11 @@ export class ApplyWorkController {
     const mine = await this.work.changed(a.userId, id, b);
     for (const m of mine) await this.apply.learn(a.userId, m.label, m.value, m.company, m.country);
     return { learned: mine.length };
+  }
+  @Post(':id/step')
+  @HttpCode(200)
+  step(@Auth() a: AuthContext, @Id() id: string, @Body(new ZodPipe(ApplyStepRequest)) b: ApplyStepRequest) {
+    return this.work.step(a.userId, a.deviceId, id, b);
   }
   @Post(':id/way')
   @HttpCode(200)

@@ -1,5 +1,5 @@
 import type { ApplyField, ApplyLegal, ApplyPrefs } from '@orvyn/contracts';
-import { bestOption, COUNTRIES, declineIn, norm } from './text';
+import { bestOption, COUNTRIES, declineIn, isoOf, landOf, norm } from './text';
 
 /** A question keeps this key on every page and in every later application. */
 export const answerKey = (label: string) => norm(label).slice(0, 300);
@@ -37,10 +37,10 @@ const RULES: [RegExp, string | null][] = [
   [/^twitter|^x (profile|url)/i, 'twitter'],
   [/^(portfolio|website|personal (web)?site|other website|blog)/i, 'website'],
   [/^address( line)? ?1$|^street( address)?$|^(home |current |mailing )?address$/i, 'address_line1'],
-  [/^(postal|zip|pin) ?(\/ ?(postal|zip) ?)?code|^pincode/i, 'postal_code'],
+  [/^post ?code\b|^(postal|zip|pin) ?(\/ ?(postal|zip) ?)?code|^pincode/i, 'postal_code'],
   [/^(state|province)( ?\/ ?(state|province|region))?$/i, 'state'],
   [
-    /^(current )?(location|city)( ?\(.*\))?$|^city|^where are you (currently )?(based|located)|^current city|^location ?\/ ?city/i,
+    /^(current )?(location|city|town)( ?\(.*\))?$|^(city|town)|^where are you (currently )?(based|located)|^current city|^location ?\/ ?city/i,
     'city',
   ],
   [/^country( of residence)?$|^country ?\/ ?(territory|region)$|^country where you/i, 'country'],
@@ -118,7 +118,11 @@ export const asksMyself = (label: string) =>
   );
 /** A promise like that on something I tick, choose or sign; the same words in a heading only stop drafting. */
 export const isPromise = (f: Pick<ApplyField, 'label' | 'options'>) =>
-  asksNoAi([f.label, ...f.options.slice(0, 6)].join(' '));
+  // "How do you use AI tools today?" asks about my work, it wants no promise
+  /\b(how|which|what|describes?)\b.{0,60}\b(use|using|usage|experience|familiar\w*)\b/i.test(f.label) &&
+  !/(this|your) (application|answer|response|form)/i.test(f.label)
+    ? false
+    : asksNoAi([f.label, ...f.options.slice(0, 6)].join(' '));
 
 const LAKH = /\blpa\b|lakh|lac\b/i;
 /** The range of a list like "< 10 LPA, 10 - 15 LPA, 35+ LPA" that holds this many lakhs; where two meet, the higher. */
@@ -189,6 +193,19 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
   const words = f.label;
   const optional = !f.required;
 
+  // where I would work in this job is where the job is, not where I live
+  if (/countr(y|ies).{0,60}\b(anticipate|expect|intend|plan)\w*.{0,20}\bwork/i.test(label) && k.job.country) {
+    const land = COUNTRIES[k.job.country];
+    const said =
+      land &&
+      (f.options.length
+        ? (bestOption(land, f.options) ??
+          { US: ['US', 'USA', 'U.S.'], GB: ['UK', 'GB'], AE: ['UAE'] }[k.job.country]
+            ?.map((x) => bestOption(x, f.options))
+            .find(Boolean))
+        : land);
+    if (said) return { value: said, source: 'pref', from: 'Where the job is' };
+  }
   const key = factKeyFor(f.label);
   if (key !== undefined && f.type !== 'checkbox' && f.type !== 'multi') {
     const v = key && k.facts[key];
@@ -197,6 +214,14 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
       if (said) return { value: said, source: 'fact', from: 'My details' };
       // a list opened later has no options yet: the page looks for the value there
       if (!f.options.length) return { value: v, source: 'fact', from: 'My details' };
+      // a school or a field of study that the list does not have
+      const other = /university|field_of_study/.test(key!)
+        ? f.options.find((o) => /^\W*(\d+\W+)?other\b|not (listed|in (the|this) list)/i.test(o))
+        : undefined;
+      if (other) return { value: other, source: 'fact', from: 'Yours is not in the list' };
+      // only the start of a long list was read: the page searches the rest
+      if (/university|city|field_of_study/.test(key!) && (f.widget === 'combo' || f.options.length >= 50))
+        return { value: v, source: 'fact', from: 'My details' };
       return null;
     }
     return optional ? { leave: true } : null;
@@ -224,7 +249,7 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
     const hit =
       bestOption(k.prefs.heard, f.options) ??
       [
-        /company.*(web)?site|careers? (page|site|website)/i,
+        /company.*(web)?site|careers? (page|site|website)|^our (web)?site|\bwebsite$/i,
         /job board|job site|online job/i,
         /internet|online|web search|google/i,
         /^other/i,
@@ -234,7 +259,7 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
     if (hit) return { value: hit, source: 'pref', from: 'Preference' };
   }
   const pay =
-    /(expected|desired|target|minimum).{0,20}(salary|compensation|ctc|pay|package)|(salary|compensation|ctc|pay).{0,20}(expectation|requirement|expected)/i;
+    /(expected|desired|target|minimum).{0,20}(salary|compensation|ctc|pay|package)|(salary|compensation|ctc|pay).{0,20}(expectation|requirement|expected)|\bsalaris(range|indicatie|wens|verwachting\w*)?\b|gehalts?(vorstellung|wunsch|erwartung)\w*|prétentions? salariale|pretensión salarial/i;
   if (pay.test(label) && (!f.options.length || f.options.some((o) => LAKH.test(o)))) {
     const p =
       k.prefs.pay.find((x) => x.country === k.job.country) ??
@@ -251,14 +276,15 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
           from: `Preference: ${p.country === '*' ? 'other countries' : `jobs in ${COUNTRIES[p.country] ?? p.country}`}`,
         };
       // lakhs, thousands, a month: a bare number is only right when the box means a year in whole units
-      if (p.amount !== null && !/lakh|lpa|\bk\b|thousand|month|hour|week|day\b/i.test(words))
+      if (p.amount !== null && !/lakh|lpa|\bk\b|thousand|month|hour|week|\bdays?\b/i.test(words))
         return { value: String(p.amount), source: 'pref', from: 'Preference' };
     }
     return optional ? { leave: true } : { ask: 'No pay is set for this country' };
   }
   if (
-    /notice period/i.test(label) ||
-    /^(how soon|when) can you (join|start)|^(earliest |available )?(start|joining) date/i.test(label)
+    !/\b(month|year)$/i.test(label) &&
+    (/notice period/i.test(label) ||
+      /^(how soon|when) can you (join|start)|^(earliest |available )?(start|joining) date/i.test(label))
   ) {
     if (k.prefs.notice && f.type !== 'date') {
       const said = say(f, k.prefs.notice);
@@ -267,12 +293,15 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
     }
     return null;
   }
+  const land = landOf(label, isoOf(k.facts.country ?? '')) || k.job.country;
   if (
-    /sponsor(ship)?|visa support|immigration support/i.test(label) &&
+    /sponsor(ship)?|visa support|immigration support|(support|assist\w*|help).{0,30}\b(work (authori[sz]ation|permit)|visa|immigration)/i.test(
+      label,
+    ) &&
     k.prefs.workCountries.length &&
-    k.job.country
+    land
   ) {
-    const needs = !k.prefs.workCountries.includes(k.job.country);
+    const needs = !k.prefs.workCountries.includes(land);
     // "Can you work without sponsorship?" asks the other way round
     const without = /without.{0,30}sponsor|not require|authori[sz]ed.{0,60}without/i.test(label);
     const said = yn(f, without ? !needs : needs);
@@ -280,7 +309,7 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
       return {
         value: said,
         source: 'pref',
-        from: `Preference: ${COUNTRIES[k.job.country] ?? k.job.country}`,
+        from: `Preference: ${COUNTRIES[land] ?? land}`,
       };
   }
   if (
@@ -289,14 +318,14 @@ export function byRules(f: ApplyField, k: Known): Ruled | null {
     ) &&
     /work/i.test(label) &&
     k.prefs.workCountries.length &&
-    k.job.country
+    land
   ) {
-    const said = yn(f, k.prefs.workCountries.includes(k.job.country));
+    const said = yn(f, k.prefs.workCountries.includes(land));
     if (said && YES_NO(f))
       return {
         value: said,
         source: 'pref',
-        from: `Preference: ${COUNTRIES[k.job.country] ?? k.job.country}`,
+        from: `Preference: ${COUNTRIES[land] ?? land}`,
       };
   }
   if (/relocat/i.test(label) && k.prefs.relocate && !/relocation (assistance|support|package)/i.test(label)) {

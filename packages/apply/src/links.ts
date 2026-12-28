@@ -54,10 +54,29 @@ export function jobKey(url: string): string {
 export function openUrl(url: string): string {
   const k = jobKey(url);
   if (k.startsWith('linkedin.com/jobs/view/')) return `https://www.${k}/`;
-  if (!FORM_APART.test(platformOf(url))) return url;
   const u = new URL(url);
+  // Greenhouse inside a company's own site: its number alone opens the plain form, whatever the site around it does
+  const gh = u.searchParams.get('gh_jid') ?? '';
+  if (/^\d{5,}$/.test(gh) && !/(^|\.)greenhouse\.io$/.test(u.hostname))
+    return `https://boards.greenhouse.io/embed/job_app?token=${gh}`;
+  if (!FORM_APART.test(platformOf(url))) return url;
   u.pathname = u.pathname.replace(/\/(apply|application)\/*$/, '');
   return u.href;
+}
+
+/** That plain form says nothing about the job: where its public posting is read. */
+export function postingApi(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (!/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(u.hostname) || !u.pathname.startsWith('/embed/'))
+      return null;
+    const [board, job] = [u.searchParams.get('for') ?? '', u.searchParams.get('token') ?? ''];
+    return /^[\w-]{1,80}$/.test(board) && /^\d{5,20}$/.test(job)
+      ? `https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${job}`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 const PRIVATE =

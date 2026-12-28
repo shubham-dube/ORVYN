@@ -14,6 +14,8 @@ export interface SendFacts {
   duplicate: string | null;
   /** certainly the last page, with one certain Submit */
   certain: boolean;
+  /** the button was found by looking, not by its words */
+  guess?: boolean;
   aiShort: number;
   aiLong: number;
   /** clean ones in a row on this platform */
@@ -77,10 +79,12 @@ export function sendRules(f: SendFacts, s: ApplySettings): ApplyRule[] {
     },
     {
       key: 'last',
-      ok: f.certain,
-      text: f.certain
-        ? 'It is the last page, with one Submit'
-        : 'It is not certain that this is the last page',
+      ok: f.certain && !f.guess,
+      text: !f.certain
+        ? 'It is not certain that this is the last page'
+        : f.guess
+          ? 'Its Submit has unusual words, so it waits for you'
+          : 'It is the last page, with one Submit',
       mine: false,
     },
     {

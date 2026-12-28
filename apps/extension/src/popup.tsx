@@ -97,7 +97,7 @@ function Popup() {
     if (!jobs) return;
     // the tab in front is an application: open on it
     get<ApplyPanel>({ type: 'apply' }).then(
-      (a) => setApplyHere(!!a.here),
+      (a) => setApplyHere(!!a?.here),
       () => undefined,
     );
   }, [jobs]);

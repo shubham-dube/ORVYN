@@ -257,6 +257,19 @@ export function ApplySettingsTab({ onSaved }: { onSaved(): Promise<void> }) {
                 'From the job and your profile',
               )}
               {row(
+                'Obvious questions',
+                <Choice
+                  label="Obvious questions"
+                  value={s.obvious}
+                  options={[
+                    { value: 'answer', label: 'Answer them' },
+                    { value: 'ask', label: 'Ask me' },
+                  ]}
+                  onChange={(obvious) => void save({ obvious })}
+                />,
+                'Over 18, willing to relocate, no relatives there. Marked “Assumed”',
+              )}
+              {row(
                 'How long they are',
                 <Choice
                   label="How long they are"

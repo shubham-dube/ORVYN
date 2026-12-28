@@ -71,13 +71,15 @@ export const ApplySettings = z.object({
   /** platforms that may send by themselves */
   auto: z.record(Platform, z.boolean()).default({}),
   aiWrites: z.enum(['always', 'asked', 'never']).default('always'),
+  /** what must be true of anyone who wants the job: answered and marked, or asked */
+  obvious: z.enum(['answer', 'ask']).default('answer'),
   length: z.enum(['short', 'normal', 'long']).default('normal'),
   legal: z
     .object({
       arbitration: Stand.default('ask'),
-      background: Stand.default('ask'),
+      background: Stand.default('agree'),
       covenant: Stand.default('ask'),
-      marketing: Stand.default('ask'),
+      marketing: Stand.default('agree'),
       terms: Stand.default('agree'),
       privacy: Stand.default('agree'),
     })
@@ -199,7 +201,7 @@ export interface ApplyLearned extends ApplyAnswerInput {
 
 // ------------------------------------------------------------------ applications, as I see them
 
-export type ApplySource = 'you' | 'fact' | 'pref' | 'learned' | 'resume' | 'ai' | 'rule' | 'page';
+export type ApplySource = 'you' | 'fact' | 'pref' | 'learned' | 'resume' | 'ai' | 'assumed' | 'rule' | 'page';
 export interface ApplyAnswerView {
   key: string;
   label: string;
@@ -438,6 +440,8 @@ export type ApplyNextRequest = z.infer<typeof ApplyNextRequest>;
 export interface ApplyWork {
   id: string;
   url: string;
+  /** the link as I pasted it, tried when `url` leads nowhere */
+  link?: string;
   platform: ApplyPlatform;
   state: ApplyState;
   signIn: boolean;
@@ -504,11 +508,15 @@ export interface ApplyGo {
   go: boolean;
   /** the plan again: answers opened new questions */
   more: boolean;
+  /** answers the page would not take by its structure: the pilot puts them in */
+  pilot?: { key: string; label: string; value: string }[];
 }
 export const ApplyLastRequest = z.object({
   page: ApplyPage,
   /** the words on the one button that sends it; '' = not certain */
   submit: z.string().max(80),
+  /** found by looking, not by its words: fine for my own Submit, not for sending by rule */
+  guess: z.boolean().default(false),
 });
 export type ApplyLastRequest = z.infer<typeof ApplyLastRequest>;
 export const ApplyPermitRequest = z.object({ page: ApplyPage });
@@ -521,6 +529,8 @@ export const ApplySentRequest = z.object({
   byMe: z.boolean().default(false),
   /** it was never pressed (the page had changed): back to me */
   pressed: z.boolean().default(true),
+  /** the form is still there and shows what is wrong: it was not taken */
+  refused: z.boolean().default(false),
   says: z.string().max(400).default(''),
 });
 export type ApplySentRequest = z.infer<typeof ApplySentRequest>;
@@ -538,6 +548,61 @@ export type ApplyWayRequest = z.infer<typeof ApplyWayRequest>;
 export interface ApplyWay {
   n: number | null;
 }
+
+/** What the pilot is asked to get done (spec 0036, "The pilot"). */
+export const APPLY_GOALS = ['open', 'go', 'set', 'login', 'sent'] as const;
+export type ApplyGoal = (typeof APPLY_GOALS)[number];
+export const ApplyThing = z.object({
+  n: z.number().int().min(0),
+  /** button, link, box, tick, choice, option, file, thing */
+  is: z.string().max(12),
+  text: z.string().max(160),
+  value: z.string().max(200).default(''),
+  /** switched off, chosen, or could send the form */
+  off: z.boolean().default(false),
+  on: z.boolean().default(false),
+  sends: z.boolean().default(false),
+  /** it is in the picture */
+  seen: z.boolean().default(true),
+});
+export type ApplyThing = z.infer<typeof ApplyThing>;
+export const ApplyStepRequest = z.object({
+  page: ApplyPage,
+  things: z.array(ApplyThing).max(160),
+  /** a picture of the tab, small; never of a page with a password or a code box */
+  shot: z
+    .string()
+    .max(1_600_000)
+    .regex(/^data:image\/(jpeg|png|webp);base64,/)
+    .nullable()
+    .default(null),
+  goal: z.enum(APPLY_GOALS),
+  /** goal "set": the answer the page did not take */
+  set: z
+    .object({ label: z.string().max(600), value: z.string().max(6000) })
+    .nullable()
+    .default(null),
+  /** what went wrong, in the hand's words */
+  trouble: z.string().max(600).default(''),
+  /** what was done already on this page */
+  past: z.array(z.string().max(200)).max(20).default([]),
+  /** the same step is asked about again while it is being worked out */
+  turn: z.string().max(60),
+});
+export type ApplyStepRequest = z.infer<typeof ApplyStepRequest>;
+export type ApplyStep =
+  | { pending: true }
+  | { pending: false; act: 'press'; n: number }
+  | { pending: false; act: 'type'; n: number; text: string }
+  | { pending: false; act: 'key'; key: 'Enter' | 'Escape' | 'ArrowDown' | 'Tab' }
+  | { pending: false; act: 'scroll'; down: boolean }
+  /** this one sends it: only marked, pressed later with a permit */
+  | { pending: false; act: 'send'; n: number }
+  /** refused: said to the pilot at the next step */
+  | { pending: false; act: 'no'; why: string }
+  | { pending: false; act: 'wait' | 'done' | 'closed' }
+  | { pending: false; act: 'person'; need: ApplyNeed; why: string }
+  | { pending: false; act: 'stuck'; why: string };
 export const ApplyCodeRequest = z.object({ host: z.string().min(3).max(253) });
 export type ApplyCodeRequest = z.infer<typeof ApplyCodeRequest>;
 export interface ApplyCode {

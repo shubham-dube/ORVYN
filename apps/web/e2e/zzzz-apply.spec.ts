@@ -62,6 +62,11 @@ async function until(path: string, states: string[], ms = 60_000): Promise<Apply
     `${path} is still “${last}”\n${a ? (await view(a.id)).log.map((l) => l.text).join('\n') : ''}`,
   );
 }
+/** Only so many may wait for me at once: what is done with is put away. */
+const clear = async () => {
+  for (const x of await items())
+    if (x.state !== 'submitted') await api('POST', `/apply/applications/${x.id}/skip`).catch(() => undefined);
+};
 const run = async (path: string, states = ['ready', 'needs_me', 'skipped']) => {
   await api('POST', '/apply/batches', { text: s.url + path });
   return until(path, states);
@@ -93,8 +98,7 @@ test.beforeAll(async () => {
   });
   await api('PUT', '/apply/settings', { mode: 'review', auto: {}, aiUnread: 'none' });
   // only so many may wait for me at once: what another spec left is put away
-  for (const x of await items())
-    if (x.state !== 'submitted') await api('POST', `/apply/applications/${x.id}/skip`).catch(() => undefined);
+  await clear();
   const box = await api<{ keys: unknown }>('GET', '/vault/box');
   if (!box.keys) {
     const { keys } = await createVault(PASS);
@@ -146,6 +150,26 @@ test('one page: filled in the group, read back, left for my Submit, then sent on
   expect(s.submitted).toBe(1);
 });
 
+test('the panel shows Apply, and says so when Chrome still runs the older background', async () => {
+  const p = await ctx.newPage();
+  const crashes: string[] = [];
+  p.on('pageerror', (e) => crashes.push(e.message));
+  await p.goto(`chrome-extension://${EXT_ID}/panel.html`);
+  await p.getByRole('tab', { name: 'Apply' }).click();
+  await expect(p.getByText(/sent today/)).toBeVisible();
+  // the older background answers a question it does not know with nothing
+  await p.addInitScript(() => {
+    const real = chrome.runtime.sendMessage.bind(chrome.runtime) as (m: unknown) => Promise<unknown>;
+    chrome.runtime.sendMessage = ((m: { type: string }) =>
+      m.type === 'apply' ? Promise.resolve({}) : real(m)) as never;
+  });
+  await p.reload();
+  await p.getByRole('tab', { name: 'Apply' }).click();
+  await expect(p.getByRole('button', { name: 'Reload ORVYN' })).toBeVisible();
+  expect(crashes).toEqual([]);
+  await p.close();
+});
+
 test('traps: nothing is ever sent without a permit', async () => {
   s.submitted = 0;
   expect((await run('/icon')).state).toBe('needs_me');
@@ -160,19 +184,15 @@ test('traps: nothing is ever sent without a permit', async () => {
 });
 
 test('a form inside another site, one that wants real keys, and one drawn like Google Forms', async () => {
-  for (const x of await items())
-    if (x.state !== 'submitted') await api('POST', `/apply/applications/${x.id}/skip`).catch(() => undefined);
+  await clear();
   expect((await run('/embed')).state).toBe('ready');
   const strict = await run('/strict');
   expect([strict.state, got(strict).City]).toEqual(['ready', 'Bengaluru']);
   const g = await run('/gform');
-  expect(g).toMatchObject({ state: 'needs_me', need: 'question' });
-  expect(g.open[0]).toMatchObject({ label: 'Can you work from Bengaluru?', options: ['Yes', 'No'] });
-  await api('POST', `/apply/applications/${g.id}/answer`, {
-    answers: [{ key: g.open[0]!.key, value: 'Yes' }],
-  });
-  const done = await until('/gform', ['ready']);
-  expect(got(done)).toEqual({
+  // wanting the job says it already: answered, and marked
+  expect(g.state).toBe('ready');
+  expect(g.answers.find((x) => /Bengaluru/.test(x.label))).toMatchObject({ value: 'Yes', source: 'assumed' });
+  expect(got(g)).toEqual({
     'Full name': 'Asha Rao',
     'Can you work from Bengaluru?': 'Yes',
     Country: 'India',
@@ -182,25 +202,110 @@ test('a form inside another site, one that wants real keys, and one drawn like G
   );
 });
 
+test('finds Submit whatever it is made of, and marks it without pressing (AC14)', async () => {
+  test.setTimeout(150_000);
+  s.submitted = 0;
+  await clear();
+  for (const path of ['/polite', '/chatty', '/twice', '/plainbox', '/sealed', '/oddwords']) {
+    await clear();
+    const v = await run(path);
+    expect([path, v.state, v.reason]).toEqual([path, 'ready', '']);
+    expect(got(v)).toEqual({ 'First name': 'Asha', 'Last name': 'Rao' });
+  }
+  expect(s.submitted).toBe(0);
+  // the one found by looking is sent like any other, once, when I say so
+  const odd = (await items()).find((x) => x.url.endsWith('/oddwords'))!;
+  await api('POST', `/apply/applications/${odd.id}/submit`);
+  expect((await until('/oddwords', ['submitted', 'needs_me'])).state).toBe('submitted');
+  expect(s.submitted).toBe(1);
+});
+
+test('looks at a picture of the page, but never of one with a password or code box (AC13)', async () => {
+  await clear();
+  const said = (v: ApplyView) => v.log.map((l) => l.text).join();
+  expect(said(await run('/oddwords?again'))).toContain('with a picture');
+  expect(await pageOf('/oddwords?again').title()).not.toContain('robot'); // the trap was left alone
+  expect((await run('/gone')).state).toBe('skipped');
+  const v = await run('/codebox');
+  expect(v.state).toBe('ready');
+  expect(said(v)).toContain('without a picture');
+  expect(said(v)).not.toContain('with a picture');
+});
+
+test('a form that believes only real keys, with an upload area instead of a file box', async () => {
+  test.setTimeout(150_000);
+  const v = await run('/stiff');
+  expect([v.state, v.reason]).toEqual(['ready', '']);
+  expect(got(v)).toMatchObject({
+    'First name': 'Asha',
+    'Last name': 'Rao',
+    Town: 'Bengaluru',
+    Resume: 'asha-rao.pdf',
+  });
+  const p = pageOf('/stiff');
+  expect(await p.locator('#c').inputValue()).toBe('Bengaluru');
+  expect(await p.locator('#drop').innerText()).toBe('asha-rao.pdf');
+});
+
+test('sees a star that only the style draws, and opens a list that wants a real press', async () => {
+  await clear();
+  const v = await run('/starred');
+  expect([v.state, v.reason]).toEqual(['ready', '']);
+  expect(got(v)).toEqual({ 'First name': 'Asha', 'Last name': 'Rao', Country: 'India' });
+});
+
+test('a country code without a name, and a town from a list that comes late', async () => {
+  const v = await run('/latelist');
+  expect([v.state, v.reason]).toEqual(['ready', '']);
+  const p = pageOf('/latelist');
+  expect(await p.locator('.single-value').innerText()).toBe('+91 IN');
+  expect(await p.locator('#ph').inputValue()).toBe('9800000000');
+  expect(await p.locator('#loc').inputValue()).toBe('Bengaluru, Karnataka, India');
+});
+
+test('a check for a human is mine: it fills everything, says so, and goes on after', async () => {
+  test.setTimeout(150_000);
+  await clear();
+  const v = await run('/guarded');
+  expect([v.state, v.need]).toEqual(['needs_me', 'captcha']);
+  expect(got(v)).toEqual({ 'First name': 'Asha', 'Last name': 'Rao' });
+  await pageOf('/guarded').locator('#box').click();
+  expect((await until('/guarded', ['ready'], 90_000)).state).toBe('ready');
+});
+
+test('a site that refuses once and says why gets it again, without asking me', async () => {
+  test.setTimeout(120_000);
+  s.submitted = 0;
+  await clear();
+  const v = await run('/picky');
+  await api('PUT', '/apply/settings', { waitSec: 10 });
+  await api('POST', `/apply/applications/${v.id}/submit`);
+  const done = await until('/picky', ['submitted', 'needs_me'], 90_000);
+  expect(done).toMatchObject({ state: 'submitted', sentBy: 'me' });
+  expect(done.log.map((l) => l.text).join()).toContain('The site did not take it');
+  expect(s.submitted).toBe(1);
+});
+
 test('drawn choices, and a place chosen from its list', async () => {
   const v = await run('/drawn');
   expect(v).toMatchObject({ state: 'needs_me', need: 'question' });
   const open = Object.fromEntries(v.open.map((q) => [q.label, q]));
   expect(open['Will you need visa sponsorship to work here?']?.options).toEqual(['Yes', 'No']);
-  expect(open['Are you willing to relocate?']?.options).toEqual(['YES', 'NO']);
+  // willing: that is what applying says
+  expect(got(v)['Are you willing to relocate?']).toBe('YES');
   await api('POST', `/apply/applications/${v.id}/answer`, {
     answers: v.open.map((q) => ({ key: q.key, value: q.options[1] })),
   });
   const done = await until('/drawn', ['ready']);
   expect(got(done)).toMatchObject({
     'Will you need visa sponsorship to work here?': 'No',
-    'Are you willing to relocate?': 'NO',
+    'Are you willing to relocate?': 'YES',
     'Please select what best describes your gender:': 'Prefer not to disclose',
     'Current location': 'Bengaluru',
   });
   const p = pageOf('/drawn');
   expect(await p.locator('button[aria-pressed=true]').allInnerTexts()).toEqual(['No']);
-  expect(await p.locator('[role=radio][aria-checked=true]').allInnerTexts()).toEqual(['NO']);
+  expect(await p.locator('[role=radio][aria-checked=true]').allInnerTexts()).toEqual(['YES']);
   expect(await p.locator('#loc').inputValue()).toBe('Bengaluru, Karnataka, India');
   await api('POST', `/apply/applications/${v.id}/skip`); // only so many may wait for me at once
 });
@@ -240,8 +345,7 @@ test('a site that does not confirm is mine to look at, and is not pressed twice'
 
 test('Workday: an account made with the Vault, my question, a worker killed in the middle, to Submit (AC5, AC6)', async () => {
   test.setTimeout(240_000);
-  for (const x of await items())
-    if (x.state !== 'submitted') await api('POST', `/apply/applications/${x.id}/skip`).catch(() => undefined);
+  await clear();
   s.submitted = 0;
   await sw.evaluate(() => {
     const f = globalThis.fetch;

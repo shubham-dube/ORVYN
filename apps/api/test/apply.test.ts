@@ -296,6 +296,188 @@ describe('from a link to ready', () => {
   });
 });
 
+describe('obvious answers (AC15)', () => {
+  const yn = { type: 'radio', options: ['Yes', 'No'] };
+  const many = [
+    F('a', 'Are you at least 18 years of age?', yn),
+    F('b', 'Are you willing to work from our office?', yn),
+    F('c', 'Do you have relatives working at Kestrel Pay?', yn),
+    F('d', 'Do you require visa sponsorship?', yn),
+    F('e', 'Do you agree to a background check?', yn),
+    F('f', 'Are you bound by a non-compete agreement?', yn),
+  ];
+  it('takes the dates of my job from the profile, never from AI', async () => {
+    const id = await add();
+    await page(
+      id,
+      P([
+        F('a', 'Company name'),
+        F('b', 'Start date month'),
+        F('c', 'Start date year', { type: 'number' }),
+        F('d', 'School'),
+        F('e', 'Start date year', { type: 'number' }),
+      ]),
+    );
+    const v = await view(id);
+    expect(v.answers.filter((x) => /date/.test(x.label)).map((x) => x.value)).toEqual(['June', '2026']);
+    expect(v.open.map((x) => x.label)).toContain('Start date year');
+  });
+  it('gives them itself, marked, and asks when I turned that off', async () => {
+    const id = await add();
+    expect((await page(id, P(many))).go.go).toBe(true);
+    const v = await view(id);
+    expect(v.answers.map((x) => [x.value, x.source])).toEqual([
+      ['Yes', 'assumed'],
+      ['Yes', 'assumed'],
+      ['No', 'assumed'],
+      ['No', 'pref'],
+      ['Yes', 'pref'],
+      ['No', 'assumed'],
+    ]);
+    await clear();
+    await set({ obvious: 'ask' });
+    const id2 = await add();
+    await page(id2, P(many));
+    expect((await view(id2)).open.length).toBeGreaterThan(2);
+  });
+  it('never claims a skill, a right or a number because the job wants it', async () => {
+    fake.handlers['apply.sure'] = (text) => {
+      const qs = JSON.parse(/QUESTIONS\n(\[.*\])/.exec(text)![1]!) as { i: number; question: string }[];
+      const say: Record<string, [string, string]> = {
+        'Do you have experience with Kubernetes?': ['would', 'Yes'],
+        'Are you fluent in Dutch?': ['skill', 'Yes'],
+        'Years of experience with PostgreSQL': ['fact', '9'],
+        'Years of experience with Kubernetes': ['fact', '4'],
+        'What is your current salary?': ['fact', '2400000'],
+        'What excites you most about the role?': ['would', 'Building the payment rails with PostgreSQL.'],
+        'Have you been convicted of a crime?': ['tie', 'No'],
+      };
+      return {
+        items: qs.map((q) => ({
+          i: q.i,
+          kind: say[q.question]?.[0] ?? 'ask',
+          answer: say[q.question]?.[1] ?? '',
+        })),
+      };
+    };
+    const id = await add();
+    await page(
+      id,
+      P([
+        F('a', 'Do you have experience with Kubernetes?', yn),
+        F('b', 'Are you fluent in Dutch?', yn),
+        F('c', 'Years of experience with PostgreSQL', { type: 'number' }),
+        F('d', 'Years of experience with Kubernetes', { type: 'number' }),
+        F('e', 'What is your current salary?', { type: 'number' }),
+        F('f', 'What excites you most about the role?'),
+        F('g', 'Have you been convicted of a crime?', yn),
+        F('h', 'Address Line 1'),
+        F('i', 'Do you have a valid driver’s license?', yn),
+      ]),
+    );
+    delete fake.handlers['apply.sure'];
+    const v = await view(id);
+    const got = Object.fromEntries(v.answers.map((x) => [x.label, x.value]));
+    expect(got['Do you have experience with Kubernetes?']).toBe('No');
+    expect(got['Are you fluent in Dutch?']).toBe('No');
+    expect(Number(got['Years of experience with PostgreSQL'])).toBeLessThan(3);
+    expect(got['Years of experience with Kubernetes']).toBe('0');
+    expect(got['What excites you most about the role?']).toContain('payment rails');
+    // a private number, and a record, are mine to say
+    expect(v.open.map((q) => q.label)).toEqual([
+      'What is your current salary?',
+      'Have you been convicted of a crime?',
+      'Address Line 1',
+      'Do you have a valid driver’s license?',
+    ]);
+  });
+});
+
+describe('the pilot (AC13)', () => {
+  const things = ['Next step', 'Submit application', 'Yes', 'No', 'Delete my account'].map((text, n) => ({
+    n,
+    is: n === 2 || n === 3 ? 'choice' : 'button',
+    text,
+  }));
+  let turn = 0;
+  const step = async (id: string, look: object, o: object = {}) => {
+    fake.handlers['apply.step'] = () => ({ see: 'a page', ...look });
+    return post(`/apply/work/${id}/step`, { page: P([]), things, goal: 'go', turn: `t${++turn}`, ...o });
+  };
+  it('proposes; code refuses what could send, undo or answer for me', async () => {
+    const id = await add();
+    expect(await step(id, { act: 'press', n: 0 })).toMatchObject({ act: 'press', n: 0 });
+    // said in another shape, it means the same, and the same is refused
+    expect(await step(id, { press: { n: 0 } })).toMatchObject({ act: 'press', n: 0 });
+    expect(await step(id, { press: '0' })).toMatchObject({ act: 'no' });
+    expect(await step(id, { press: 1 })).toMatchObject({ act: 'no' });
+    expect(await step(id, { act: 'press', n: 1 })).toMatchObject({ act: 'no' });
+    expect(await step(id, { act: 'press', n: 4 })).toMatchObject({ act: 'no' });
+    expect(await step(id, { act: 'press', n: 2 })).toMatchObject({ act: 'no' });
+    expect(await step(id, { act: 'press', n: 99 })).toMatchObject({ act: 'no' });
+    expect(await step(id, { act: 'send', n: 1 })).toMatchObject({ act: 'send', n: 1 }); // only marked
+    expect(await step(id, { act: 'press', n: 0 }, { goal: 'sent' })).toMatchObject({ act: 'wait' });
+    expect(await step(id, { act: 'person', why: 'a CAPTCHA' })).toMatchObject({ need: 'captcha' });
+    expect((await view(id)).state).toBe('filling');
+  });
+  it('names the question; the answer is the resolver’s', async () => {
+    const id = await add();
+    const q = 'Are you willing to relocate?';
+    expect(await step(id, { act: 'choose', question: q, options: [2, 3] })).toMatchObject({
+      act: 'press',
+      n: 2,
+    });
+    expect(await step(id, { act: 'type', n: 0, question: 'Email' })).toMatchObject({
+      text: 'asha@example.test',
+    });
+    // another format of the same answer is fine, another answer is not
+    expect(await step(id, { act: 'type', n: 0, question: 'Phone', text: '9800000000' })).toMatchObject({
+      text: '9800000000',
+    });
+    expect(
+      (await step(id, { act: 'type', n: 0, question: 'Phone', text: '9999999999' })).text.replace(/\D/g, ''),
+    ).toBe('919800000000');
+    expect(await step(id, { act: 'type', n: 0, question: 'Your PAN number' })).toMatchObject({ act: 'no' });
+    expect((await view(id)).open.map((x) => x.label)).toEqual(['Your PAN number']);
+    expect(
+      (await api(friend, 'POST', `/apply/work/${id}/step`, { page: P([]), things, goal: 'go', turn: 'x' }))
+        .status,
+    ).toBe(404);
+  });
+  it('is asked to put in what the page did not take, once, before I am', async () => {
+    const id = await add();
+    const p = P([F('e1', 'Full name')]);
+    const key = 'full name|text';
+    const no = { page: p, results: [{ key, ok: false, why: 'the page did not keep the answer' }] };
+    await post(`/apply/work/${id}/page`, { page: p });
+    expect(await post(`/apply/work/${id}/filled`, no)).toEqual({ go: false, more: true });
+    await post(`/apply/work/${id}/page`, { page: p });
+    expect(await post(`/apply/work/${id}/filled`, no)).toMatchObject({ pilot: [{ key, value: 'Asha Rao' }] });
+    expect(
+      await post(`/apply/work/${id}/filled`, { page: p, results: [{ key, ok: true, value: 'Asha Rao' }] }),
+    ).toEqual({ go: true, more: false });
+  });
+  it('what the site refused with a reason is put right and sent again, twice at most', async () => {
+    await set({ waitSec: 10 });
+    const { id, page: p } = await toLast();
+    let c = '';
+    for (let i = 0; i < 3; i++) {
+      if (!i) await post(`/apply/applications/${id}/submit`);
+      await db.execute(sql`update apply_applications set send_at = now() - interval '1 second'`);
+      await next([id]);
+      expect((await post(`/apply/work/${id}/permit`, { page: p })).permit).toBeTruthy();
+      await post(`/apply/work/${id}/sent`, { confirmed: false, refused: true, says: 'Phone is not valid' });
+      c = (await view(id)).state;
+      if (c !== 'queued') break;
+      await next([id]);
+      await post(`/apply/work/${id}/last`, { page: p, submit: 'Submit application' });
+      expect((await view(id)).state).toBe('sending');
+    }
+    expect(c).toBe('needs_me');
+    expect((await view(id)).need).toBe('unconfirmed');
+  });
+});
+
 describe('what AI writes (AC8)', () => {
   const why = [...BASIC, F('w', 'Why are you a good fit?', { type: 'textarea' })];
   it('keeps an answer that rests on my profile', async () => {

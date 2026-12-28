@@ -5,3 +5,4 @@ export * from './profile';
 export * from './ground';
 export * from './rules';
 export * from './mail';
+export * from './obvious';

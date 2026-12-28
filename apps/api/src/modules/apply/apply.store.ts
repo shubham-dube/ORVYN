@@ -37,13 +37,18 @@ export interface Blob {
   /** options seen when a list was opened */
   options: Record<string, string[]>;
   tries: Record<string, number>;
+  /** questions the pilot has put in, or tried to: once each */
+  piloted?: string[];
+  /** Submit was said and the site refused it with a reason: who said it, and how often that happened */
+  approved?: 'me' | 'rules' | null;
+  refused?: number;
   /** rounds on the page we are on */
   round: { sig: string; n: number };
   /** the form asks me to promise I used no AI: nothing is drafted on it */
   noAi: boolean;
   duplicate: string | null;
   /** the last page as it was when it became ready */
-  last: { sig: string; submit: string } | null;
+  last: { sig: string; submit: string; guess?: boolean } | null;
   /** answers I changed after the page was filled */
   edits: string[];
   says: string;

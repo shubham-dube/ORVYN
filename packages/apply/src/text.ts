@@ -79,7 +79,7 @@ export function choose(want: string, options: string[], hint = ''): string | nul
     const o = near.find((x) => norm(x).includes(h));
     if (o) return o;
   }
-  return sameTime(want, options);
+  return sameDegree(want, options) ?? sameTime(want, options);
 }
 
 /** "30 days", "2-4 weeks", "up to 1 month": from and to, in days. */
@@ -104,3 +104,58 @@ function sameTime(want: string, options: string[]): string | null {
     .sort((a, b) => a.d![1] - a.d![0] - (b.d![1] - b.d![0]) || a.d![1] - b.d![1]);
   return fits[0]?.o ?? null;
 }
+
+const DEGREES: [RegExp, RegExp][] = [
+  [/^(ph\.?\s?d|doctor)/i, /ph\.?\s?d|doctor/i],
+  [/^(m\.?\s?b\.?\s?a)\b/i, /\bmba\b|m\.b\.a|master of business/i],
+  [/^(m\.?\s?(tech|e|s|sc|a|com)\b|mca|master|post ?grad)/i, /master|post ?grad/i],
+  [/^(b\.?\s?(tech|e|s|sc|a|com|arch)\b|bca|bba|bachelor|under ?grad)/i, /bachelor|under ?grad/i],
+];
+/** "B.Tech" is "Bachelor's Degree" in a list that knows only levels. */
+export function degreeWords(want: string): string[] {
+  const i = DEGREES.findIndex(([re]) => re.test(want.trim()));
+  return i < 0
+    ? []
+    : [
+        ['Doctor of Philosophy', 'Doctorate', 'PhD'],
+        ['MBA', "Master's"],
+        ["Master's Degree", 'Master'],
+        ["Bachelor's Degree", 'Bachelor'],
+      ][i]!;
+}
+function sameDegree(want: string, options: string[]): string | null {
+  const level = DEGREES.find(([re]) => re.test(want.trim()))?.[1];
+  if (!level) return null;
+  const hits = options.filter((o) => level.test(o));
+  return (
+    hits.find((o) => /degree|^bachelor.?s?$|^master.?s?$/i.test(o)) ??
+    hits.find((o) => /engineer|technology|science/i.test(o)) ??
+    hits[0] ??
+    null
+  );
+}
+
+const NAMES: [RegExp, string][] = [
+  // in capitals only: "work for us" names no country
+  [/\bU\.?S\.?A?(?!\w)/, 'US'],
+  [/\b(united states|america)\b/i, 'US'],
+  [/\b(u\.?k\.?|united kingdom|great britain|england)(?!\w)/i, 'GB'],
+  [/\b(uae|emirates|dubai)\b/i, 'AE'],
+  ...Object.entries(COUNTRIES).map(([k, v]) => [new RegExp(`\\b${v}\\b`, 'i'), k] as [RegExp, string]),
+];
+/** The country a question names, else ''. */
+export const landIn = (label: string): string => NAMES.find(([re]) => re.test(label))?.[1] ?? '';
+export const isoOf = (name: string): string =>
+  Object.entries(COUNTRIES).find(
+    ([k, v]) => norm(v) === norm(name) || k === name.trim().toUpperCase(),
+  )?.[0] ??
+  landIn(name) ??
+  '';
+/** The country a question about work is about: named, or "where you live now"; '' = the job's. */
+export const landOf = (label: string, home: string): string =>
+  landIn(label) ||
+  (/countr\w*.{0,30}\byou\b.{0,25}\b(based|located|resid\w+|liv(e|ing))\b|your current (country|location)/i.test(
+    label,
+  )
+    ? home
+    : '');

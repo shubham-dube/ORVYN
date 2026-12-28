@@ -1,20 +1,22 @@
 /// <reference types="chrome" />
-import { choose, declineIn, isPlace, sameValue } from '@orvyn/apply';
+import { choose, declineIn, isPlace, openUrl, sameValue } from '@orvyn/apply';
 import type {
   ApplyCode,
   ApplyField,
   ApplyFill,
   ApplyGo,
+  ApplyGoal,
   ApplyNeed,
   ApplyNext,
   ApplyPage,
   ApplyPermit,
   ApplyPlan,
   ApplyState,
-  ApplyWay,
+  ApplyStep,
   ApplyWork,
 } from '@orvyn/contracts';
-import type { HandApi, HandPage } from './hand.types';
+import type { Aim, HandApi, HandPage, Thing } from './hand.types';
+import { Mouse } from './mouse';
 
 /**
  * The conductor (spec 0036): takes one application at a time through its pages, in a tab of the "ORVYN Apply" group. The
@@ -23,6 +25,11 @@ import type { HandApi, HandPage } from './hand.types';
  */
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const MAX_PAGES = 25;
+/** The pilot's looks: on one page, and for one application (spec 0036). */
+const LOOKS = 12;
+const ALL_LOOKS = 40;
+/** One slow site must not hold up the others: after this long nothing new is tried on it. */
+const LONG_MS = 5 * 60_000;
 const GROUP = 'ORVYN Apply';
 
 export interface Io {
@@ -46,7 +53,12 @@ type Kept = {
   making?: boolean;
   signed?: boolean;
   made?: boolean;
-  ways?: number;
+  /** looks the pilot has taken, and how often getting unstuck was tried */
+  steps?: number;
+  rung?: number;
+  plain?: boolean;
+  /** what the site marked when it refused the application */
+  fix?: string;
 };
 /** The server gave this one to somebody else, or I stopped it. */
 class Lost extends Error {}
@@ -63,7 +75,10 @@ class Halt extends Error {
 
 export class Conductor {
   private running = false;
+  private readonly mouse = new Mouse();
   private asked = false;
+  /** when the application in hand was taken up */
+  private since = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(private readonly io: Io) {}
 
@@ -132,7 +147,7 @@ export class Conductor {
   private async one(w: ApplyWork): Promise<void> {
     try {
       if (w.state === 'sending') await this.send(w);
-      else await this.fill(w);
+      else await this.unstick(w);
     } catch (e) {
       if (e instanceof Lost || code(e) === 'apply_lost') return;
       const h =
@@ -147,6 +162,7 @@ export class Conductor {
     } finally {
       const tab = await this.tabOf(w.id);
       if (tab) await this.all(tab.id!, 'guard', [false]); // from here on the page is mine, Submit included
+      await this.mouse.off();
     }
   }
   private post<T>(id: string, what: string, body: unknown): Promise<T> {
@@ -270,6 +286,8 @@ export class Conductor {
     act: () => Promise<string>,
   ): Promise<{ tabId: number; said: string }> {
     let born: number | null = null;
+    const home = await chrome.tabs.get(tabId).catch(() => null);
+    const [front] = home ? await chrome.tabs.query({ active: true, windowId: home.windowId }) : [];
     const on = (t: chrome.tabs.Tab) => void (t.openerTabId === tabId && (born = t.id ?? null));
     chrome.tabs.onCreated.addListener(on);
     try {
@@ -280,6 +298,9 @@ export class Conductor {
       }
       for (let i = 0; i < 8 && born === null; i++) await sleep(250);
       if (born === null) return { tabId, said };
+      // a real press opens it in front: what I was looking at comes back
+      if (front?.id !== undefined && front.id !== tabId)
+        await chrome.tabs.update(front.id, { active: true }).catch(() => undefined);
       await this.keep(id, { tabId: born });
       await this.adopt(born);
       await chrome.tabs.remove(tabId).catch(() => undefined); // ours: its work is done
@@ -305,6 +326,32 @@ export class Conductor {
 
   // ------------------------------------------------------------------ one application, page by page
 
+  /** Being stuck is not a question for me: the page again, then the link from its start (spec 0036, "The pilot"). */
+  private async unstick(w: ApplyWork): Promise<void> {
+    this.since = Date.now();
+    for (;;) {
+      try {
+        await this.fill(w);
+        return void (await this.keep(w.id, { rung: 0, steps: 0 }));
+      } catch (e) {
+        const known = e instanceof Halt || e instanceof Lost || !!(e as { code?: string }).code;
+        const stuck = !known || (e instanceof Halt && ['stuck', 'unknown'].includes(e.need ?? ''));
+        const k = await this.kept(w.id);
+        const tab = await this.tabOf(w.id);
+        const rung = k?.rung ?? 0;
+        if (!stuck || rung >= 2 || !tab || Date.now() - this.since > LONG_MS) {
+          if (!(e instanceof Lost)) await this.keep(w.id, { rung: 0, steps: 0 });
+          throw e;
+        }
+        await this.keep(w.id, { rung: rung + 1 });
+        // the page again, then the link from its start: as I pasted it, when ORVYN had opened it another way
+        if (rung === 0) await chrome.tabs.reload(tab.id!).catch(() => undefined);
+        else await chrome.tabs.update(tab.id!, { url: w.link ?? w.url });
+        await sleep(1500);
+      }
+    }
+  }
+
   private async fill(w: ApplyWork): Promise<void> {
     let tabId = (await this.tabOf(w.id))?.id;
     if (tabId !== undefined && w.edits.length) {
@@ -314,17 +361,62 @@ export class Conductor {
       if (!w.edits.every((e) => here.has(`${e.label}|${e.type}`)))
         await chrome.tabs.update(tabId, { url: w.url });
     }
+    const fresh = tabId === undefined;
     tabId ??= await this.openTab(w.id, w.url);
     let before = '';
     let retried = false;
+    /** the pilot says it is done and the page is still one I cannot read */
+    let blind = 0;
+    let woke = false;
+    let isForm = false;
+    // the site's own words say more than mine
+    const said = async () => {
+      const e = (await this.look(tabId!).catch(() => null))?.errors ?? [];
+      return e.length ? `The site says: ${e.slice(0, 3).join(' · ')}`.slice(0, 300) : '';
+    };
+    const fly = async (goal: ApplyGoal, trouble: string) => {
+      const r = await this.pilot(w, tabId!, goal, { trouble });
+      tabId = r.tabId;
+      // it says the form is here: then it is one, though its fields look like something else
+      isForm = r.how === 'done' && goal === 'open';
+      if (r.how === 'stuck' || (r.how === 'done' && ++blind > 3))
+        throw new Halt(goal === 'open' ? 'unknown' : 'stuck', (await said()) || r.why || trouble);
+      return r;
+    };
     for (let n = 0; n < MAX_PAGES; n++) {
       let page = await this.settled(tabId, n ? 20_000 : 30_000);
+      // sent on to a company's own site that only holds Greenhouse's form: the plain form, once
+      if (page && page.kind !== 'form' && page.kind !== 'done') {
+        const plain = openUrl(page.top);
+        if (
+          /greenhouse/.test(plain) &&
+          plain !== page.top &&
+          plain !== w.url &&
+          !(await this.kept(w.id))?.plain
+        ) {
+          await this.keep(w.id, { plain: true });
+          await chrome.tabs.update(tabId, { url: plain });
+          await sleep(1500);
+          continue;
+        }
+      }
       if (!page) throw new Halt('stuck', 'The page did not load');
       await this.all(tabId, 'guard', [true]);
       if (await this.hand(tabId, 0, 'banners')) page = (await this.settled(tabId)) ?? page;
       await this.hand(tabId, 0, 'mark', '✍').catch(() => undefined);
-      switch (page.kind) {
+      const kind = isForm && page.kind === 'other' && page.fields.length ? 'form' : page.kind;
+      isForm = false;
+      switch (kind) {
         case 'done':
+          // a page just opened, on which nothing was pressed yet, was not sent by anybody unless it says so
+          if (
+            fresh &&
+            n === 0 &&
+            !/already applied|bereits beworben|déjà (postulé|candidaté)/i.test(page.text)
+          ) {
+            await fly('open', 'The page sounds as if it was sent, but nothing was: find the way to the form');
+            continue;
+          }
           // "you have already applied", or I sent it while it was working
           await this.post(w.id, 'sent', { confirmed: true, byMe: true, says: page.heads[0] ?? '' });
           return;
@@ -349,50 +441,96 @@ export class Conductor {
           if (page.kind === 'job') await this.plan(w, { ...page, fields: [] }); // reads what the job wants
           // at a person's pace there
           if (w.platform === 'linkedin') await sleep(3000 + Math.random() * 5000);
-          const kind = page.kind === 'job' ? 'apply' : 'manual';
+          const which = page.kind === 'job' ? 'apply' : 'manual';
           const at = page;
-          const r = await this.follow(w.id, tabId, () => this.hand(tabId!, at.frameId, 'press', kind));
-          if (r.said) throw new Halt('stuck', `Could not press Apply (${r.said})`);
+          const r = await this.follow(w.id, tabId, () => this.push(tabId!, at.frameId, which));
+          if (r.said) {
+            await fly('open', `The program could not press Apply: ${r.said}`);
+            continue;
+          }
           if (r.tabId === tabId) {
             await sleep(1200);
             const now = await this.settled(tabId);
-            if (now && signature(now) === signature(page)) await this.way(w, tabId, now);
+            if (now && signature(now) === signature(page)) {
+              await fly('open', 'Apply was pressed and nothing changed');
+              continue;
+            }
           }
           tabId = r.tabId;
           continue;
         }
         case 'other':
-          await this.way(w, tabId, page);
+          await fly('open', 'The program does not know this page');
           continue;
       }
       page = await this.fillPage(w, tabId, page);
       const next = page.buttons.find((b) => b.kind === 'next');
       const submit = page.buttons.find((b) => b.kind === 'submit');
-      if (submit && !next) {
+      const fix = (await this.kept(w.id))?.fix;
+      if (!next) {
+        const sure = submit && submit.n === 1 && !submit.off && !submit.guess && !fix;
+        if (submit?.off && !woke) {
+          woke = true;
+          await this.retype(tabId, page);
+          await sleep(800);
+          continue;
+        }
+        // nothing is missing and the site still waits: for its check that a human is here, which is mine alone
+        if (submit?.off && page.guarded && page.fields.every((f) => !f.required || f.value)) {
+          for (let i = 0; i < 10 && page.guarded; i++) {
+            await sleep(1500);
+            page = (await this.look(tabId)) ?? page;
+          }
+          if (page.guarded)
+            throw new Halt(
+              'captcha',
+              'All is filled in; the site’s “are you human” check is still to pass. Click it in the tab',
+            );
+          continue;
+        }
+        if (!sure) {
+          await this.keep(w.id, { fix: undefined });
+          const r = await fly(
+            'go',
+            fix
+              ? `The site refused the application: ${fix}`
+              : !submit
+                ? 'The program finds no button that goes on or sends it'
+                : submit.off
+                  ? `“${submit.text}” is switched off: something is still missing`
+                  : submit.n > 1
+                    ? 'Two different buttons could be the one that sends it'
+                    : `Is “${submit.text}” the button that sends the application?`,
+          );
+          if (r.how !== 'send') continue;
+          page = (await this.look(tabId)) ?? page;
+        }
+        const it = page.buttons.find((b) => b.kind === 'submit');
         await this.post(w.id, 'last', {
           page: forServer(page),
-          submit: submit.n === 1 && !submit.off ? submit.text : '',
+          submit: it && it.n === 1 && !it.off ? it.text : '',
+          guess: !!it?.guess,
         });
         await this.hand(tabId, 0, 'mark', '✅').catch(() => undefined);
         await this.keep(w.id, { seen: values(page), told: values(page) });
         return;
       }
-      if (!next) {
-        await this.way(w, tabId, page);
-        continue;
-      }
       const now = signature(page);
       if (now === before) {
-        if (retried)
-          throw new Halt(
-            'stuck',
-            `The page will not go on${page.errors.length ? `: ${page.errors.join(' · ')}` : ''}`,
+        if (retried) {
+          before = '';
+          retried = false;
+          await fly(
+            'go',
+            `The next page does not come${page.errors.length ? `: ${page.errors.join(' · ')}` : ''}`,
           );
+          continue;
+        }
         retried = true;
       } else retried = false;
       before = now;
-      const e = await this.hand(tabId, page.frameId, 'press', 'next');
-      if (e) throw new Halt('stuck', `Next: ${e}`);
+      const e = await this.push(tabId, page.frameId, 'next');
+      if (e) await fly('go', `The program could not press Next: ${e}`);
       await sleep(1200);
     }
     throw new Halt('stuck', 'Too many pages');
@@ -442,7 +580,19 @@ export class Conductor {
       }
       const now = await this.settled(tabId, 8000);
       if (now) page = now;
-      const go = await this.post<ApplyGo>(w.id, 'filled', { page: forServer(page), results });
+      let go = await this.post<ApplyGo>(w.id, 'filled', { page: forServer(page), results });
+      if (go.pilot?.length) {
+        const taken = [];
+        for (const p of go.pilot) {
+          const r = await this.pilot(w, tabId, 'set', {
+            set: p,
+            trouble: 'The page did not keep the answer',
+          });
+          taken.push({ key: p.key, ok: r.how === 'done', value: p.value, why: (r.why ?? '').slice(0, 300) });
+        }
+        page = (await this.settled(tabId, 8000)) ?? page;
+        go = await this.post<ApplyGo>(w.id, 'filled', { page: forServer(page), results: taken });
+      }
       if (go.go) return page;
       if (!go.more) {
         await this.keep(w.id, { seen: values(page), told: values(page) });
@@ -493,6 +643,7 @@ export class Conductor {
       for (let i = 0; i < 15; i++) {
         await sleep(400);
         const list = await hand('near', f.id);
+        if (!list && i < 4) continue; // some lists give no sign of themselves before they open
         if (!list) break;
         const hit = list.length ? choose(want, list, a.hint) : null;
         if (!hit) continue;
@@ -509,13 +660,9 @@ export class Conductor {
     const got = await now();
     // a tick that made its own question go away has been taken
     if (got && sameValue(f, got.value, want)) return { chose: want };
-    if (frameId === 0 && f.widget === 'text') {
-      const typed = want;
-      await this.real(tabId, async (r) => {
-        const at = await hand('rect', f.id);
-        if (at) await r.click(at);
-        await r.type(typed);
-      });
+    if (f.widget === 'text' && (await this.mouse.on(tabId))) {
+      const at = await hand('rect', f.id);
+      if (at && (await this.clickAt(tabId, frameId, at))) await this.keys(tabId, want);
       await sleep(300);
       if (sameValue(f, (await now())?.value ?? '', want)) return { chose: want };
     }
@@ -557,11 +704,16 @@ export class Conductor {
     const match = (o: string[]) =>
       a.decline ? (declineIn(o) ?? choose(a.value, o)) : (choose(a.value, o, a.hint) ?? also(o));
     let list = await this.openList(tabId, frameId, f);
+    if (!list.length && (await this.mouse.on(tabId))) {
+      // a list that opens only for a real press
+      const at = await hand('rect', f.id);
+      if (at && (await this.clickAt(tabId, frameId, at))) list = await this.waitOptions(tabId, frameId, f);
+    }
     let hit = match(list);
     if (!hit && f.widget === 'combo' && !a.decline) {
       for (const q of new Set([a.value, a.value.split(/[\s,]+/)[0]!, ...(a.also ?? [])])) {
         await hand('type', f.id, q);
-        list = await this.waitOptions(tabId, frameId, f, match, a.also?.includes(q) ? 3 : 6);
+        list = await this.waitOptions(tabId, frameId, f, match, 6);
         hit = match(list);
         if (!hit) {
           await hand('enter', f.id); // Workday searches only on Enter
@@ -579,59 +731,294 @@ export class Conductor {
     await sleep(500);
     const took = async () => sameValue(f, again(await this.look(tabId), f)?.value ?? '', hit);
     if (await took()) return { chose: hit };
-    if (frameId !== 0) return { why: `chose “${hit}” but the page did not keep it`, options: list };
+    if (!(await this.mouse.on(tabId)))
+      return { why: `chose “${hit}” but the page did not keep it`, options: list };
     // the page ignored events made by script: real mouse and keyboard for this one control
-    await this.real(tabId, async (r) => {
-      const at = await hand('rect', f.id);
-      if (at) await r.click(at);
-      let o = await this.waitOptions(tabId, frameId, f);
-      if (!o.includes(hit) && f.widget === 'combo') {
-        await r.type(hit.slice(0, 24));
-        o = await this.waitOptions(tabId, frameId, f, (x) => x.includes(hit));
-      }
-      const opt = await hand('rect', f.id, hit);
-      if (opt) await r.click(opt);
-    });
+    const at = await hand('rect', f.id);
+    if (at) await this.clickAt(tabId, frameId, at);
+    let o = await this.waitOptions(tabId, frameId, f);
+    if (!o.includes(hit) && f.widget === 'combo') {
+      await this.keys(tabId, hit.slice(0, 24)).catch(() => undefined);
+      o = await this.waitOptions(tabId, frameId, f, (x) => x.includes(hit));
+    }
+    const opt = await hand('rect', f.id, hit);
+    if (opt) await this.clickAt(tabId, frameId, opt);
     await sleep(500);
     return (await took())
       ? { chose: hit }
       : { why: `chose “${hit}” but the page did not keep it`, options: list };
   }
 
-  /** Real mouse and keyboard, for one control, only in the build that has the permission (spec 0036, Safety). */
-  private async real(
-    tabId: number,
-    fn: (r: {
-      click(p: { x: number; y: number }): Promise<void>;
-      type(t: string): Promise<void>;
-    }) => Promise<void>,
-  ): Promise<void> {
-    if (!chrome.debugger?.attach) return;
-    const target = { tabId };
-    await chrome.debugger.attach(target, '1.3');
-    try {
-      const send = async (m: string, p: object) => {
-        const late = sleep(4000).then(() => Promise.reject(new Error(`${m} took too long`)));
-        await Promise.race([chrome.debugger.sendCommand(target, m, p as Record<string, unknown>), late]);
-      };
-      // without this, mouse input to a tab that is not in front never returns
-      await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-      await fn({
-        async click({ x, y }) {
-          for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
-            await send('Input.dispatchMouseEvent', {
-              type,
-              x,
-              y,
-              button: type === 'mouseMoved' ? 'none' : 'left',
-              clickCount: type === 'mouseMoved' ? 0 : 1,
-            });
-        },
-        type: (text) => send('Input.insertText', { text }),
-      });
-    } finally {
-      await chrome.debugger.detach(target).catch(() => undefined);
+  // ------------------------------------------------------------------ the mouse, on the page
+
+  /** Where a frame stands in the tab: each one is asked by the frame around it. */
+  private async offset(tabId: number, frameId: number): Promise<{ x: number; y: number } | null> {
+    const at = { x: 0, y: 0 };
+    for (let id = frameId; id !== 0;) {
+      const f = await chrome.webNavigation.getFrame({ tabId, frameId: id }).catch(() => null);
+      if (!f || f.parentFrameId < 0) return null;
+      const token = crypto.randomUUID();
+      await this.hand(tabId, f.parentFrameId, 'heard', ''); // the listener is there before the knock
+      await this.hand(tabId, id, 'knock', token);
+      await sleep(80);
+      const p = await this.hand(tabId, f.parentFrameId, 'heard', token);
+      if (!p) return null;
+      at.x += p.x;
+      at.y += p.y;
+      id = f.parentFrameId;
     }
+    return at;
+  }
+  /** A real press at a point of a frame; false = it was not pressed. */
+  private async clickAt(tabId: number, frameId: number, p: { x: number; y: number }): Promise<boolean> {
+    try {
+      const o = await this.offset(tabId, frameId);
+      const at = o && { x: o.x + p.x, y: o.y + p.y };
+      if (!at || !(await this.mouse.inside(tabId, at))) return false;
+      await this.mouse.click(tabId, at);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** Presses with the mouse where that works, else by script. '' = pressed; "go …" = a link for a new tab; else why not. */
+  private async pressWith(
+    tabId: number,
+    frameId: number,
+    aim: () => Promise<Aim>,
+    script: () => Promise<string>,
+    sends: boolean,
+  ): Promise<string> {
+    const hold = async () => {
+      if (!sends) return this.hand(tabId, frameId, 'arm', false).catch(() => undefined);
+      // many pages check their fields first and go on a moment later
+      await this.hand(tabId, frameId, 'arm', true).catch(() => undefined);
+      await sleep(1200);
+      await this.hand(tabId, frameId, 'arm', false).catch(() => undefined);
+    };
+    if (await this.mouse.on(tabId)) {
+      const a = await aim();
+      if (a?.no) return a.no;
+      if (a?.go) {
+        await this.hand(tabId, frameId, 'arm', false);
+        return `go ${a.go}`;
+      }
+      if (a?.hit && (await this.clickAt(tabId, frameId, a))) {
+        await hold();
+        return '';
+      }
+    }
+    // a page that leaves at once cannot answer: it was pressed
+    const said = (await script().catch(() => '')) ?? '';
+    if (!said) await hold();
+    return said;
+  }
+  private push(tabId: number, frameId: number, kind: string): Promise<string> {
+    return this.pressWith(
+      tabId,
+      frameId,
+      () => this.hand(tabId, frameId, 'aim', kind),
+      () => this.hand(tabId, frameId, 'press', kind),
+      kind !== 'apply' && kind !== 'manual',
+    );
+  }
+
+  // ------------------------------------------------------------------ the pilot: look, one step, look again
+
+  /** What is on the page now, numbered over all its frames, with a picture where that is allowed. */
+  private async view(tabId: number, picture: boolean) {
+    const got = (await this.frames(tabId, 'map', [])).filter((f) => f.result?.length);
+    const things: (Thing & { n: number })[] = [];
+    const where: { frameId: number; i: number }[] = [];
+    const starts: { frameId: number; from: number }[] = [];
+    for (const f of got.sort((a, b) => a.frameId - b.frameId)) {
+      starts.push({ frameId: f.frameId, from: things.length });
+      for (const [i, t] of f.result!.entries()) {
+        if (things.length >= 160) break;
+        things.push({ ...t, n: things.length });
+        where.push({ frameId: f.frameId, i });
+      }
+    }
+    let shot: string | null = null;
+    if (picture && (await this.mouse.on(tabId))) {
+      const secret = (await this.frames(tabId, 'secret', [])).some((f) => f.result);
+      if (!secret) {
+        for (const s of starts) await this.hand(tabId, s.frameId, 'tags', s.from).catch(() => undefined);
+        shot = await this.mouse.picture(tabId);
+        await this.all(tabId, 'tags', [null]);
+      }
+    }
+    return { things, where, shot };
+  }
+
+  private async pilot(
+    w: ApplyWork,
+    tabId: number,
+    goal: ApplyGoal,
+    o: { trouble?: string; set?: { label: string; value: string } } = {},
+  ): Promise<{ tabId: number; how: 'moved' | 'done' | 'send' | 'stuck'; why?: string }> {
+    const past: string[] = [];
+    let page = await this.look(tabId).catch(() => null);
+    const start = page ? signature(page) : '';
+    const asleep = !!page?.buttons.some((b) => b.kind === 'submit' && b.off);
+    const limit = goal === 'set' ? 8 : goal === 'sent' ? 1 : LOOKS;
+    for (let i = 0; i < limit; i++) {
+      const used = (await this.kept(w.id))?.steps ?? 0;
+      if ((used >= ALL_LOOKS || Date.now() - this.since > LONG_MS) && goal !== 'sent')
+        return { tabId, how: 'stuck', why: o.trouble || 'It tried for long and did not get further' };
+      await this.keep(w.id, { steps: used + 1 });
+      if (!page) return { tabId, how: 'stuck', why: 'The page did not answer' };
+      const v = await this.view(tabId, goal !== 'login');
+      const body = {
+        page: forServer(page),
+        things: v.things,
+        shot: v.shot,
+        goal,
+        set: o.set ? { label: o.set.label.slice(0, 600), value: o.set.value.slice(0, 6000) } : null,
+        trouble: (o.trouble ?? '').slice(0, 600),
+        past: past.slice(-20),
+        turn: crypto.randomUUID(),
+      };
+      let s: ApplyStep = { pending: true };
+      for (let k = 0; k < 14 && s.pending; k++) s = await this.post<ApplyStep>(w.id, 'step', body);
+      if (s.pending) return { tabId, how: 'stuck', why: 'Looking at the page took too long' };
+      const at = 'n' in s ? v.where[s.n] : undefined;
+      const name = 'n' in s ? `“${(v.things[s.n]?.text ?? '').slice(0, 60)}”` : '';
+      let did = '';
+      switch (s.act) {
+        case 'done':
+          return { tabId, how: 'done' };
+        case 'closed':
+          if (goal !== 'open') return { tabId, how: 'stuck', why: 'The page says the job is closed' };
+          throw new Halt(null, 'The job is closed', true);
+        case 'person':
+          throw new Halt(s.need, s.why || 'Something only you can do is in the way; look at the tab');
+        case 'stuck':
+          return { tabId, how: 'stuck', why: s.why };
+        case 'send': {
+          const words = at ? await this.hand(tabId, at.frameId, 'mine', at.i) : '';
+          if (words) return { tabId, how: 'send' };
+          did = `send ${name}: it is gone`;
+          break;
+        }
+        case 'press': {
+          if (!at) break;
+          const sends = goal === 'login';
+          const r = await this.follow(w.id, tabId, () =>
+            this.pressWith(
+              tabId,
+              at.frameId,
+              () => this.hand(tabId, at.frameId, 'aimAt', at.i, sends),
+              () => this.hand(tabId, at.frameId, 'pressAt', at.i, sends),
+              sends,
+            ),
+          );
+          if (r.tabId !== tabId) return { tabId: r.tabId, how: 'moved' };
+          did = `press ${name}${r.said ? `: ${r.said}` : ''}`;
+          await sleep(300);
+          if (this.mouse.wantsFile(tabId))
+            did += (await this.handOver(w, tabId, page, name))
+              ? ': your resume is in'
+              : ': it wants a file you do not have';
+          break;
+        }
+        case 'type': {
+          if (!at) break;
+          did = `type into ${name}`;
+          const e = await this.typeInto(tabId, at, s.text);
+          if (e) did += `: ${e}`;
+          break;
+        }
+        case 'key':
+          await this.all(tabId, 'hush', [4000]);
+          if (await this.mouse.on(tabId)) await this.mouse.key(tabId, s.key).catch(() => undefined);
+          else await this.all(tabId, 'keyOn', [s.key]);
+          did = `key ${s.key}`;
+          break;
+        case 'scroll':
+          await this.all(tabId, 'scroll', [s.down]);
+          did = `scroll ${s.down ? 'down' : 'up'}`;
+          break;
+        case 'no':
+          did = `${s.why} (not done)`;
+          break;
+        case 'wait':
+          did = 'wait';
+          await sleep(2500);
+          break;
+      }
+      await sleep(600);
+      const was = `${signature(page)}${page.size}`;
+      page = await this.settled(tabId, 7000);
+      if (page && `${signature(page)}${page.size}` === was && s.act === 'press') did += ' (nothing changed)';
+      // the same thing a third time leads nowhere
+      if (past.filter((x) => x === did.slice(0, 200)).length >= 2 && s.act !== 'wait')
+        return { tabId, how: 'stuck', why: o.trouble || did };
+      past.push(did.slice(0, 200));
+      // Submit was off and is on now: what was missing is there
+      if (goal === 'go' && asleep && page?.buttons.some((b) => b.kind === 'submit' && !b.off))
+        return { tabId, how: 'moved' };
+      // another page, or one the hand can read: it takes over again
+      if (page && goal !== 'set' && signature(page) !== start && page.kind !== 'other')
+        return { tabId, how: 'moved' };
+    }
+    return { tabId, how: 'stuck', why: o.trouble };
+  }
+  private async keys(tabId: number, text: string) {
+    await this.all(tabId, 'hush', [5000]);
+    await this.mouse.type(tabId, text);
+  }
+  /** The page asked for a file after a press: the server says which one is mine to give. */
+  private async handOver(w: ApplyWork, tabId: number, page: Page, name: string): Promise<boolean> {
+    const other = /cover|photo|picture|portfolio|transcript|certificate/i.test(name);
+    const label = other ? name : 'Resume';
+    const f: ApplyField = {
+      id: 'chooser',
+      label,
+      type: 'file',
+      widget: 'file',
+      options: [],
+      required: !other,
+      invalid: false,
+      max: 0,
+      value: '',
+    };
+    const a = (await this.plan(w, { ...page, fields: [f] })).fills.find((x) => x.file);
+    if (!a?.file) {
+      this.mouse.forgetFile(tabId);
+      return false;
+    }
+    const ok = await this.mouse.file(tabId, { ...(await this.io.file(a.file.fileId)), name: a.file.name });
+    await sleep(2500);
+    return ok;
+  }
+  /** Some forms believe only a person: what is in their boxes is typed again, by the real keyboard. */
+  private async retype(tabId: number, page: Page): Promise<void> {
+    if (!(await this.mouse.on(tabId))) return;
+    for (const f of page.fields
+      .filter((x) => x.widget === 'text' && x.value && x.type !== 'textarea')
+      .slice(0, 25)) {
+      // a place chosen from the box's own list would lose its choice
+      if (isPlace(f.label) && (await this.hand(tabId, page.frameId, 'near', f.id))) continue;
+      const at = await this.hand(tabId, page.frameId, 'rect', f.id);
+      if (at && (await this.clickAt(tabId, page.frameId, at)))
+        await this.keys(tabId, f.value).catch(() => undefined);
+    }
+    await this.all(tabId, 'hush', [2000]);
+    await this.mouse.key(tabId, 'Tab').catch(() => undefined);
+  }
+  private async typeInto(tabId: number, at: { frameId: number; i: number }, text: string): Promise<string> {
+    const short = (x: string) => x.replace(/\W+/g, '').toLowerCase();
+    if (await this.mouse.on(tabId)) {
+      const a = await this.hand(tabId, at.frameId, 'aimAt', at.i, false);
+      if (a?.hit && (await this.clickAt(tabId, at.frameId, a))) {
+        await this.keys(tabId, text).catch(() => undefined);
+        await sleep(250);
+        const got = await this.hand(tabId, at.frameId, 'valueAt', at.i);
+        if (short(got ?? '').includes(short(text).slice(0, 40))) return '';
+      }
+    }
+    return this.hand(tabId, at.frameId, 'typeAt', at.i, text);
   }
 
   // ------------------------------------------------------------------ signing in
@@ -647,8 +1034,12 @@ export class Conductor {
     const host = new URL(url).hostname;
     const has = (kind: string) => page.buttons.some((b) => b.kind === kind);
     const press = async (kind: 'signin' | 'create') => {
-      const e = await this.hand(tabId, 0, 'press', kind);
-      if (e) throw new Halt('login', `${mine} (${kind === 'create' ? 'Create account' : 'Sign in'}: ${e})`);
+      const e = has(kind) ? await this.push(tabId, 0, kind) : 'no such button';
+      if (e) {
+        const what = kind === 'create' ? 'Create account' : 'Sign in';
+        const r = await this.pilot(w, tabId, 'login', { trouble: `The program finds no “${what}”: ${e}` });
+        if (r.how === 'stuck') throw new Halt('login', `${mine} (${what}: ${e})`);
+      }
       await sleep(1500);
     };
     const login = await this.io.vault.loginFor(url, w.email);
@@ -659,7 +1050,6 @@ export class Conductor {
           `The account was asked for (its login is in your Vault), but the site is not letting it in yet${page.errors.length ? `: ${page.errors[0]}` : ''}`,
         );
       if (page.kind === 'signup' || !page.login) {
-        if (!has('signin')) throw new Halt('login', mine);
         return press('signin');
       }
       if (k?.signed) throw new Halt('login', `The saved login was not accepted. ${mine}`);
@@ -680,7 +1070,6 @@ export class Conductor {
         `The site did not make the account${page.errors.length ? `: ${page.errors[0]}` : ''}`,
       );
     if (page.kind !== 'signup') {
-      if (!has('create')) throw new Halt('login', mine);
       return press('create');
     }
     // names, and the agreements I settled, come from the server like on any page; passwords never go there
@@ -694,8 +1083,7 @@ export class Conductor {
     const e = await this.hand(tabId, 0, 'sign', host, w.email, password);
     if (e) throw new Halt('account', e);
     await this.keep(w.id, { making: false, made: true });
-    if (has('create')) return press('create');
-    throw new Halt('account', 'Its details are typed; press the button that makes the account');
+    return press('create');
   }
 
   private async mailCode(w: ApplyWork, tabId: number, page: Page): Promise<void> {
@@ -708,7 +1096,7 @@ export class Conductor {
         await sleep(400);
         const now = await this.look(tabId);
         const b = now?.buttons.find((x) => ['verify', 'signin', 'next'].includes(x.kind));
-        if (b) await this.hand(tabId, page.frameId, 'press', b.kind);
+        if (b) await this.push(tabId, page.frameId, b.kind);
         await sleep(2000);
         const after = await this.settled(tabId);
         if (after?.kind === 'code')
@@ -734,34 +1122,24 @@ export class Conductor {
     );
   }
 
-  /** A page nobody wrote a rule for: AI may pick one numbered button, three times for one application. */
-  private async way(w: ApplyWork, tabId: number, page: Page): Promise<void> {
-    const ways = (await this.kept(w.id))?.ways ?? 0;
-    const unknown = new Halt('unknown', 'I don’t know this page. Open the form in the tab, then press Go on');
-    if (ways >= 3) throw unknown;
-    await this.keep(w.id, { ways: ways + 1 });
-    const links = await this.hand(tabId, page.frameId, 'links');
-    if (!links?.length) throw unknown;
-    const r = await this.post<ApplyWay>(w.id, 'way', { page: { ...forServer(page), buttons: links } });
-    const pick = links.find((l) => l.n === r.n);
-    if (!pick) throw unknown;
-    const f = await this.follow(w.id, tabId, () =>
-      this.hand(tabId, page.frameId, 'choose', pick.n, pick.text),
-    );
-    if (f.said) throw unknown;
-    await sleep(1200);
-  }
-
   // ------------------------------------------------------------------ the one way to send
 
   private async send(w: ApplyWork): Promise<void> {
     const tabId = (await this.tabOf(w.id))?.id;
     if (tabId === undefined) throw new Halt('tab', 'Its tab was closed; Go on opens it again');
-    const page = await this.settled(tabId, 8000);
+    let page = await this.settled(tabId, 8000);
     if (!page) throw new Halt('tab', 'Its page did not answer; look at the tab');
+    const one = () => page!.buttons.find((b) => b.kind === 'submit');
+    if (page.kind !== 'done' && !w.spent && one()?.n !== 1) {
+      // found by looking before: it is looked for again, before the permit is asked for
+      await this.all(tabId, 'guard', [true]);
+      await this.pilot(w, tabId, 'go', { trouble: 'Which button sends the application?' });
+      page = (await this.look(tabId)) ?? page;
+    }
     if (page.kind === 'done')
       return void (await this.post(w.id, 'sent', { confirmed: true, byMe: true, says: page.heads[0] ?? '' }));
-    const submit = page.buttons.find((b) => b.kind === 'submit');
+    const words = one()?.text ?? '';
+    const errorsBefore = new Set(page.errors);
     const p = await this.post<ApplyPermit>(w.id, 'permit', { page: forServer(page) });
     if (!p.permit) return;
     // no answer from the page counts as pressed too: a page that leaves at once cannot answer
@@ -769,7 +1147,7 @@ export class Conductor {
     const e =
       Date.now() > Date.parse(p.until)
         ? 'the permit ran out'
-        : await this.hand(tabId, page.frameId, 'send', submit?.text ?? '').catch(() => '');
+        : await this.pressOnce(tabId, page.frameId, words);
     if (e) return void (await this.post(w.id, 'sent', { confirmed: false, pressed: false, says: e }));
     let after: Page | null = null;
     for (let i = 0; i < 40; i++) {
@@ -781,6 +1159,25 @@ export class Conductor {
         return;
       }
       if (after?.kind === 'captcha') break;
+      // still the form, and it now marks something it did not mark before: the site did not take it
+      if (i >= 5 && after?.kind === 'form' && after.fields.length) {
+        const marks = after.errors.filter((x) => !errorsBefore.has(x));
+        const bad = after.fields.filter((f) => f.invalid).map((f) => f.label);
+        if (marks.length || bad.length) {
+          const says = [...marks, ...bad].join(' · ').slice(0, 390);
+          await this.keep(w.id, { fix: says, seen: undefined, told: undefined });
+          return void (await this.post(w.id, 'sent', { confirmed: false, refused: true, says }));
+        }
+      }
+      if (i === 12 || i === 38) {
+        // its own words for "we have it" may be in any language
+        const r = await this.pilot(w, tabId, 'sent').catch(() => null);
+        if (r?.how === 'done') {
+          await this.post(w.id, 'sent', { confirmed: true, says: (after?.heads[0] ?? '').slice(0, 300) });
+          await this.hand(tabId, 0, 'mark', '').catch(() => undefined);
+          return;
+        }
+      }
     }
     const says =
       after?.kind === 'captcha'
@@ -790,6 +1187,16 @@ export class Conductor {
           : (after?.errors.join(' · ') ?? '');
     await this.post(w.id, 'sent', { confirmed: false, says: says.slice(0, 390) });
     await this.keep(w.id, { seen: undefined, told: undefined });
+  }
+
+  /** Submit, once: by the mouse when it lies free, else by script, never both. '' = pressed. */
+  private async pressOnce(tabId: number, frameId: number, words: string): Promise<string> {
+    if (await this.mouse.on(tabId)) {
+      const a = await this.hand(tabId, frameId, 'aimSend', words);
+      if (a?.no) return a.no;
+      if (a?.hit && (await this.clickAt(tabId, frameId, a))) return '';
+    }
+    return (await this.hand(tabId, frameId, 'send', words).catch(() => '')) ?? '';
   }
 
   // ------------------------------------------------------------------ tabs that wait for me
@@ -812,7 +1219,9 @@ export class Conductor {
         says: p.heads[0] ?? '',
       }));
     if (w.need === 'unconfirmed') return;
-    const past = ['form', 'job', 'chooser'].includes(p.kind);
+    const past =
+      ['form', 'job', 'chooser'].includes(p.kind) &&
+      !(w.need === 'captcha' && p.guarded && p.buttons.some((b) => b.kind === 'submit' && b.off));
     if (
       (['login', 'account', 'captcha', 'code', 'warning'].includes(w.need ?? '') && past) ||
       (w.need === 'vault' && (past || (await this.io.vault.isOpen())))
