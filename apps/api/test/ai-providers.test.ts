@@ -236,6 +236,34 @@ describe('the order providers are tried in', () => {
     expect(e.status).toBe(429);
   });
 
+  it('a rate limit rests one model for as long as it says; the cheap one answers for the strong one', async () => {
+    const day = 'Rate limit exceeded (limit: 20 requests per day). Please retry in 11h27m51s or upgrade';
+    const g = stub('gemini', (m) => (m.endsWith('strong') ? new ModelHttpError(429, day) : 'x'));
+    const router = new RouterModel([g]);
+    let t = 0;
+    router.now = () => t;
+    expect((await router.chat(call('strong'))).model).toBe('gemini-cheap');
+    expect(router.up('strong')).toBe(false);
+    expect(router.up('cheap')).toBe(true);
+    t = 3 * 3_600_000;
+    await router.chat(call('strong'));
+    expect(g.asked).toEqual(['gemini-strong', 'gemini-cheap', 'gemini-cheap']);
+    t = 12 * 3_600_000;
+    expect(router.up('strong')).toBe(true);
+    expect(new ModelHttpError(429, day).retryMs).toBe(41_271_000);
+    expect(new ModelHttpError(429, 'Please retry in 8.5s.').retryMs).toBe(8500);
+    expect(new ModelHttpError(429, 'busy').retryMs).toBeNull();
+  });
+
+  it('a limit that passes in seconds is what the caller sees, not the empty purse after it', async () => {
+    const router = new RouterModel([
+      stub('gemini', () => new ModelHttpError(429, 'Please retry in 8s')),
+      stub('anthropic', () => new ModelHttpError(402)),
+    ]);
+    const e = await router.chat(call('cheap')).catch((x) => x);
+    expect(e.retryMs).toBe(8000);
+  });
+
   it('a pinned route goes only to its provider; an old "vendor/model" route to OpenRouter', async () => {
     const a = stub('anthropic', () => 'x');
     const o = stub('openrouter', () => 'x');

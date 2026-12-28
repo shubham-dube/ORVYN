@@ -30,6 +30,8 @@ is cheaper and has features OpenRouter passes through badly (Anthropic's refusal
   put first; `fake` and `off` work as before). A provider that fails hands the call to the next. One that is out
   of credit or refuses the key (401/402/403, or a 400 about credit or billing) is skipped for 10 minutes; one over
   its rate limit, for a minute.
+- _Amended 2026-12-28:_ a rate limit rests only the model that hit it, for as long as the provider says (Gemini's strong model
+  has 20 free calls a day). When no strong model is free, the cheap one answers: the callers' checks are the same.
 - `AI_ROUTES` can still pin a task to a model as `provider:model` (e.g. `anthropic:claude-opus-5-6`); an old
   `vendor/model` value goes to OpenRouter.
 - Cost is computed from each provider's token counts at list prices (OpenRouter reports its own), so the daily

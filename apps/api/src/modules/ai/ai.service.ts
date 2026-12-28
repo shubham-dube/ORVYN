@@ -44,6 +44,10 @@ const DEFAULT_ROUTES: Record<string, string> = {
   'apply.answer': STRONG, // it speaks for the person to an employer (spec 0036): the better writer, a few cents each
   'apply.pick': CHEAP, // choices and one-liners
   'escalate.apply.pick': STRONG,
+  'apply.sure': CHEAP, // what a serious candidate would say; checked by code
+  'escalate.apply.sure': STRONG,
+  'apply.step': CHEAP, // the pilot: one look, one step
+  'escalate.apply.step': STRONG,
   'escalate.apply.job': STRONG,
   'escalate.apply.mail': STRONG,
   'money.reply': CHEAP, // one word in, one number out (spec 0007 C1)
@@ -54,11 +58,23 @@ const DEFAULT_ROUTES: Record<string, string> = {
 /** Images are sent at most this big on the longest side: what the model reads best, at a fraction of the tokens. */
 export const MAX_IMAGE_EDGE = 1568;
 const CACHE_DAYS = 30;
+/** A limit per minute is waited out; a longer one is not. */
+const MAX_WAIT_MS = 30_000;
 
 const isTransient = (e: unknown) =>
   e instanceof ModelHttpError
     ? e.transient
     : e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError' || e.name === 'TypeError');
+
+async function within<T>(p: Promise<T>, ms?: number): Promise<T> {
+  if (!ms) return p;
+  p.catch(() => undefined);
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, no) => {
+    timer = setTimeout(() => no(new AiBadAnswer('the second look took too long')), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
 
 /** Pulls the first JSON object out of a reply (models sometimes wrap it in prose or fences). */
 export function firstJson(text: string): unknown {
@@ -196,7 +212,9 @@ export class AiService {
     } catch (e) {
       if (!isTransient(e)) throw e;
       this.log.warn(`model call failed (${(e as Error).message}); trying once more`);
-      await new Promise((r) => setTimeout(r, this.retryPauseMs));
+      const wait = (e instanceof ModelHttpError && e.retryMs) || 0;
+      if (wait > MAX_WAIT_MS) throw e; // a day's limit: waiting does not help
+      await new Promise((r) => setTimeout(r, Math.max(wait, this.retryPauseMs)));
       return this.model!.chat(o);
     }
   }
@@ -216,6 +234,8 @@ export class AiService {
     maxTokens?: number;
     /** an answer that fits but looks unsure: the stronger model (if the task has one) gets a go */
     unsure?: (answer: T) => boolean;
+    /** how long the stronger model may take over its second look, in ms: a person is waiting */
+    patience?: number;
     /** reuse an earlier answer to exactly this (default true) */
     cache?: boolean;
     /** the caller has another way when the model is busy: no second long wait for the same one */
@@ -240,10 +260,12 @@ export class AiService {
     } catch (e) {
       if (!(e instanceof AiBadAnswer) || !strong || strong === first) throw e;
     }
-    if (strong && strong !== first && (answer === undefined || o.unsure?.(answer))) {
+    // no strong model to ask now: the cheap answer stands
+    const up = answer === undefined || !this.model.up || !strong || this.model.up(strong);
+    if (strong && strong !== first && up && (answer === undefined || o.unsure?.(answer))) {
       try {
         await this.check(o.ownerId);
-        answer = await this.ask(strong, { ...o, data });
+        answer = await within(this.ask(strong, { ...o, data }), o.patience);
       } catch (e) {
         if (answer === undefined) throw e; // nothing to fall back to
       }
@@ -333,6 +355,7 @@ Answer with one JSON object only.`;
         problem = (e as Error).message;
       }
       await this.record(o.ownerId, o.task, model, reply, false);
+      this.log.warn(`${o.task}: the answer of ${model} did not fit (${problem.slice(0, 200)})`); // names of keys, no content
       if (attempt === 0) {
         await this.check(o.ownerId);
         parts.push({

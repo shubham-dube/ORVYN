@@ -249,7 +249,8 @@ const BUSY_MS = 60_000;
  */
 export class RouterModel implements Model {
   private readonly log = new Logger('ai');
-  private readonly resting = new Map<ProviderName, number>();
+  /** a provider without credit rests as a whole; a rate limit is one model's ("gemini:gemini-helium") */
+  private readonly resting = new Map<string, number>();
   now: () => number = Date.now;
 
   constructor(readonly providers: Provider[]) {}
@@ -263,18 +264,32 @@ export class RouterModel implements Model {
     return this.providers.filter((p) => p.name === name).map((p) => ({ p, model }));
   }
 
+  private awake({ p, model }: { p: Provider; model: string }): boolean {
+    return [p.name, `${p.name}:${model}`].every((k) => (this.resting.get(k) ?? 0) <= this.now());
+  }
+  /** Is there a model for this route that is not resting? */
+  up(route: string): boolean {
+    return this.plan(route).some((x) => this.awake(x));
+  }
+
   async chat(o: Call): Promise<ModelReply> {
-    const plan = this.plan(o.model);
+    // the strong models have small daily limits: a cheaper one answers then, the caller's checks are the same
+    const plan = [...this.plan(o.model), ...(o.model === 'strong' ? this.plan('cheap') : [])];
     if (!plan.length) throw new ModelHttpError(503, `no provider for ${o.model}`);
-    const awake = plan.filter(({ p }) => (this.resting.get(p.name) ?? 0) <= this.now());
+    const awake = plan.filter((x) => this.awake(x));
     let last: unknown;
     for (const { p, model } of awake.length ? awake : plan) {
       try {
         return await p.model.chat({ ...o, model });
       } catch (e) {
-        last = e;
+        // what the caller sees is the failure worth waiting for, if there is one
+        if (!(last instanceof ModelHttpError && last.retryMs && last.retryMs < BUSY_MS)) last = e;
         const rest = restFor(e);
-        if (rest) this.resting.set(p.name, this.now() + rest);
+        if (rest)
+          this.resting.set(
+            (e as ModelHttpError).status === 429 ? `${p.name}:${model}` : p.name,
+            this.now() + rest,
+          );
         this.log.warn(
           `${p.name} failed (${(e as Error).message})${plan.length > 1 ? '; trying the next' : ''}`,
         );
@@ -288,7 +303,7 @@ function restFor(e: unknown): number {
   if (!(e instanceof ModelHttpError)) return 0;
   if (e.status === 401 || e.status === 402 || e.status === 403) return NO_MONEY_MS;
   if (e.status === 400 && /credit|billing|balance|quota/i.test(e.detail)) return NO_MONEY_MS;
-  if (e.status === 429) return BUSY_MS;
+  if (e.status === 429) return Math.min(e.retryMs ?? BUSY_MS, 24 * 3_600_000);
   return 0;
 }
 

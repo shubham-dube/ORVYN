@@ -24,6 +24,8 @@ export interface Model {
     maxTokens: number;
     task: string;
   }): Promise<ModelReply>;
+  /** Is a model for this route free to answer now? Not said = yes. */
+  up?(route: string): boolean;
 }
 
 /** A model call that takes longer than this is given up on (and retried once if it looks transient). */
@@ -40,5 +42,11 @@ export class ModelHttpError extends Error {
   }
   get transient() {
     return this.status === 408 || this.status === 429 || this.status >= 500;
+  }
+  /** How long the provider says to wait ("Please retry in 11h27m51s", "in 8.2s"), in ms. */
+  get retryMs(): number | null {
+    const m = /retry (?:in|after) (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i.exec(this.detail);
+    const ms = m ? (Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)) * 1000 : 0;
+    return ms > 0 ? ms : null;
   }
 }
