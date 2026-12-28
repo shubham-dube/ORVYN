@@ -142,6 +142,7 @@ Set risk on such a step; don't ask about it yourself. If they say no, don't look
 seen that it is so (a file, a process).
 - Changing or writing code in a project with more than one small file is the step code: find the folder first, then give the whole \
 job at once, then done. You are not told the result; the person is.
+- A program is closed with the step close, never with Stop-Process or taskkill: that loses what was not saved.
 - When a step fails, look at why and try another way, not the same again. Give up honestly when it can't be done.
 - Never answer from memory what should be read on the screen or in an output: look first, then say it.\n\
 - done only when it is true. say then holds the answer or the result, plainly and short, in the person's language.";

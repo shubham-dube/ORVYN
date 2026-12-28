@@ -85,12 +85,15 @@ sends an application. Other web pages Pilot works through Windows' own list of t
 ## The trial (AC9)
 
 30 tasks on a real desktop, 2026-12-28, `examples/pilot_tasks.json`. Only Gemini answered: the Anthropic key had no credit and the
-OpenRouter key was at its limit, so nothing here says how Claude does. Whole day $0.24.
+OpenRouter key was at its limit, so nothing here says how Claude does. All of it $0.28.
 
 - 24 worked. 2 were skipped, because a Paint window of an earlier task was still open.
 - 4 were counted as failed. One was right and the check too strict ("D drive" for "D:"). Three were real, and are mended since:
   a guessed home folder with a save nobody checked, "signed in" with the password missing, and `git branch --show-current`
   that asked for a yes.
+- The six that failed or were skipped were run again after that, one by one, and worked. The whole list was not run again.
+  "Close paint" first reached for a hard kill; it is a step of its own now, without AI, and lets the program offer to save.
+- "Tell me when …" and "every day at 9 …" were tried with the real AI as well, up to being put on the list.
 - Median about 6 s a task. The slowest, "open file explorer on drive D", took 60 s.
 - Notepad was left out on purpose: it opens my unsaved notes.
 

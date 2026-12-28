@@ -21,6 +21,8 @@ pub enum Act {
     Run,
     /// the sound, 0 to 100; only from a reflex
     Volume,
+    /// a window, as its own cross does it: the program can still offer to save
+    Close,
     /// at a time, or once something is so
     Later,
     /// a coding agent in a terminal
@@ -136,6 +138,7 @@ impl Step {
             Act::Scroll => format!("Scroll {}", if t.is_empty() { "down" } else { &t }),
             Act::Wait => format!("Wait for “{}”", short(self.until.as_deref().unwrap_or(&t), 60)),
             Act::Run => format!("Run {}", short(self.text.as_deref().unwrap_or(""), 300)),
+            Act::Close => format!("Close “{t}”"),
             Act::Volume => format!("Volume {t}"),
             Act::Later => {
                 let when = match (&self.at, &self.when) {
@@ -238,7 +241,7 @@ pub fn schema() -> Value {
                     "additionalProperties": false,
                     "required": ["act"],
                     "properties": {
-                        "act": { "type": "string", "enum": ["open", "focus", "click", "right_click", "double_click", "hover", "drag", "type", "key", "scroll", "wait", "run", "later", "code"] },
+                        "act": { "type": "string", "enum": ["open", "focus", "click", "right_click", "double_click", "hover", "drag", "type", "key", "scroll", "wait", "run", "close", "later", "code"] },
                         "id": n("The control's number in the newest list. Only for what is in that list"),
                         "name": s("The control's name, for one that will appear only after an earlier step"),
                         "role": s("Its kind, when several share the name: button, link, edit, tab…"),
@@ -246,7 +249,7 @@ pub fn schema() -> Value {
                         "y": n("See x"),
                         "to_x": n("Where a drag ends"),
                         "to_y": n("Where a drag ends"),
-                        "text": s("open: an app's name, a web address or a path. focus: part of a window's title. type: the text. key: like ctrl+s, enter, alt+tab. scroll: up or down. run: one PowerShell line. later: what to do then, in the person's words; leave it out to only tell them. code: the whole job, for a coding agent that knows nothing of this talk"),
+                        "text": s("open: an app's name, a web address or a path. focus and close: part of a window's title. type: the text. key: like ctrl+s, enter, alt+tab. scroll: up or down. run: one PowerShell line. later: what to do then, in the person's words; leave it out to only tell them. code: the whole job, for a coding agent that knows nothing of this talk"),
                         "clear": b("type: replace what is in the field"),
                         "enter": b("type: press Enter after it"),
                         "times": n("key and scroll: how many times"),

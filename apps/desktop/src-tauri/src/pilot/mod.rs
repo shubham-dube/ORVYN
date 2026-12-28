@@ -991,7 +991,7 @@ impl Pilot {
         let text = step.text.as_deref().unwrap_or("");
         let on_screen = !matches!(
             step.act,
-            Act::Open | Act::Focus | Act::Wait | Act::Run | Act::Volume | Act::Later | Act::Code
+            Act::Open | Act::Focus | Act::Wait | Act::Run | Act::Volume | Act::Close | Act::Later | Act::Code
         );
         if on_screen && !step.has_target() && !matches!(step.act, Act::Type | Act::Key | Act::Scroll) {
             return because("Which control? Give its number");
@@ -1039,6 +1039,9 @@ impl Pilot {
 
         // a document that was there before: replacing it loses the person's own words
         let theirs = || {
+            if step.act == Act::Close && !wants(&t.wish, text) {
+                return Some(Risk::Delete);
+            }
             if closes(step, on.as_ref()) && !named(&t.wish, &scene) {
                 return Some(Risk::Delete); // a window nobody spoke of
             }
@@ -1096,6 +1099,19 @@ impl Pilot {
                 t.own_tab |= text.contains("://");
             }
             Act::Focus => self.world.focus(text).map_err(Fail::Because)?,
+            Act::Close => {
+                self.world.focus(text).map_err(Fail::Because)?;
+                std::thread::sleep(Duration::from_millis(120));
+                let front = self.world.look().map_err(Fail::Because)?;
+                if !eyes::fold(&front.title).contains(&eyes::fold(text)) {
+                    return because("Another window came to the front");
+                }
+                hand(Input::Key { key: "alt+f4".into() })?;
+                std::thread::sleep(Duration::from_millis(400));
+                if self.world.look().is_ok_and(|s| s.title == front.title) {
+                    out = Some("The window is still there: it may be asking something".into());
+                }
+            }
             Act::Click | Act::DoubleClick | Act::RightClick => {
                 let (x, y) = xy.unwrap_or_default();
                 hand(Input::Click {
@@ -1320,6 +1336,15 @@ fn closes(step: &Step, on: Option<&Control>) -> bool {
         }
         _ => false,
     }
+}
+/// The wish says to close what the step closes.
+fn wants(wish: &str, what: &str) -> bool {
+    let w = eyes::fold(wish);
+    let has = |x: &str| w.split_whitespace().any(|y| y == x);
+    ["close", "quit", "exit", "shut"].iter().any(|x| has(x))
+        && eyes::fold(what)
+            .split_whitespace()
+            .any(|x| x.chars().count() >= 3 && has(x))
 }
 /// The wish is about closing, and about this window.
 fn named(wish: &str, scene: &Scene) -> bool {

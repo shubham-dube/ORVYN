@@ -65,6 +65,16 @@ pub fn reflex(wish: &str, scene: &Scene, apps: &[String]) -> Option<Step> {
         return (!fold(rest).contains(" and ") && !fold(rest).contains(" then ") && !fold(rest).contains(" in "))
             .then(|| Step::new(Act::Type).text(bare(rest)));
     }
+    if let Some(what) = close(&fold(bare(w))) {
+        // exactly one window: with two of them it is for a person or an AI to say which
+        let mut hits = std::iter::once(&scene.title)
+            .chain(scene.others.iter())
+            .filter(|t| fold(t).contains(&what));
+        return match (hits.next(), hits.next()) {
+            (Some(t), None) => Some(Step::new(Act::Close).text(t.clone())),
+            _ => None,
+        };
+    }
     for verb in ["open up", "open", "launch", "start", "go to", "switch to"] {
         let Some(rest) = strip(w, verb) else { continue };
         let what = bare(rest);
@@ -84,6 +94,33 @@ pub fn reflex(wish: &str, scene: &Scene, apps: &[String]) -> Option<Step> {
         return app(f, apps).map(|a| Step::new(Act::Open).text(a));
     }
     None
+}
+
+/// "close paint", "close the calculator app": a window by its name. Which tab, or "this", is for an AI to see.
+fn close(f: &str) -> Option<String> {
+    let what = f.strip_prefix("close ").or_else(|| f.strip_prefix("quit "))?;
+    let what = what.strip_prefix("the ").unwrap_or(what);
+    let what = [" app", " window", " program"]
+        .iter()
+        .find_map(|x| what.strip_suffix(x))
+        .unwrap_or(what);
+    let vague = [
+        "this",
+        "it",
+        "that",
+        "all",
+        "everything",
+        "tab",
+        "tabs",
+        "window",
+        "windows",
+        "app",
+        "apps",
+    ];
+    let plain = what.chars().count() >= 3
+        && what.split(' ').count() <= 3
+        && !what.split(' ').any(|w| vague.contains(&w) || w == "and");
+    plain.then(|| what.to_owned())
 }
 
 /// "apply to these jobs: https://…": Apply's work (spec 0036), not Pilot's. Only for links in my own words.

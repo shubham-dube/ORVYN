@@ -755,3 +755,22 @@ fn signed_in_is_not_done_while_the_password_is_missing() {
     assert!(r.told(1).contains("password field is still empty"));
     r.pilot.stop();
 }
+
+#[test]
+fn close_is_a_window_by_name_and_only_one_i_spoke_of() {
+    let r = rig("quit", scene("mspaint.exe", "Untitled - Paint", vec![]), vec![]);
+    r.pilot.start("close the Paint app", "me").unwrap();
+    assert_eq!(r.end().status, Status::Done);
+    assert_eq!(r.did(), ["key alt+f4"]);
+    let r = rig(
+        "quit-other",
+        scene("chrome.exe", "My form - Chrome", vec![]),
+        vec![Ok(
+            json!({ "steps": [{ "act": "close", "text": "My form" }], "then": "done", "say": "ok" }),
+        )],
+    );
+    r.pilot.start("tidy up my screen", "me").unwrap();
+    assert_eq!(r.until(|v| v.status == Status::Allow).risk, Some(Risk::Delete));
+    assert!(r.did().is_empty());
+    r.pilot.stop();
+}
