@@ -56,7 +56,11 @@ test('Money v3: check balances moves In hand while typing; stable debt and expec
   // Check balances: In hand moves while typing; what was changed is saved as checked
   await page.getByRole('link', { name: 'Check balances' }).click();
   await page.waitForURL(/\/money\/check/);
-  await page.getByLabel('Quill Savings: it really is').fill('90400');
+  // an account that arrives while the page is open joins the list, until typing starts
+  await push('money.account', { name: 'Late Arrival', kind: 'bank' });
+  await page.evaluate(() => window.dispatchEvent(new Event('online'))); // pushed as this device, so nobody nudges it
+  await expect(page.getByLabel('Late Arrival: it really is').first()).toBeVisible();
+  await page.getByLabel('Quill Savings: it really is').first().fill('90400');
   await page.getByLabel(/^Zephyr cards, 1 card: it really is/).fill('296900');
   await expect(page.getByLabel(`In hand while checking: ${money(base - 20650000)}`)).toBeVisible();
   await page.getByRole('button', { name: 'Save 2 corrections' }).click();

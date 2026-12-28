@@ -43,7 +43,7 @@ const Ctx = createContext<DropCtx | null>(null);
 const URL_ONLY = /^https?:\/\/\S+$/i;
 
 export function DropProvider({ children }: { children: ReactNode }) {
-  const { client, version, write } = useSync();
+  const { client, version, loaded, write } = useSync();
   const [items, setItems] = useState<DropItem[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -51,8 +51,8 @@ export function DropProvider({ children }: { children: ReactNode }) {
     const list = await client.list<DropItem & { createdAt?: string }>(DROP_ITEM);
     // newest first: ids are time-ordered (uuid v7)
     setItems([...list].sort((a, b) => b.id.localeCompare(a.id)));
-    setReady(true);
-  }, [client]);
+    if (loaded) setReady(true); // empty before the first answer isn't empty (lib/sync.tsx)
+  }, [client, loaded]);
   useEffect(() => {
     void reload();
   }, [reload, version]);

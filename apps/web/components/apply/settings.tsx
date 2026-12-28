@@ -9,7 +9,7 @@ import {
   type ApplySettingsPatch,
 } from '@orvyn/contracts';
 import { Check, Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Badge, Empty, SkeletonRows, Switch } from '@/components/ui/bits';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -49,15 +49,29 @@ export function ApplySettingsTab({ onSaved }: { onSaved(): Promise<void> }) {
   const { data: s, setData, error, load } = useLive<ApplySettings>('/apply/settings');
   const { data: n } = useLive<ApplyNumbers>('/apply/numbers?days=90');
   const { act } = useAct();
+  // presses go up one after the other, each built on what the last one left
+  const mine = useRef<ApplySettings | null>(null);
+  const line = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
   if (!s)
     return error ? <Empty title="Settings can’t be read just now">{error}</Empty> : <SkeletonRows rows={5} />;
-  const save = async (patch: ApplySettingsPatch) => {
-    setData({ ...s, ...patch } as ApplySettings); // what I pressed shows at once; the server's answer settles it
-    const ok = await act('save', async () => {
-      setData(await api<ApplySettings>('/apply/settings', { method: 'PUT', body: patch }));
-      await onSaved();
+  const save = (change: ApplySettingsPatch | ((now: ApplySettings) => ApplySettingsPatch)) => {
+    const now = (waiting.current && mine.current) || s;
+    const patch = typeof change === 'function' ? change(now) : change;
+    // what I pressed shows at once; the server's answer to the last press settles it
+    mine.current = { ...now, ...patch, auto: { ...now.auto, ...patch.auto } };
+    setData(mine.current);
+    waiting.current++;
+    line.current = line.current.then(async () => {
+      const ok = await act('save', async () => {
+        const saved = await api<ApplySettings>('/apply/settings', { method: 'PUT', body: patch });
+        if (waiting.current === 1) setData(saved);
+        await onSaved();
+      });
+      waiting.current--;
+      if (!ok) await load();
     });
-    if (!ok) await load();
+    return line.current;
   };
   const streak = (p: ApplyPlatform) => n?.bySite.find((x) => x.platform === p)?.streak ?? 0;
   const row = (title: string, right: ReactNode, sub?: string) => (
@@ -112,7 +126,7 @@ export function ApplySettingsTab({ onSaved }: { onSaved(): Promise<void> }) {
                   <Switch
                     label={`${APPLY_PLATFORMS[p]} may send by itself`}
                     checked={s.auto[p] === true}
-                    onChange={(on) => void save({ auto: { ...s.auto, [p]: on } })}
+                    onChange={(on) => void save({ auto: { [p]: on } })}
                   />,
                   p === 'linkedin'
                     ? 'LinkedIn may restrict your account for this'
@@ -296,7 +310,7 @@ export function ApplySettingsTab({ onSaved }: { onSaved(): Promise<void> }) {
                       { value: 'agree', label: 'Agree' },
                       { value: 'ask', label: 'Ask me' },
                     ]}
-                    onChange={(x) => void save({ legal: { ...s.legal, [k]: x } })}
+                    onChange={(x) => void save((now) => ({ legal: { ...now.legal, [k]: x } }))}
                   />,
                   sub,
                 ),

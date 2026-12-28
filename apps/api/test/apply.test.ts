@@ -819,6 +819,25 @@ describe('mail (AC11, AC12)', () => {
   });
 });
 
+describe('settings', () => {
+  it('keeps every change when several arrive at the same moment', async () => {
+    await Promise.all([
+      set({ mode: 'auto' }),
+      set({ auto: { greenhouse: true } }),
+      set({ auto: { lever: true } }),
+      set({ aiUnread: 'short' }),
+      set({ perDay: 7 }),
+      set({ auto: { ashby: false } }),
+    ]);
+    expect((await api(me, 'GET', '/apply/settings')).body).toMatchObject({
+      mode: 'auto',
+      aiUnread: 'short',
+      perDay: 7,
+      auto: { greenhouse: true, lever: true, ashby: false },
+    });
+  });
+});
+
 describe('measuring', () => {
   it('suggests trust after clean ones in a row and never changes the setting', async () => {
     await set({ trust: 2 });

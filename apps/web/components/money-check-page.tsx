@@ -44,11 +44,13 @@ export function CheckPage() {
   const toast = useToast();
   const router = useRouter();
   const now = Date.now();
-  // the figures to start from are taken once, not on every payment while typing
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const untouched = !Object.keys(typed).length;
+  // the figures to start from hold still once typing starts; until then an account that has just arrived joins in
   const [base, setBase] = useState<typeof s0 | null>(null);
   useEffect(() => {
-    if (ready && !base) setBase(s0);
-  }, [ready, base, s0]);
+    if (ready && (!base || untouched)) setBase(s0);
+  }, [ready, base, untouched, s0]);
   const b = base ?? s0;
   const accOf = (id: string) => accounts.find((a) => a.id === id);
   const mine = useMemo<Line[]>(() => {
@@ -131,7 +133,6 @@ export function CheckPage() {
     }
     return out;
   }, [base, accounts.length]);
-  const [typed, setTyped] = useState<Record<string, string>>({});
   const all = [...mine, ...owed].filter((l) => !l.fixed);
   const changed = all.filter(
     (l) =>

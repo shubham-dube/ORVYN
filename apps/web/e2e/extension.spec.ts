@@ -39,15 +39,18 @@ test('the Chrome extension connects through the web app and shows live notificat
 
     // connecting a new device already raised a "new sign-in" alert for the owner's other devices
     const badge = () => sw.evaluate(() => chrome.action.getBadgeText({}));
-    const before = Number((await badge()) || 0);
+    const before = await badge();
+    const more = /^\d$/.test(before) || !before ? Number(before || 0) + 1 : 10;
+    const hello = popup.getByText('Hello from ORVYN');
     await popup.getByRole('button', { name: 'Send a test' }).click();
     await popup.getByRole('tab', { name: /^Inbox/ }).click();
-    await expect(popup.getByText('Hello from ORVYN')).toBeVisible({ timeout: 10_000 });
-    await expect.poll(badge).toBe(String(before + 1));
+    await expect(hello.first()).toBeVisible({ timeout: 10_000 });
+    const had = await hello.count();
+    await expect.poll(badge).toBe(more > 9 ? '9+' : String(more)); // the badge stops at 9+
 
-    await popup.getByRole('button', { name: 'Dismiss Hello from ORVYN' }).click();
-    await expect(popup.getByText('Hello from ORVYN')).toHaveCount(0);
-    await expect.poll(badge).toBe(before ? String(before) : '');
+    await popup.getByRole('button', { name: 'Dismiss Hello from ORVYN' }).first().click();
+    await expect(hello).toHaveCount(had - 1);
+    await expect.poll(badge).toBe(before);
 
     // quick capture from any page: to Today (parsed like everywhere) and to Drop
     await popup.getByRole('textbox', { name: 'Capture' }).fill('renew driving licence today @Errands');

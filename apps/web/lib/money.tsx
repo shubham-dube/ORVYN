@@ -105,7 +105,7 @@ const Ctx = createContext<MoneyCtx | null>(null);
 
 /** Money's data from the shared offline mirror; the starting categories are made once on first open. */
 export function MoneyProvider({ children }: { children: ReactNode }) {
-  const { client, version, write } = useSync();
+  const { client, version, loaded, write } = useSync();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -168,13 +168,13 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     );
     setBudgets(b);
     setIous(d.map((x) => ({ ...IOU_DEFAULTS, ...x })));
-    setReady(true);
-    if (!c.length && !setupAsked.current) {
+    if (loaded) setReady(true); // empty before the first answer isn't empty (lib/sync.tsx)
+    if (loaded && !c.length && !setupAsked.current) {
       setupAsked.current = true;
       await api('/money/setup', { method: 'POST' }).catch(() => undefined);
       void client.sync().catch(() => undefined);
     }
-  }, [client]);
+  }, [client, loaded]);
 
   useEffect(() => {
     void reload();

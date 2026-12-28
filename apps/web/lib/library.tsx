@@ -22,14 +22,14 @@ const DEFAULTS = LibraryDocFields.parse({});
 
 /** The Library's documents from the shared offline mirror. */
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const { client, version, write } = useSync();
+  const { client, version, loaded, write } = useSync();
   const [docs, setDocs] = useState<LibraryDoc[]>([]);
   const [ready, setReady] = useState(false);
   const reload = useCallback(async () => {
     const list = await client.list<LibraryDoc>(LIBRARY_DOC);
     setDocs(list.map((d) => ({ ...DEFAULTS, ...d })).sort((a, b) => b.id.localeCompare(a.id)));
-    setReady(true);
-  }, [client]);
+    if (loaded) setReady(true); // empty before the first answer isn't empty (lib/sync.tsx)
+  }, [client, loaded]);
   useEffect(() => {
     void reload();
   }, [reload, version]);

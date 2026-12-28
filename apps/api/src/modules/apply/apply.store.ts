@@ -118,14 +118,21 @@ export class ApplyStore {
     return ApplySettings.parse(r?.data ?? {});
   }
 
+  /** Under a lock: two changes at once (a second press, another device) both stay. */
   async saveSettings(ownerId: string, patch: Partial<ApplySettings>): Promise<ApplySettings> {
-    const now = await this.settings(ownerId);
-    const next = ApplySettings.parse({ ...now, ...patch, auto: { ...now.auto, ...patch.auto } });
-    await this.db
-      .insert(applySettings)
-      .values({ ownerId, data: next })
-      .onConflictDoUpdate({ target: applySettings.ownerId, set: { data: next, updatedAt: new Date() } });
-    return next;
+    return this.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`apply-settings:${ownerId}`}, 0))`,
+      );
+      const [r] = await tx.select().from(applySettings).where(eq(applySettings.ownerId, ownerId));
+      const now = ApplySettings.parse(r?.data ?? {});
+      const next = ApplySettings.parse({ ...now, ...patch, auto: { ...now.auto, ...patch.auto } });
+      await tx
+        .insert(applySettings)
+        .values({ ownerId, data: next })
+        .onConflictDoUpdate({ target: applySettings.ownerId, set: { data: next, updatedAt: new Date() } });
+      return next;
+    });
   }
 
   async profile(ownerId: string): Promise<Profile> {
