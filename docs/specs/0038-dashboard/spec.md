@@ -70,7 +70,10 @@ moves without a tap. A closed day says so and can be opened again by picking ane
 - **No gaps.** A part with nothing to show is left out and its row is shared by the others; the longer column sets the height and
   the other fills it. Next, Tasks and Needs you always have something to say.
   A week with nothing in it is left out.
-- The rail replaces the sidebar on this page; other pages keep the sidebar.
+- **It belongs to the app.** The sidebar (or its folded rail, spec 0025), the icons, the title, card and button sizes are the
+  ones every other page has; only the layout is the dashboard's own. Search, notifications and the account are in the sidebar,
+  so the header keeps the weather and the light/dark switch; on a phone it has the account too.
+- The columns follow the room beside the sidebar, not the window.
 - On the phone a bell sits beside the avatar while something is unread; Notifications is always in Spaces.
 - `/brief` opens the dashboard. The morning notification, nudges, the place for the weather and the evening time are in Settings,
   "Morning and evening".

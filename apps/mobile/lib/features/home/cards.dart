@@ -498,12 +498,12 @@ class _NeedsCardState extends ConsumerState<NeedsCard> {
     'mail' => (LucideIcons.mail, l.place('mail')),
     'money' => (LucideIcons.wallet, l.place('money')),
     'bill' => (LucideIcons.receiptText, l.c.warning),
-    'drop' => (LucideIcons.download, l.place('core')),
+    'drop' => (LucideIcons.inbox, l.place('core')),
     'people' => (LucideIcons.userRound, l.place('ipo')),
     'shield' => (LucideIcons.shield, l.place('library')),
     'ipo' => (LucideIcons.trendingUp, l.place('ipo')),
     'code' => (LucideIcons.gitPullRequest, l.place('devices')),
-    _ => (LucideIcons.sparkle, l.place('core')),
+    _ => (LucideIcons.sparkles, l.place('core')),
   };
 
   @override
@@ -612,7 +612,7 @@ class _NeedsCardState extends ConsumerState<NeedsCard> {
                   width: 30,
                   height: 30,
                   decoration: ShapeDecoration(color: l.c.accentFill, shape: ipoShape(10)),
-                  child: Icon(LucideIcons.sparkle, size: 15, color: l.c.onAccent),
+                  child: Icon(LucideIcons.sparkles, size: 15, color: l.c.onAccent),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1093,7 +1093,7 @@ class GlanceGrid extends ConsumerWidget {
     final tiles = <(IconData, String, String, String, String)>[
       if (chats != null)
         (
-          LucideIcons.messageSquare,
+          LucideIcons.messageCircle,
           'chat',
           _n(chats['unread']) > 0 ? '${chats['unread']} ${chats['unread'] == 1 ? 'chat' : 'chats'}' : 'Chat',
           _n(chats['unread']) > 0 ? (chats['names'] as List).join(' · ') : 'all read',
@@ -1117,7 +1117,7 @@ class GlanceGrid extends ConsumerWidget {
         ),
       if (pc != null)
         (
-          LucideIcons.monitor,
+          LucideIcons.squareTerminal,
           'devices',
           pc['awake'] == true ? 'PC awake' : 'PC asleep',
           '${spanWords(_n(pc['focusMin']))} focus',
@@ -1130,7 +1130,7 @@ class GlanceGrid extends ConsumerWidget {
       final open = v.status == VaultStatus.unlocked;
       final s = open ? vaultHealth(v.items) : null;
       tiles.add((
-        LucideIcons.keyRound,
+        LucideIcons.lockKeyhole,
         'vault',
         s == null ? 'Vault' : 'Vault ${s.score}',
         s == null

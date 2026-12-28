@@ -7,16 +7,13 @@ export interface ShellPlace {
   label: string;
 }
 
-/** What a page may ask of the frame around it: Capture, the notifications, and the places a person has. */
+/** What a page may ask of the frame around it: the notifications, and the places a person has. */
 export interface ShellCtx {
-  openCommand(): void;
   openBell(): void;
   unread: number;
-  /** the places the rail doesn't show, for the account menu */
+  /** the person's own places, for the account menu on a phone */
   more: ShellPlace[];
   has(href: string): boolean;
-  /** places with something new, as Home reads them */
-  setDots(hrefs: string[]): void;
 }
 
 export const Shell = createContext<ShellCtx | null>(null);

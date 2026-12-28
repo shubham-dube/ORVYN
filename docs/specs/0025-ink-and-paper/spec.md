@@ -52,6 +52,7 @@ danger*`); the aliases (`glass edge muted faint field hairline track`) still res
   "Search or ask ⌘K" field and a **Capture** button (`C`), then places with a coloured 26 px icon tile and counts,
   grouped Daily (Home, Today, Drop, Mail, Chat) · Money (Money, Split, IPO desk, Brief) · Keep (Library, Vault) ·
   Devices (My Day, My PC), and the account + sync status at the bottom. 768–1023 px: a 72 px icon rail.
+  A button beside the bell (or `Ctrl/⌘ B`) folds the sidebar to that rail and back, on every page; the browser remembers it.
 - **Chrome extension popup and side panel:** the same surfaces and type; the tab bar is a segmented control.
 - **Windows companion (quick add, This PC):** the same tokens via `apps/desktop/ui/tokens.css`.
 

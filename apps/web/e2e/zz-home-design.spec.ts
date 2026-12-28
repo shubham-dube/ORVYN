@@ -13,7 +13,7 @@ const f = JSON.parse(readFileSync('e2e/home-design.json', 'utf8')) as Record<
 >;
 
 test('the dashboard draws as designed, wide and narrow, light and dark, full and empty', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const wrong: string[] = [];
   page.on('pageerror', (e) => wrong.push(e.message));
   await signInWithEmail(page, OWNER);
@@ -42,6 +42,7 @@ test('the dashboard draws as designed, wide and narrow, light and dark, full and
   for (const [w, scheme] of [
     [1440, 'light'],
     [1440, 'dark'],
+    [1024, 'light'],
     [820, 'light'],
     [390, 'light'],
     [390, 'dark'],

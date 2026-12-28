@@ -14,20 +14,21 @@ test('Dashboard: the day from the real server; a task ticked here is done in Tod
   // the first card is money, then what is next, the ring and the day
   await expect(page.getByLabel(/^(Safe to spend|Spent today)$/)).toContainText('₹');
   await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
-  const tick = page.getByRole('region', { name: 'Today', exact: true }).getByRole('checkbox', {
-    name: 'Complete Dashboard check',
-  });
-  // the change goes up first, then Home asks again
+  // the card shows the first few of the day, so any open one will do; the change goes up first, then Home asks again
+  const today = page.getByRole('region', { name: 'Today', exact: true });
+  const open = today.getByRole('checkbox', { checked: false }).first();
   await expect(async () => {
     await page.reload();
-    await expect(tick).toBeVisible({ timeout: 3000 });
+    await expect(open).toBeVisible({ timeout: 3000 });
   }).toPass();
+  const name = (await open.getAttribute('aria-label'))!;
+  const tick = today.getByRole('checkbox', { name, exact: true }).first();
   await tick.click();
   await expect(tick).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('link', { name: 'Today' }).first().click();
   await expect(page).toHaveURL(/\/today/);
   await showList(page);
-  await expect(page.getByRole('checkbox', { name: 'Complete Dashboard check' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name, exact: true, checked: false })).toHaveCount(0);
 });
 
 test('Settings: what AI has used, today against the limit, and (owner) by person', async ({ page }) => {
