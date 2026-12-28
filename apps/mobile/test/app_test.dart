@@ -39,9 +39,12 @@ void main() {
     expect(verifyBody?['code'], '123456');
     expect((verifyBody?['device'] as Map?)?['platform'], 'android');
 
-    expect(find.text('Good morning, Asha'), findsOneWidget);
-    expect(find.text('Tasks and calendar on one river of time'), findsOneWidget);
-    expect(find.text('IPO desk'), findsNothing);
+    expect(find.text('Good morning'), findsOneWidget);
+    expect(find.bySemanticsLabel('Today'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await settle(tester);
+    expect(find.bySemanticsLabel('Open Mail'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open IPO'), findsNothing);
     expect(h.store.values['refresh'], 'refresh-1', reason: 'native refresh token kept in secure storage');
     expect(h.sockets.sockets, hasLength(1), reason: 'realtime connects after sign-in');
   });
@@ -72,7 +75,7 @@ void main() {
       return {'ok': true};
     });
     await h.pump(tester);
-    expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Notifications, ')), findsNothing);
 
     h.sockets.push({
       'type': 'notify.new',
@@ -80,7 +83,7 @@ void main() {
     });
     await settle(tester);
     expect(find.bySemanticsLabel('Notifications, 1 unread'), findsOneWidget);
-    expect(find.text('Hello from ORVYN'), findsWidgets, reason: 'toast + needs-you card');
+    expect(find.text('Hello from ORVYN'), findsWidgets, reason: 'the toast');
 
     await tester.tap(find.bySemanticsLabel('Notifications, 1 unread'));
     await settle(tester);
@@ -112,13 +115,15 @@ void main() {
   testWidgets('the owner switching a module on reaches this phone live', (tester) async {
     final h = AppHarness()..signedInAs(userJson(ent: ['today']));
     await h.pump(tester);
-    expect(find.text('Chat'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Spaces'));
+    await settle(tester);
+    expect(find.bySemanticsLabel('Open Chat'), findsNothing);
     h.sockets.push({
       'type': 'entitlements.changed',
       'entitlements': ['today', 'chat'],
     });
     await settle(tester);
-    expect(find.text('Chat'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open Chat'), findsOneWidget);
   });
 
   testWidgets('signed out from another device: back to sign-in, local data wiped', (tester) async {

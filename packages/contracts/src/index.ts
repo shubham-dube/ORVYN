@@ -17,6 +17,7 @@ export * from './chat';
 export * from './split';
 export * from './inbox';
 export * from './home';
+export * from './home-dash';
 export * from './activity';
 export * from './fill';
 export * from './pc';

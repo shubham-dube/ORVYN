@@ -17,6 +17,8 @@ import {
   type HomeTomorrow,
   type HomeView,
   type HomeWeekDay,
+  type InboxItemView,
+  skipFields,
   TODAY_TASK,
   meetingLink,
 } from '@orvyn/contracts';
@@ -32,14 +34,17 @@ import { DropService } from '../drop/drop.service';
 import { dropItems } from '../drop/drop.schema';
 import { InboxService } from '../inbox/inbox.service';
 import { IpoService } from '../ipo/ipo.service';
+import { PoolService } from '../ipo/pool.service';
 import { libraryDocs } from '../library/library.schema';
-import { moneyBudgets, moneyIous } from '../money/money.schema';
+import { moneyAccounts, moneyBudgets, moneyIous } from '../money/money.schema';
 import { ReviewService } from '../money/review.service';
+import { ipoApplications } from '../ipo/ipo.schema';
 import { SERVER_DEVICE, type SyncApplied, SyncService } from '../sync/sync.service';
 import { todayCalendars, todayEvents, todayTasks } from '../today/today.schema';
 import { BriefOutside, freeSlots } from './brief.outside';
-import { homeItemState, homeSettings } from './brief.schema';
+import { homeDays, homeItemState, homeSettings } from './brief.schema';
 import { BriefService } from './brief.service';
+import { DashService } from './dash.service';
 import { TtlLru } from './home.cache';
 import { livingLine } from './home.line';
 
@@ -64,9 +69,9 @@ const ACTS: Record<AttentionItem['kind'], HomeAct['kind'][]> = {
   mail: ['done', 'task', 'open'],
   overdue: ['move_today', 'open'],
   payments: ['file_payment', 'open'],
-  due: ['remind_tomorrow', 'open'],
+  due: ['remind_tomorrow', 'mark_paid', 'open'],
   drop: ['confirm_drop', 'open'],
-  ipo: ['apply', 'applied', 'open'],
+  ipo: ['apply', 'applied', 'skip', 'approved', 'nudge', 'open'],
   expiring: ['remind', 'open'],
   review: ['open'],
 };
@@ -108,7 +113,7 @@ const kindOf = (id: string): AttentionItem['kind'] | null => {
             ? 'due'
             : p === 'drop'
               ? 'drop'
-              : p === 'ipo'
+              : p === 'ipo' || p === 'ipoapp' || p === 'mandate'
                 ? 'ipo'
                 : p === 'doc'
                   ? 'expiring'
@@ -167,6 +172,8 @@ export class HomeService {
     private readonly outside: BriefOutside,
     private readonly review: ReviewService,
     private readonly drop: DropService,
+    private readonly dash: DashService,
+    private readonly pool: PoolService,
   ) {}
 
   private now() {
@@ -258,7 +265,7 @@ export class HomeService {
       src(
         'mail',
         has('today') && (providers.has('mail') || providers.has('gmail')),
-        () => this.inbox.important(ownerId, 3),
+        () => this.inbox.important(ownerId, 4),
         null,
       ),
       src('github', has('today') && providers.has('github'), () => this.connections.githubWork(ownerId), []),
@@ -289,7 +296,8 @@ export class HomeService {
     // -------------------------------------------------------------- needs you
     const items: AttentionItem[] = [];
     const push = (x: Omit<AttentionItem, 'act'>) => items.push({ ...x, act: legacy(x.acts) });
-    for (const x of mail?.top ?? [])
+    const mails: InboxItemView[] = mail?.top ?? [];
+    for (const x of mails)
       push({
         id: `mail:${x.id}`,
         kind: 'mail',
@@ -577,6 +585,36 @@ export class HomeService {
           status: 'open',
         };
       });
+    const top = money?.top;
+    const dash = await this.dash.build(
+      ownerId,
+      {
+        c,
+        evening,
+        greeting,
+        items: shown,
+        hidden,
+        mails,
+        top: top
+          ? {
+              amountMinor: top.tx.amountMinor,
+              currency: top.tx.currency,
+              credit: top.tx.direction === 'credit',
+              name: top.name,
+            }
+          : null,
+        drop: drop?.top ?? null,
+        docs,
+        tasks,
+        cal: cal as (Instance & { joinUrl: string | null })[],
+        day,
+        money,
+        weather,
+        markets,
+      },
+      has,
+      src,
+    );
     return {
       generatedAt: new Date(now).toISOString(),
       today: c.today,
@@ -607,6 +645,7 @@ export class HomeService {
           : null,
       ipos,
       markets: markets?.items ?? [],
+      dash,
     };
   }
 
@@ -652,7 +691,7 @@ export class HomeService {
     };
   }
 
-  /** Events from today to a week ahead, each occurrence on its own, with a meeting link when there is one. */
+  /** Events of this week and to a week ahead (Monday on, for the dashboard's week), each occurrence on its own, with a meeting link when there is one. */
   private async calendar(ownerId: string, c: Clock) {
     const [events, hiddenCals] = await Promise.all([
       this.db
@@ -672,7 +711,7 @@ export class HomeService {
         end: e.end?.toISOString() ?? null,
         exdates: e.exdates ?? [],
       })) as never,
-      c.dayStart,
+      new Date(c.dayStart.getTime() - 6 * 86_400_000),
       new Date(c.dayStart.getTime() + 8 * 86_400_000),
       new Set(hiddenCals.map((h) => h.id)),
     ).map((i) => ({ ...i, joinUrl: links.get(i.eventId) ?? null }));
@@ -766,7 +805,7 @@ export class HomeService {
           eq(libraryDocs.ownerId, ownerId),
           isNull(libraryDocs.deletedAt),
           gte(libraryDocs.expiresOn, c.today),
-          lte(libraryDocs.expiresOn, addDays(c.today, 7)),
+          lte(libraryDocs.expiresOn, addDays(c.today, 14)),
         ),
       )
       .orderBy(libraryDocs.expiresOn)
@@ -778,7 +817,13 @@ export class HomeService {
     const [waiting, proposed] = await Promise.all([
       this.brief.dropWaiting(ownerId),
       this.db
-        .select({ id: dropItems.id, proposal: dropItems.proposal, createdAt: dropItems.createdAt })
+        .select({
+          id: dropItems.id,
+          proposal: dropItems.proposal,
+          createdAt: dropItems.createdAt,
+          kind: dropItems.kind,
+          fileName: dropItems.fileName,
+        })
         .from(dropItems)
         .where(
           and(eq(dropItems.ownerId, ownerId), isNull(dropItems.deletedAt), eq(dropItems.status, 'proposed')),
@@ -788,7 +833,16 @@ export class HomeService {
     ]);
     for (const r of proposed) {
       const p = DropProposal.safeParse(r.proposal);
-      if (p.success) return { waiting, top: { id: r.id, proposal: p.data, createdAt: r.createdAt } };
+      if (p.success)
+        return {
+          waiting,
+          top: {
+            id: r.id,
+            proposal: p.data,
+            createdAt: r.createdAt,
+            photo: /image|photo/.test(r.kind) || /\.(jpe?g|png|heic|webp)$/i.test(r.fileName ?? ''),
+          },
+        };
     }
     return { waiting, top: null };
   }
@@ -954,6 +1008,16 @@ export class HomeService {
     return { itemId, until: at.toISOString() };
   }
 
+  /** Undo of a snooze or a dismissal: my own only. */
+  async restore(ownerId: string, itemId: string): Promise<{ itemId: string }> {
+    this.checkId(itemId);
+    await this.db
+      .delete(homeItemState)
+      .where(and(eq(homeItemState.ownerId, ownerId), eq(homeItemState.itemId, itemId)));
+    this.forget(ownerId);
+    return { itemId };
+  }
+
   /** Gone for good; an item about a count (overdue, payments …) only for the rest of the day, as the count changes. */
   async dismiss(ownerId: string, itemId: string): Promise<{ itemId: string; until: string | null }> {
     this.checkId(itemId);
@@ -1019,7 +1083,18 @@ export class HomeService {
                 .from(moneyIous)
                 .where(and(eq(moneyIous.id, id!), eq(moneyIous.ownerId, ownerId)))
             : [];
-        if (!mine.length) throw notFound();
+        if (what === 'card') {
+          const [card] = await this.db
+            .select({ id: moneyAccounts.id })
+            .from(moneyAccounts)
+            .where(and(eq(moneyAccounts.id, id!), eq(moneyAccounts.ownerId, ownerId)));
+          if (!card) throw notFound();
+          // no payment is made up (spec 0034): this due date is only out of the way until the bank says so
+          if (b.kind === 'mark_paid') {
+            await this.keep(ownerId, itemId, { dismissedAt: new Date(this.now()), snoozedUntil: null });
+            return { ok: true };
+          }
+        } else if (!mine.length) throw notFound();
         if (b.kind === 'mark_paid') throw badRequest('bad_act', 'That can’t be done to this item.');
         await this.keep(ownerId, itemId, {
           snoozedUntil: await this.tomorrowMorning(ownerId),
@@ -1034,7 +1109,14 @@ export class HomeService {
         return { ok: true, ref };
       }
       case 'ipo': {
-        const r = await this.ipo.decide(ownerId, parts[1]!, b.kind === 'apply' ? 'applying' : 'applied');
+        if (parts[0] !== 'ipo') return this.application(ownerId, parts[0]!, parts[1]!, b.kind);
+        if (b.kind === 'approved' || b.kind === 'nudge')
+          throw badRequest('bad_act', 'That can’t be done to this item.');
+        const r = await this.ipo.decide(
+          ownerId,
+          parts[1]!,
+          b.kind === 'apply' ? 'applying' : b.kind === 'skip' ? 'skipped' : 'applied',
+        );
         return { ok: true, ref: r.taskId };
       }
       case 'expiring': {
@@ -1078,6 +1160,112 @@ export class HomeService {
       default:
         throw badRequest('bad_act', 'That can’t be done to this item.');
     }
+  }
+
+  /** Someone's application in my round (spec 0038 §2): the mandate approved, or the message that asks them to apply. */
+  private async application(
+    ownerId: string,
+    what: string,
+    id: string,
+    kind: HomeActBody['kind'],
+  ): Promise<HomeActResult> {
+    if (kind !== (what === 'mandate' ? 'approved' : 'nudge'))
+      throw badRequest('bad_act', 'That can’t be done to this item.');
+    if (kind === 'approved') {
+      await this.pool.updateApplication(ownerId, id, { status: 'mandate' });
+      return { ok: true, ref: id };
+    }
+    const [a] = await this.db
+      .select({ roundId: ipoApplications.roundId, partnerId: ipoApplications.partnerId })
+      .from(ipoApplications)
+      .where(and(eq(ipoApplications.id, id), eq(ipoApplications.ownerId, ownerId)));
+    if (!a) throw notFound();
+    const [m] = await this.pool.messages(ownerId, a.roundId, { partnerIds: [a.partnerId], kind: 'apply' });
+    return { ok: true, ref: id, href: m!.url };
+  }
+
+  // ------------------------------------------------------------------ closing the day (spec 0038 §3)
+
+  private async writer(ownerId: string) {
+    const p = await this.access.principal(ownerId);
+    if (!p || p.disabled || !p.entitlements.has('today')) throw forbidden();
+    return { userId: ownerId, deviceId: SERVER_DEVICE, role: p.role, entitlements: p.entitlements };
+  }
+
+  /** To another day, keeping its hour. */
+  private moved(t: Task, day: string, tz: string) {
+    const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+    const at = t.dueAt ? wallIn(t.dueAt, tz) : null;
+    return at
+      ? {
+          dueAt: instantAt(y, m, d, at.h, at.mi, tz).toISOString(),
+          dueDate: null,
+          scheduledStart: null,
+          moves: t.moves + 1,
+        }
+      : { dueDate: day, scheduledStart: null, moves: t.moves + 1 };
+  }
+
+  /** A task still open tonight: tomorrow's, or let go (skipped, with no reason asked). */
+  async leftOver(ownerId: string, taskId: string, to: 'tomorrow' | 'let_go'): Promise<{ ok: true }> {
+    const auth = await this.writer(ownerId);
+    const c = this.brief.clock(await this.brief.tz(ownerId));
+    const t = (await this.brief.openTasks(ownerId)).find((x) => x.id === taskId);
+    if (!t || t.rrule) throw notFound();
+    await this.sync.pushAsServer(auth, [
+      {
+        entity: TODAY_TASK,
+        entityId: t.id,
+        op: 'upsert',
+        fields: to === 'tomorrow' ? this.moved(t, addDays(c.today, 1), c.tz) : skipFields(c.now, null),
+      },
+    ]);
+    this.forget(ownerId);
+    return { ok: true };
+  }
+
+  /**
+   * The day is closed: each picked task gets tomorrow's date, anything else picked becomes a task for it. Only what the
+   * evening offered can be picked.
+   */
+  async close(ownerId: string, picks: string[]): Promise<{ ok: true; day: string }> {
+    const auth = await this.writer(ownerId);
+    const c = this.brief.clock(await this.brief.tz(ownerId));
+    this.forget(ownerId);
+    const offered = (await this.home(ownerId)).dash.evening?.picks;
+    if (!offered) throw badRequest('not_evening', 'The day can be closed in the evening.');
+    const tomorrow = addDays(c.today, 1);
+    const chosen = offered.filter((p) => picks.includes(p.key));
+    const open = await this.brief.openTasks(ownerId);
+    type Change = { entity: string; entityId: string; op: 'upsert'; fields: Record<string, unknown> };
+    const changes = chosen.flatMap((p): Change[] => {
+      const [kind, id] = p.key.split(':') as [string, string];
+      if (kind === 'task') {
+        const t = open.find((x) => x.id === id);
+        if (!t || taskDayIn(this.like(t), c.tz) === tomorrow) return [];
+        return [{ entity: TODAY_TASK, entityId: t.id, op: 'upsert', fields: this.moved(t, tomorrow, c.tz) }];
+      }
+      return [
+        {
+          entity: TODAY_TASK,
+          // the same thing picked twice is one task
+          entityId: v5(`${ownerId}|close|${tomorrow}|${p.key}`, NS),
+          op: 'upsert',
+          fields: { title: p.title.slice(0, 500), dueDate: tomorrow, timeZone: c.tz, priority: 2 },
+        },
+      ];
+    });
+    if (changes.length) await this.sync.pushAsServer(auth, changes);
+    const kept = chosen.map((p) => p.key);
+    await this.db
+      .insert(homeDays)
+      .values({ ownerId, day: c.today, picks: kept, closedAt: c.now })
+      .onConflictDoUpdate({
+        target: [homeDays.ownerId, homeDays.day],
+        set: { picks: kept, closedAt: c.now, updatedAt: new Date() },
+      });
+    this.forget(ownerId);
+    return { ok: true, day: tomorrow };
   }
 
   // ------------------------------------------------------------------ settings (spec 0029 §A, AC4)

@@ -36,7 +36,7 @@ The founder's choices (newest first). Technical consequences are recorded as ADR
 | D-0039-4 | Providers | Anthropic, Gemini and OpenRouter keys, tried in that order (as ADR-0030).                                            |
 | D-0039-5 | Apply     | Built apart from Apply, joined after it is on main. Left to Claude.                                                  |
 | D-0039-7 | Coding    | A coding job for Claude Code asks once: it then changes files with nobody there. Left to Claude.                     |
-| D-0039-8 | Web pages | Pilot reads and works web pages through Windows, not through Apply's extension: 9 of 9 web tasks worked. Left to Claude. |
+| D-0039-8 | Web pages | Pilot reads and works web pages through Windows, not through Apply's extension: 9 of 10 web tasks worked. Left to Claude. |
 | D-0039-6 | Live view | Video straight from the PC (ADR-0035); no relay until one is needed. Left to Claude.                                 |
 
 ## Decided — 2026-12-22 (spec 0034, Money v3, by the founder: "it's final")

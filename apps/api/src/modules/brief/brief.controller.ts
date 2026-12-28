@@ -1,5 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { BriefPlan, BriefSettings, HomeActBody, HomeSettings, HomeSnoozeBody } from '@orvyn/contracts';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import {
+  BriefPlan,
+  BriefSettings,
+  HomeActBody,
+  HomeCloseBody,
+  HomeLeftBody,
+  HomeSettings,
+  HomeSnoozeBody,
+} from '@orvyn/contracts';
 import { ZodPipe } from '../../common/zod.pipe';
 import { Auth, type AuthContext, RequireEntitlement } from '../auth/auth.decorators';
 import { BriefService } from './brief.service';
@@ -74,6 +82,23 @@ export class HomeController {
     return this.home.saveSettings(a.userId, body);
   }
 
+  /** Close the day (spec 0038 §3): what was picked is tomorrow's. */
+  @Post('close')
+  @HttpCode(200)
+  close(@Auth() a: AuthContext, @Body(new ZodPipe(HomeCloseBody)) b: HomeCloseBody) {
+    return this.home.close(a.userId, b.picks);
+  }
+
+  @Post('left/:taskId')
+  @HttpCode(200)
+  left(
+    @Auth() a: AuthContext,
+    @Param('taskId', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(HomeLeftBody)) b: HomeLeftBody,
+  ) {
+    return this.home.leftOver(a.userId, id, b.to);
+  }
+
   @Post('items/:id/act')
   @HttpCode(200)
   act(@Auth() a: AuthContext, @Param('id') id: string, @Body(new ZodPipe(HomeActBody)) b: HomeActBody) {
@@ -88,6 +113,13 @@ export class HomeController {
     @Body(new ZodPipe(HomeSnoozeBody)) b: HomeSnoozeBody,
   ) {
     return this.home.snooze(a.userId, id, b.until);
+  }
+
+  /** undo a snooze or a dismissal */
+  @Post('items/:id/restore')
+  @HttpCode(200)
+  restore(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.home.restore(a.userId, id);
   }
 
   @Post('items/:id/dismiss')

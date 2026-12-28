@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { MorningSettings } from '@/components/morning';
 import { useTheme } from '@/components/theme-provider';
 import { Badge, Glass, Label, SkeletonRows, Switch, useToast } from '@/components/ui/bits';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,13 @@ export default function SettingsPage() {
       <Profile />
       <Appearance />
       <Notifications />
+      <Section
+        id="morning"
+        title="Morning and evening"
+        line="What your day opens with, and when it turns to tomorrow."
+      >
+        <MorningSettings />
+      </Section>
       <TodaySection />
       <AiSection />
       <StorageSection />

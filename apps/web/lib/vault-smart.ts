@@ -248,3 +248,20 @@ export function primary(p: VaultPayload): { label: string; value: string } | nul
       return pick('text', 'Note');
   }
 }
+
+/**
+ * How healthy the passwords are, 0 to 100, for the dashboard (spec 0038 §4): the mean strength, a password used twice
+ * counting half. Null without one. Only ever worked out on this device; the same in lib/vault/smart.dart.
+ */
+export function vaultHealth(items: VaultPayload[]): { score: number; reused: number; weak: number } | null {
+  const all = items.map((p) => (p.kind === 'login' ? (p.fields.password ?? '') : '')).filter(Boolean);
+  if (!all.length) return null;
+  const times = new Map<string, number>();
+  for (const p of all) times.set(p, (times.get(p) ?? 0) + 1);
+  const each = all.map((p) => strength(p).score * 25 * (times.get(p)! > 1 ? 0.5 : 1));
+  return {
+    score: Math.round(each.reduce((a, b) => a + b, 0) / all.length),
+    reused: all.filter((p) => times.get(p)! > 1).length,
+    weak: all.filter((p) => strength(p).score <= 1).length,
+  };
+}

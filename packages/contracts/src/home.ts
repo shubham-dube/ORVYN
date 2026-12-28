@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { HomeDash } from './home-dash';
 import type { InboxItemView } from './inbox';
 
 /**
@@ -19,6 +20,10 @@ export const HOME_ACT_KINDS = [
   'apply',
   'applied',
   'remind',
+  // spec 0038: a mandate approved, a message to someone who said yes, not this IPO
+  'approved',
+  'nudge',
+  'skip',
 ] as const;
 export type HomeActKind = (typeof HOME_ACT_KINDS)[number];
 
@@ -152,6 +157,13 @@ export const HOME_SOURCES = [
   'drop',
   'weather',
   'markets',
+  // spec 0038
+  'spending',
+  'cards',
+  'people',
+  'desk',
+  'chat',
+  'pc',
 ] as const;
 export type HomeSource = (typeof HOME_SOURCES)[number];
 
@@ -194,6 +206,8 @@ export interface HomeView {
     status: string;
   }[];
   markets: { name: string; last: number; changePct: number }[];
+  /** the dashboard (spec 0038): what both apps draw */
+  dash: HomeDash;
 }
 
 /** POST /home/items/:id/act */

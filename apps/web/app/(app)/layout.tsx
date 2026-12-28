@@ -21,16 +21,16 @@ import {
   Shield,
   Sparkles,
   SquareTerminal,
-  Sunrise,
   TrendingUp,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { type CaptureSeed, CommandBar } from '@/components/command-bar';
 import { MeetingHost } from '@/components/connections';
+import { Ic, type IconName } from '@/components/home/icons';
 import { InkMark } from '@/components/logo';
 import { NotificationCenter } from '@/components/notification-center';
 import { Avatar, Sheet } from '@/components/ui/bits';
@@ -40,6 +40,7 @@ import { cn } from '@/lib/cn';
 import { NotificationsProvider, useNotifications } from '@/lib/notifications';
 import { realtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
+import { Shell as ShellContext } from '@/lib/shell';
 import { DropProvider } from '@/lib/drop';
 import { LibraryProvider } from '@/lib/library';
 import { VaultProvider } from '@/lib/vault';
@@ -159,7 +160,6 @@ const PLACES: Place[] = [
   { href: '/money', label: 'Money', icon: Wallet, module: 'money', group: 'Money', needs: 'money' },
   { href: '/split', label: 'Split', icon: Receipt, module: 'split', group: 'Money', needs: 'split' },
   { href: '/ipo', label: 'IPO', icon: TrendingUp, module: 'ipo', group: 'Money', needs: 'ipo' },
-  { href: '/brief', label: 'Brief', icon: Sunrise, module: 'brief', group: 'Money', needs: 'brief' },
   { href: '/library', label: 'Library', icon: BookOpen, module: 'library', group: 'Keep', needs: 'library' },
   { href: '/vault', label: 'Vault', icon: KeyRound, module: 'vault', group: 'Keep', needs: 'vault' },
   { href: '/day', label: 'My Day', icon: Activity, module: 'devices', group: 'Devices', needs: 'activity' },
@@ -183,6 +183,10 @@ function Shell({ children }: { children: ReactNode }) {
   const [dragging, setDragging] = useState(false);
   const [bell, setBell] = useState(false);
   const [spaces, setSpaces] = useState(false);
+  // Home (spec 0038) has a slim rail of its own, and its header carries the search and the account
+  const home = pathname === '/';
+  const [dots, putDots] = useState<string[]>([]);
+  const setDots = useCallback((d: string[]) => putDots(d), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -272,164 +276,245 @@ function Shell({ children }: { children: ReactNode }) {
   const active = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
+  const shell = {
+    openCommand: () => setCommand(true),
+    openBell: () => setBell(true),
+    unread: n.unread,
+    more: places.filter((p) => p.href !== '/' && !RAIL.some((r) => r.href === p.href)),
+    has,
+    setDots,
+  };
+
   return (
-    <div className="flex min-h-dvh">
-      {/* ≥ 1024: the 280 px sidebar */}
-      <aside
-        aria-label="Sidebar"
-        className="sticky top-0 hidden h-dvh w-orv-sidebar shrink-0 flex-col gap-4 border-r border-orv-line bg-orv-bg px-4 py-5 lg:flex"
-      >
-        <div className="flex shrink-0 items-center gap-2.5 px-2">
-          <InkMark size={30} />
-          <span className="flex-1 text-[16px] font-semibold tracking-[0.06em]">ORVYN</span>
-          <BellButton count={n.unread} onClick={() => setBell(true)} />
-        </div>
-        <div className="flex shrink-0 flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setCommand(true)}
-            className="flex h-10 items-center gap-2.5 rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px] text-orv-text2 shadow-orv-sm transition-colors hover:border-orv-line-strong hover:text-orv-text"
-          >
-            <Search size={16} aria-hidden />
-            <span className="flex-1 text-left">Search or ask</span>
-            <kbd className="orv-kbd">⌘K</kbd>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCommand(true)}
-            className="flex h-10 items-center gap-2.5 rounded-orv-md bg-orv-accent-fill px-3 text-[14px] font-semibold text-orv-on-accent shadow-orv-sm transition-[filter] hover:brightness-110"
-          >
-            <Plus size={17} strokeWidth={2.2} aria-hidden />
-            <span className="flex-1 text-left">Capture</span>
-            <kbd className="orv-kbd !border-[color-mix(in_srgb,var(--orv-on-accent)_45%,transparent)] !bg-transparent !text-orv-on-accent">
-              C
-            </kbd>
-          </button>
-        </div>
-        <nav aria-label="Main" className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-2">
-          {GROUPS.map((g) => {
-            const items = places.filter((p) => p.group === g);
-            if (!items.length) return null;
-            return (
-              <div key={g} className="flex flex-col gap-0.5">
-                {g !== 'Daily' ? (
-                  <span className="px-3 pb-1.5 pt-4 text-label uppercase text-orv-text2">{g}</span>
-                ) : null}
-                {items.map((p) => (
-                  <SideLink key={p.href} place={p} active={active(p.href)} count={counts[p.href]} />
+    <ShellContext.Provider value={shell}>
+      <div className="flex min-h-dvh">
+        {home ? <HomeRail has={has} dots={dots} /> : null}
+        {/* ≥ 1024: the 280 px sidebar */}
+        <aside
+          aria-label="Sidebar"
+          className={cn(
+            'sticky top-0 hidden h-dvh w-orv-sidebar shrink-0 flex-col gap-4 border-r border-orv-line bg-orv-bg px-4 py-5',
+            !home && 'lg:flex',
+          )}
+        >
+          <div className="flex shrink-0 items-center gap-2.5 px-2">
+            <InkMark size={30} />
+            <span className="flex-1 text-[16px] font-semibold tracking-[0.06em]">ORVYN</span>
+            <BellButton count={n.unread} onClick={() => setBell(true)} />
+          </div>
+          <div className="flex shrink-0 flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setCommand(true)}
+              className="flex h-10 items-center gap-2.5 rounded-orv-md border border-orv-line bg-orv-surface px-3 text-[14px] text-orv-text2 shadow-orv-sm transition-colors hover:border-orv-line-strong hover:text-orv-text"
+            >
+              <Search size={16} aria-hidden />
+              <span className="flex-1 text-left">Search or ask</span>
+              <kbd className="orv-kbd">⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommand(true)}
+              className="flex h-10 items-center gap-2.5 rounded-orv-md bg-orv-accent-fill px-3 text-[14px] font-semibold text-orv-on-accent shadow-orv-sm transition-[filter] hover:brightness-110"
+            >
+              <Plus size={17} strokeWidth={2.2} aria-hidden />
+              <span className="flex-1 text-left">Capture</span>
+              <kbd className="orv-kbd !border-[color-mix(in_srgb,var(--orv-on-accent)_45%,transparent)] !bg-transparent !text-orv-on-accent">
+                C
+              </kbd>
+            </button>
+          </div>
+          <nav aria-label="Main" className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-2">
+            {GROUPS.map((g) => {
+              const items = places.filter((p) => p.group === g);
+              if (!items.length) return null;
+              return (
+                <div key={g} className="flex flex-col gap-0.5">
+                  {g !== 'Daily' ? (
+                    <span className="px-3 pb-1.5 pt-4 text-label uppercase text-orv-text2">{g}</span>
+                  ) : null}
+                  {items.map((p) => (
+                    <SideLink key={p.href} place={p} active={active(p.href)} count={counts[p.href]} />
+                  ))}
+                </div>
+              );
+            })}
+            <div className="mt-auto flex flex-col gap-0.5 pt-4">
+              {places
+                .filter((p) => p.group === 'You')
+                .map((p) => (
+                  <SideLink key={p.href} place={p} active={active(p.href)} quiet />
                 ))}
-              </div>
-            );
-          })}
-          <div className="mt-auto flex flex-col gap-0.5 pt-4">
+            </div>
+          </nav>
+          <Account />
+        </aside>
+
+        {/* 768–1023: a 72 px icon rail */}
+        <aside
+          aria-label="Rail"
+          className={cn(
+            'sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col items-center gap-2 border-r border-orv-line bg-orv-bg py-4 lg:hidden',
+            !home && 'md:flex',
+          )}
+        >
+          <InkMark size={30} className="mb-1" />
+          <button
+            type="button"
+            aria-label="Search or ask"
+            onClick={() => setCommand(true)}
+            className="grid size-10 place-items-center rounded-orv-md border border-orv-line bg-orv-surface text-orv-text2 hover:text-orv-text"
+          >
+            <Search size={18} />
+          </button>
+          <CaptureButton size={40} onClick={() => setCommand(true)} className="!shadow-orv-sm" />
+          <nav
+            aria-label="Main"
+            className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto"
+          >
+            {places
+              .filter((p) => p.group !== 'You')
+              .map((p) => (
+                <RailLink key={p.href} place={p} active={active(p.href)} count={counts[p.href]} />
+              ))}
+          </nav>
+          <div className="flex flex-col items-center gap-1">
             {places
               .filter((p) => p.group === 'You')
               .map((p) => (
-                <SideLink key={p.href} place={p} active={active(p.href)} quiet />
+                <RailLink key={p.href} place={p} active={active(p.href)} />
               ))}
+            <BellButton count={n.unread} onClick={() => setBell(true)} />
           </div>
-        </nav>
-        <Account />
-      </aside>
+        </aside>
 
-      {/* 768–1023: a 72 px icon rail */}
-      <aside
-        aria-label="Rail"
-        className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col items-center gap-2 border-r border-orv-line bg-orv-bg py-4 md:flex lg:hidden"
-      >
-        <InkMark size={30} className="mb-1" />
-        <button
-          type="button"
-          aria-label="Search or ask"
-          onClick={() => setCommand(true)}
-          className="grid size-10 place-items-center rounded-orv-md border border-orv-line bg-orv-surface text-orv-text2 hover:text-orv-text"
-        >
-          <Search size={18} />
-        </button>
-        <CaptureButton size={40} onClick={() => setCommand(true)} className="!shadow-orv-sm" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* < 768: a slim top row (mark and bell); places live in the dock */}
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden',
+              home && 'hidden',
+            )}
+          >
+            <InkMark size={28} />
+            <span className="flex-1 text-[15px] font-semibold tracking-[0.06em]">ORVYN</span>
+            <BellButton count={n.unread} onClick={() => setBell(true)} />
+          </div>
+          <main
+            className={cn(
+              'mx-auto w-full min-w-0 flex-1 px-4 pb-32',
+              home
+                ? 'max-w-[1336px] pt-[max(1.125rem,env(safe-area-inset-top))] md:px-7 md:pb-8 md:pt-5'
+                : 'pt-3 md:px-8 md:pb-10 md:pt-8 xl:px-10',
+              // Today uses the whole screen (spec 0033)
+              pathname !== '/today' && !home && 'max-w-[1320px]',
+            )}
+          >
+            {children}
+          </main>
+        </div>
+        <MeetingHost />
+
+        {/* < 768: the floating dock, Capture in the thumb's reach */}
         <nav
-          aria-label="Main"
-          className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto"
+          aria-label="Dock"
+          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-around rounded-orv-xl bg-orv-inverse px-1.5 text-orv-on-inverse shadow-orv-float md:hidden dark:border dark:border-orv-line-strong dark:bg-orv-raised dark:text-orv-text"
         >
-          {places
-            .filter((p) => p.group !== 'You')
-            .map((p) => (
-              <RailLink key={p.href} place={p} active={active(p.href)} count={counts[p.href]} />
-            ))}
+          <DockLink href="/" label="Home" active={pathname === '/'} icon={Home} />
+          {has('/today') ? (
+            <DockLink href="/today" label="Today" active={active('/today')} icon={CalendarCheck2} />
+          ) : (
+            <span className="w-14" aria-hidden />
+          )}
+          <CaptureButton label="Capture" onClick={() => setCommand(true)} className="!shadow-none" />
+          {has('/money') ? (
+            <DockLink href="/money" label="Money" active={active('/money')} icon={Wallet} />
+          ) : (
+            <span className="w-14" aria-hidden />
+          )}
+          <button
+            type="button"
+            onClick={() => setSpaces(true)}
+            aria-haspopup="dialog"
+            className={cn(
+              'flex w-14 flex-col items-center gap-[3px] text-[11px] font-medium transition-opacity',
+              spaces ? 'opacity-100' : 'opacity-60 hover:opacity-100',
+            )}
+          >
+            <LayoutGrid size={22} strokeWidth={1.75} aria-hidden />
+            Spaces
+          </button>
         </nav>
-        <div className="flex flex-col items-center gap-1">
-          {places
-            .filter((p) => p.group === 'You')
-            .map((p) => (
-              <RailLink key={p.href} place={p} active={active(p.href)} />
-            ))}
-          <BellButton count={n.unread} onClick={() => setBell(true)} />
-        </div>
-      </aside>
+        <SpacesSheet open={spaces} onClose={() => setSpaces(false)} places={places} counts={counts} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* < 768: a slim top row (mark and bell); places live in the dock */}
-        <div className="flex items-center gap-2.5 px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
-          <InkMark size={28} />
-          <span className="flex-1 text-[15px] font-semibold tracking-[0.06em]">ORVYN</span>
-          <BellButton count={n.unread} onClick={() => setBell(true)} />
-        </div>
-        <main
-          className={cn(
-            'mx-auto w-full min-w-0 flex-1 px-4 pb-32 pt-3 md:px-8 md:pb-10 md:pt-8 xl:px-10',
-            // Today uses the whole screen (spec 0033)
-            pathname !== '/today' && 'max-w-[1320px]',
-          )}
-        >
-          {children}
-        </main>
+        <CommandBar open={command} onClose={() => setCommand(false)} seed={seed} />
+        {dragging && !command ? (
+          <div
+            aria-hidden
+            className="pointer-events-none fixed inset-3 z-[60] grid place-items-center rounded-orv-xl border-2 border-dashed border-orv-accent-fill bg-orv-scrim"
+          >
+            <span className="glass-float flex items-center gap-2.5 px-5 py-3 text-[15px] font-semibold">
+              <Plus size={18} className="text-orv-accent-ink" /> Drop to capture — ORVYN reads it
+            </span>
+          </div>
+        ) : null}
+        <NotificationCenter open={bell} onClose={() => setBell(false)} />
       </div>
-      <MeetingHost />
+    </ShellContext.Provider>
+  );
+}
 
-      {/* < 768: the floating dock, Capture in the thumb's reach */}
+/** Home's rail, as drawn (spec 0038): eleven places, a dot where something is new. */
+const RAIL: { href: string; label: string; icon: IconName }[] = [
+  { href: '/', label: 'Home', icon: 'home' },
+  { href: '/today', label: 'Today', icon: 'today' },
+  { href: '/mail', label: 'Mail', icon: 'mail' },
+  { href: '/chat', label: 'Chat', icon: 'chat' },
+  { href: '/assistant', label: 'Assistant', icon: 'spark' },
+  { href: '/money', label: 'Money', icon: 'money' },
+  { href: '/split', label: 'Split', icon: 'split' },
+  { href: '/ipo', label: 'IPO desk', icon: 'ipo' },
+  { href: '/library', label: 'Library', icon: 'library' },
+  { href: '/vault', label: 'Vault', icon: 'vault' },
+  { href: '/pc', label: 'My PC', icon: 'pc' },
+];
+
+function HomeRail({ has, dots }: { has(href: string): boolean; dots: string[] }) {
+  return (
+    <div className="hidden w-16 shrink-0 border-r border-orv-line md:block">
       <nav
-        aria-label="Dock"
-        className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-around rounded-orv-xl bg-orv-inverse px-1.5 text-orv-on-inverse shadow-orv-float md:hidden dark:border dark:border-orv-line-strong dark:bg-orv-raised dark:text-orv-text"
+        aria-label="Main"
+        className="sticky top-0 flex h-dvh flex-col items-center gap-1.5 overflow-y-auto py-4 [scrollbar-width:none]"
       >
-        <DockLink href="/" label="Home" active={pathname === '/'} icon={Home} />
-        {has('/today') ? (
-          <DockLink href="/today" label="Today" active={active('/today')} icon={CalendarCheck2} />
-        ) : (
-          <span className="w-14" aria-hidden />
-        )}
-        <CaptureButton label="Capture" onClick={() => setCommand(true)} className="!shadow-none" />
-        {has('/money') ? (
-          <DockLink href="/money" label="Money" active={active('/money')} icon={Wallet} />
-        ) : (
-          <span className="w-14" aria-hidden />
-        )}
-        <button
-          type="button"
-          onClick={() => setSpaces(true)}
-          aria-haspopup="dialog"
-          className={cn(
-            'flex w-14 flex-col items-center gap-[3px] text-[11px] font-medium transition-opacity',
-            spaces ? 'opacity-100' : 'opacity-60 hover:opacity-100',
-          )}
-        >
-          <LayoutGrid size={22} strokeWidth={1.75} aria-hidden />
-          Spaces
-        </button>
-      </nav>
-      <SpacesSheet open={spaces} onClose={() => setSpaces(false)} places={places} counts={counts} />
-
-      <CommandBar open={command} onClose={() => setCommand(false)} seed={seed} />
-      {dragging && !command ? (
-        <div
+        <span
           aria-hidden
-          className="pointer-events-none fixed inset-3 z-[60] grid place-items-center rounded-orv-xl border-2 border-dashed border-orv-accent-fill bg-orv-scrim"
+          className="mb-3.5 grid size-[34px] flex-none place-items-center rounded-[11px] bg-orv-inverse font-semibold text-orv-on-inverse"
         >
-          <span className="glass-float flex items-center gap-2.5 px-5 py-3 text-[15px] font-semibold">
-            <Plus size={18} className="text-orv-accent-ink" /> Drop to capture — ORVYN reads it
-          </span>
-        </div>
-      ) : null}
-      <NotificationCenter open={bell} onClose={() => setBell(false)} />
+          O
+        </span>
+        {RAIL.filter((p) => has(p.href)).map((p) => (
+          <Link
+            key={p.href}
+            href={p.href}
+            aria-label={p.label}
+            title={p.label}
+            aria-current={p.href === '/' ? 'page' : undefined}
+            className={cn(
+              'relative grid size-10 flex-none place-items-center rounded-[12px] transition-colors',
+              p.href === '/'
+                ? 'bg-orv-accent-soft text-orv-accent-ink'
+                : 'text-orv-text3 hover:bg-orv-fill hover:text-orv-text',
+            )}
+          >
+            <Ic name={p.icon} size={19} width={1.75} />
+            {dots.includes(p.href) ? (
+              <span className="absolute right-1.5 top-1.5 size-[11px] rounded-full border-2 border-orv-bg bg-orv-danger">
+                <span className="sr-only">new</span>
+              </span>
+            ) : null}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

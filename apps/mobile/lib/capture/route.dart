@@ -197,7 +197,7 @@ class GoCommand {
 }
 
 const goCommands = [
-  GoCommand('home', 'Home', '/', null, ['home', 'dashboard']),
+  GoCommand('home', 'Home', '/', null, ['home', 'dashboard', 'brief', 'briefing']),
   GoCommand('today', 'Today', '/today', 'today', ['today', 'tasks', 'my day']),
   GoCommand('inbox', 'Inbox', '/today?view=inbox', 'today', ['inbox', 'task inbox']),
   GoCommand('calendar', 'Calendar', '/day', 'today', ['calendar', 'schedule']),
@@ -206,7 +206,6 @@ const goCommands = [
   GoCommand('vault', 'Vault', '/vault', 'vault', ['vault', 'passwords']),
   GoCommand('drop', 'Drop', '/drop', 'drop', ['drop']),
   GoCommand('assistant', 'Assistant', '/assistant', 'assistant', ['assistant', 'ai', 'chat with ai']),
-  GoCommand('brief', 'Brief', '/brief', 'brief', ['brief', 'briefing']),
   GoCommand('mail', 'Mail', '/mail', null, ['mail', 'email']),
   GoCommand('chat', 'Chat', '/chat', 'chat', ['chat', 'messages']),
   GoCommand('split', 'Split', '/split', 'split', ['split', 'splits']),

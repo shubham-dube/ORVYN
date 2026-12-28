@@ -10,10 +10,8 @@ import '../app/home_widget.dart';
 import '../capture/capture_actions.dart';
 import '../capture/upload_queue.dart';
 import '../drop/drop.dart';
-import '../app/notifications.dart';
 import '../app/state.dart';
 import '../design/theme.dart';
-import '../design/controls.dart';
 import 'capture.dart';
 import 'launcher.dart';
 import 'share_sheet.dart';
@@ -98,7 +96,6 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       if (r == null) return;
       _openCapture(listen: r.mode == 'voice', start: r.mode.isEmpty ? null : r.mode);
     });
-    final unread = ref.watch(notificationsProvider).where((n) => n.readAt == null).length;
     final session = ref.watch(sessionProvider);
     final canToday = session is SignedIn && session.me.can('today');
     final canMoney = session is SignedIn && session.me.can('money');
@@ -122,8 +119,8 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
               ),
             ),
             // the top band: paper behind the bell and the avatar, so scrolled content passes under it cleanly.
-            // Money and IPO draw their own headers, so they have none.
-            if (!loc.startsWith('/money') && !loc.startsWith('/ipo'))
+            // Home, Money and IPO draw their own headers, so they have none.
+            if (loc != '/' && !loc.startsWith('/money') && !loc.startsWith('/ipo'))
               Positioned(
                 top: 0,
                 left: 0,
@@ -146,43 +143,6 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 right: 10 + 2 * OrvTokens.sizeTouch,
                 height: _topBand,
                 child: Align(alignment: Alignment.centerLeft, child: TodayTitle()),
-              ),
-            // the bell and the avatar are Home's alone (spec 0025 Navigation)
-            if (loc == '/')
-              Positioned(
-                top: (_topBand - OrvTokens.sizeTouch) / 2,
-                right: 10,
-                child: Row(
-                  children: [
-                    OrvIconButton(
-                      icon: LucideIcons.bell,
-                      label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
-                      badge: unread,
-                      onTap: () => showGlassSheet<void>(context, (_) => const NotificationsSheet()),
-                    ),
-                    Semantics(
-                      container: true,
-                      button: true,
-                      label: 'Settings',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => context.go('/settings'),
-                        child: SizedBox.square(
-                          dimension: OrvTokens.sizeTouch,
-                          child: Center(
-                            child: OrvAvatar(
-                              name: session is SignedIn
-                                  ? (session.me.name.isEmpty ? session.me.email : session.me.name)
-                                  : '?',
-                              size: 36,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
           ],
         ),

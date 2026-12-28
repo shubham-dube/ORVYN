@@ -1,0 +1,1449 @@
+{
+  "morning": {
+    "generatedAt": "2026-12-25T05:10:00.000Z",
+    "today": "2026-12-25",
+    "evening": false,
+    "greeting": "Good morning",
+    "line": "",
+    "weather": {
+      "now": 24,
+      "sky": "Light rain",
+      "code": 61,
+      "high": 27,
+      "low": 18,
+      "place": "Pune",
+      "rain": 60,
+      "advice": null
+    },
+    "needsYou": [],
+    "more": 0,
+    "moreItems": [],
+    "day": null,
+    "money": null,
+    "tomorrow": null,
+    "week": [],
+    "badges": {
+      "mail": 3,
+      "today": 5
+    },
+    "stale": [],
+    "brief": null,
+    "inbox": null,
+    "ipos": [],
+    "markets": [],
+    "dash": {
+      "nowMin": 640,
+      "date": "Fri, 25 Dec",
+      "hello": "Good morning",
+      "rainAt": "4 pm",
+      "safe": {
+        "allowMinor": 185000,
+        "spentMinor": 64000,
+        "tomorrowMinor": 194000
+      },
+      "next": {
+        "event": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "title": "Design review",
+          "startMin": 660,
+          "endMin": 720,
+          "day": 0,
+          "joinUrl": "https://meet.google.com/abc-defg-hij",
+          "where": "",
+          "people": ["Kabir Shah", "Neha Joshi", "Arjun Rao", "Meera Pillai", "Ravi Kumar", "Sana Iqbal"]
+        },
+        "freeMin": 320
+      },
+      "tasks": {
+        "done": 3,
+        "total": 6,
+        "overdue": 2,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "title": "Send GST docs to CA",
+            "done": true,
+            "atMin": null,
+            "durationMin": 5,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Review checkout copy",
+            "done": false,
+            "atMin": 720,
+            "durationMin": 60,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Focus: Q1 plan draft",
+            "done": false,
+            "atMin": 915,
+            "durationMin": 105,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Call Mom about Sunday",
+            "done": false,
+            "atMin": 1230,
+            "durationMin": 45,
+            "late": null
+          }
+        ]
+      },
+      "ipo": {
+        "id": "nexa",
+        "name": "Nexa",
+        "closesMin": 1020,
+        "closes": "17:00",
+        "gmpPct": 27,
+        "applied": 3,
+        "of": 4
+      },
+      "due": {
+        "id": "due:card:00000000-0000-4000-8000-000000000001:2026-12-26",
+        "name": "HDFC card",
+        "amountMinor": 1842000,
+        "on": "2026-12-26",
+        "days": 1
+      },
+      "line": {
+        "fromMin": 420,
+        "toMin": 1380,
+        "freeMin": 320,
+        "meets": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "title": "Sync",
+            "startMin": 570,
+            "endMin": 600
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "title": "Design review",
+            "startMin": 660,
+            "endMin": 720
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "title": "Lunch · Kabir",
+            "startMin": 780,
+            "endMin": 840
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "title": "1:1 Neha",
+            "startMin": 840,
+            "endMin": 900
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "title": "Gym",
+            "startMin": 1110,
+            "endMin": 1170
+          }
+        ],
+        "focus": [
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Copy",
+            "startMin": 720,
+            "endMin": 780
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Q1 plan",
+            "startMin": 915,
+            "endMin": 1020
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Mom",
+            "startMin": 1230,
+            "endMin": 1275
+          }
+        ],
+        "pins": [
+          {
+            "kind": "ipo",
+            "atMin": 1020,
+            "title": "Nexa closes 17:00"
+          },
+          {
+            "kind": "card",
+            "atMin": 1320,
+            "title": "HDFC card due tomorrow"
+          }
+        ]
+      },
+      "first": {
+        "id": "mandate:00000000-0000-4000-8000-000000000030",
+        "group": "ipo",
+        "icon": "spark",
+        "title": "Approve Meera’s mandate",
+        "meta": "Nexa · in your UPI app · closes 17:00",
+        "when": "17:00",
+        "tone": "warn",
+        "href": "/ipo/nexa",
+        "url": null,
+        "act": {
+          "kind": "approved",
+          "label": "Approved"
+        },
+        "upi": true
+      },
+      "needs": [
+        {
+          "id": "mail:00000000-0000-4000-8000-000000000031",
+          "group": "mail",
+          "icon": "mail",
+          "title": "Landlord · rent receipt",
+          "meta": "Reply drafted",
+          "when": "2 h",
+          "tone": "plain",
+          "href": "/mail",
+          "url": null,
+          "act": {
+            "kind": "open",
+            "label": "Reply"
+          }
+        },
+        {
+          "id": "payments",
+          "group": "money",
+          "icon": "money",
+          "title": "₹1,240 · ZEPTO",
+          "meta": "Pick a category",
+          "when": null,
+          "tone": "plain",
+          "href": "/money",
+          "url": null,
+          "act": {
+            "kind": "file_payment",
+            "label": "File",
+            "txId": "00000000-0000-4000-8000-000000000032",
+            "suggestions": [
+              {
+                "categoryId": "00000000-0000-4000-8000-000000000033",
+                "name": "Groceries"
+              },
+              {
+                "categoryId": "00000000-0000-4000-8000-000000000034",
+                "name": "Food"
+              },
+              {
+                "categoryId": "00000000-0000-4000-8000-000000000035",
+                "name": "Other"
+              }
+            ]
+          }
+        },
+        {
+          "id": "due:card:00000000-0000-4000-8000-000000000001:2026-12-26",
+          "group": "money",
+          "icon": "bill",
+          "title": "HDFC card ₹18,420",
+          "meta": "From SBI, as usual",
+          "when": "Tomorrow",
+          "tone": "warn",
+          "href": "/money/cards",
+          "url": null,
+          "act": {
+            "kind": "mark_paid",
+            "label": "Mark paid"
+          }
+        },
+        {
+          "id": "drop:00000000-0000-4000-8000-000000000036",
+          "group": "docs",
+          "icon": "drop",
+          "title": "Electricity bill ₹2,310",
+          "meta": "Read from your photo",
+          "when": "2 Jan",
+          "tone": "plain",
+          "href": "/drop",
+          "url": null,
+          "act": {
+            "kind": "confirm_drop",
+            "label": "Confirm",
+            "proposal": "expense"
+          }
+        },
+        {
+          "id": "ipoapp:00000000-0000-4000-8000-000000000037",
+          "group": "ipo",
+          "icon": "people",
+          "title": "Arjun · ₹14,904 pending",
+          "meta": "Nexa · said Yes",
+          "when": "17:00",
+          "tone": "bad",
+          "href": "/ipo/nexa",
+          "url": null,
+          "act": {
+            "kind": "nudge",
+            "label": "Nudge"
+          }
+        },
+        {
+          "id": "doc:00000000-0000-4000-8000-000000000038",
+          "group": "docs",
+          "icon": "shield",
+          "title": "Car insurance renewal",
+          "meta": "Acko · Library",
+          "when": "9 days",
+          "tone": "plain",
+          "href": "/library",
+          "url": null,
+          "act": {
+            "kind": "remind",
+            "label": "Task"
+          }
+        }
+      ],
+      "money": {
+        "month": "December",
+        "inHandMinor": 4230000,
+        "spentMinor": 3820000,
+        "underMinor": 410000,
+        "days": 31,
+        "curve": [
+          244480, 427840, 550080, 855680, 977920, 1161280, 1466880, 1589120, 1772480, 1894720, 2016960,
+          2200320, 2322560, 2505920, 2689280, 2811520, 2933760, 3056000, 3239360, 3361600, 3483840, 3606080,
+          3728320, 3789440, 3820000
+        ],
+        "usual": [
+          168386, 336771, 505157, 673542, 841928, 1010314, 1178699, 1347085, 1515470, 1683856, 1852242,
+          2020627, 2189013, 2357398, 2525784, 2694170, 2862555, 3030941, 3199326, 3367712, 3536098, 3704483,
+          3872869, 4041254, 4209640, 4378026, 4546411, 4714797, 4883182, 5051568, 5219954
+        ],
+        "cats": [
+          {
+            "name": "Rent",
+            "minor": 1800000
+          },
+          {
+            "name": "Food",
+            "minor": 720000
+          },
+          {
+            "name": "Bills",
+            "minor": 540000
+          },
+          {
+            "name": "Travel",
+            "minor": 310000
+          },
+          {
+            "name": "Other",
+            "minor": 450000
+          }
+        ],
+        "toCheck": 1
+      },
+      "desk": {
+        "blockedMinor": 2980000,
+        "rows": [
+          {
+            "id": "nexa",
+            "name": "Nexa Mobility",
+            "sme": false,
+            "state": "Closes today 17:00",
+            "short": "Closes 17:00 · applied",
+            "tone": "bad",
+            "gmpPct": 27,
+            "act": {
+              "kind": "applied",
+              "label": "Applied"
+            }
+          },
+          {
+            "id": "meridian",
+            "name": "Novagen Labs",
+            "sme": false,
+            "state": "Lists Tue · 2 of 4 allotted",
+            "short": "Lists Tue · 2/4 allotted",
+            "tone": "good",
+            "gmpPct": 41,
+            "act": {
+              "kind": "open",
+              "label": "Sell plan",
+              "href": "/ipo/meridian"
+            }
+          },
+          {
+            "id": "lumen",
+            "name": "Arvind Steel",
+            "sme": true,
+            "state": "Opens Mon",
+            "short": "Opens Mon · SME",
+            "tone": "plain",
+            "gmpPct": 6,
+            "act": {
+              "kind": "skip",
+              "label": "Skip?"
+            }
+          }
+        ]
+      },
+      "week": {
+        "note": "Tue busiest",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "load": 200,
+            "events": 2,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-22",
+            "load": 480,
+            "events": 5,
+            "tasks": 4
+          },
+          {
+            "date": "2026-12-23",
+            "load": 275,
+            "events": 3,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-24",
+            "load": 150,
+            "events": 1,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-25",
+            "load": 350,
+            "events": 5,
+            "tasks": 6
+          },
+          {
+            "date": "2026-12-26",
+            "load": 90,
+            "events": 1,
+            "tasks": 1
+          },
+          {
+            "date": "2026-12-27",
+            "load": 60,
+            "events": 0,
+            "tasks": 2
+          }
+        ]
+      },
+      "people": {
+        "netMinor": 420000,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000040",
+            "name": "Ravi Kumar",
+            "minor": 500000,
+            "sure": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Kabir Shah",
+            "minor": -80000,
+            "sure": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Meera Pillai",
+            "minor": 1490400,
+            "sure": false
+          }
+        ]
+      },
+      "glance": {
+        "market": {
+          "name": "Nifty",
+          "last": 24312.4,
+          "changePct": 0.42
+        },
+        "chats": {
+          "unread": 2,
+          "names": ["Mom", "IPO group"]
+        },
+        "doc": {
+          "id": "00000000-0000-4000-8000-000000000043",
+          "title": "Passport",
+          "days": 42
+        },
+        "pc": {
+          "awake": true,
+          "focusMin": 192
+        }
+      },
+      "evening": null
+    }
+  },
+  "evening": {
+    "generatedAt": "2026-12-25T15:40:00.000Z",
+    "today": "2026-12-25",
+    "evening": true,
+    "greeting": "Good evening",
+    "line": "",
+    "weather": {
+      "now": 21,
+      "sky": "Clear",
+      "code": 0,
+      "high": 27,
+      "low": 18,
+      "place": "Pune",
+      "rain": 0,
+      "advice": null
+    },
+    "needsYou": [],
+    "more": 0,
+    "moreItems": [],
+    "day": null,
+    "money": null,
+    "tomorrow": null,
+    "week": [],
+    "badges": {
+      "mail": 3,
+      "today": 5
+    },
+    "stale": [],
+    "brief": null,
+    "inbox": null,
+    "ipos": [],
+    "markets": [],
+    "dash": {
+      "nowMin": 1270,
+      "date": "Fri, 25 Dec",
+      "hello": "Good evening",
+      "rainAt": null,
+      "safe": {
+        "allowMinor": 185000,
+        "spentMinor": 124000,
+        "tomorrowMinor": 194000
+      },
+      "next": {
+        "event": {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "title": "Lunch",
+          "startMin": 780,
+          "endMin": 840,
+          "day": 1,
+          "joinUrl": null,
+          "where": "",
+          "people": ["Kabir Shah"]
+        },
+        "freeMin": 320
+      },
+      "tasks": {
+        "done": 5,
+        "total": 6,
+        "overdue": 0,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "title": "Send GST docs to CA",
+            "done": true,
+            "atMin": null,
+            "durationMin": 5,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Review checkout copy",
+            "done": false,
+            "atMin": 720,
+            "durationMin": 60,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Focus: Q1 plan draft",
+            "done": false,
+            "atMin": 915,
+            "durationMin": 105,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Call Mom about Sunday",
+            "done": false,
+            "atMin": 1230,
+            "durationMin": 45,
+            "late": null
+          }
+        ]
+      },
+      "ipo": null,
+      "due": {
+        "id": "due:card:00000000-0000-4000-8000-000000000001:2026-12-26",
+        "name": "HDFC card",
+        "amountMinor": 1842000,
+        "on": "2026-12-26",
+        "days": 1
+      },
+      "line": null,
+      "first": null,
+      "needs": [
+        {
+          "id": "drop:00000000-0000-4000-8000-000000000036",
+          "group": "docs",
+          "icon": "drop",
+          "title": "Electricity bill ₹2,310",
+          "meta": "Read from your photo",
+          "when": "2 Jan",
+          "tone": "plain",
+          "href": "/drop",
+          "url": null,
+          "act": {
+            "kind": "confirm_drop",
+            "label": "Confirm",
+            "proposal": "expense"
+          }
+        },
+        {
+          "id": "doc:00000000-0000-4000-8000-000000000038",
+          "group": "docs",
+          "icon": "shield",
+          "title": "Car insurance renewal",
+          "meta": "Acko · Library",
+          "when": "9 days",
+          "tone": "plain",
+          "href": "/library",
+          "url": null,
+          "act": {
+            "kind": "remind",
+            "label": "Task"
+          }
+        },
+        {
+          "id": "mail:00000000-0000-4000-8000-000000000031",
+          "group": "mail",
+          "icon": "mail",
+          "title": "Landlord · rent receipt",
+          "meta": "Reply drafted",
+          "when": "2 h",
+          "tone": "plain",
+          "href": "/mail",
+          "url": null,
+          "act": {
+            "kind": "open",
+            "label": "Reply"
+          }
+        }
+      ],
+      "money": {
+        "month": "December",
+        "inHandMinor": 4230000,
+        "spentMinor": 3820000,
+        "underMinor": 410000,
+        "days": 31,
+        "curve": [
+          244480, 427840, 550080, 855680, 977920, 1161280, 1466880, 1589120, 1772480, 1894720, 2016960,
+          2200320, 2322560, 2505920, 2689280, 2811520, 2933760, 3056000, 3239360, 3361600, 3483840, 3606080,
+          3728320, 3789440, 3820000
+        ],
+        "usual": [
+          168386, 336771, 505157, 673542, 841928, 1010314, 1178699, 1347085, 1515470, 1683856, 1852242,
+          2020627, 2189013, 2357398, 2525784, 2694170, 2862555, 3030941, 3199326, 3367712, 3536098, 3704483,
+          3872869, 4041254, 4209640, 4378026, 4546411, 4714797, 4883182, 5051568, 5219954
+        ],
+        "cats": [
+          {
+            "name": "Rent",
+            "minor": 1800000
+          },
+          {
+            "name": "Food",
+            "minor": 720000
+          },
+          {
+            "name": "Bills",
+            "minor": 540000
+          },
+          {
+            "name": "Travel",
+            "minor": 310000
+          },
+          {
+            "name": "Other",
+            "minor": 450000
+          }
+        ],
+        "toCheck": 1
+      },
+      "desk": {
+        "blockedMinor": 2980000,
+        "rows": [
+          {
+            "id": "nexa",
+            "name": "Nexa Mobility",
+            "sme": false,
+            "state": "Closes today 17:00",
+            "short": "Closes 17:00 · applied",
+            "tone": "bad",
+            "gmpPct": 27,
+            "act": {
+              "kind": "applied",
+              "label": "Applied"
+            }
+          },
+          {
+            "id": "meridian",
+            "name": "Novagen Labs",
+            "sme": false,
+            "state": "Lists Tue · 2 of 4 allotted",
+            "short": "Lists Tue · 2/4 allotted",
+            "tone": "good",
+            "gmpPct": 41,
+            "act": {
+              "kind": "open",
+              "label": "Sell plan",
+              "href": "/ipo/meridian"
+            }
+          },
+          {
+            "id": "lumen",
+            "name": "Arvind Steel",
+            "sme": true,
+            "state": "Opens Mon",
+            "short": "Opens Mon · SME",
+            "tone": "plain",
+            "gmpPct": 6,
+            "act": {
+              "kind": "skip",
+              "label": "Skip?"
+            }
+          }
+        ]
+      },
+      "week": {
+        "note": "Tue busiest",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "load": 200,
+            "events": 2,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-22",
+            "load": 480,
+            "events": 5,
+            "tasks": 4
+          },
+          {
+            "date": "2026-12-23",
+            "load": 275,
+            "events": 3,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-24",
+            "load": 150,
+            "events": 1,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-25",
+            "load": 350,
+            "events": 5,
+            "tasks": 6
+          },
+          {
+            "date": "2026-12-26",
+            "load": 90,
+            "events": 1,
+            "tasks": 1
+          },
+          {
+            "date": "2026-12-27",
+            "load": 60,
+            "events": 0,
+            "tasks": 2
+          }
+        ]
+      },
+      "people": {
+        "netMinor": 420000,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000040",
+            "name": "Ravi Kumar",
+            "minor": 500000,
+            "sure": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Kabir Shah",
+            "minor": -80000,
+            "sure": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Meera Pillai",
+            "minor": 1490400,
+            "sure": false
+          }
+        ]
+      },
+      "glance": {
+        "market": {
+          "name": "Nifty",
+          "last": 24312.4,
+          "changePct": 0.42
+        },
+        "chats": {
+          "unread": 2,
+          "names": ["Mom", "IPO group"]
+        },
+        "doc": {
+          "id": "00000000-0000-4000-8000-000000000043",
+          "title": "Passport",
+          "days": 42
+        },
+        "pc": {
+          "awake": true,
+          "focusMin": 192
+        }
+      },
+      "evening": {
+        "streak": 12,
+        "closed": false,
+        "focus": {
+          "min": 192,
+          "bars": [30, 70, 100, 40, 85, 20]
+        },
+        "left": [
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Call Mom"
+          }
+        ],
+        "filed": 4,
+        "picks": [
+          {
+            "key": "card:00000000-0000-4000-8000-000000000001:2026-12-26",
+            "title": "Pay HDFC card",
+            "on": true
+          },
+          {
+            "key": "task:00000000-0000-4000-8000-000000000023",
+            "title": "Call Mom",
+            "on": true
+          },
+          {
+            "key": "doc:00000000-0000-4000-8000-000000000043",
+            "title": "Passport slot",
+            "on": true
+          },
+          {
+            "key": "ipo:meridian",
+            "title": "Novagen sell price",
+            "on": false
+          },
+          {
+            "key": "task:00000000-0000-4000-8000-000000000022",
+            "title": "Q1 plan",
+            "on": false
+          }
+        ],
+        "allotment": {
+          "issueId": "nexa",
+          "name": "Nexa",
+          "checkedAt": "21:00",
+          "rows": [
+            {
+              "name": "You",
+              "me": true,
+              "result": "Got 1 lot",
+              "tone": "good"
+            },
+            {
+              "name": "Meera Pillai",
+              "me": false,
+              "result": "Not this time",
+              "tone": "plain"
+            },
+            {
+              "name": "Arjun Rao",
+              "me": false,
+              "result": "Got 1 lot",
+              "tone": "good"
+            }
+          ]
+        },
+        "tomorrow": {
+          "day": "Saturday",
+          "note": "light day",
+          "first": {
+            "atMin": 780,
+            "title": "Lunch"
+          },
+          "tasks": 2,
+          "weather": {
+            "high": 23,
+            "sky": "Clear"
+          },
+          "due": {
+            "id": "due:card:00000000-0000-4000-8000-000000000001:2026-12-26",
+            "name": "HDFC card",
+            "amountMinor": 1842000,
+            "on": "2026-12-26",
+            "days": 1
+          }
+        }
+      }
+    }
+  },
+  "onlyToday": {
+    "generatedAt": "2026-12-25T05:10:00.000Z",
+    "today": "2026-12-25",
+    "evening": false,
+    "greeting": "Good morning",
+    "line": "",
+    "weather": null,
+    "needsYou": [],
+    "more": 0,
+    "moreItems": [],
+    "day": null,
+    "money": null,
+    "tomorrow": null,
+    "week": [],
+    "badges": {
+      "mail": 3,
+      "today": 5
+    },
+    "stale": [],
+    "brief": null,
+    "inbox": null,
+    "ipos": [],
+    "markets": [],
+    "dash": {
+      "nowMin": 640,
+      "date": "Fri, 25 Dec",
+      "hello": "Good morning",
+      "rainAt": null,
+      "safe": null,
+      "next": {
+        "event": null,
+        "freeMin": 560
+      },
+      "tasks": {
+        "done": 0,
+        "total": 2,
+        "overdue": 0,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Review checkout copy",
+            "done": false,
+            "atMin": 720,
+            "durationMin": 60,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Focus: Q1 plan draft",
+            "done": false,
+            "atMin": 915,
+            "durationMin": 105,
+            "late": null
+          }
+        ]
+      },
+      "ipo": null,
+      "due": null,
+      "line": {
+        "fromMin": 420,
+        "toMin": 1380,
+        "freeMin": 320,
+        "meets": [],
+        "focus": [
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Copy",
+            "startMin": 720,
+            "endMin": 780
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Q1 plan",
+            "startMin": 915,
+            "endMin": 1020
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Mom",
+            "startMin": 1230,
+            "endMin": 1275
+          }
+        ],
+        "pins": []
+      },
+      "first": null,
+      "needs": [],
+      "money": null,
+      "desk": null,
+      "week": {
+        "note": "Tue busiest",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "load": 200,
+            "events": 2,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-22",
+            "load": 480,
+            "events": 5,
+            "tasks": 4
+          },
+          {
+            "date": "2026-12-23",
+            "load": 275,
+            "events": 3,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-24",
+            "load": 150,
+            "events": 1,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-25",
+            "load": 350,
+            "events": 5,
+            "tasks": 6
+          },
+          {
+            "date": "2026-12-26",
+            "load": 90,
+            "events": 1,
+            "tasks": 1
+          },
+          {
+            "date": "2026-12-27",
+            "load": 60,
+            "events": 0,
+            "tasks": 2
+          }
+        ]
+      },
+      "people": null,
+      "glance": {
+        "market": null,
+        "chats": null,
+        "doc": null,
+        "pc": null
+      },
+      "evening": null
+    }
+  },
+  "few": {
+    "generatedAt": "2026-12-25T05:10:00.000Z",
+    "today": "2026-12-25",
+    "evening": false,
+    "greeting": "Good morning",
+    "line": "",
+    "weather": {
+      "now": 24,
+      "sky": "Light rain",
+      "code": 61,
+      "high": 27,
+      "low": 18,
+      "place": "Pune",
+      "rain": 60,
+      "advice": null
+    },
+    "needsYou": [],
+    "more": 0,
+    "moreItems": [],
+    "day": null,
+    "money": null,
+    "tomorrow": null,
+    "week": [],
+    "badges": {
+      "mail": 3,
+      "today": 5
+    },
+    "stale": [],
+    "brief": null,
+    "inbox": null,
+    "ipos": [],
+    "markets": [],
+    "dash": {
+      "nowMin": 640,
+      "date": "Fri, 25 Dec",
+      "hello": "Good morning",
+      "rainAt": "4 pm",
+      "safe": {
+        "allowMinor": 185000,
+        "spentMinor": 64000,
+        "tomorrowMinor": 194000
+      },
+      "next": {
+        "event": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "title": "Design review",
+          "startMin": 660,
+          "endMin": 720,
+          "day": 0,
+          "joinUrl": "https://meet.google.com/abc-defg-hij",
+          "where": "",
+          "people": ["Kabir Shah", "Neha Joshi", "Arjun Rao", "Meera Pillai", "Ravi Kumar", "Sana Iqbal"]
+        },
+        "freeMin": 320
+      },
+      "tasks": {
+        "done": 3,
+        "total": 6,
+        "overdue": 2,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "title": "Send GST docs to CA",
+            "done": true,
+            "atMin": null,
+            "durationMin": 5,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Review checkout copy",
+            "done": false,
+            "atMin": 720,
+            "durationMin": 60,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Focus: Q1 plan draft",
+            "done": false,
+            "atMin": 915,
+            "durationMin": 105,
+            "late": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Call Mom about Sunday",
+            "done": false,
+            "atMin": 1230,
+            "durationMin": 45,
+            "late": null
+          }
+        ]
+      },
+      "ipo": null,
+      "due": {
+        "id": "due:card:00000000-0000-4000-8000-000000000001:2026-12-26",
+        "name": "HDFC card",
+        "amountMinor": 1842000,
+        "on": "2026-12-26",
+        "days": 1
+      },
+      "line": {
+        "fromMin": 420,
+        "toMin": 1380,
+        "freeMin": 320,
+        "meets": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "title": "Sync",
+            "startMin": 570,
+            "endMin": 600
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "title": "Design review",
+            "startMin": 660,
+            "endMin": 720
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "title": "Lunch · Kabir",
+            "startMin": 780,
+            "endMin": 840
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "title": "1:1 Neha",
+            "startMin": 840,
+            "endMin": 900
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "title": "Gym",
+            "startMin": 1110,
+            "endMin": 1170
+          }
+        ],
+        "focus": [
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "title": "Copy",
+            "startMin": 720,
+            "endMin": 780
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "title": "Q1 plan",
+            "startMin": 915,
+            "endMin": 1020
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "title": "Mom",
+            "startMin": 1230,
+            "endMin": 1275
+          }
+        ],
+        "pins": [
+          {
+            "kind": "ipo",
+            "atMin": 1020,
+            "title": "Nexa closes 17:00"
+          },
+          {
+            "kind": "card",
+            "atMin": 1320,
+            "title": "HDFC card due tomorrow"
+          }
+        ]
+      },
+      "first": null,
+      "needs": [
+        {
+          "id": "mail:00000000-0000-4000-8000-000000000031",
+          "group": "mail",
+          "icon": "mail",
+          "title": "Landlord · rent receipt",
+          "meta": "Reply drafted",
+          "when": "2 h",
+          "tone": "plain",
+          "href": "/mail",
+          "url": null,
+          "act": {
+            "kind": "open",
+            "label": "Reply"
+          }
+        },
+        {
+          "id": "payments",
+          "group": "money",
+          "icon": "money",
+          "title": "₹1,240 · ZEPTO",
+          "meta": "Pick a category",
+          "when": null,
+          "tone": "plain",
+          "href": "/money",
+          "url": null,
+          "act": {
+            "kind": "file_payment",
+            "label": "File",
+            "txId": "00000000-0000-4000-8000-000000000032",
+            "suggestions": [
+              {
+                "categoryId": "00000000-0000-4000-8000-000000000033",
+                "name": "Groceries"
+              },
+              {
+                "categoryId": "00000000-0000-4000-8000-000000000034",
+                "name": "Food"
+              },
+              {
+                "categoryId": "00000000-0000-4000-8000-000000000035",
+                "name": "Other"
+              }
+            ]
+          }
+        }
+      ],
+      "money": {
+        "month": "December",
+        "inHandMinor": null,
+        "spentMinor": 550080,
+        "underMinor": null,
+        "days": 31,
+        "curve": [244480, 427840, 550080],
+        "usual": [],
+        "cats": [
+          {
+            "name": "Rent",
+            "minor": 1800000
+          },
+          {
+            "name": "Food",
+            "minor": 720000
+          }
+        ],
+        "toCheck": 1
+      },
+      "desk": null,
+      "week": {
+        "note": "Tue busiest",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "load": 200,
+            "events": 2,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-22",
+            "load": 480,
+            "events": 5,
+            "tasks": 4
+          },
+          {
+            "date": "2026-12-23",
+            "load": 275,
+            "events": 3,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-24",
+            "load": 150,
+            "events": 1,
+            "tasks": 2
+          },
+          {
+            "date": "2026-12-25",
+            "load": 350,
+            "events": 5,
+            "tasks": 6
+          },
+          {
+            "date": "2026-12-26",
+            "load": 90,
+            "events": 1,
+            "tasks": 1
+          },
+          {
+            "date": "2026-12-27",
+            "load": 60,
+            "events": 0,
+            "tasks": 2
+          }
+        ]
+      },
+      "people": {
+        "netMinor": 420000,
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000040",
+            "name": "Ravi Kumar",
+            "minor": 500000,
+            "sure": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Kabir Shah",
+            "minor": -80000,
+            "sure": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Meera Pillai",
+            "minor": 1490400,
+            "sure": false
+          }
+        ]
+      },
+      "glance": {
+        "market": {
+          "name": "Nifty",
+          "last": 24312.4,
+          "changePct": 0.42
+        },
+        "chats": {
+          "unread": 2,
+          "names": ["Mom", "IPO group"]
+        },
+        "doc": null,
+        "pc": null
+      },
+      "evening": null
+    }
+  },
+  "empty": {
+    "generatedAt": "2026-12-25T05:10:00.000Z",
+    "today": "2026-12-25",
+    "evening": false,
+    "greeting": "Good morning",
+    "line": "",
+    "weather": null,
+    "needsYou": [],
+    "more": 0,
+    "moreItems": [],
+    "day": null,
+    "money": null,
+    "tomorrow": null,
+    "week": [],
+    "badges": {
+      "mail": 3,
+      "today": 5
+    },
+    "stale": [],
+    "brief": null,
+    "inbox": null,
+    "ipos": [],
+    "markets": [],
+    "dash": {
+      "nowMin": 640,
+      "date": "Fri, 25 Dec",
+      "hello": "Good morning",
+      "rainAt": null,
+      "safe": {
+        "allowMinor": null,
+        "spentMinor": 0,
+        "tomorrowMinor": null
+      },
+      "next": {
+        "event": null,
+        "freeMin": 560
+      },
+      "tasks": {
+        "done": 0,
+        "total": 0,
+        "overdue": 0,
+        "rows": []
+      },
+      "ipo": null,
+      "due": null,
+      "line": {
+        "fromMin": 420,
+        "toMin": 1380,
+        "freeMin": 320,
+        "meets": [],
+        "focus": [],
+        "pins": []
+      },
+      "first": null,
+      "needs": [],
+      "money": {
+        "month": "December",
+        "inHandMinor": null,
+        "spentMinor": 0,
+        "underMinor": null,
+        "days": 31,
+        "curve": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "usual": [],
+        "cats": [],
+        "toCheck": 0
+      },
+      "desk": null,
+      "week": null,
+      "people": null,
+      "glance": {
+        "market": null,
+        "chats": null,
+        "doc": null,
+        "pc": null
+      },
+      "evening": null
+    }
+  }
+}

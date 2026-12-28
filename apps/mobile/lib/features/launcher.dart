@@ -12,7 +12,7 @@ import '../drop/drop.dart';
 import '../library/library.dart';
 import '../vault/vault.dart';
 import 'home_cards.dart' show inboxProvider;
-import 'sheets.dart' show SheetHandle;
+import 'sheets.dart' show NotificationsSheet, SheetHandle, showGlassSheet;
 
 /// One module as the launcher shows it.
 class LauncherModule {
@@ -27,7 +27,6 @@ class LauncherModule {
 }
 
 const launcherModules = <LauncherModule>[
-  LauncherModule('brief', 'Brief', LucideIcons.sunrise, '/brief', entitlement: 'brief'),
   LauncherModule('assistant', 'Assistant', LucideIcons.sparkles, '/assistant', entitlement: 'assistant'),
   LauncherModule('today', 'Today', LucideIcons.circleCheck, '/today', entitlement: 'today'),
   LauncherModule('money', 'Money', LucideIcons.wallet, '/money', entitlement: 'money'),
@@ -46,18 +45,7 @@ const launcherModules = <LauncherModule>[
 ];
 
 /// Routes that live behind "Spaces" in the dock (so Spaces lights up while you are in one of them).
-const moreRoutes = [
-  '/apply',
-  '/chat',
-  '/split',
-  '/ipo',
-  '/brief',
-  '/assistant',
-  '/drop',
-  '/library',
-  '/vault',
-  '/settings',
-];
+const moreRoutes = ['/apply', '/chat', '/split', '/ipo', '/assistant', '/drop', '/library', '/vault', '/settings'];
 
 /// The colour key of a place (tokens `modules`).
 String placeKey(String key) => switch (key) {
@@ -128,8 +116,6 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
           return 'Terminal';
         case 'people':
           return 'Invites, access';
-        case 'brief':
-          return 'Your morning';
         case 'ipo':
           return 'GMP, odds, Pool';
         case 'chat':
@@ -154,6 +140,14 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
             children: [
               Expanded(
                 child: Semantics(header: true, child: Text('Spaces', style: OrvText.title2(l))),
+              ),
+              OrvIconButton(
+                icon: LucideIcons.bell,
+                label: 'Notifications',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  showGlassSheet<void>(context, (_) => const NotificationsSheet());
+                },
               ),
             ],
           ),

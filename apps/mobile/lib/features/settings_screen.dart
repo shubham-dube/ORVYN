@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +21,7 @@ import '../design/toast.dart';
 import 'common.dart';
 import 'connections.dart';
 import 'delivery_panel.dart';
+import 'morning_sheet.dart';
 import 'notify_rules.dart';
 
 final devicesProvider = FutureProvider.autoDispose<List<DeviceView>>((ref) async {
@@ -96,6 +99,12 @@ class SettingsScreen extends ConsumerWidget {
               'What reaches you and how, quiet hours',
               () => open('notifications'),
               semantics: 'Notification settings',
+            ),
+            _Row(
+              LucideIcons.sunrise,
+              'Morning and evening',
+              'The morning note, the weather, closing the day',
+              () => unawaited(openMorningSheet(context, ref)),
             ),
             if (todayOn)
               _Row(
