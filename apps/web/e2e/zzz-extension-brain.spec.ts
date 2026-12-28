@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type BrowserContext, chromium, expect, type Page, test, type Worker } from '@playwright/test';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, signInWithEmail, WEB } from './helpers';
 
 const EXT_DIR = resolve(__dirname, '../../extension/dist/e2e');
 const EXT_ID = 'hapijaoahockgcidibcnbghpajpnnanh';
@@ -62,7 +62,7 @@ test.beforeAll(async () => {
   await auth.waitForLoadState();
   await expect(auth).toHaveURL(/\/sign-in\?next=/);
   const back = new URL(auth.url()).searchParams.get('next')!;
-  await signInWithEmail(auth, OWNER, auth.url().replace('http://localhost:3100', ''), back);
+  await signInWithEmail(auth, OWNER, auth.url().replace(WEB, ''), back);
   await auth.getByRole('button', { name: 'Connect' }).click();
   await auth.waitForEvent('close', { timeout: 10_000 });
   await expect(popup.getByText('Live')).toBeVisible({ timeout: 15_000 });
@@ -132,7 +132,7 @@ test('offers to save a sign-in, saves it, and fills it only on its own site (AC5
   let pass = PASS;
   // a Vault, made in the web app as a person would
   const web = await ctx.newPage();
-  await web.goto('http://localhost:3100/vault');
+  await web.goto(`${WEB}/vault`);
   await expect(web.getByRole('heading', { name: 'Vault', level: 1 })).toBeVisible();
   await expect(web.getByLabel('Passphrase', { exact: true })).toBeVisible();
   await web.waitForLoadState('networkidle'); // until this device has synced, it can't know a Vault exists
@@ -194,7 +194,7 @@ test('offers to save a sign-in, saves it, and fills it only on its own site (AC5
 
   // another site (another port): not offered, and refused if asked
   const mine = v.logins.find((l) => l.fits)!.id;
-  await page.goto('http://localhost:3100/sign-in');
+  await page.goto(`${WEB}/sign-in`);
   v = (await ask<V>(page, { type: 'vault' })).ok!;
   expect(v.logins.filter((l) => l.fits)).toEqual([]);
   expect((await ask(page, { type: 'fillLogin', id: mine })).error).toBe('This login is for another site');
@@ -232,7 +232,7 @@ test('My Day records the page in front; the web app shows it; focus holds a site
   expect(day.ok!.keys).toBeGreaterThanOrEqual(5);
 
   const web = await ctx.newPage();
-  await web.goto('http://localhost:3100/day');
+  await web.goto(`${WEB}/day`);
   await expect(web.getByRole('heading', { name: 'My Day' })).toBeVisible();
   await expect(web.getByLabel('Places').getByText('Local site')).toBeVisible({ timeout: 15_000 });
   await web.screenshot({ path: 'test-results/my-day.png', fullPage: true });

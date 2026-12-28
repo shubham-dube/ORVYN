@@ -18,7 +18,11 @@ const TARGETS: Record<string, { api: string; web: string }> = {
   // mine: production, and may type as a real keyboard where a page ignores everything else (spec 0036, Safety)
   own: live,
   development: { api: 'http://localhost:4000', web: 'http://localhost:3000' },
-  e2e: { api: 'http://localhost:4100', web: 'http://localhost:3100' },
+  // the same ports as apps/web/playwright.config.ts, so a second checkout can run its own
+  e2e: {
+    api: `http://localhost:${process.env.E2E_API_PORT ?? '4100'}`,
+    web: `http://localhost:${process.env.E2E_WEB_PORT ?? '3100'}`,
+  },
 };
 
 const readKey = (f: string) =>

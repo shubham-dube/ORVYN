@@ -55,6 +55,26 @@ test('working hours and reminders are mine: set once, change from a date, used o
   await expect(t2.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
 
+test('a new browser never says “not set up” before my settings have arrived', async ({ page }) => {
+  let open = () => {};
+  const held = new Promise<void>((r) => (open = r));
+  await page.route(/\/sync\/pull/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signInWithEmail(page, OWNER);
+  await page.goto('/today');
+  await expect(page.getByRole('button', { name: 'Plan my day' })).toBeDisabled();
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await expect(page.getByText('Not set up yet.')).toHaveCount(0);
+  open();
+  await expect(page.getByRole('group', { name: /Working pattern From/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Not set up yet.')).toHaveCount(0);
+  await page.goto('/today');
+  await expect(page.getByRole('button', { name: 'Plan my day' })).toBeEnabled();
+});
+
 test('a task can have its own reminders, or none', async ({ page }) => {
   await signInWithEmail(page, OWNER);
   await page.goto('/today');

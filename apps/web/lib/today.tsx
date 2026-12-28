@@ -52,7 +52,7 @@ const TASK_DEFAULTS = TaskFields.omit({ title: true }).parse({});
 /** Today's data from the shared offline mirror (lib/sync.tsx). */
 export function TodayProvider({ children }: { children: ReactNode }) {
   const { me } = useSession();
-  const { client, version, pending, write } = useSync();
+  const { client, version, pending, loaded, write } = useSync();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [filters, setFilters] = useState<SavedFilter[]>([]);
@@ -77,8 +77,9 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     // a task ticked before it was ever loaded has no title until the server's copy arrives
     setTasks(t.filter((x) => x.title).map((x) => ({ ...TASK_DEFAULTS, ...x })));
     setProjects(p);
-    setReady(true);
-  }, [client, me]);
+    // on a new browser nothing is here yet: "not set up" may only be said after the first answer
+    if (loaded) setReady(true);
+  }, [client, me, loaded]);
 
   useEffect(() => {
     void reload();

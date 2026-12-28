@@ -156,6 +156,7 @@ function TodayView() {
     setEvent(d);
   };
   const runPlan = () => {
+    if (!ready) return;
     const p = plan(day);
     if (p) setPlanned(p);
   };
@@ -303,8 +304,9 @@ function TodayView() {
           <button
             type="button"
             onClick={runPlan}
+            disabled={!ready}
             title="Plan my day (P)"
-            className="inline-flex h-10 items-center gap-2 rounded-orv-md border border-orv-line-strong bg-orv-surface px-3.5 text-[14px] font-medium transition-colors hover:bg-orv-raised"
+            className="disabled:opacity-60 inline-flex h-10 items-center gap-2 rounded-orv-md border border-orv-line-strong bg-orv-surface px-3.5 text-[14px] font-medium transition-colors hover:bg-orv-raised"
           >
             <Sparkles size={16} className="text-orv-accent-ink" aria-hidden /> Plan my day
           </button>

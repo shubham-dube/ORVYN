@@ -2,7 +2,7 @@ import { chromium, expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { OWNER, signInWithEmail } from './helpers';
+import { OWNER, signInWithEmail, WEB } from './helpers';
 
 const EXT_DIR = resolve(__dirname, '../../extension/dist/e2e');
 const EXT_ID = 'hapijaoahockgcidibcnbghpajpnnanh'; // pinned by apps/extension/dev-key.json
@@ -29,7 +29,7 @@ test('the Chrome extension connects through the web app and shows live notificat
     await auth.waitForLoadState();
     await expect(auth).toHaveURL(/\/sign-in\?next=/);
     const back = new URL(auth.url()).searchParams.get('next')!;
-    await signInWithEmail(auth, OWNER, auth.url().replace('http://localhost:3100', ''), back);
+    await signInWithEmail(auth, OWNER, auth.url().replace(WEB, ''), back);
     await auth.getByRole('button', { name: 'Connect' }).click();
 
     // the extension redeems the code itself; the popup turns live
@@ -41,6 +41,7 @@ test('the Chrome extension connects through the web app and shows live notificat
     const badge = () => sw.evaluate(() => chrome.action.getBadgeText({}));
     const before = Number((await badge()) || 0);
     await popup.getByRole('button', { name: 'Send a test' }).click();
+    await popup.getByRole('tab', { name: /^Inbox/ }).click();
     await expect(popup.getByText('Hello from ORVYN')).toBeVisible({ timeout: 10_000 });
     await expect.poll(badge).toBe(String(before + 1));
 
@@ -49,28 +50,28 @@ test('the Chrome extension connects through the web app and shows live notificat
     await expect.poll(badge).toBe(before ? String(before) : '');
 
     // quick capture from any page: to Today (parsed like everywhere) and to Drop
-    await popup.getByLabel('Add or drop').fill('renew driving licence @Errands');
+    await popup.getByRole('textbox', { name: 'Capture' }).fill('renew driving licence today @Errands');
     await popup.getByRole('button', { name: 'Add to Today' }).click();
     await expect(popup.getByRole('status')).toHaveText('Added to Today: Renew driving licence');
-    await popup.getByLabel('Add or drop').fill('https://example.test/long-read');
+    await popup.getByRole('textbox', { name: 'Capture' }).fill('https://example.test/long-read');
     await popup.getByRole('button', { name: 'Drop' }).click();
     await expect(popup.getByRole('status')).toHaveText('Dropped — a suggestion is on its way');
     const web = await ctx.newPage();
-    await web.goto('http://localhost:3100/today');
+    await web.goto(`${WEB}/today`);
     await expect(web.getByText('Renew driving licence')).toBeVisible({ timeout: 15_000 });
-    await web.goto('http://localhost:3100/drop');
+    await web.goto(`${WEB}/drop`);
     await expect(web.getByLabel('Dropped: https://example.test/long-read')).toBeVisible({ timeout: 15_000 });
     await web.close();
 
     // Today in the toolbar: the captured task is there and is ticked off right here
     await popup.getByRole('tab', { name: 'Today' }).click();
-    await popup.getByRole('button', { name: 'Complete Renew driving licence' }).click();
+    await popup.getByRole('checkbox', { name: 'Complete Renew driving licence' }).click();
     await expect(popup.getByText('Renew driving licence')).toHaveCount(0);
 
     // money in words gets its own button; the Money tab shows the month
-    await popup.getByLabel('Add or drop').fill('spent 340 on dinner');
+    await popup.getByRole('textbox', { name: 'Capture' }).fill('spent 340 on dinner');
     await popup.getByRole('button', { name: /Add ₹340/ }).click();
-    await expect(popup.getByRole('status')).toHaveText(/^Spent ₹340/);
+    await expect(popup.getByRole('status')).toHaveText(/Spent ₹340/);
     await popup.getByRole('tab', { name: 'Money' }).click();
     await expect(popup.getByLabel('Money').getByText('Spent this month')).toBeVisible();
     await expect(popup.getByLabel('Money').getByText('₹340').first()).toBeVisible();

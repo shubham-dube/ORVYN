@@ -13,6 +13,8 @@ interface SyncCtx {
   /** bumps whenever local data changes (any module re-reads) */
   version: number;
   pending: number;
+  /** this browser has had a first answer from the server (or it couldn't be reached): empty now means empty */
+  loaded: boolean;
   /** write, then push in the background (offline: the outbox waits) */
   write<T>(fn: (c: SyncClient) => Promise<T>): Promise<T>;
 }
@@ -25,6 +27,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   /** a close waits a tick, so React's dev double-run (unmount, mount again) doesn't close a client still in use */
   const closing = useRef<{ client: SyncClient; timer: ReturnType<typeof setTimeout> } | null>(null);
   const client = useMemo(() => {
@@ -65,11 +68,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     });
     const sync = () => client.sync().catch(() => undefined);
     bump();
-    void sync();
+    let live = true;
+    const seen = () => live && setLoaded(true);
+    setLoaded(false);
+    void client.db.meta.get('cursor').then((c) => c && seen());
+    void sync().then(seen);
     const offLive = realtime?.on((m) => m.type === 'sync.changed' && void sync());
     window.addEventListener('online', sync);
     const t = setInterval(sync, 60_000);
     return () => {
+      live = false;
       off();
       offRejected();
       offLive?.();
@@ -86,6 +94,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
             client,
             version,
             pending,
+            loaded,
             write: async (fn) => {
               const r = await fn(client);
               void client.sync().catch(() => undefined);
@@ -93,7 +102,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
             },
           }
         : null,
-    [client, version, pending],
+    [client, version, pending, loaded],
   );
   return value ? <Ctx.Provider value={value}>{children}</Ctx.Provider> : <>{children}</>;
 }

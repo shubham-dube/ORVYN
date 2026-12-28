@@ -41,11 +41,12 @@ test('Drop: text, a receipt photo and the command bar become suggestions; confir
   await expect(receipt.getByLabel('Amount (₹)')).toHaveValue('499', { timeout: 15_000 });
   await expect(receipt.getByLabel('Merchant')).toHaveValue('Cafe Aroma');
 
-  // from anywhere: the command bar drops too
+  // from anywhere: what the command bar isn't sure of can go to Drop too
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Capture' }).fill('read the dune sequel');
-  await page.getByRole('option', { name: /Drop “read the dune sequel”/ }).click();
-  await expect(page.getByLabel('Dropped: read the dune sequel')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Capture' }).fill('call mom day after the exam');
+  await page.getByRole('button', { name: 'Drop it' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Dropped: call mom day after the exam')).toBeVisible();
 
   // where they landed
   await page.goto('/money');
