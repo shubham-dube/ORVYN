@@ -682,7 +682,12 @@ fn it_tells_me_once_it_is_so_and_looks_only_with_what_reads() {
     let r = rig(
         "when",
         scene("a.exe", "A", vec![]),
-        vec![Ok(when("Remove-Item x; 'True'")), Ok(when("Test-Path big.zip"))],
+        vec![
+            Ok(when("Remove-Item x; 'True'")),
+            Ok(
+                json!({ "steps": [{ "act": "later", "when": "Test-Path big.zip", "text": "Tell me when big.zip is there" }], "then": "done", "say": "ok" }),
+            ),
+        ],
     );
     let heard = news(&r);
     r.pilot.start("tell me when big.zip is there", "me").unwrap();

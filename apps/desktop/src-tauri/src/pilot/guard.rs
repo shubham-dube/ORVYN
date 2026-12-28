@@ -334,8 +334,15 @@ pub fn harmless(line: &str) -> bool {
     if l.contains(['$', '(', ')', '{', '}', '@', '%', '?', '[']) {
         return super::looks::only_looks(l);
     }
-    low.split([';', '|'])
-        .all(|part| known(&part.split_whitespace().collect::<Vec<_>>()))
+    l.split([';', '|']).all(|part| {
+        let mut w: Vec<&str> = part.split_whitespace().collect();
+        // git -C <folder>. The small -c sets any option, and an option can name a program to run
+        if w.len() > 3 && w[0].eq_ignore_ascii_case("git") && w[1] == "-C" && !w[2].starts_with('-') {
+            w.drain(1..3);
+        }
+        let low: Vec<String> = w.iter().map(|x| x.to_lowercase()).collect();
+        known(&low.iter().map(String::as_str).collect::<Vec<_>>())
+    })
 }
 
 /// One command, in small letters, that only looks, builds or tests.
@@ -580,6 +587,26 @@ mod tests {
                 want,
                 "{what}"
             );
+        }
+    }
+
+    #[test]
+    fn git_in_another_folder_only_looks_too_but_takes_no_options() {
+        for ok in [
+            r"git -C D:\a\b branch --show-current",
+            r"cd D:\a; git branch -a",
+            "git -C D:/a status",
+        ] {
+            assert!(harmless(ok), "{ok}");
+        }
+        for no in [
+            "git -c core.pager=calc log",
+            "git -c alias.status=!calc status",
+            "git -C D:/a push",
+            "git branch -D main",
+            "git branch new",
+        ] {
+            assert!(!harmless(no), "{no}");
         }
     }
 }

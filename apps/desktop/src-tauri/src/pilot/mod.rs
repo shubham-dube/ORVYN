@@ -54,6 +54,8 @@ const ANSWER_WAIT: Duration = Duration::from_secs(15 * 60);
 const GRACE: Duration = Duration::from_millis(1500);
 /// who asks when it is the one at this PC
 pub const HERE: &str = "Here";
+const NO_PICTURE: &str = "A point needs a picture of this window. It follows now";
+const OLD_PICTURE: &str = "The window changed since the picture. A new one follows now";
 const WISH_MAX: usize = 4000;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -814,7 +816,9 @@ impl Pilot {
                 }
                 _ => {}
             }
-            told = self.screen(report, m.then == Then::Picture, t);
+            // a point can only be named on a picture: it gets one without having to ask
+            let blind = report.contains(NO_PICTURE) || report.contains(OLD_PICTURE);
+            told = self.screen(report, blind || m.then == Then::Picture, t);
         }
         End::Failed("That took too many steps. What was done stays done.".into())
     }
@@ -919,8 +923,8 @@ impl Pilot {
             }
         });
         // an app started by a command is an app opened, with that rule and that wait
-        let opened = plan::opens(step);
-        let r = self.really(opened.as_ref().unwrap_or(step), t, ctl);
+        let other = plan::opens(step).or_else(|| plan::only_tells(step));
+        let r = self.really(other.as_ref().unwrap_or(step), t, ctl);
         let words = self
             .view
             .lock()
@@ -958,10 +962,10 @@ impl Pilot {
                 Ok(s) if !step.has_target() => return Ok((s, None, None)),
                 Ok(s) if step.id.is_none() && step.x.is_some() && step.y.is_some() => {
                     let Some((f, title)) = &t.frame else {
-                        return because("Ask for a picture first");
+                        return because(NO_PICTURE);
                     };
                     if *title != s.title {
-                        return because("The window changed since the picture. Ask for a new one");
+                        return because(OLD_PICTURE);
                     }
                     let Some(p) = f.at(step.x.unwrap_or(-1), step.y.unwrap_or(-1)) else {
                         return because("That point is outside the picture");

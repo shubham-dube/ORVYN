@@ -285,6 +285,24 @@ pub fn opens(step: &Step) -> Option<Step> {
     })
 }
 
+/// "Tell me when …": an AI may write down the whole wish as what to do then. Telling is all that is meant.
+pub fn only_tells(step: &Step) -> Option<Step> {
+    let t = super::eyes::fold(step.text.as_deref()?);
+    let tells = [
+        "tell me",
+        "let me know",
+        "notify me",
+        "inform me",
+        "tell the person",
+        "tell them",
+    ];
+    (step.act == Act::Later && step.when.is_some() && tells.iter().any(|x| t.starts_with(x)) && !t.contains(" and "))
+        .then(|| Step {
+            text: None,
+            ..step.clone()
+        })
+}
+
 /// A page of Windows' own Settings, such as `ms-settings:display`: opening one changes nothing.
 pub fn settings_page(what: &str) -> bool {
     what.strip_prefix("ms-settings:")
