@@ -3549,7 +3549,7 @@ dependencies = [
 
 [[package]]
 name = "orvyn-desktop"
-version = "0.2.10"
+version = "0.2.30"
 dependencies = [
  "anthropic",
  "arboard",

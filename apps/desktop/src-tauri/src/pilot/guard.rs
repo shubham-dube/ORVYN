@@ -257,6 +257,10 @@ pub fn risk(step: &Step, scene: &Scene, on: Option<&Control>, typed: &str) -> Op
         Act::Key => key(&fold(step.text.as_deref().unwrap_or("")), scene, typed),
         _ => None,
     };
+    // to be told something is no risk, whatever the AI thinks of it: the command it looks with only reads
+    if step.act == Act::Later && by_rule.is_none() {
+        return None;
+    }
     by_rule.or(step.risk)
 }
 
