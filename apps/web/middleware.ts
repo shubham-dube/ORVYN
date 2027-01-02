@@ -29,6 +29,8 @@ export function middleware(req: NextRequest) {
   ].join('; ');
   const headers = new Headers(req.headers);
   headers.set('x-nonce', nonce);
+  // Next.js reads the nonce for its own scripts from the request's policy; Vercel does not copy it over for us
+  headers.set('Content-Security-Policy', csp);
   // a first visit to "/" (nobody signed in here before) is the landing page, served without a redirect
   const landing = req.nextUrl.pathname === '/' && !req.cookies.get('orvyn_member');
   const res = landing
